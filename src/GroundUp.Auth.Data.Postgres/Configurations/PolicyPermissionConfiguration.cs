@@ -14,8 +14,13 @@ public class PolicyPermissionConfiguration : IEntityTypeConfiguration<PolicyPerm
     {
         builder.ToTable("AuthPolicyPermissions");
 
+        // One effect per permission per policy (GU-103): the pair stays unique
         builder.HasIndex(e => new { e.PolicyId, e.PermissionId })
             .IsUnique();
+
+        builder.Property(e => e.Effect)
+            .HasConversion<int>()
+            .IsRequired();
 
         builder.HasOne(pp => pp.Policy)
             .WithMany(p => p.PolicyPermissions)

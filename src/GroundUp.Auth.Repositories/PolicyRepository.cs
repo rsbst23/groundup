@@ -306,5 +306,5 @@ public sealed class PolicyRepository : BaseTenantRepository<Policy, PolicyDto>, 
 
     private const string TenantRequiredMessage = "A current tenant is required for this operation.";
 
-    private static PolicyPermissionDto ToLinkDto(PolicyPermission link) => new(link.Id, link.PolicyId, link.PermissionId);
+    private static PolicyPermissionDto ToLinkDto(PolicyPermission link) => new(link.Id, link.PolicyId, link.PermissionId, link.Effect);
 }
