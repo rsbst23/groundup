@@ -50,6 +50,21 @@ public interface IUserRoleRepository : IBaseRepository<UserRoleDto>
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The user's grants in the given tenants, in one query (GU-103): every role held through an
+    /// Active membership in a tenant that is not deleted, each with its policies' permissions and
+    /// effects (see <see cref="PermissionGrantDto"/>). Policies of another tenant than the role's
+    /// (hand-edited data only) are ignored. Each distinct row once.
+    /// System-level bypass: targets the tenants explicitly.
+    /// </summary>
+    /// <param name="userId">The user identifier.</param>
+    /// <param name="tenantIds">The tenants to read; empty gives no rows.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<OperationResult<List<PermissionGrantDto>>> GetGrantsAsync(
+        Guid userId,
+        IReadOnlyCollection<Guid> tenantIds,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Retrieves all users who hold the TenantAdmin role in the specified tenant and still have
     /// an active membership in it (an admin who left the tenant is not counted).
     /// Used by the last-admin guard to determine whether a TenantAdmin removal is safe.

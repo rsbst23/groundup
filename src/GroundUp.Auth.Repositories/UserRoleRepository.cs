@@ -89,6 +89,64 @@ public sealed class UserRoleRepository : BaseTenantRepository<UserRole, UserRole
 
     /// <inheritdoc />
     /// <remarks>
+    /// SYSTEM BYPASS: queries the DbContext directly for the given tenants. One query with left
+    /// joins (role → its policies in the same tenant → their permissions). The tenant check goes
+    /// through the soft-delete filter on <see cref="Tenant"/>, so a deleted tenant's grants are left out.
+    /// </remarks>
+    public async Task<OperationResult<List<PermissionGrantDto>>> GetGrantsAsync(
+        Guid userId,
+        IReadOnlyCollection<Guid> tenantIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(tenantIds);
+        var ids = tenantIds.Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return OperationResult<List<PermissionGrantDto>>.Ok([]);
+        }
+
+        var tenants = Context.Set<Tenant>();
+        var rolePolicies =
+            from link in Context.Set<RolePolicy>()
+            join policy in Context.Set<Policy>() on link.PolicyId equals policy.Id
+            select new { link.RoleId, policy.TenantId, PolicyId = policy.Id, policy.Name };
+        var policyPermissions =
+            from link in Context.Set<PolicyPermission>()
+            join permission in Context.Set<Permission>() on link.PermissionId equals permission.Id
+            select new { link.PolicyId, permission.Key, link.Effect };
+
+        var rows = await (
+                from ur in HeldThroughActiveMembership(Context.Set<UserRole>().AsNoTracking())
+                where ur.UserId == userId
+                    && ids.Contains(ur.TenantId)
+                    && tenants.Any(t => t.Id == ur.TenantId)
+                join role in Context.Set<Role>() on ur.RoleId equals role.Id
+                where role.TenantId == ur.TenantId
+                join rp in rolePolicies
+                    on new { RoleId = role.Id, ur.TenantId } equals new { rp.RoleId, rp.TenantId } into rps
+                from rp in rps.DefaultIfEmpty()
+                join pp in policyPermissions on rp.PolicyId equals pp.PolicyId into pps
+                from pp in pps.DefaultIfEmpty()
+                select new
+                {
+                    ur.TenantId,
+                    RoleId = role.Id,
+                    RoleName = role.Name,
+                    PolicyId = (Guid?)rp.PolicyId,
+                    PolicyName = rp.Name,
+                    Key = pp.Key,
+                    Effect = (PermissionEffect?)pp.Effect
+                })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        return OperationResult<List<PermissionGrantDto>>.Ok(rows
+            .Select(r => new PermissionGrantDto(r.TenantId, r.RoleId, r.RoleName, r.PolicyId, r.PolicyName, r.Key, r.Effect))
+            .ToList());
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
     /// SYSTEM BYPASS: Queries the DbContext directly with an explicit tenant filter,
     /// bypassing the tenant-scoped DbSet. Returns the users who hold the TenantAdmin
     /// role in the specified tenant AND have an Active membership there, used by

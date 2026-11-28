@@ -9,6 +9,7 @@ using GroundUp.Core.Abstractions;
 using GroundUp.Core.Results;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
+using GroundUp.Tests.Unit.Auth.TestHelpers;
 using NSubstitute;
 
 namespace GroundUp.Tests.Unit.Auth;
@@ -111,17 +112,13 @@ public sealed class PermissionServiceTenantAdminPropertyTests
         userRoleRepository.GetSystemRolesForUserAsync(scenario.UserId, Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<UserRoleDto>>.Ok(scenario.SystemRoles));
 
-        var roleRepository = Substitute.For<IRoleRepository>();
-        var policyRepository = Substitute.For<IPolicyRepository>();
         var tenantContext = Substitute.For<ITenantContext>();
-        var cache = new MemoryCache(new MemoryCacheOptions());
-        var options = Options.Create(new AuthOptions { PermissionCacheTtlMinutes = 15 });
-
         tenantContext.TenantId.Returns(scenario.TenantId);
 
         var sut = new PermissionService(
-            userRoleRepository, roleRepository, policyRepository,
-            tenantContext, cache, options);
+            userRoleRepository, Substitute.For<ITenantAncestryQuery>(), tenantContext,
+            new MemoryCache(new MemoryCacheOptions()),
+            Options.Create(new AuthOptions { PermissionCacheTtlMinutes = 15 }));
 
         // Act — check if the user has TenantAdmin as a system role
         var hasTenantAdminSystemRole = sut.HasSystemRoleAsync(scenario.UserId, AuthRoleNames.TenantAdmin)
@@ -134,83 +131,30 @@ public sealed class PermissionServiceTenantAdminPropertyTests
     // --- Helper methods ---
 
     /// <summary>
-    /// Creates a PermissionService where the user holds TenantAdmin in the specified tenant
-    /// (which is also the current tenant context), or does not hold TenantAdmin.
+    /// Creates a PermissionService where the user holds TenantAdmin in the current tenant, or no role.
     /// </summary>
     private static PermissionService CreatePermissionServiceWithTenantAdmin(
         Guid userId, Guid tenantId, bool isTenantAdmin)
     {
-        var userRoleRepository = Substitute.For<IUserRoleRepository>();
-        var roleRepository = Substitute.For<IRoleRepository>();
-        var policyRepository = Substitute.For<IPolicyRepository>();
-        var tenantContext = Substitute.For<ITenantContext>();
-        var cache = new MemoryCache(new MemoryCacheOptions());
-        var options = Options.Create(new AuthOptions { PermissionCacheTtlMinutes = 15 });
-
-        tenantContext.TenantId.Returns(tenantId);
-
-        // Setup TenantAdmin in current tenant
+        var kit = new PermissionServiceKit(tenantId);
         if (isTenantAdmin)
         {
-            var tenantAdminRole = new UserRoleDto(
-                Guid.NewGuid(), userId, Guid.NewGuid(), tenantId, AuthRoleNames.TenantAdmin);
-
-            userRoleRepository.GetByUserIdForTenantAsync(userId, tenantId, Arg.Any<CancellationToken>())
-                .Returns(OperationResult<List<UserRoleDto>>.Ok(new List<UserRoleDto> { tenantAdminRole }));
-        }
-        else
-        {
-            userRoleRepository.GetByUserIdForTenantAsync(userId, tenantId, Arg.Any<CancellationToken>())
-                .Returns(OperationResult<List<UserRoleDto>>.Ok(new List<UserRoleDto>()));
+            kit.GivenGrants(userId, PermissionServiceKit.TenantAdmin(tenantId));
         }
 
-        // No system roles (SuperAdmin check returns empty)
-        userRoleRepository.GetSystemRolesForUserAsync(userId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok(new List<UserRoleDto>()));
-
-        return new PermissionService(
-            userRoleRepository, roleRepository, policyRepository,
-            tenantContext, cache, options);
+        return kit.Create();
     }
 
     /// <summary>
     /// Creates a PermissionService where the user holds TenantAdmin in a DIFFERENT tenant
-    /// than the current context. No permissions are granted via the normal path.
+    /// than the current context. No permissions are granted in the current tenant.
     /// </summary>
     private static PermissionService CreatePermissionServiceWithTenantAdminInDifferentTenant(
         Guid userId, Guid currentTenantId, Guid otherTenantId)
     {
-        var userRoleRepository = Substitute.For<IUserRoleRepository>();
-        var roleRepository = Substitute.For<IRoleRepository>();
-        var policyRepository = Substitute.For<IPolicyRepository>();
-        var tenantContext = Substitute.For<ITenantContext>();
-        var cache = new MemoryCache(new MemoryCacheOptions());
-        var options = Options.Create(new AuthOptions { PermissionCacheTtlMinutes = 15 });
-
-        tenantContext.TenantId.Returns(currentTenantId);
-
-        // TenantAdmin in the OTHER tenant (not the current one)
-        var tenantAdminRole = new UserRoleDto(
-            Guid.NewGuid(), userId, Guid.NewGuid(), otherTenantId, AuthRoleNames.TenantAdmin);
-
-        userRoleRepository.GetByUserIdForTenantAsync(userId, otherTenantId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok(new List<UserRoleDto> { tenantAdminRole }));
-
-        // No TenantAdmin in the CURRENT tenant
-        userRoleRepository.GetByUserIdForTenantAsync(userId, currentTenantId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok(new List<UserRoleDto>()));
-
-        // No system roles
-        userRoleRepository.GetSystemRolesForUserAsync(userId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok(new List<UserRoleDto>()));
-
-        // No tenant roles for permission resolution
-        userRoleRepository.GetByUserIdAsync(userId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok(new List<UserRoleDto>()));
-
-        return new PermissionService(
-            userRoleRepository, roleRepository, policyRepository,
-            tenantContext, cache, options);
+        var kit = new PermissionServiceKit(currentTenantId);
+        kit.GivenGrants(userId, PermissionServiceKit.TenantAdmin(otherTenantId));
+        return kit.Create();
     }
 }
 

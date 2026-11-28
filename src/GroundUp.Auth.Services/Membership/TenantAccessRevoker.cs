@@ -17,6 +17,7 @@ public sealed class TenantAccessRevoker
     private readonly IMemoryCache _cache;
     private readonly IEventBus? _eventBus;
     private readonly ILogger<TenantAccessRevoker> _logger;
+    private readonly PermissionCacheVersions? _versions;
 
     /// <summary>
     /// Initializes a new instance of <see cref="TenantAccessRevoker"/>.
@@ -28,16 +29,22 @@ public sealed class TenantAccessRevoker
     /// The event bus, when the application registered one (<c>AddGroundUpEvents</c>). Without it no events
     /// are published; cached permissions are still evicted directly.
     /// </param>
+    /// <param name="versions">
+    /// The permission cache versions (registered by <c>AddGroundUpAuth</c>). Bumping the user's version
+    /// also makes the entries of the tenants below this one stale (GU-103). Optional for tests.
+    /// </param>
     public TenantAccessRevoker(
         ITokenRevocationStore revocationStore,
         IMemoryCache cache,
         ILogger<TenantAccessRevoker> logger,
-        IEventBus? eventBus = null)
+        IEventBus? eventBus = null,
+        PermissionCacheVersions? versions = null)
     {
         _revocationStore = revocationStore;
         _cache = cache;
         _eventBus = eventBus;
         _logger = logger;
+        _versions = versions;
     }
 
     /// <summary>
@@ -82,10 +89,15 @@ public sealed class TenantAccessRevoker
     }
 
     /// <summary>
-    /// Evicts the user's cached permissions for the tenant, so the next check reads the database.
+    /// Evicts the user's cached permissions for the tenant, and makes every other entry of the user
+    /// stale (the hierarchy entries of tenants below this one included), so the next check reads the
+    /// database.
     /// </summary>
     public void EvictPermissions(Guid userId, Guid tenantId)
-        => _cache.Remove(PermissionCacheKeys.For(userId, tenantId));
+    {
+        _cache.Remove(PermissionCacheKeys.For(userId, tenantId));
+        _versions?.BumpUser(userId);
+    }
 
     /// <summary>
     /// Publishes an event after a saved change; a handler failure is logged and does not change the

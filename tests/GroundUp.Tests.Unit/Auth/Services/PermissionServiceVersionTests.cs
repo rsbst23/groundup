@@ -1,53 +1,29 @@
 using FluentAssertions;
-using GroundUp.Auth.Core;
 using GroundUp.Auth.Core.Dtos;
-using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services;
-using GroundUp.Auth.Services.Configuration;
-using GroundUp.Core.Abstractions;
 using GroundUp.Core.Results;
-using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Options;
+using GroundUp.Tests.Unit.Auth.TestHelpers;
 using NSubstitute;
+using static GroundUp.Tests.Unit.Auth.TestHelpers.PermissionServiceKit;
 
 namespace GroundUp.Tests.Unit.Auth.Services;
 
 /// <summary>
-/// GU-96: cached permission sets carry the tenant's version, so a bump makes every user of the tenant
-/// reload; and the permission summary used by <c>/auth/me</c> and the escalation guard.
+/// GU-96 and GU-103: cached permissions carry the tenant's and the user's versions, so a bump makes
+/// the entry reload; and the permission summary used by <c>/auth/me</c> and the escalation guard.
 /// </summary>
 public sealed class PermissionServiceVersionTests
 {
     private static readonly Guid UserId = Guid.NewGuid();
     private static readonly Guid TenantId = Guid.NewGuid();
-    private static readonly Guid RoleId = Guid.NewGuid();
-    private static readonly Guid PolicyId = Guid.NewGuid();
 
-    private readonly IUserRoleRepository _userRoles = Substitute.For<IUserRoleRepository>();
-    private readonly IRoleRepository _roles = Substitute.For<IRoleRepository>();
-    private readonly IPolicyRepository _policies = Substitute.For<IPolicyRepository>();
-    private readonly ITenantContext _tenantContext = Substitute.For<ITenantContext>();
-    private readonly PermissionCacheVersions _versions = new();
+    private readonly PermissionServiceKit _kit = new(TenantId);
     private readonly PermissionService _sut;
 
     public PermissionServiceVersionTests()
     {
-        _tenantContext.TenantId.Returns(TenantId);
-        _userRoles.GetByUserIdAsync(UserId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok([new UserRoleDto(Guid.NewGuid(), UserId, RoleId, TenantId, "Editor")]));
-        _userRoles.GetSystemRolesForUserAsync(UserId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok([]));
-        _userRoles.GetByUserIdForTenantAsync(UserId, TenantId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok([new UserRoleDto(Guid.NewGuid(), UserId, RoleId, TenantId, "Editor")]));
-        _roles.GetPoliciesForRoleAsync(RoleId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<PolicyDto>>.Ok([new PolicyDto(PolicyId, "Editors", null, TenantId)]));
-        GivenPolicyKeys("docs.write", "docs.read");
-
-        _sut = new PermissionService(
-            _userRoles, _roles, _policies, _tenantContext,
-            new MemoryCache(new MemoryCacheOptions()),
-            Options.Create(new AuthOptions { PermissionCacheTtlMinutes = 15 }),
-            _versions);
+        _kit.GivenGrants(UserId, Allow(TenantId, "docs.write"), Allow(TenantId, "docs.read"));
+        _sut = _kit.Create();
     }
 
     // ── Versions ──────────────────────────────────────────────────
@@ -56,36 +32,50 @@ public sealed class PermissionServiceVersionTests
     public async Task GetUserPermissionsAsync_TenantBumped_Reloads()
     {
         await _sut.GetUserPermissionsAsync(UserId);
-        GivenPolicyKeys("docs.read");
+        _kit.GivenGrants(UserId, Allow(TenantId, "docs.read"));
 
-        _versions.Bump(TenantId);
+        _kit.Versions.Bump(TenantId);
         var after = await _sut.GetUserPermissionsAsync(UserId);
 
         after.Should().BeEquivalentTo("docs.read");
-        await _userRoles.Received(2).GetByUserIdAsync(UserId, Arg.Any<CancellationToken>());
+        await ReceivedGrantReads(2);
+    }
+
+    [Fact]
+    public async Task GetUserPermissionsAsync_UserBumped_Reloads()
+    {
+        await _sut.GetUserPermissionsAsync(UserId);
+        _kit.GivenGrants(UserId, Allow(TenantId, "docs.read"));
+
+        _kit.Versions.BumpUser(UserId);
+        var after = await _sut.GetUserPermissionsAsync(UserId);
+
+        after.Should().BeEquivalentTo("docs.read");
+        await ReceivedGrantReads(2);
     }
 
     [Fact]
     public async Task GetUserPermissionsAsync_NoBump_UsesTheCache()
     {
         await _sut.GetUserPermissionsAsync(UserId);
-        GivenPolicyKeys("docs.read");
+        _kit.GivenGrants(UserId, Allow(TenantId, "docs.read"));
 
         var after = await _sut.GetUserPermissionsAsync(UserId);
 
         after.Should().BeEquivalentTo("docs.read", "docs.write");
-        await _userRoles.Received(1).GetByUserIdAsync(UserId, Arg.Any<CancellationToken>());
+        await ReceivedGrantReads(1);
     }
 
     [Fact]
-    public async Task GetUserPermissionsAsync_AnotherTenantBumped_UsesTheCache()
+    public async Task GetUserPermissionsAsync_AnotherTenantOrUserBumped_UsesTheCache()
     {
         await _sut.GetUserPermissionsAsync(UserId);
 
-        _versions.Bump(Guid.NewGuid());
+        _kit.Versions.Bump(Guid.NewGuid());
+        _kit.Versions.BumpUser(Guid.NewGuid());
         await _sut.GetUserPermissionsAsync(UserId);
 
-        await _userRoles.Received(1).GetByUserIdAsync(UserId, Arg.Any<CancellationToken>());
+        await ReceivedGrantReads(1);
     }
 
     [Fact]
@@ -93,29 +83,35 @@ public sealed class PermissionServiceVersionTests
     {
         // A change saved while the first load runs: the version is read before loading, so the set
         // stored by that load must not be trusted afterwards
-        _userRoles.GetByUserIdAsync(UserId, Arg.Any<CancellationToken>())
+        var grants = OperationResult<List<PermissionGrantDto>>.Ok([Allow(TenantId, "docs.read")]);
+        _kit.UserRoles.GetGrantsAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
-                _versions.Bump(TenantId);
-                return OperationResult<List<UserRoleDto>>.Ok([new UserRoleDto(Guid.NewGuid(), UserId, RoleId, TenantId, "Editor")]);
-            }, _ => OperationResult<List<UserRoleDto>>.Ok([new UserRoleDto(Guid.NewGuid(), UserId, RoleId, TenantId, "Editor")]));
+                _kit.Versions.Bump(TenantId);
+                return grants;
+            }, _ => grants);
 
         await _sut.GetUserPermissionsAsync(UserId);
         await _sut.GetUserPermissionsAsync(UserId);
         await _sut.GetUserPermissionsAsync(UserId);
 
-        await _userRoles.Received(2).GetByUserIdAsync(UserId, Arg.Any<CancellationToken>());
+        await ReceivedGrantReads(2);
     }
 
     [Fact]
-    public void Versions_StartAtZeroAndIncrementPerTenant()
+    public void Versions_StartAtZeroAndIncrementPerTenantAndPerUser()
     {
         var other = Guid.NewGuid();
 
-        _versions.Current(TenantId).Should().Be(0);
-        _versions.Bump(TenantId).Should().Be(1);
-        _versions.Bump(TenantId).Should().Be(2);
-        _versions.Current(other).Should().Be(0);
+        _kit.Versions.Current(TenantId).Should().Be(0);
+        _kit.Versions.Bump(TenantId).Should().Be(1);
+        _kit.Versions.Bump(TenantId).Should().Be(2);
+        _kit.Versions.Current(other).Should().Be(0);
+
+        _kit.Versions.CurrentUser(UserId).Should().Be(0);
+        _kit.Versions.BumpUser(UserId).Should().Be(1);
+        _kit.Versions.CurrentUser(other).Should().Be(0);
+        _kit.Versions.Current(UserId).Should().Be(0, "tenant and user versions are kept apart");
     }
 
     // ── Summary ───────────────────────────────────────────────────
@@ -129,15 +125,29 @@ public sealed class PermissionServiceVersionTests
     }
 
     [Fact]
+    public async Task GetPermissionSummaryAsync_MemberWithDenies_ListsThemSortedAndLeavesThemOutOfPermissions()
+    {
+        _kit.GivenGrants(UserId,
+            Allow(TenantId, "docs.read"), Allow(TenantId, "docs.write"),
+            Deny(TenantId, "docs.write"), Deny(TenantId, "billing.view"));
+
+        var summary = await _sut.GetPermissionSummaryAsync(UserId);
+
+        summary.AllPermissions.Should().BeFalse();
+        summary.Permissions.Should().Equal("docs.read");
+        summary.DeniedPermissions.Should().Equal("billing.view", "docs.write");
+    }
+
+    [Fact]
     public async Task GetPermissionSummaryAsync_TenantAdmin_AllPermissions()
     {
-        _userRoles.GetByUserIdForTenantAsync(UserId, TenantId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok([new UserRoleDto(Guid.NewGuid(), UserId, Guid.NewGuid(), TenantId, AuthRoleNames.TenantAdmin)]));
+        _kit.GivenGrants(UserId, TenantAdmin(TenantId), Deny(TenantId, "docs.write", role: "Auditor"));
 
         var summary = await _sut.GetPermissionSummaryAsync(UserId);
 
         summary.AllPermissions.Should().BeTrue();
         summary.Permissions.Should().BeEmpty();
+        summary.DeniedPermissions.Should().BeEmpty("a Deny in their own tenant does not restrict a TenantAdmin");
     }
 
     [Theory]
@@ -147,11 +157,10 @@ public sealed class PermissionServiceVersionTests
     {
         if (!hasTenant)
         {
-            _tenantContext.TenantId.Returns(Guid.Empty);
+            _kit.TenantContext.TenantId.Returns(Guid.Empty);
         }
 
-        _userRoles.GetSystemRolesForUserAsync(UserId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok([new UserRoleDto(Guid.NewGuid(), UserId, Guid.NewGuid(), AuthRoleNames.SystemTenantId, AuthRoleNames.SuperAdmin)]));
+        _kit.GivenSuperAdmin(UserId);
 
         (await _sut.GetPermissionSummaryAsync(UserId)).AllPermissions.Should().BeTrue();
     }
@@ -159,12 +168,12 @@ public sealed class PermissionServiceVersionTests
     [Fact]
     public async Task GetPermissionSummaryAsync_NoTenant_Nothing()
     {
-        _tenantContext.TenantId.Returns(Guid.Empty);
+        _kit.TenantContext.TenantId.Returns(Guid.Empty);
 
         var summary = await _sut.GetPermissionSummaryAsync(UserId);
 
         summary.Should().BeEquivalentTo(new PermissionSummaryDto(false, []));
-        await _userRoles.DidNotReceiveWithAnyArgs().GetByUserIdAsync(default, default);
+        await ReceivedGrantReads(0);
     }
 
     [Fact]
@@ -174,10 +183,10 @@ public sealed class PermissionServiceVersionTests
 
         summary.AllPermissions.Should().BeFalse();
         summary.Permissions.Should().BeEmpty();
-        await _userRoles.DidNotReceiveWithAnyArgs().GetSystemRolesForUserAsync(default, default);
+        summary.DeniedPermissions.Should().BeEmpty();
+        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetSystemRolesForUserAsync(default, default);
     }
 
-    private void GivenPolicyKeys(params string[] keys)
-        => _policies.GetPermissionsForPolicyAsync(PolicyId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<PermissionDto>>.Ok(keys.Select(k => new PermissionDto(Guid.NewGuid(), k, k, null, "docs")).ToList()));
+    private Task ReceivedGrantReads(int count)
+        => _kit.UserRoles.Received(count).GetGrantsAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
 }

@@ -1,9 +1,11 @@
+using GroundUp.Auth.Core.Enums;
 using GroundUp.Core.Entities;
 
 namespace GroundUp.Auth.Core.Entities;
 
 /// <summary>
-/// Junction entity linking a <see cref="Policy"/> to a <see cref="Permission"/>.
+/// Junction entity linking a <see cref="Policy"/> to a <see cref="Permission"/>, with the
+/// <see cref="Effect"/> the policy has on it (GU-103). A policy has one effect per permission.
 /// </summary>
 public sealed class PolicyPermission : BaseEntity, IAuditable
 {
@@ -26,6 +28,11 @@ public sealed class PolicyPermission : BaseEntity, IAuditable
     /// Navigation property to the associated permission.
     /// </summary>
     public Permission Permission { get; set; } = null!;
+
+    /// <summary>
+    /// Whether the policy allows or denies the permission. Defaults to <see cref="PermissionEffect.Allow"/>.
+    /// </summary>
+    public PermissionEffect Effect { get; set; } = PermissionEffect.Allow;
 
     /// <inheritdoc />
     public DateTime CreatedAt { get; set; }

@@ -37,6 +37,29 @@ public interface IPermissionService
     Task<HashSet<string>> GetUserPermissionsAsync(Guid userId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Checks whether the user holds a permission for <paramref name="tenantId"/>, counting the
+    /// tenant's parents (GU-103), without using the current tenant. SuperAdmin holds everything. A
+    /// Deny anywhere in the chain refuses (AWS IAM style), except a Deny in a tenant where the user is
+    /// TenantAdmin; otherwise an Allow, or TenantAdmin, anywhere in the chain allows.
+    /// An unknown tenant, or a chain deeper than the limit, is refused.
+    /// </summary>
+    /// <param name="userId">The user identifier.</param>
+    /// <param name="permissionKey">The permission key.</param>
+    /// <param name="tenantId">The tenant the permission is needed for.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<bool> HasPermissionForTenantAsync(Guid userId, string permissionKey, Guid tenantId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The user's effective permissions for <paramref name="tenantId"/> and its parents, read fresh
+    /// (not cached), with the grants behind them, for explanations (GU-103). Uses the same rule as
+    /// <see cref="HasPermissionForTenantAsync"/>.
+    /// </summary>
+    /// <param name="userId">The user identifier.</param>
+    /// <param name="tenantId">The tenant to explain.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<EffectivePermissionsReport> GetEffectivePermissionsAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// What the user may do in the current tenant (GU-96): <c>AllPermissions</c> for a SuperAdmin and
     /// for a TenantAdmin of the current tenant (they pass every check), otherwise their permission keys,
     /// sorted. Without a current tenant only a SuperAdmin has anything.

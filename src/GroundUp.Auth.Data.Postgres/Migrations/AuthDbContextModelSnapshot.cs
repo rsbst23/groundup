@@ -364,6 +364,9 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
                     b.Property<string>("CreatedBy")
                         .HasColumnType("text");
 
+                    b.Property<int>("Effect")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("PermissionId")
                         .HasColumnType("uuid");
 

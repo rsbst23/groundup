@@ -181,7 +181,7 @@ public sealed class PermissionResolutionTests : AuthIntegrationTestBase
         var cache = new MemoryCache(new MemoryCacheOptions());
         var options = Options.Create(new AuthOptions { PermissionCacheTtlMinutes = 15 });
 
-        return new PermissionService(userRoleRepo, roleRepo, policyRepo, tenantContext, cache, options);
+        return new PermissionService(userRoleRepo, new GroundUp.Auth.Data.Postgres.TenantAncestryQuery(DbContext), tenantContext, cache, options);
     }
 }
 

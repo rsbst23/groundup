@@ -86,6 +86,21 @@ public sealed class UserRoleChangedHandlerTests
     }
 
     [Fact]
+    public async Task HandleAsync_CreatedOrDeleted_BumpsTheUsersVersion()
+    {
+        // GU-103: the user's entries for the tenants below (hierarchy checks) become stale too
+        var versions = new GroundUp.Auth.Services.PermissionCacheVersions();
+        var sut = new UserRoleChangedHandler(_cache, _logger, versions);
+        var userId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+
+        await sut.HandleAsync(new EntityCreatedEvent<UserRoleDto> { Entity = new UserRoleDto(Guid.NewGuid(), userId, Guid.NewGuid(), tenantId) });
+        await sut.HandleAsync(new EntityDeletedEvent<UserRoleDto> { EntityId = Guid.NewGuid(), UserId = userId, TenantId = tenantId });
+
+        Assert.Equal(2, versions.CurrentUser(userId));
+    }
+
+    [Fact]
     public async Task HandleAsync_EntityCreated_CacheKeyNotPresent_DoesNotThrow()
     {
         // Arrange

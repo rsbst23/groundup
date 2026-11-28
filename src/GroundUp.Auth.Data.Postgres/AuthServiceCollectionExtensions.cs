@@ -86,6 +86,10 @@ public static class AuthServiceCollectionExtensions
         services.AddScoped<IAuthFlowStateRepository>(sp =>
             new AuthFlowStateRepository(sp.GetRequiredService<AuthDbContext>()));
 
+        // A tenant's chain of parents in one recursive query (GU-103), for the hierarchy permission check
+        services.AddScoped<ITenantAncestryQuery>(sp =>
+            new TenantAncestryQuery(sp.GetRequiredService<AuthDbContext>()));
+
         // Unit of Work for transactional operations (e.g., NewOrganizationFlowHandler)
         services.AddScoped<IUnitOfWork, AuthDbContextUnitOfWork>();
 

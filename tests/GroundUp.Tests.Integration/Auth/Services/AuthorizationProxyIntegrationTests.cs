@@ -232,6 +232,7 @@ public sealed class AuthorizationProxyIntegrationTests : AuthIntegrationTestBase
         services.AddScoped(_ => CreateUserRoleRepository(tenantId) as GroundUp.Auth.Data.Abstractions.IUserRoleRepository);
         services.AddScoped(_ => CreateRoleRepository(tenantId) as GroundUp.Auth.Data.Abstractions.IRoleRepository);
         services.AddScoped(_ => CreatePolicyRepository(tenantId) as GroundUp.Auth.Data.Abstractions.IPolicyRepository);
+        services.AddScoped<GroundUp.Auth.Data.Abstractions.ITenantAncestryQuery>(_ => new GroundUp.Auth.Data.Postgres.TenantAncestryQuery(DbContext));
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddAuthorized<ITestOrderService, TestOrderService>();
 
@@ -259,7 +260,7 @@ public sealed class AuthorizationProxyIntegrationTests : AuthIntegrationTestBase
         var cache = new MemoryCache(new MemoryCacheOptions());
         var options = Options.Create(new AuthOptions { PermissionCacheTtlMinutes = 15 });
 
-        var permissionService = new PermissionService(userRoleRepo, roleRepo, policyRepo, tenantContext, cache, options);
+        var permissionService = new PermissionService(userRoleRepo, new GroundUp.Auth.Data.Postgres.TenantAncestryQuery(DbContext), tenantContext, cache, options);
         var currentUser = new SystemCurrentUser(userId);
         var target = new TestOrderService();
 

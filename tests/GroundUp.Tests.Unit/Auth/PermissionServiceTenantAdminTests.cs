@@ -1,312 +1,165 @@
-using GroundUp.Auth.Core;
-using GroundUp.Auth.Core.Dtos;
-using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services;
-using GroundUp.Auth.Services.Configuration;
-using GroundUp.Core.Abstractions;
-using GroundUp.Core.Results;
+using GroundUp.Tests.Unit.Auth.TestHelpers;
 using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Options;
 using NSubstitute;
+using static GroundUp.Tests.Unit.Auth.TestHelpers.PermissionServiceKit;
 
 namespace GroundUp.Tests.Unit.Auth;
 
 /// <summary>
-/// Unit tests for the TenantAdmin bypass logic in PermissionService.
-/// Validates Requirements 10.4–10.7.
+/// The TenantAdmin rule in <see cref="PermissionService"/> (Requirements 10.4–10.7; GU-103 D5):
+/// a TenantAdmin of the current tenant holds every key, including keys denied in that tenant; the
+/// rule does not reach other tenants. TenantAdmin is read from the same grants query as the
+/// permissions and cached as an "all permissions" flag, never as a key set, so new permissions are
+/// covered without reloading.
 /// </summary>
 public sealed class PermissionServiceTenantAdminTests
 {
-    private readonly IUserRoleRepository _userRoleRepository;
-    private readonly IRoleRepository _roleRepository;
-    private readonly IPolicyRepository _policyRepository;
-    private readonly ITenantContext _tenantContext;
-    private readonly IMemoryCache _cache;
-    private readonly PermissionService _sut;
-
     private readonly Guid _userId = Guid.NewGuid();
     private readonly Guid _tenantId = Guid.NewGuid();
+    private readonly PermissionServiceKit _kit;
+    private readonly PermissionService _sut;
 
     public PermissionServiceTenantAdminTests()
     {
-        _userRoleRepository = Substitute.For<IUserRoleRepository>();
-        _roleRepository = Substitute.For<IRoleRepository>();
-        _policyRepository = Substitute.For<IPolicyRepository>();
-        _tenantContext = Substitute.For<ITenantContext>();
-        _cache = new MemoryCache(new MemoryCacheOptions());
-
-        _tenantContext.TenantId.Returns(_tenantId);
-
-        var options = Options.Create(new AuthOptions { PermissionCacheTtlMinutes = 15 });
-
-        _sut = new PermissionService(
-            _userRoleRepository,
-            _roleRepository,
-            _policyRepository,
-            _tenantContext,
-            _cache,
-            options);
-
-        // Default: no system roles (SuperAdmin check returns empty)
-        SetupSystemRolesEmpty();
+        _kit = new PermissionServiceKit(_tenantId);
+        _sut = _kit.Create();
     }
 
-    // --- Bypass fires for TenantAdmin in current tenant ---
+    // --- TenantAdmin in the current tenant ---
 
     [Fact]
     public async Task HasPermissionAsync_TenantAdminInCurrentTenant_ReturnsTrue()
     {
-        // Arrange
-        SetupTenantAdminInTenant(_tenantId);
+        _kit.GivenGrants(_userId, TenantAdmin(_tenantId));
 
-        // Act
-        var result = await _sut.HasPermissionAsync(_userId, "any.permission");
-
-        // Assert
-        Assert.True(result);
+        Assert.True(await _sut.HasPermissionAsync(_userId, "any.permission"));
     }
 
     [Fact]
     public async Task HasAnyPermissionAsync_TenantAdminInCurrentTenant_ReturnsTrue()
     {
-        // Arrange
-        SetupTenantAdminInTenant(_tenantId);
+        _kit.GivenGrants(_userId, TenantAdmin(_tenantId));
 
-        // Act
-        var result = await _sut.HasAnyPermissionAsync(_userId, new[] { "some.permission", "other.permission" });
-
-        // Assert
-        Assert.True(result);
+        Assert.True(await _sut.HasAnyPermissionAsync(_userId, ["some.permission", "other.permission"]));
     }
 
     [Fact]
     public async Task HasPermissionAsync_TenantAdminInCurrentTenant_ReturnsTrueForAnyPermissionKey()
     {
-        // Arrange — TenantAdmin bypass should work regardless of the permission being checked
-        SetupTenantAdminInTenant(_tenantId);
+        _kit.GivenGrants(_userId, TenantAdmin(_tenantId));
 
-        // Act & Assert
         Assert.True(await _sut.HasPermissionAsync(_userId, "settings.delete"));
         Assert.True(await _sut.HasPermissionAsync(_userId, "admin.manage-users"));
         Assert.True(await _sut.HasPermissionAsync(_userId, "billing.view-invoices"));
     }
 
-    // --- Bypass does NOT fire for TenantAdmin in different tenant ---
+    [Fact]
+    public async Task HasPermissionAsync_TenantAdminWithDenyInTheSameTenant_ReturnsTrue()
+    {
+        // A TenantAdmin could remove the Deny, so it does not restrict them (GU-103 D5)
+        _kit.GivenGrants(_userId, TenantAdmin(_tenantId), Deny(_tenantId, "docs.write", role: "Auditor"));
+
+        Assert.True(await _sut.HasPermissionAsync(_userId, "docs.write"));
+    }
+
+    [Fact]
+    public async Task HasPermissionAsync_TenantAdminRoleNameIgnoresCase_ReturnsTrue()
+    {
+        _kit.GivenGrants(_userId, Role(_tenantId, "tenantadmin"));
+
+        Assert.True(await _sut.HasPermissionAsync(_userId, "any.permission"));
+    }
+
+    // --- TenantAdmin of another tenant ---
 
     [Fact]
     public async Task HasPermissionAsync_TenantAdminInDifferentTenant_ReturnsFalse()
     {
-        // Arrange — user holds TenantAdmin but in a different tenant
-        var differentTenantId = Guid.NewGuid();
-        SetupTenantAdminInTenant(differentTenantId);
+        _kit.GivenGrants(_userId, TenantAdmin(Guid.NewGuid()));
 
-        // The tenant-scoped query for the CURRENT tenant returns no TenantAdmin
-        _userRoleRepository.GetByUserIdForTenantAsync(_userId, _tenantId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok(new List<UserRoleDto>()));
-
-        // No permissions granted via normal path
-        SetupTenantRolesEmpty();
-
-        // Act
-        var result = await _sut.HasPermissionAsync(_userId, "any.permission");
-
-        // Assert
-        Assert.False(result);
+        Assert.False(await _sut.HasPermissionAsync(_userId, "any.permission"));
     }
 
     [Fact]
     public async Task HasAnyPermissionAsync_TenantAdminInDifferentTenant_ReturnsFalse()
     {
-        // Arrange — user holds TenantAdmin but in a different tenant
-        var differentTenantId = Guid.NewGuid();
-        SetupTenantAdminInTenant(differentTenantId);
+        _kit.GivenGrants(_userId, TenantAdmin(Guid.NewGuid()));
 
-        // The tenant-scoped query for the CURRENT tenant returns no TenantAdmin
-        _userRoleRepository.GetByUserIdForTenantAsync(_userId, _tenantId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok(new List<UserRoleDto>()));
-
-        // No permissions granted via normal path
-        SetupTenantRolesEmpty();
-
-        // Act
-        var result = await _sut.HasAnyPermissionAsync(_userId, new[] { "some.permission", "other.permission" });
-
-        // Assert
-        Assert.False(result);
+        Assert.False(await _sut.HasAnyPermissionAsync(_userId, ["some.permission", "other.permission"]));
     }
 
-    // --- Bypass does NOT fire for non-TenantAdmin roles ---
+    // --- Other roles ---
 
     [Fact]
     public async Task HasPermissionAsync_UserHasRegularRoleButNotTenantAdmin_ReturnsFalse()
     {
-        // Arrange — user has a role in the current tenant, but it's not TenantAdmin
-        var regularRoleId = Guid.NewGuid();
-        SetupNonTenantAdminRolesInCurrentTenant("Editor", "Viewer");
+        _kit.GivenGrants(_userId, Role(_tenantId, "Editor"), Role(_tenantId, "Viewer"));
 
-        // No permissions via the normal resolution path
-        SetupTenantRolesEmpty();
-
-        // Act
-        var result = await _sut.HasPermissionAsync(_userId, "some.ungranted.permission");
-
-        // Assert
-        Assert.False(result);
+        Assert.False(await _sut.HasPermissionAsync(_userId, "some.ungranted.permission"));
     }
 
     [Fact]
     public async Task HasAnyPermissionAsync_UserHasRegularRoleButNotTenantAdmin_ReturnsFalse()
     {
-        // Arrange — user has roles but none are TenantAdmin
-        SetupNonTenantAdminRolesInCurrentTenant("Manager");
+        _kit.GivenGrants(_userId, Role(_tenantId, "Manager"));
 
-        // No permissions via the normal resolution path
-        SetupTenantRolesEmpty();
-
-        // Act
-        var result = await _sut.HasAnyPermissionAsync(_userId, new[] { "admin.manage", "billing.view" });
-
-        // Assert
-        Assert.False(result);
+        Assert.False(await _sut.HasAnyPermissionAsync(_userId, ["admin.manage", "billing.view"]));
     }
 
     [Fact]
     public async Task HasPermissionAsync_NoRolesAtAll_ReturnsFalse()
     {
-        // Arrange — user has no roles in the current tenant
-        _userRoleRepository.GetByUserIdForTenantAsync(_userId, _tenantId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok(new List<UserRoleDto>()));
-
-        // No permissions via the normal resolution path
-        SetupTenantRolesEmpty();
-
-        // Act
-        var result = await _sut.HasPermissionAsync(_userId, "any.permission");
-
-        // Assert
-        Assert.False(result);
+        Assert.False(await _sut.HasPermissionAsync(_userId, "any.permission"));
     }
 
-    // --- Bypass short-circuits before cache (no calls to _roleRepository or _policyRepository) ---
+    // --- One query, cached as a flag ---
 
     [Fact]
-    public async Task HasPermissionAsync_TenantAdminBypass_DoesNotCallRoleRepository()
+    public async Task HasPermissionAsync_TenantAdmin_ReadsGrantsOnceForManyKeys()
     {
-        // Arrange
-        SetupTenantAdminInTenant(_tenantId);
+        _kit.GivenGrants(_userId, TenantAdmin(_tenantId));
 
-        // Act
+        await _sut.HasPermissionAsync(_userId, "a.b");
+        await _sut.HasPermissionAsync(_userId, "c.d");
+        await _sut.HasAnyPermissionAsync(_userId, ["e.f"]);
+
+        await _kit.UserRoles.Received(1).GetGrantsAsync(_userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task HasPermissionAsync_TenantAdmin_CachesTheFlagNotAKeySet()
+    {
+        _kit.GivenGrants(_userId, TenantAdmin(_tenantId));
+
         await _sut.HasPermissionAsync(_userId, "any.permission");
 
-        // Assert — _roleRepository should never be called because the bypass short-circuits
-        await _roleRepository.DidNotReceive().GetPoliciesForRoleAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        Assert.True(_kit.Cache.TryGetValue($"permissions:{_userId}:{_tenantId}", out CachedPermissions? cached));
+        Assert.True(cached!.Permissions.AllowAll);
+        Assert.Empty(cached.Permissions.Allowed);
     }
 
     [Fact]
-    public async Task HasPermissionAsync_TenantAdminBypass_DoesNotCallPolicyRepository()
+    public async Task HasPermissionAsync_TenantAdminRemovedAndUserBumped_ReturnsFalse()
     {
-        // Arrange
-        SetupTenantAdminInTenant(_tenantId);
+        _kit.GivenGrants(_userId, TenantAdmin(_tenantId));
+        Assert.True(await _sut.HasPermissionAsync(_userId, "any.permission"));
 
-        // Act
-        await _sut.HasPermissionAsync(_userId, "any.permission");
+        _kit.GivenGrants(_userId);
+        _kit.Versions.BumpUser(_userId);
 
-        // Assert — _policyRepository should never be called because the bypass short-circuits
-        await _policyRepository.DidNotReceive().GetPermissionsForPolicyAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        Assert.False(await _sut.HasPermissionAsync(_userId, "any.permission"));
     }
+
+    // --- No tenant context (e.g., pending selection) ---
 
     [Fact]
-    public async Task HasAnyPermissionAsync_TenantAdminBypass_DoesNotCallRoleOrPolicyRepositories()
+    public async Task HasPermissionAsync_NoTenantContext_ReturnsFalseWithoutReading()
     {
-        // Arrange
-        SetupTenantAdminInTenant(_tenantId);
+        _kit.TenantContext.TenantId.Returns(Guid.Empty);
+        _kit.GivenGrants(_userId, TenantAdmin(_tenantId));
 
-        // Act
-        await _sut.HasAnyPermissionAsync(_userId, new[] { "a.b", "c.d" });
-
-        // Assert — neither repository should be called
-        await _roleRepository.DidNotReceive().GetPoliciesForRoleAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-        await _policyRepository.DidNotReceive().GetPermissionsForPolicyAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task HasPermissionAsync_TenantAdminBypass_DoesNotQueryTenantRolesForPermissionResolution()
-    {
-        // Arrange — TenantAdmin bypass should not call the tenant-scoped GetByUserIdAsync
-        // which is used for permission resolution (distinct from GetByUserIdForTenantAsync used for the bypass check)
-        SetupTenantAdminInTenant(_tenantId);
-
-        // Act
-        await _sut.HasPermissionAsync(_userId, "any.permission");
-
-        // Assert — GetByUserIdAsync (used by GetUserPermissionsAsync) should NOT be called
-        await _userRoleRepository.DidNotReceive().GetByUserIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task HasPermissionAsync_TenantAdminBypass_DoesNotPopulateCache()
-    {
-        // Arrange
-        SetupTenantAdminInTenant(_tenantId);
-
-        // Act
-        await _sut.HasPermissionAsync(_userId, "any.permission");
-
-        // Assert — cache should remain empty (bypass is never cached)
-        var cacheKey = $"permissions:{_userId}:{_tenantId}";
-        Assert.False(_cache.TryGetValue(cacheKey, out _));
-    }
-
-    // --- Edge case: TenantId is Guid.Empty (no tenant context, e.g., pending-selection) ---
-
-    [Fact]
-    public async Task HasPermissionAsync_NoTenantContext_TenantAdminBypassSkipped()
-    {
-        // Arrange — TenantId is Guid.Empty (pending-selection state)
-        _tenantContext.TenantId.Returns(Guid.Empty);
-
-        // No permissions via normal path
-        SetupTenantRolesEmpty();
-
-        // Act
-        var result = await _sut.HasPermissionAsync(_userId, "any.permission");
-
-        // Assert — bypass does not fire when there's no tenant context
-        Assert.False(result);
-        // GetByUserIdForTenantAsync should not be called when TenantId is empty
-        await _userRoleRepository.DidNotReceive()
-            .GetByUserIdForTenantAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-    }
-
-    // --- Helper methods ---
-
-    private void SetupTenantAdminInTenant(Guid tenantId)
-    {
-        var tenantAdminRole = new UserRoleDto(
-            Guid.NewGuid(), _userId, Guid.NewGuid(), tenantId, AuthRoleNames.TenantAdmin);
-
-        _userRoleRepository.GetByUserIdForTenantAsync(_userId, tenantId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok(new List<UserRoleDto> { tenantAdminRole }));
-    }
-
-    private void SetupNonTenantAdminRolesInCurrentTenant(params string[] roleNames)
-    {
-        var roles = roleNames.Select(name =>
-            new UserRoleDto(Guid.NewGuid(), _userId, Guid.NewGuid(), _tenantId, name)).ToList();
-
-        _userRoleRepository.GetByUserIdForTenantAsync(_userId, _tenantId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok(roles));
-    }
-
-    private void SetupSystemRolesEmpty()
-    {
-        _userRoleRepository.GetSystemRolesForUserAsync(_userId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok(new List<UserRoleDto>()));
-    }
-
-    private void SetupTenantRolesEmpty()
-    {
-        _userRoleRepository.GetByUserIdAsync(_userId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok(new List<UserRoleDto>()));
+        Assert.False(await _sut.HasPermissionAsync(_userId, "any.permission"));
+        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetGrantsAsync(default, default!, default);
     }
 }

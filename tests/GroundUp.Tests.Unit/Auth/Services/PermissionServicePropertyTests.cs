@@ -1,462 +1,125 @@
 using FsCheck;
 using FsCheck.Xunit;
 using GroundUp.Auth.Core.Dtos;
-using GroundUp.Auth.Data.Abstractions;
+using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Services;
-using GroundUp.Auth.Services.Configuration;
-using GroundUp.Core.Abstractions;
-using GroundUp.Core.Results;
-using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Options;
-using NSubstitute;
+using GroundUp.Tests.Unit.Auth.TestHelpers;
 
 namespace GroundUp.Tests.Unit.Auth.Services;
 
 /// <summary>
-/// Property-based tests for <see cref="PermissionService"/>.
-/// Feature: phase-9c-permission-service
+/// Property-based tests for <see cref="PermissionService"/> in the current tenant.
+/// Feature: phase-9c-permission-service (Properties 1 and 3), GU-103 (Properties 2 and 4).
 /// </summary>
 [Trait("Category", "Property")]
 public sealed class PermissionServicePropertyTests
 {
+    private static readonly string[] Keys = ["read", "write", "delete", "manage", "view", "create", "update", "admin"];
+
     /// <summary>
-    /// Feature: phase-9c-permission-service, Property 1:
-    /// Permission resolution produces the correct union of tenant and system role permissions.
-    /// For any user with a set of tenant-scoped roles and a set of system roles,
-    /// GetUserPermissionsAsync returns exactly the union of all permission keys reachable
-    /// through both hierarchies.
+    /// Property 1: with Allow grants only, GetUserPermissionsAsync returns exactly the union of the
+    /// keys of every role and policy of the current tenant.
     /// **Validates: Requirements 1.1, 1.2, 1.3, 1.4**
     /// </summary>
     [Property(MaxTest = 100)]
     public Property PermissionResolution_ProducesCorrectUnion()
-    {
-        return Prop.ForAll(
-            PermissionGraphArbitrary(),
-            graph =>
-            {
-                // Arrange
-                var userId = Guid.NewGuid();
-                var tenantId = Guid.NewGuid();
+        => Prop.ForAll(GrantsArbitrary(denyShare: 0), grants =>
+        {
+            var tenantId = Guid.NewGuid();
+            var userId = Guid.NewGuid();
+            var rows = grants.Select(g => g.ToGrant(tenantId)).ToArray();
 
-                var userRoleRepository = Substitute.For<IUserRoleRepository>();
-                var roleRepository = Substitute.For<IRoleRepository>();
-                var policyRepository = Substitute.For<IPolicyRepository>();
-                var tenantContext = Substitute.For<ITenantContext>();
-                var cache = new MemoryCache(new MemoryCacheOptions());
-                var options = Options.Create(new AuthOptions { PermissionCacheTtlMinutes = 15 });
+            var result = Resolve(userId, tenantId, (userId, rows));
 
-                tenantContext.TenantId.Returns(tenantId);
-
-                // Default returns for unconfigured calls
-                roleRepository.GetPoliciesForRoleAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-                    .Returns(OperationResult<List<PolicyDto>>.Ok(new List<PolicyDto>()));
-                policyRepository.GetPermissionsForPolicyAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-                    .Returns(OperationResult<List<PermissionDto>>.Ok(new List<PermissionDto>()));
-
-                // Setup tenant roles
-                var tenantRoleDtos = graph.TenantRoles
-                    .Select(r => new UserRoleDto(Guid.NewGuid(), userId, r.RoleId, tenantId))
-                    .ToList();
-                userRoleRepository.GetByUserIdAsync(userId, Arg.Any<CancellationToken>())
-                    .Returns(OperationResult<List<UserRoleDto>>.Ok(tenantRoleDtos));
-
-                // Setup system roles
-                var systemRoleDtos = graph.SystemRoles
-                    .Select(r => new UserRoleDto(Guid.NewGuid(), userId, r.RoleId, Guid.Empty, r.RoleName))
-                    .ToList();
-                userRoleRepository.GetSystemRolesForUserAsync(userId, Arg.Any<CancellationToken>())
-                    .Returns(OperationResult<List<UserRoleDto>>.Ok(systemRoleDtos));
-
-                // Setup policies for each role
-                foreach (var role in graph.TenantRoles.Concat(graph.SystemRoles))
-                {
-                    var policyDtos = role.PolicyIds
-                        .Select(pid => new PolicyDto(pid, "Policy", null, tenantId))
-                        .ToList();
-                    roleRepository.GetPoliciesForRoleAsync(role.RoleId, Arg.Any<CancellationToken>())
-                        .Returns(OperationResult<List<PolicyDto>>.Ok(policyDtos));
-                }
-
-                // Setup permissions for each policy
-                foreach (var mapping in graph.PolicyPermissions)
-                {
-                    var permDtos = mapping.PermissionKeys
-                        .Select(key => new PermissionDto(Guid.NewGuid(), key, key, null, "test"))
-                        .ToList();
-                    policyRepository.GetPermissionsForPolicyAsync(mapping.PolicyId, Arg.Any<CancellationToken>())
-                        .Returns(OperationResult<List<PermissionDto>>.Ok(permDtos));
-                }
-
-                var sut = new PermissionService(
-                    userRoleRepository, roleRepository, policyRepository,
-                    tenantContext, cache, options);
-
-                // Act
-                var result = sut.GetUserPermissionsAsync(userId).GetAwaiter().GetResult();
-
-                // Compute expected: union of all permission keys reachable through both paths
-                var expected = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var role in graph.TenantRoles.Concat(graph.SystemRoles))
-                {
-                    foreach (var policyId in role.PolicyIds)
-                    {
-                        var mapping = graph.PolicyPermissions.FirstOrDefault(m => m.PolicyId == policyId);
-                        if (mapping != null)
-                        {
-                            foreach (var key in mapping.PermissionKeys)
-                            {
-                                expected.Add(key);
-                            }
-                        }
-                    }
-                }
-
-                // Assert
-                return result.SetEquals(expected).ToProperty();
-            });
-    }
+            var expected = rows.Select(r => r.PermissionKey!).ToHashSet(StringComparer.Ordinal);
+            return result.SetEquals(expected).ToProperty();
+        });
 
     /// <summary>
-    /// Feature: phase-9c-permission-service, Property 2:
-    /// System role permissions transcend tenant boundaries.
-    /// For any user with system-level role assignments, the permissions granted by those
-    /// system roles appear in the resolved permission set regardless of which tenant is the current context.
-    /// **Validates: Requirements 1.5, 1.8**
+    /// Property 2 (GU-103): grants held in another tenant never count in the current tenant.
     /// </summary>
     [Property(MaxTest = 100)]
-    public Property SystemRolePermissions_TranscendTenantBoundaries()
-    {
-        return Prop.ForAll(
-            SystemRoleGraphArbitrary(),
-            graph =>
-            {
-                var userId = Guid.NewGuid();
-                var tenantA = Guid.NewGuid();
-                var tenantB = Guid.NewGuid();
+    public Property GrantsOfOtherTenants_NeverCount()
+        => Prop.ForAll(GrantsArbitrary(denyShare: 0), grants =>
+        {
+            var tenantId = Guid.NewGuid();
+            var otherTenantId = Guid.NewGuid();
+            var userId = Guid.NewGuid();
+            var rows = grants.Select(g => g.ToGrant(otherTenantId)).ToArray();
 
-                // Resolve permissions in tenant A
-                var permissionsA = ResolvePermissionsForTenant(userId, tenantA, graph);
+            var result = Resolve(userId, tenantId, (userId, rows));
 
-                // Resolve permissions in tenant B
-                var permissionsB = ResolvePermissionsForTenant(userId, tenantB, graph);
-
-                // System role permissions should be present in both
-                var expectedSystemPerms = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var role in graph.SystemRoles)
-                {
-                    foreach (var policyId in role.PolicyIds)
-                    {
-                        var mapping = graph.PolicyPermissions.FirstOrDefault(m => m.PolicyId == policyId);
-                        if (mapping != null)
-                        {
-                            foreach (var key in mapping.PermissionKeys)
-                            {
-                                expectedSystemPerms.Add(key);
-                            }
-                        }
-                    }
-                }
-
-                return (expectedSystemPerms.IsSubsetOf(permissionsA)
-                    && expectedSystemPerms.IsSubsetOf(permissionsB))
-                    .ToProperty();
-            });
-    }
+            return (result.Count == 0).ToProperty();
+        });
 
     /// <summary>
-    /// Feature: phase-9c-permission-service, Property 3:
-    /// Permission set deduplication invariant.
-    /// For any user whose tenant-scoped roles and system roles grant overlapping permission keys,
-    /// GetUserPermissionsAsync returns a set where each permission key appears exactly once.
-    /// The count equals the count of distinct permission keys across all reachable paths.
+    /// Property 3: each key appears once, however many roles and policies grant it.
     /// **Validates: Requirements 1.6**
     /// </summary>
     [Property(MaxTest = 100)]
     public Property PermissionSet_DeduplicationInvariant()
+        => Prop.ForAll(GrantsArbitrary(denyShare: 0), grants =>
+        {
+            var tenantId = Guid.NewGuid();
+            var userId = Guid.NewGuid();
+            var rows = grants.Concat(grants.Select(g => g with { Role = g.Role + "-copy" })).Select(g => g.ToGrant(tenantId)).ToArray();
+
+            var result = Resolve(userId, tenantId, (userId, rows));
+
+            return (result.Count == rows.Select(r => r.PermissionKey).Distinct(StringComparer.Ordinal).Count()).ToProperty();
+        });
+
+    /// <summary>
+    /// Property 4 (GU-103): the held keys are the allowed keys minus every denied key, and every
+    /// denied key is refused, whatever role or policy the Allow comes from.
+    /// </summary>
+    [Property(MaxTest = 200)]
+    public Property DenyWins_OverAnyAllow()
+        => Prop.ForAll(GrantsArbitrary(denyShare: 3), grants =>
+        {
+            var tenantId = Guid.NewGuid();
+            var userId = Guid.NewGuid();
+            var rows = grants.Select(g => g.ToGrant(tenantId)).ToArray();
+            var kit = new PermissionServiceKit(tenantId);
+            kit.GivenGrants(userId, rows);
+            var sut = kit.Create();
+
+            var held = sut.GetUserPermissionsAsync(userId).GetAwaiter().GetResult();
+
+            var denied = rows.Where(r => r.Effect == PermissionEffect.Deny).Select(r => r.PermissionKey!).ToHashSet(StringComparer.Ordinal);
+            var allowed = rows.Where(r => r.Effect == PermissionEffect.Allow).Select(r => r.PermissionKey!).ToHashSet(StringComparer.Ordinal);
+            allowed.ExceptWith(denied);
+
+            var deniedRefused = denied.All(k => !sut.HasPermissionAsync(userId, k).GetAwaiter().GetResult());
+            return (held.SetEquals(allowed) && deniedRefused).ToProperty();
+        });
+
+    // --- Helpers and arbitraries ---
+
+    private static HashSet<string> Resolve(Guid userId, Guid tenantId, (Guid UserId, PermissionGrantDto[] Rows) grants)
     {
-        return Prop.ForAll(
-            OverlappingPermissionGraphArbitrary(),
-            graph =>
-            {
-                var userId = Guid.NewGuid();
-                var tenantId = Guid.NewGuid();
-
-                var userRoleRepository = Substitute.For<IUserRoleRepository>();
-                var roleRepository = Substitute.For<IRoleRepository>();
-                var policyRepository = Substitute.For<IPolicyRepository>();
-                var tenantContext = Substitute.For<ITenantContext>();
-                var cache = new MemoryCache(new MemoryCacheOptions());
-                var options = Options.Create(new AuthOptions { PermissionCacheTtlMinutes = 15 });
-
-                tenantContext.TenantId.Returns(tenantId);
-
-                // Default returns for unconfigured calls
-                roleRepository.GetPoliciesForRoleAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-                    .Returns(OperationResult<List<PolicyDto>>.Ok(new List<PolicyDto>()));
-                policyRepository.GetPermissionsForPolicyAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-                    .Returns(OperationResult<List<PermissionDto>>.Ok(new List<PermissionDto>()));
-
-                // Setup tenant roles
-                var tenantRoleDtos = graph.TenantRoles
-                    .Select(r => new UserRoleDto(Guid.NewGuid(), userId, r.RoleId, tenantId))
-                    .ToList();
-                userRoleRepository.GetByUserIdAsync(userId, Arg.Any<CancellationToken>())
-                    .Returns(OperationResult<List<UserRoleDto>>.Ok(tenantRoleDtos));
-
-                // Setup system roles
-                var systemRoleDtos = graph.SystemRoles
-                    .Select(r => new UserRoleDto(Guid.NewGuid(), userId, r.RoleId, Guid.Empty, r.RoleName))
-                    .ToList();
-                userRoleRepository.GetSystemRolesForUserAsync(userId, Arg.Any<CancellationToken>())
-                    .Returns(OperationResult<List<UserRoleDto>>.Ok(systemRoleDtos));
-
-                // Setup policies and permissions
-                foreach (var role in graph.TenantRoles.Concat(graph.SystemRoles))
-                {
-                    var policyDtos = role.PolicyIds
-                        .Select(pid => new PolicyDto(pid, "Policy", null, tenantId))
-                        .ToList();
-                    roleRepository.GetPoliciesForRoleAsync(role.RoleId, Arg.Any<CancellationToken>())
-                        .Returns(OperationResult<List<PolicyDto>>.Ok(policyDtos));
-                }
-
-                foreach (var mapping in graph.PolicyPermissions)
-                {
-                    var permDtos = mapping.PermissionKeys
-                        .Select(key => new PermissionDto(Guid.NewGuid(), key, key, null, "test"))
-                        .ToList();
-                    policyRepository.GetPermissionsForPolicyAsync(mapping.PolicyId, Arg.Any<CancellationToken>())
-                        .Returns(OperationResult<List<PermissionDto>>.Ok(permDtos));
-                }
-
-                var sut = new PermissionService(
-                    userRoleRepository, roleRepository, policyRepository,
-                    tenantContext, cache, options);
-
-                // Act
-                var result = sut.GetUserPermissionsAsync(userId).GetAwaiter().GetResult();
-
-                // Compute expected distinct count
-                var allKeys = new List<string>();
-                foreach (var role in graph.TenantRoles.Concat(graph.SystemRoles))
-                {
-                    foreach (var policyId in role.PolicyIds)
-                    {
-                        var mapping = graph.PolicyPermissions.FirstOrDefault(m => m.PolicyId == policyId);
-                        if (mapping != null)
-                        {
-                            allKeys.AddRange(mapping.PermissionKeys);
-                        }
-                    }
-                }
-
-                var expectedDistinctCount = allKeys.Distinct(StringComparer.Ordinal).Count();
-
-                // Assert: result count equals distinct key count (deduplication works)
-                return (result.Count == expectedDistinctCount).ToProperty();
-            });
+        var kit = new PermissionServiceKit(tenantId);
+        kit.GivenGrants(grants.UserId, grants.Rows);
+        return kit.Create().GetUserPermissionsAsync(userId).GetAwaiter().GetResult();
     }
 
-    // --- Helper methods and arbitraries ---
-
-    private static HashSet<string> ResolvePermissionsForTenant(
-        Guid userId, Guid tenantId, SystemRoleGraph graph)
+    /// <summary>Grants over up to 4 roles and 3 policies; one in <paramref name="denyShare"/>+1 is a Deny (none for 0).</summary>
+    private static Arbitrary<GrantSpec[]> GrantsArbitrary(int denyShare)
     {
-        var userRoleRepository = Substitute.For<IUserRoleRepository>();
-        var roleRepository = Substitute.For<IRoleRepository>();
-        var policyRepository = Substitute.For<IPolicyRepository>();
-        var tenantContext = Substitute.For<ITenantContext>();
-        var cache = new MemoryCache(new MemoryCacheOptions());
-        var options = Options.Create(new AuthOptions { PermissionCacheTtlMinutes = 15 });
+        var grant =
+            from role in Gen.Choose(1, 4)
+            from policy in Gen.Choose(1, 3)
+            from key in Gen.Elements(Keys)
+            from roll in Gen.Choose(0, denyShare)
+            select new GrantSpec($"Role{role}", $"Policy{role}.{policy}", key, denyShare > 0 && roll == 0 ? PermissionEffect.Deny : PermissionEffect.Allow);
 
-        tenantContext.TenantId.Returns(tenantId);
-
-        // Default returns for unconfigured calls
-        roleRepository.GetPoliciesForRoleAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<PolicyDto>>.Ok(new List<PolicyDto>()));
-        policyRepository.GetPermissionsForPolicyAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<PermissionDto>>.Ok(new List<PermissionDto>()));
-
-        // No tenant roles for this test — only system roles matter
-        userRoleRepository.GetByUserIdAsync(userId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok(new List<UserRoleDto>()));
-
-        var systemRoleDtos = graph.SystemRoles
-            .Select(r => new UserRoleDto(Guid.NewGuid(), userId, r.RoleId, Guid.Empty, r.RoleName))
-            .ToList();
-        userRoleRepository.GetSystemRolesForUserAsync(userId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok(systemRoleDtos));
-
-        foreach (var role in graph.SystemRoles)
-        {
-            var policyDtos = role.PolicyIds
-                .Select(pid => new PolicyDto(pid, "Policy", null, tenantId))
-                .ToList();
-            roleRepository.GetPoliciesForRoleAsync(role.RoleId, Arg.Any<CancellationToken>())
-                .Returns(OperationResult<List<PolicyDto>>.Ok(policyDtos));
-        }
-
-        foreach (var mapping in graph.PolicyPermissions)
-        {
-            var permDtos = mapping.PermissionKeys
-                .Select(key => new PermissionDto(Guid.NewGuid(), key, key, null, "test"))
-                .ToList();
-            policyRepository.GetPermissionsForPolicyAsync(mapping.PolicyId, Arg.Any<CancellationToken>())
-                .Returns(OperationResult<List<PermissionDto>>.Ok(permDtos));
-        }
-
-        var sut = new PermissionService(
-            userRoleRepository, roleRepository, policyRepository,
-            tenantContext, cache, options);
-
-        return sut.GetUserPermissionsAsync(userId).GetAwaiter().GetResult();
+        return Gen.Sized(size => Gen.ArrayOf(Math.Min(size, 24), grant)).ToArbitrary();
     }
 
-    private static Arbitrary<PermissionGraph> PermissionGraphArbitrary()
+    private sealed record GrantSpec(string Role, string Policy, string Key, PermissionEffect Effect)
     {
-        return Gen.Sized(size =>
-        {
-            var roleCount = Math.Max(1, size % 4 + 1); // 1-4 roles
-            var policyCount = Math.Max(1, size % 3 + 1); // 1-3 policies per role
-            var permCount = Math.Max(1, size % 4 + 1); // 1-4 permissions per policy
-
-            return from tenantRoleCount in Gen.Choose(0, roleCount)
-                   from systemRoleCount in Gen.Choose(0, roleCount)
-                   let allPolicyIds = Enumerable.Range(0, (tenantRoleCount + systemRoleCount) * policyCount)
-                       .Select(_ => Guid.NewGuid()).ToList()
-                   from permKeys in Gen.ListOf(
-                       (tenantRoleCount + systemRoleCount) * policyCount * permCount,
-                       Gen.Elements("read", "write", "delete", "manage", "view", "create", "update", "admin"))
-                   select BuildGraph(tenantRoleCount, systemRoleCount, policyCount, allPolicyIds, permKeys.ToList());
-        }).ToArbitrary();
+        public PermissionGrantDto ToGrant(Guid tenantId) => Effect == PermissionEffect.Deny
+            ? PermissionServiceKit.Deny(tenantId, Key, Role, Policy)
+            : PermissionServiceKit.Allow(tenantId, Key, Role, Policy);
     }
-
-    private static Arbitrary<SystemRoleGraph> SystemRoleGraphArbitrary()
-    {
-        return Gen.Sized(size =>
-        {
-            var roleCount = Math.Max(1, size % 3 + 1);
-            var policyCount = Math.Max(1, size % 3 + 1);
-
-            return from systemRoleCount in Gen.Choose(1, roleCount)
-                   let allPolicyIds = Enumerable.Range(0, systemRoleCount * policyCount)
-                       .Select(_ => Guid.NewGuid()).ToList()
-                   from permKeys in Gen.ListOf(
-                       systemRoleCount * policyCount * 2,
-                       Gen.Elements("sys.read", "sys.write", "sys.admin", "sys.manage"))
-                   select BuildSystemGraph(systemRoleCount, policyCount, allPolicyIds, permKeys.ToList());
-        }).ToArbitrary();
-    }
-
-    private static Arbitrary<PermissionGraph> OverlappingPermissionGraphArbitrary()
-    {
-        // Generate graphs where tenant and system roles share some permission keys
-        var sharedKeys = new[] { "shared.read", "shared.write", "shared.manage" };
-
-        return Gen.Sized(size =>
-        {
-            return from tenantRoleCount in Gen.Choose(1, 2)
-                   from systemRoleCount in Gen.Choose(1, 2)
-                   let allPolicyIds = Enumerable.Range(0, (tenantRoleCount + systemRoleCount) * 2)
-                       .Select(_ => Guid.NewGuid()).ToList()
-                   from permKeys in Gen.ListOf(
-                       (tenantRoleCount + systemRoleCount) * 2 * 2,
-                       Gen.Elements(sharedKeys.Concat(new[] { "unique.a", "unique.b" }).ToArray()))
-                   select BuildGraph(tenantRoleCount, systemRoleCount, 2, allPolicyIds, permKeys.ToList());
-        }).ToArbitrary();
-    }
-
-    private static PermissionGraph BuildGraph(
-        int tenantRoleCount, int systemRoleCount, int policiesPerRole,
-        List<Guid> allPolicyIds, List<string> permKeys)
-    {
-        var tenantRoles = new List<RoleNode>();
-        var systemRoles = new List<RoleNode>();
-        var policyPermissions = new List<PolicyPermissionMapping>();
-        var policyIndex = 0;
-        var permIndex = 0;
-
-        for (var i = 0; i < tenantRoleCount; i++)
-        {
-            var roleId = Guid.NewGuid();
-            var policyIds = new List<Guid>();
-            for (var j = 0; j < policiesPerRole && policyIndex < allPolicyIds.Count; j++)
-            {
-                policyIds.Add(allPolicyIds[policyIndex++]);
-            }
-            tenantRoles.Add(new RoleNode(roleId, policyIds, null));
-        }
-
-        for (var i = 0; i < systemRoleCount; i++)
-        {
-            var roleId = Guid.NewGuid();
-            var policyIds = new List<Guid>();
-            for (var j = 0; j < policiesPerRole && policyIndex < allPolicyIds.Count; j++)
-            {
-                policyIds.Add(allPolicyIds[policyIndex++]);
-            }
-            systemRoles.Add(new RoleNode(roleId, policyIds, $"SystemRole{i}"));
-        }
-
-        // Assign permission keys to policies
-        foreach (var policyId in allPolicyIds)
-        {
-            var keys = new List<string>();
-            var keysForPolicy = Math.Max(1, permKeys.Count > 0 ? 2 : 0);
-            for (var k = 0; k < keysForPolicy && permIndex < permKeys.Count; k++)
-            {
-                keys.Add(permKeys[permIndex++]);
-            }
-            if (keys.Count > 0)
-            {
-                policyPermissions.Add(new PolicyPermissionMapping(policyId, keys));
-            }
-        }
-
-        return new PermissionGraph(tenantRoles, systemRoles, policyPermissions);
-    }
-
-    private static SystemRoleGraph BuildSystemGraph(
-        int systemRoleCount, int policiesPerRole,
-        List<Guid> allPolicyIds, List<string> permKeys)
-    {
-        var systemRoles = new List<RoleNode>();
-        var policyPermissions = new List<PolicyPermissionMapping>();
-        var policyIndex = 0;
-        var permIndex = 0;
-
-        for (var i = 0; i < systemRoleCount; i++)
-        {
-            var roleId = Guid.NewGuid();
-            var policyIds = new List<Guid>();
-            for (var j = 0; j < policiesPerRole && policyIndex < allPolicyIds.Count; j++)
-            {
-                policyIds.Add(allPolicyIds[policyIndex++]);
-            }
-            systemRoles.Add(new RoleNode(roleId, policyIds, $"SysRole{i}"));
-        }
-
-        foreach (var policyId in allPolicyIds)
-        {
-            var keys = new List<string>();
-            var keysForPolicy = Math.Max(1, permKeys.Count > 0 ? 2 : 0);
-            for (var k = 0; k < keysForPolicy && permIndex < permKeys.Count; k++)
-            {
-                keys.Add(permKeys[permIndex++]);
-            }
-            if (keys.Count > 0)
-            {
-                policyPermissions.Add(new PolicyPermissionMapping(policyId, keys));
-            }
-        }
-
-        return new SystemRoleGraph(systemRoles, policyPermissions);
-    }
-
-    // --- Data models for property tests ---
-
-    private sealed record RoleNode(Guid RoleId, List<Guid> PolicyIds, string? RoleName);
-    private sealed record PolicyPermissionMapping(Guid PolicyId, List<string> PermissionKeys);
-    private sealed record PermissionGraph(List<RoleNode> TenantRoles, List<RoleNode> SystemRoles, List<PolicyPermissionMapping> PolicyPermissions);
-    private sealed record SystemRoleGraph(List<RoleNode> SystemRoles, List<PolicyPermissionMapping> PolicyPermissions);
 }
