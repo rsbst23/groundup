@@ -434,7 +434,7 @@ public sealed class SettingsService : ISettingsService
         }
 
         // Dispatch to the correct typed GetAsync based on DataType
-        return definition.DataType switch
+        var typed = definition.DataType switch
         {
             SettingDataType.String => BoxResult(await GetAsync<string>(key, cancellationToken)),
             SettingDataType.Int => BoxResult(await GetAsync<int>(key, cancellationToken)),
@@ -446,6 +446,15 @@ public sealed class SettingsService : ISettingsService
             SettingDataType.Json => BoxResult(await GetAsync<string>(key, cancellationToken)),
             _ => OperationResult<object?>.Fail($"Unsupported data type '{definition.DataType}' for setting '{key}'", 400)
         };
+
+        // This is the HTTP read: a secret is masked for every caller, like the list reads. Internal
+        // code that needs the value reads it with GetAsync<T>, which is not masked.
+        if (definition.IsSecret && typed.Success && typed.Data is not null)
+        {
+            return OperationResult<object?>.Ok(SecretMask);
+        }
+
+        return typed;
     }
 
     /// <summary>

@@ -486,9 +486,10 @@ The timeouts are runtime settings, changed through the settings API with no rest
 | A tenant's value | SuperAdmin, or a TenantAdmin (or a user with `settings.manage.tenant`) **of that tenant**, while it is their current tenant | **403** |
 | Levels, groups, definitions (create, update, delete) | SuperAdmin | **403** |
 | List settings, groups, definitions (`GET /api/settings`, `GET /api/settings/groups`, `GET /api/settings/definitions`) | `settings.read` (SuperAdmin and TenantAdmin have it) | **403** |
-| One effective value (`GET /api/settings/{key}`), the levels (`GET /api/settings/levels`) | anyone (the app itself reads these during login) | — |
+| One effective value (`GET /api/settings/{key}`) | `settings.read` (SuperAdmin and TenantAdmin have it) | **403** (also with no sign-in) |
+| The levels (`GET /api/settings/levels`) | anyone (the app itself reads these during login) | — |
 
-With no sign-in, a change returns **401**. Secret values are always masked, for every user.
+With no sign-in, a change returns **401**. Secret values are always masked (`***REDACTED***`), for every user.
 
 1. **Find the level ids.** `GET /api/settings/levels` → note the `id` of `System` and of `Tenant`.
 2. **Alice cannot change the System value.** Log out fully, log in as Alice (Recipe 1), then `POST /auth/set-tenant` to `My Test Org` (as in 4.4). `PUT /api/settings/auth.session.token-lifetime-minutes` with `{ "value": "2", "levelId": "<System id>" }`. Expected: **403**.

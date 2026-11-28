@@ -201,11 +201,75 @@ public sealed class SettingsAuthorizationIntegrationTests : AuthFlowTestBase, IA
     }
 
     [Fact]
-    public async Task GetByKey_NoUser_StaysOpen()
+    public async Task GetByKey_NoUser_Returns403()
     {
         var response = await Client.GetAsync($"/api/settings/{Key}");
 
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task GetByKey_MemberWithoutRole_Returns403()
+    {
+        var (token, _) = await SeedMemberAsync("noreadkey");
+
+        var response = await Client.SendAsync(Bearer(HttpMethod.Get, $"/api/settings/{Key}", token));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ReadErrorCodeAsync(response)).Should().Be("PERMISSION_REQUIRED");
+    }
+
+    [Fact]
+    public async Task GetByKey_TenantAdmin_Succeeds()
+    {
+        var (token, _) = await SeedTenantAdminAsync("readkey");
+
+        var response = await Client.SendAsync(Bearer(HttpMethod.Get, $"/api/settings/{Key}", token));
+
         response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task GetByKey_SecretSetting_ReturnsMask()
+    {
+        var suffix = Guid.NewGuid().ToString("N");
+        var secretKey = $"probe.secret.{suffix}";
+        var groupKey = $"probe.{suffix}";
+        const string plaintext = "TOP-SECRET-PLAINTEXT-123";
+        using (var scope = Fixture.Services.CreateScope())
+        {
+            var settings = CreateUnrestrictedSettings(scope.ServiceProvider);
+            var ensured = await settings.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
+                secretKey, SettingDataType.String, null!, "Secret probe", null, null,
+                groupKey, "Probe", ["System"], IsSecret: true));
+            ensured.Success.Should().BeTrue(ensured.Message);
+
+            var written = await settings.SetAsync(secretKey, plaintext, _systemLevelId, null);
+            written.Success.Should().BeTrue(written.Message);
+            _writtenValueIds.Add(written.Data!.Id);
+        }
+
+        try
+        {
+            var token = await SeedSuperAdminAsync();
+
+            var response = await Client.SendAsync(Bearer(HttpMethod.Get, $"/api/settings/{secretKey}", token));
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            var body = await response.Content.ReadAsStringAsync();
+            body.Should().NotContain(plaintext);
+            using var json = JsonDocument.Parse(body);
+            json.RootElement.GetProperty("data").GetString().Should().Be("***REDACTED***");
+        }
+        finally
+        {
+            await DisposeAsync();
+            _writtenValueIds.Clear();
+            using var scope = Fixture.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<GroundUpDbContext>();
+            await db.Set<SettingDefinition>().Where(d => d.Key == secretKey).ExecuteDeleteAsync();
+            await db.Set<SettingGroup>().Where(g => g.Key == groupKey).ExecuteDeleteAsync();
+        }
     }
 
     // ── Admin service (SuperAdmin only) ───────────────────────────
@@ -303,6 +367,12 @@ public sealed class SettingsAuthorizationIntegrationTests : AuthFlowTestBase, IA
     {
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return json.RootElement.GetProperty("data").GetProperty("id").GetGuid();
+    }
+
+    private static async Task<string?> ReadErrorCodeAsync(HttpResponseMessage response)
+    {
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return json.RootElement.TryGetProperty("errorCode", out var code) ? code.GetString() : null;
     }
 
     private async Task<int> CountValuesAsync(Guid tenantId)

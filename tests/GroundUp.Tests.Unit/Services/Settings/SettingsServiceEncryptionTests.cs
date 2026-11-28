@@ -294,6 +294,75 @@ public sealed class SettingsServiceEncryptionTests : IDisposable
 
     #region Masking ***REDACTED*** (Req 3.7)
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetTypedValueAsync_IsSecret_MasksValue(bool encrypted)
+    {
+        // Arrange — the HTTP single read (GET /api/settings/{key})
+        using var context = _fixture.CreateContext();
+        var levelId = await SettingsTestFixture.SeedLevelAsync(context, "System");
+        var definition = await SettingsTestFixture.SeedDefinitionAsync(context,
+            key: "TypedSecret",
+            dataType: SettingDataType.String,
+            isSecret: true,
+            isEncrypted: encrypted,
+            allowedLevelIds: levelId);
+        await SettingsTestFixture.SeedValueAsync(context, definition.Id, levelId, null, encrypted ? "aes-gcm-v1:n:c:t" : "actual-secret-value");
+        _fixture.EncryptionProvider.Decrypt("aes-gcm-v1:n:c:t").Returns("actual-secret-value");
+        _fixture.ScopeChainProvider.GetScopeChainAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<SettingScopeEntry> { new(levelId, null) });
+        var service = _fixture.CreateServiceWithEncryption(context);
+
+        // Act
+        var result = await service.GetTypedValueAsync("TypedSecret");
+
+        // Assert
+        result.Success.Should().BeTrue();
+        result.Data.Should().Be("***REDACTED***");
+    }
+
+    [Fact]
+    public async Task GetTypedValueAsync_IsSecretWithoutValue_ReturnsNull()
+    {
+        using var context = _fixture.CreateContext();
+        var levelId = await SettingsTestFixture.SeedLevelAsync(context, "System");
+        await SettingsTestFixture.SeedDefinitionAsync(context,
+            key: "EmptySecret",
+            dataType: SettingDataType.String,
+            isSecret: true,
+            allowedLevelIds: levelId);
+        _fixture.ScopeChainProvider.GetScopeChainAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<SettingScopeEntry> { new(levelId, null) });
+        var service = _fixture.CreateService(context);
+
+        var result = await service.GetTypedValueAsync("EmptySecret");
+
+        result.Success.Should().BeTrue();
+        result.Data.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetAsync_IsSecret_ReturnsTheRealValueForInternalCallers()
+    {
+        // GetAsync<T> is the SDK read (login, the Keycloak options): it must stay unmasked
+        using var context = _fixture.CreateContext();
+        var levelId = await SettingsTestFixture.SeedLevelAsync(context, "System");
+        var definition = await SettingsTestFixture.SeedDefinitionAsync(context,
+            key: "InternalSecret",
+            dataType: SettingDataType.String,
+            isSecret: true,
+            allowedLevelIds: levelId);
+        await SettingsTestFixture.SeedValueAsync(context, definition.Id, levelId, null, "actual-secret-value");
+        _fixture.ScopeChainProvider.GetScopeChainAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<SettingScopeEntry> { new(levelId, null) });
+        var service = _fixture.CreateService(context);
+
+        var result = await service.GetAsync<string>("InternalSecret");
+
+        result.Data.Should().Be("actual-secret-value");
+    }
+
     [Fact]
     public async Task GetAllForScopeAsync_IsSecretTrue_MasksValueWithRedacted()
     {

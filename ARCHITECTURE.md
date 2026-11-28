@@ -194,12 +194,13 @@ Settings are cached in memory. A change made through `ISettingsService` clears t
 | Write or delete a value at a level below Tenant (Group, Case, User) | SuperAdmin, or the Tenant rule for the tenant an `ISettingScopeOwnerResolver` reports; with no resolver, SuperAdmin only | `ISettingsAuthorizer` |
 | Create, update, delete levels, groups, definitions | SuperAdmin | `[RequiresRole]` on `ISettingsAdminService` |
 | List settings, groups, definitions | `settings.read` | `[RequiresPermission]` on the interfaces |
-| Read one effective value, list levels, ensure a definition | open (login, seeders and the app read these with no user) | none |
+| Read one effective value over HTTP (`GetTypedValueAsync`, `GET /api/settings/{key}`) | `settings.read`; secrets masked | `[RequiresPermission]` on `ISettingsService` |
+| Read one effective value in code (`GetAsync<T>`), list levels, ensure a definition | open (login, seeders and the app read these with no user); `GetAsync<T>` returns the real value, secrets included | none |
 
 - **Why two mechanisms.** The value rules depend on the call's arguments (level and scope), which an attribute cannot see. The static rules use the framework's usual attributes and the `AddAuthorized` proxy.
 - **Registration.** Applications register both services with `AddAuthorized<ISettingsService, SettingsService>()` and `AddAuthorized<ISettingsAdminService, SettingsAdminService>()`. With the auth module registered, the app refuses to start if either is missing. Without the auth module, settings are not restricted (there are no users to check).
 - **First-run setup.** While setup is incomplete, the wizard's keys (`SettingsSetupAllowlist`) can be written at the System level with no user. After setup completes this no longer applies.
-- **Secrets** are masked in every read for every user. There is no way to read a secret value through the API.
+- **Secrets** are masked in every API read for every user. There is no way to read a secret value through the API. Only in-process code reads the real value, through `GetAsync<T>`, which no endpoint exposes.
 - **Errors.** No user: 401. Not allowed: 403. A caller without rights also gets 403 for an unknown key, so the API does not reveal which keys exist.
 - Object-level security (for example, groups that see only some documents) is a separate, future design in the Security module. `ISettingsAuthorizer` and `ISettingScopeOwnerResolver` are the extension points it can plug into for lower settings levels.
 
