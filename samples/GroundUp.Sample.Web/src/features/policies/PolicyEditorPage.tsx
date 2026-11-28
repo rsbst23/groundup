@@ -12,13 +12,15 @@ import TableHead from '@mui/material/TableHead';
 import TablePagination from '@mui/material/TablePagination';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
 import { useBlocker, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ApiError } from '../../api/errors';
 import type { CatalogState } from '../../api/policies';
-import type { PermissionDto, PolicyDetailDto } from '../../api/types';
+import { PermissionEffect, type PermissionDto, type PolicyDetailDto } from '../../api/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { RouterLink } from '../../components/RouterLink';
 import { PermissionButton } from '../access/PermissionButton';
@@ -37,9 +39,12 @@ import {
   addKeys,
   changes,
   currentKeys,
+  effectCounts,
   isDirty,
   removeKey,
+  setEffect,
   startWorkingSet,
+  toRequest,
   undoRemoval,
   workingRows,
   type WorkingSet,
@@ -90,8 +95,8 @@ function PolicyEditor() {
       </Paper>
     );
   }
-  // Keyed by the saved set, so a reload after saving starts a fresh working set
-  const savedKey = policy.data.permissions.map((p) => p.key).sort().join(',');
+  // Keyed by the saved set and effects, so a reload after saving starts a fresh working set
+  const savedKey = policy.data.permissions.map((p) => `${p.key}:${p.effect}`).sort().join(',');
   return <PolicyContent key={`${policy.data.id}:${savedKey}`} policy={policy.data} back={back} listSearch={listSearch} />;
 }
 
@@ -108,7 +113,7 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
   const search = useSearch({ from: '/policies/$policyId' });
   const actions = usePolicyActions();
 
-  const [ws, setWs] = useState<WorkingSet>(() => startWorkingSet(policy.permissions.map((p) => p.key)));
+  const [ws, setWs] = useState<WorkingSet>(() => startWorkingSet(policy.permissions.map((p) => [p.key, p.effect] as const)));
   // Names for the right side: the saved permissions, plus every catalogue row seen
   const [known, setKnown] = useState<Map<string, PermissionDto>>(() => new Map(policy.permissions.map((p) => [p.key, p])));
   const [editing, setEditing] = useState(false);
@@ -116,6 +121,7 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
   const [actionError, setActionError] = useState<{ title: string; error: unknown } | null>(null);
   const dirty = isDirty(ws);
   const current = currentKeys(ws);
+  const counts = effectCounts(ws);
 
   // Leaving the page (not just changing the catalogue's view) with unsaved changes asks first
   useBlocker({
@@ -208,8 +214,9 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
 
   const save = () => {
     setActionError(null);
+    const body = toRequest(ws);
     actions.setPermissions.mutate(
-      { policyId: policy.id, keys: [...current].sort() },
+      { policyId: policy.id, keys: body.permissionKeys, deniedKeys: body.deniedPermissionKeys },
       { onError: (error) => setActionError({ title: 'Could not save the permissions', error }) },
     );
   };
@@ -271,8 +278,13 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
           )
         }
       >
-        {current.size} {current.size === 1 ? 'permission' : 'permissions'}
-        {dirty && ` · unsaved changes: +${pending.added.length}, −${pending.removed.length}`}
+        {counts.allowed} allowed · {counts.denied} denied
+        {dirty &&
+          ` · unsaved changes: +${pending.added.length}, −${pending.removed.length}` +
+            (pending.changed.length > 0 ? `, ${pending.changed.length} effect ${pending.changed.length === 1 ? 'change' : 'changes'}` : '')}
+        <Typography variant="caption" component="div" color="text.secondary">
+          A Deny wins over any Allow from another policy or role. It does not restrict this organization&apos;s TenantAdmins.
+        </Typography>
       </Alert>
       {actionError && (
         <Stack sx={{ mb: 2 }}>
@@ -339,12 +351,13 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
                 <TableCell />
                 <TableCell>Name</TableCell>
                 <TableCell>Key</TableCell>
+                <TableCell>Effect</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {pageRows.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={3}>{workingQ ? 'Nothing matches.' : 'No permissions yet: add some from the left.'}</TableCell>
+                  <TableCell colSpan={4}>{workingQ ? 'Nothing matches.' : 'No permissions yet: add some from the left.'}</TableCell>
                 </TableRow>
               )}
               {pageRows.map((row) => {
@@ -374,6 +387,31 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
                     </TableCell>
                     <TableCell sx={{ fontFamily: 'monospace', ...(removed ? { textDecoration: 'line-through', color: 'text.disabled' } : {}) }}>
                       {row.key}
+                    </TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      <ToggleButtonGroup
+                        size="small"
+                        exclusive
+                        value={row.effect}
+                        disabled={!canWrite || removed}
+                        aria-label={`Effect of ${row.key}`}
+                        onChange={(_, effect: PermissionEffect | null) => {
+                          if (effect !== null) {
+                            setWs((set) => setEffect(set, row.key, effect));
+                          }
+                        }}
+                      >
+                        <ToggleButton value={PermissionEffect.Allow} color="success">
+                          Allow
+                        </ToggleButton>
+                        <ToggleButton value={PermissionEffect.Deny} color="error">
+                          Deny
+                        </ToggleButton>
+                      </ToggleButtonGroup>
+                      {row.effect === PermissionEffect.Deny && !removed && (
+                        <Chip size="small" color="error" label="Deny" sx={{ ml: 1 }} />
+                      )}
+                      {row.effectChanged && <Chip size="small" color="warning" variant="outlined" label="changed" sx={{ ml: 1 }} />}
                     </TableCell>
                   </TableRow>
                 );

@@ -73,7 +73,8 @@ export function usePolicyActions() {
       onSuccess: reload,
     }),
     setPermissions: useMutation({
-      mutationFn: ({ policyId, keys }: { policyId: string; keys: string[] }) => setPolicyPermissions(policyId, keys),
+      mutationFn: ({ policyId, keys, deniedKeys }: { policyId: string; keys: string[]; deniedKeys?: string[] }) =>
+        setPolicyPermissions(policyId, keys, deniedKeys ?? []),
       onSuccess: reload,
     }),
     /** `leave` runs after the delete and before the reload, like deleting a role from its page. */

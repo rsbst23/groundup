@@ -55,11 +55,11 @@
 
 ## 103b: Web (new branch after 103a-2 merges)
 
-- [ ] 6. Effects in the policy pages
-  - [ ] 6.1 API types and functions (`effect`, `deniedPermissionKeys`); `can()` with `deniedPermissions`
-  - [ ] 6.2 `workingSet.ts` with effects (`setEffect`, back to saved, `toRequest`); `PolicyEditorPage` toggle, Deny chip, changed marker
-  - [ ] 6.3 Policies list "N allowed · M denied"; role page counts per policy
-  - [ ] 6.4 Node tests; build, lint, test, commit, stop for review
+- [x] 6. Effects in the policy pages
+  - [x] 6.1 API types and functions (`effect`, `deniedPermissionKeys`); `can()` with `deniedPermissions`
+  - [x] 6.2 `workingSet.ts` with effects (`setEffect`, back to saved, `toRequest`); `PolicyEditorPage` toggle, Deny chip, changed marker
+  - [x] 6.3 Policies list "N allowed · M denied"; role page counts per policy
+  - [x] 6.4 Node tests; build, lint, test, commit, stop for review
   - _Requirements: 6.1 to 6.3, 8.4_
 
 - [ ] 7. Member permissions page and TESTING.md

@@ -1,3 +1,4 @@
+import Chip from '@mui/material/Chip';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
@@ -64,7 +65,15 @@ function PoliciesTable() {
         </Typography>
       ),
     },
-    { label: 'Permissions', sortField: 'permissionCount', render: (policy) => policy.permissionKeys.length },
+    { label: 'Allowed', sortField: 'permissionCount', render: (policy) => policy.permissionKeys.length },
+    {
+      label: 'Denied',
+      sortField: 'deniedCount',
+      render: (policy) => {
+        const denied = (policy.deniedPermissionKeys ?? []).length;
+        return denied > 0 ? <Chip size="small" color="error" variant="outlined" label={denied} /> : 0;
+      },
+    },
     { label: 'Roles', sortField: 'roleCount', render: (policy) => policy.roleCount },
     {
       label: 'Actions',

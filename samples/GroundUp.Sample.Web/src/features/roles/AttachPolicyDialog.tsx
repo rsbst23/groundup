@@ -47,7 +47,7 @@ export function AttachPolicyDialog({ roleName, choices, open, busy, error, onSub
             >
               {(choices ?? []).map((policy) => (
                 <MenuItem key={policy.id} value={policy.id}>
-                  {policy.name} ({policy.permissionKeys.length} {policy.permissionKeys.length === 1 ? 'permission' : 'permissions'})
+                  {policy.name} ({policy.permissionKeys.length} allowed · {(policy.deniedPermissionKeys ?? []).length} denied)
                 </MenuItem>
               ))}
             </TextField>
@@ -55,6 +55,11 @@ export function AttachPolicyDialog({ roleName, choices, open, busy, error, onSub
           {chosen && chosen.permissionKeys.length > 0 && (
             <Typography variant="caption" color="text.secondary">
               Grants: {chosen.permissionKeys.join(', ')}
+            </Typography>
+          )}
+          {chosen && (chosen.deniedPermissionKeys ?? []).length > 0 && (
+            <Typography variant="caption" color="error">
+              Denies: {chosen.deniedPermissionKeys.join(', ')}
             </Typography>
           )}
           {Boolean(error) && <ErrorPanel error={error} title="Could not attach the policy" />}

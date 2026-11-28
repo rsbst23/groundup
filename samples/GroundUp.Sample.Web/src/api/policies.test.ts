@@ -5,9 +5,13 @@ import {
   addKeys,
   changes,
   currentKeys,
+  effectCounts,
+  effectOf,
   isDirty,
   removeKey,
+  setEffect,
   startWorkingSet,
+  toRequest,
   undoRemoval,
   workingRows,
 } from '../features/policies/workingSet';
@@ -24,7 +28,7 @@ import {
   updatePolicy,
 } from './policies';
 import { jsonResponse, mockFetch } from './testing';
-import type { PolicyDetailDto } from './types';
+import { PermissionEffect, type PolicyDetailDto } from './types';
 
 beforeEach(() => {
   clearCsrfToken();
@@ -37,7 +41,7 @@ const ok = <T>(data: T, statusCode = 200) => () => jsonResponse(statusCode, { da
 const done = () => jsonResponse(200, { success: true, statusCode: 200, message: 'Success' });
 const page = <T>(items: T[]) => ({ items, pageNumber: 1, pageSize: 25, totalRecords: items.length, totalPages: 1 });
 
-const permission = (key: string) => ({ id: key, key, name: key, description: null, module: key.split('.')[0]! });
+const permission = (key: string) => ({ id: key, key, name: key, description: null, module: key.split('.')[0]!, effect: PermissionEffect.Allow });
 const detail = (overrides: Partial<PolicyDetailDto> = {}): PolicyDetailDto => ({
   id: 'p1',
   name: 'Basics',
@@ -79,7 +83,15 @@ describe('policies API', () => {
     expect(callsTo(mock, '/api/policies/p%2F1').map((c) => c.method ?? 'GET')).toEqual(['GET', 'PUT', 'DELETE']);
     const set = callsTo(mock, '/api/policies/p%2F1/permissions')[0]!;
     expect(set.method).toBe('PUT');
-    expect(set.body).toBe('{"permissionKeys":["a.read","b.read"]}');
+    expect(set.body).toBe('{"permissionKeys":["a.read","b.read"],"deniedPermissionKeys":[]}');
+  });
+
+  it('sends the denied keys (GU-103)', async () => {
+    const mock = mockFetch({ '/auth/csrf': [csrf], '/api/policies/p1/permissions': [ok(detail())] });
+
+    await setPolicyPermissions('p1', ['a.read'], ['b.write']);
+
+    expect(callsTo(mock, '/api/policies/p1/permissions')[0]!.body).toBe('{"permissionKeys":["a.read"],"deniedPermissionKeys":["b.write"]}');
   });
 
   it('lists a view of the catalogue, with the module filter', async () => {
@@ -110,14 +122,14 @@ describe('working set', () => {
   it('adds new keys and ignores keys already in the policy', () => {
     const ws = addKeys(saved, ['c', 'a', 'c']);
 
-    expect(changes(ws)).toEqual({ added: ['c'], removed: [] });
+    expect(changes(ws)).toEqual({ added: ['c'], removed: [], changed: [] });
     expect([...currentKeys(ws)].sort()).toEqual(['a', 'b', 'c']);
   });
 
   it('removes a saved key as an unsaved removal, and an added key outright', () => {
     const ws = removeKey(removeKey(addKey(saved, 'c'), 'c'), 'a');
 
-    expect(changes(ws)).toEqual({ added: [], removed: ['a'] });
+    expect(changes(ws)).toEqual({ added: [], removed: ['a'], changed: [] });
     expect([...currentKeys(ws)]).toEqual(['b']);
     expect(isDirty(ws)).toBe(true);
   });
@@ -133,16 +145,64 @@ describe('working set', () => {
     const ws = addKey(removeKey(saved, 'a'), 'c');
 
     expect(workingRows(ws)).toEqual([
-      { key: 'a', state: 'removed' },
-      { key: 'b', state: 'saved' },
-      { key: 'c', state: 'added' },
+      { key: 'a', state: 'removed', effect: PermissionEffect.Allow, effectChanged: false },
+      { key: 'b', state: 'saved', effect: PermissionEffect.Allow, effectChanged: false },
+      { key: 'c', state: 'added', effect: PermissionEffect.Allow, effectChanged: false },
     ]);
   });
 
   it('does not change the input', () => {
-    removeKey(addKey(saved, 'c'), 'a');
+    setEffect(removeKey(addKey(saved, 'c'), 'a'), 'b', PermissionEffect.Deny);
 
     expect(isDirty(saved)).toBe(false);
+  });
+});
+
+describe('working set effects (GU-103)', () => {
+  const saved = startWorkingSet([
+    ['a', PermissionEffect.Allow],
+    ['d', PermissionEffect.Deny],
+  ] as const);
+
+  it('starts with the saved effects', () => {
+    expect(effectOf(saved, 'a')).toBe(PermissionEffect.Allow);
+    expect(effectOf(saved, 'd')).toBe(PermissionEffect.Deny);
+    expect(effectOf(saved, 'x')).toBeUndefined();
+    expect(effectCounts(saved)).toEqual({ allowed: 1, denied: 1 });
+  });
+
+  it('marks an effect change, and drops it when set back', () => {
+    const changed = setEffect(saved, 'a', PermissionEffect.Deny);
+
+    expect(changes(changed)).toEqual({ added: [], removed: [], changed: ['a'] });
+    expect(workingRows(changed).find((r) => r.key === 'a')).toEqual({ key: 'a', state: 'saved', effect: PermissionEffect.Deny, effectChanged: true });
+    expect(isDirty(setEffect(changed, 'a', PermissionEffect.Allow))).toBe(false);
+  });
+
+  it('sets the effect of an added key without marking a change', () => {
+    const ws = setEffect(addKey(saved, 'c'), 'c', PermissionEffect.Deny);
+
+    expect(effectOf(ws, 'c')).toBe(PermissionEffect.Deny);
+    expect(changes(ws)).toEqual({ added: ['c'], removed: [], changed: [] });
+  });
+
+  it('forgets an effect change when the key is removed, and leaves removed keys alone', () => {
+    const removed = removeKey(setEffect(saved, 'a', PermissionEffect.Deny), 'a');
+
+    expect(changes(removed)).toEqual({ added: [], removed: ['a'], changed: [] });
+    expect(setEffect(removed, 'a', PermissionEffect.Deny)).toBe(removed);
+    expect(effectOf(undoRemoval(removed, 'a'), 'a')).toBe(PermissionEffect.Allow);
+  });
+
+  it('builds the request with allowed and denied keys, sorted', () => {
+    const ws = setEffect(addKeys(setEffect(saved, 'd', PermissionEffect.Allow), ['z', 'b']), 'z', PermissionEffect.Deny);
+
+    expect(toRequest(ws)).toEqual({ permissionKeys: ['a', 'b', 'd'], deniedPermissionKeys: ['z'] });
+    expect(effectCounts(ws)).toEqual({ allowed: 3, denied: 1 });
+  });
+
+  it('restarts from a saved map (Discard)', () => {
+    expect(isDirty(startWorkingSet(setEffect(saved, 'a', PermissionEffect.Deny).saved))).toBe(false);
   });
 });
 
