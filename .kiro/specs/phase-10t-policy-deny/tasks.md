@@ -62,9 +62,9 @@
   - [x] 6.4 Node tests; build, lint, test, commit, stop for review
   - _Requirements: 6.1 to 6.3, 8.4_
 
-- [ ] 7. Member permissions page and TESTING.md
-  - [ ] 7.1 API functions (`getMember`, `getMemberPermissions`); route `members.$userId.permissions.tsx`; `MemberPermissionsPage` (header, Pending banner, `ListTable` with effect chips and sources, URL state); **Permissions** action on the Members page
-  - [ ] 7.2 Node tests; build, lint, test
-  - [ ] 7.3 TESTING.md Part 6 (deny, refusal, explanation, remove the Deny)
-  - [ ] 7.4 Commit, stop for review; PR 103b info
+- [x] 7. Member permissions page and TESTING.md
+  - [x] 7.1 API functions (`getMember`, `getMemberPermissions`); route `members.$userId.permissions.tsx`; `MemberPermissionsPage` (header, Pending banner, `ListTable` with effect chips and sources, URL state); **Permissions** action on the Members page
+  - [x] 7.2 Node tests; build, lint, test
+  - [x] 7.3 TESTING.md Part 6 (deny, refusal, explanation, remove the Deny)
+  - [x] 7.4 Commit, stop for review; PR 103b info
   - _Requirements: 6.4, 6.5, 7.4, 7.5_

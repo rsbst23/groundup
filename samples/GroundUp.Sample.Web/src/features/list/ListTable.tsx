@@ -42,6 +42,8 @@ export interface ListTableProps<T> {
   searchLabel?: string;
   /** The status filter's options. Omit to hide the filter. */
   statusOptions?: StatusOption[];
+  /** The status filter's label; "Status" unless the list filters something else by number (an effect). */
+  statusLabel?: string;
   /** Other filters (for example a module select), shown next to the search box; the page keeps their state. */
   filters?: ReactNode;
   emptyText: string;
@@ -61,6 +63,7 @@ export function ListTable<T>({
   onChange,
   searchLabel,
   statusOptions,
+  statusLabel = 'Status',
   filters,
   emptyText,
 }: ListTableProps<T>) {
@@ -111,7 +114,7 @@ export function ListTable<T>({
             <TextField
               select
               size="small"
-              label="Status"
+              label={statusLabel}
               value={state.status === undefined ? '' : String(state.status)}
               onChange={(event) => {
                 const value = event.target.value;

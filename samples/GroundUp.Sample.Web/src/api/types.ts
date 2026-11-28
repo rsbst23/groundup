@@ -73,6 +73,29 @@ export interface TenantMemberDto {
   roles: MemberRoleDto[];
 }
 
+/** One grant behind a permission's outcome (GU-103). A TenantAdmin source has no policy. */
+export interface PermissionSourceDto {
+  tenantId: string;
+  tenantName: string;
+  roleId: string;
+  roleName: string;
+  policyId: string | null;
+  policyName: string | null;
+  effect: PermissionEffect | null;
+  /** False for a Deny that does not count because the member is TenantAdmin in its tenant. */
+  applies: boolean;
+}
+
+/** One row of GET /api/members/{userId}/permissions. `effect` is an EffectiveDecision, `reason` an EffectiveReason (labels.ts). */
+export interface EffectivePermissionDto {
+  key: string;
+  name: string;
+  module: string;
+  effect: number;
+  reason: number;
+  sources: PermissionSourceDto[];
+}
+
 /** POST /api/members/{userId}/roles/{roleId} (201). */
 export interface UserRoleDto {
   id: string;

@@ -13,6 +13,7 @@ import { PermissionButton } from '../access/PermissionButton';
 import { can, missingPermissionText, PermissionKeys } from '../access/permissions';
 import { RequirePermission } from '../access/RequirePermission';
 import { RequireTenant } from '../access/RequireTenant';
+import { toListSearch } from '../list/listSearch';
 import { ListTable, type ListColumn, type StatusOption } from '../list/ListTable';
 import { useListView, usePageBack } from '../list/useListView';
 import { useSession } from '../session/sessionQuery';
@@ -126,6 +127,15 @@ function MembersTable() {
       align: 'right',
       render: (member) => (
         <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
+          <PermissionButton
+            permission={PermissionKeys.PermissionsRead}
+            size="small"
+            onClick={() =>
+              void navigate({ to: '/members/$userId/permissions', params: { userId: member.userId }, search: toListSearch(view.state) })
+            }
+          >
+            Permissions
+          </PermissionButton>
           <AddRoleMenu
             member={member}
             roles={roles.data}

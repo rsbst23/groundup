@@ -2,7 +2,15 @@ import { withoutPageItems } from '../list/cachedPages';
 import type { ListState } from '../list/listSearch';
 import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { RoleAssignmentSource, roleSourceLabel } from '../../api/labels';
-import { addMemberRole, listMembers, removeMember, removeMemberRole } from '../../api/members';
+import {
+  addMemberRole,
+  getMember,
+  getMemberPermissions,
+  listMembers,
+  removeMember,
+  removeMemberRole,
+  type MemberPermissionsState,
+} from '../../api/members';
 import { listRoles } from '../../api/roles';
 import type { MemberRoleDto, TenantMemberDto, TenantRoleDto } from '../../api/types';
 import { onSessionChanged, onSessionRefreshed } from '../session/sessionQuery';
@@ -17,6 +25,23 @@ export function membersQueryOptions(tenantId: string, state: ListState) {
     queryKey: [...membersKey, tenantId, state] as const,
     queryFn: ({ signal }) => listMembers(state, signal),
     // Keep the current rows on screen while the next page loads
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** One member, for the permissions page's header (GU-103). */
+export function memberQueryOptions(tenantId: string, userId: string) {
+  return queryOptions({
+    queryKey: [...membersKey, tenantId, 'member', userId] as const,
+    queryFn: ({ signal }) => getMember(userId, signal),
+  });
+}
+
+/** One view of a member's permissions (GU-103). Under the members key, so member changes reload it. */
+export function memberPermissionsQueryOptions(tenantId: string, userId: string, state: MemberPermissionsState) {
+  return queryOptions({
+    queryKey: [...membersKey, tenantId, 'permissions', userId, state] as const,
+    queryFn: ({ signal }) => getMemberPermissions(userId, state, signal),
     placeholderData: keepPreviousData,
   });
 }

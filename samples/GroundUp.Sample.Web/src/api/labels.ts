@@ -19,3 +19,10 @@ export const roleSourceLabel = labeller({ 0: 'Manual', 1: 'Invitation', 2: 'Join
 export const invitationStatusLabel = labeller({ 0: 'Pending', 1: 'Accepted', 2: 'Revoked', 3: 'Expired' });
 export const joinLinkStatusLabel = labeller({ 0: 'Active', 1: 'Revoked', 2: 'Expired', 3: 'Used up' });
 export const roleTypeLabel = labeller({ 0: 'Built-in', 1: 'Application', 2: 'Workspace' });
+
+/** A permission's outcome for a member (GU-103). */
+export const EffectiveDecision = { Allowed: 0, Denied: 1, NotGranted: 2 } as const;
+/** Why a permission has its outcome (GU-103). */
+export const EffectiveReason = { SuperAdmin: 0, TenantAdmin: 1, Policy: 2, None: 3 } as const;
+
+export const effectiveDecisionLabel = labeller({ 0: 'Allowed', 1: 'Denied', 2: 'Not granted' });
