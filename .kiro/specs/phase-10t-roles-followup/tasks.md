@@ -47,3 +47,7 @@
   - [x] 5.1 Part 6 updated (counts, the members section, the editor page)
   - [x] 5.2 Commit, stop for review; PR 97d-2 info
   - _Requirements: 6.3_
+
+## Manual run
+
+2026-11-28, Rob: TESTING.md Part 6 (6.1 to 6.7, including the 403 to 200 check in 6.6) passed.
