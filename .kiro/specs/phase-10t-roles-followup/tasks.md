@@ -29,21 +29,21 @@
 
 ## 97d-2: Web (new branch after 97d-1 merges)
 
-- [ ] 3. Roles table and the members section
-  - [ ] 3.1 Types and API functions (`listRoleMembers`, counts); the Active and Pending columns
-  - [ ] 3.2 The role route's nested `members` view; `RoleMembersSection` (`ListTable`, remove from role)
-  - [ ] 3.3 `AddMemberDialog` (debounced Autocomplete over the members list)
-  - [ ] 3.4 Node tests; build, lint, test, commit, stop for review
+- [x] 3. Roles table and the members section
+  - [x] 3.1 Types and API functions (`listRoleMembers`, counts); the Active and Pending columns
+  - [x] 3.2 The role route's nested `members` view; `RoleMembersSection` (`ListTable`, remove from role)
+  - [x] 3.3 `AddMemberDialog` (debounced Autocomplete over the members list)
+  - [x] 3.4 Node tests; build, lint, test, commit, stop for review
   - _Requirements: 4_
 
-- [ ] 4. Policy editor page
-  - [ ] 4.1 API functions (`listPermissionCatalog`, `getPermissionModules`); `ListTable` `filters` slot
-  - [ ] 4.2 Routes `policies.index.tsx` and `policies.$policyId.tsx`; `PolicyInfoDialog`; the policies table links; `PolicyDialog` removed
-  - [ ] 4.3 `workingSet.ts` and `PolicyEditorPage` (available, in this policy, save, discard, the leave prompt, read-only, not found)
-  - [ ] 4.4 Node tests; build, lint, test, commit, stop for review
+- [x] 4. Policy editor page
+  - [x] 4.1 API functions (`listPermissionCatalog`, `getPermissionModules`); `ListTable` `filters` slot
+  - [x] 4.2 Routes `policies.index.tsx` and `policies.$policyId.tsx`; `PolicyInfoDialog`; the policies table links; `PolicyDialog` removed
+  - [x] 4.3 `workingSet.ts` and `PolicyEditorPage` (available, in this policy, save, discard, the leave prompt, read-only, not found)
+  - [x] 4.4 Node tests; build, lint, test, commit, stop for review
   - _Requirements: 5_
 
-- [ ] 5. TESTING.md
-  - [ ] 5.1 Part 6 updated (counts, the members section, the editor page)
-  - [ ] 5.2 Commit, stop for review; PR 97d-2 info
+- [x] 5. TESTING.md
+  - [x] 5.1 Part 6 updated (counts, the members section, the editor page)
+  - [x] 5.2 Commit, stop for review; PR 97d-2 info
   - _Requirements: 6.3_
