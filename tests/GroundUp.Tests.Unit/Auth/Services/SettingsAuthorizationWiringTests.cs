@@ -49,12 +49,21 @@ public sealed class SettingsAuthorizationWiringTests
     }
 
     [Fact]
+    public void HttpSingleRead_RequiresSettingsRead()
+    {
+        var m = typeof(ISettingsService).GetMethod(nameof(ISettingsService.GetTypedValueAsync))!;
+        var attribute = m.GetCustomAttribute<RequiresPermissionAttribute>();
+
+        Assert.NotNull(attribute);
+        Assert.Equal(new[] { "settings.read" }, attribute!.Permissions);
+    }
+
+    [Fact]
     public void InternalReadsAndEnsure_HaveNoAttributes()
     {
         var open = new (Type Service, string Method)[]
         {
             (typeof(ISettingsService), "GetAsync"),
-            (typeof(ISettingsService), "GetTypedValueAsync"),
             (typeof(ISettingsService), "EnsureDefinitionAsync"),
             (typeof(ISettingsAdminService), "GetAllLevelsAsync"),
         };

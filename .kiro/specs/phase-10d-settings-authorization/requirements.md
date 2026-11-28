@@ -56,6 +56,8 @@ Two facts shape the design:
 
 1. `GetAllForScopeAsync` and `GetGroupAsync` (both overloads) SHALL require `settings.read`.
 2. `GetAsync<T>` and `GetTypedValueAsync` SHALL stay open, so login, the session policy, the Keycloak options and other internal code keep working.
+
+   > **Changed later (fix `fix/settings-single-read-secrets`).** `GetTypedValueAsync` has no internal callers; its only caller is `GET /api/settings/{key}`, which returned secret values in plain text with no sign-in, contrary to D5. It now requires `settings.read` and masks secrets as `***REDACTED***`. `GetAsync<T>` stays open and unmasked for internal code.
 3. `settings.read` SHALL be held by TenantAdmin (through the bypass) and SuperAdmin.
 4. The settings controller SHALL not change behavior except that the endpoint now returns 403 when the caller lacks the permission.
 

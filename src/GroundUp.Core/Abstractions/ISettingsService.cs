@@ -159,8 +159,16 @@ public interface ISettingsService
     /// <param name="key">The setting definition key.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>
-    /// An <see cref="OperationResult{T}"/> containing the typed value boxed as object.
+    /// An <see cref="OperationResult{T}"/> containing the typed value boxed as object. A secret
+    /// setting's value is masked (<c>***REDACTED***</c>), as in the list reads.
     /// </returns>
+    /// <remarks>
+    /// This is the read behind <c>GET /api/settings/{key}</c>, so it needs <c>settings.read</c> like the
+    /// list reads. Internal code that runs without a user (login, the session policy, seeders, the
+    /// setup wizard) reads through <see cref="GetAsync{T}(string, CancellationToken)"/>, which stays open
+    /// and returns the real value.
+    /// </remarks>
+    [RequiresPermission("settings.read")]
     Task<OperationResult<object?>> GetTypedValueAsync(
         string key,
         CancellationToken cancellationToken = default);
