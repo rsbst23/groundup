@@ -329,11 +329,12 @@ A role grants permissions through policies: Role → Policy → Permission. A **
 |---|---|
 | `GET /api/permissions` (paged, `FilterParams`; GU-97d), `GET /api/permissions/modules` | `auth.permissions.read` |
 | `GET /api/policies`, `GET /api/policies/{id}` | `auth.permissions.read` |
-| `POST /api/policies` (`{ name, description, permissionKeys? }`), `PUT /api/policies/{id}` (`{ name, description }`), `PUT /api/policies/{id}/permissions` (`{ permissionKeys }`, replaces the set), `DELETE /api/policies/{id}` | `auth.permissions.write` |
+| `POST /api/policies` (`{ name, description, permissionKeys?, deniedPermissionKeys? }`), `PUT /api/policies/{id}` (`{ name, description }`), `PUT /api/policies/{id}/permissions` (`{ permissionKeys, deniedPermissionKeys? }`, replaces the set), `DELETE /api/policies/{id}` | `auth.permissions.write` |
+| `GET /api/members/{userId}` (one member), `GET /api/members/{userId}/permissions` (explanation, GU-103) | `auth.members.read`; the explanation also `auth.permissions.read` |
 | `GET /api/roles/{id}/policies`, `GET /api/roles/{id}/permissions` | `auth.roles.read` |
 | `POST /api/roles/{id}/policies/{policyId}` (201, or 200 when already attached), `DELETE /api/roles/{id}/policies/{policyId}` | `auth.roles.write` |
 
-`GET /api/roles/{id}/permissions` lists each key with the policies that grant it; for TenantAdmin it returns `allPermissions: true`. `GET /auth/me` also returns the caller's `permissions` in the token's tenant, or `allPermissions: true` for a SuperAdmin or a TenantAdmin of that tenant. Clients use it to hide actions; the server still checks every request.
+`GET /api/roles/{id}/permissions` lists each key with the policies that allow it (`grantedBy`) and those that deny it (`deniedBy`, GU-103); for TenantAdmin it returns `allPermissions: true`. `GET /auth/me` also returns the caller's `permissions` in the token's tenant (denied keys left out), `deniedPermissions`, or `allPermissions: true` for a SuperAdmin or a TenantAdmin of that tenant. Clients use it to hide actions (a key is usable when it is not denied and is listed or `allPermissions` is true); the server still checks every request.
 
 **Rules:**
 - Policy names are trimmed and unique within the tenant ignoring case (`409 POLICY_NAME_TAKEN`, enforced by a unique index).
@@ -344,14 +345,36 @@ A role grants permissions through policies: Role → Policy → Permission. A **
 **Escalation guard.** A caller who is neither SuperAdmin nor TenantAdmin of the current tenant can only grant permissions they hold themselves, measured in the current tenant:
 - adding permissions to a policy (only the keys being added are checked; keeping or removing keys is not)
 - creating a policy with permissions
-- attaching a policy to a role (every permission of the policy)
-- granting a role to a member, creating an invitation or join link for it, or making it the default role (every permission of the role). The acceptance of an invitation or join link re-checks it for its creator.
+- attaching a policy to a role (every allowed permission of the policy)
+- granting a role to a member, creating an invitation or join link for it, or making it the default role (every allowed permission of the role). The acceptance of an invitation or join link re-checks it for its creator.
 
-A refusal is `403 PERMISSION_NOT_HELD` with the missing keys in `errors`. Removing permissions, detaching policies and removing roles are never refused by the guard. Grants the system makes itself (the TenantAdmin of a new organization, the default role at sign-in) are not checked.
+Lifting a Deny can grant again, so it is held to the same rule (GU-103): removing a Deny from a policy or turning it into an Allow, detaching a policy that denies keys, and removing a role (or a member) whose policies deny keys all need the caller to hold the denied keys. The check is conservative: a key denied elsewhere as well is still checked. Adding a Deny, removing an Allow, and deleting a role are never refused by the guard (a role that anyone holds cannot be deleted anyway). A refusal is `403 PERMISSION_NOT_HELD` with the missing keys in `errors`. Grants the system makes itself (the TenantAdmin of a new organization, the default role at sign-in) are not checked.
 
-**Cache.** Resolved permissions are cached per user and tenant (`PermissionCacheTtlMinutes`). Every change to a policy's permissions, a role's policies, or a policy delete bumps the tenant's permission version (`PermissionCacheVersions`), so every user of the tenant gets the change on their next request, without signing in again. This does not need an event bus. It holds for the instance that made the change; other instances see it when their cached sets expire, until the distributed cache (GU-47). Granting or removing a role evicts that user's entry, as before.
+**Cache.** Resolved permissions are cached per user and tenant (`PermissionCacheTtlMinutes`). Every change to a policy's permissions, a role's policies, or a policy delete bumps the tenant's permission version (`PermissionCacheVersions`), so every user of the tenant gets the change on their next request, without signing in again. This does not need an event bus. Granting or removing a role, and a membership ending, evict that user's entry and bump the user's version, so their entries for other tenants reload too (GU-103). It holds for the instance that made the change; other instances see it when their cached entries expire, until the distributed cache (GroundUp.Caching with Redis, GU-47): a new Deny can take up to the TTL to apply on another instance.
 
-Changes publish `EntityCreatedEvent`/`EntityUpdatedEvent`/`EntityDeletedEvent` of `PolicyDto`, and created and deleted events of `RolePolicyDto` and `PolicyPermissionDto`, when an event bus is registered.
+Changes publish `EntityCreatedEvent`/`EntityUpdatedEvent`/`EntityDeletedEvent` of `PolicyDto`, created and deleted events of `RolePolicyDto`, and created, updated (effect changed) and deleted events of `PolicyPermissionDto`, when an event bus is registered.
+
+### Allow and Deny (GU-103)
+
+Each permission of a policy has an **effect**, Allow or Deny, as in an AWS IAM policy statement (`PolicyPermission.Effect`; JSON `0` Allow, `1` Deny). A policy has one effect per key. The rule, in `PermissionEvaluator` (the checks and the explanation use the same code):
+
+1. **SuperAdmin** is allowed everything and never restricted, like the AWS root user. It stays the way to repair a tenant.
+2. An explicit **Deny wins** over any Allow, from any policy or role.
+3. A **TenantAdmin** of a tenant is allowed every key that is not denied.
+4. A Deny in a tenant does **not restrict that tenant's own TenantAdmins**: they could remove it anyway. It does restrict everyone else, including a parent tenant's admin whose rights reach the tenant.
+5. Without an Allow (or TenantAdmin) the key is **not held** (implicit deny).
+
+**Two checks.**
+- `HasPermissionAsync` (and `[RequiresPermission]`) works in the current tenant only, as before, now with Deny.
+- `HasPermissionForTenantAsync(user, key, tenant)` counts the tenant and all its parents (`ParentTenantId`). A Deny anywhere in that chain refuses, even when a child tenant allows (AWS precedence: a parent's Deny cannot be overridden below). Otherwise an Allow, or TenantAdmin, anywhere in the chain allows: a child with no grants inherits from its parent. Settings is its first user (GU-91). The finest level is the tenant; a workspace follows its tenant (per-workspace grants: GU-101).
+
+**Cost.** A check costs the same whatever the number of tenants or workspaces; only the chain's depth matters, and not much:
+- The grants of a user over any set of tenants are read in one query (`IUserRoleRepository.GetGrantsAsync`: role, policy, key, effect). This replaced one query per role and per policy.
+- A tenant's chain of parents is read in one recursive query (`ITenantAncestryQuery`, Postgres, at most 32 levels; a cycle or a deeper chain refuses and logs a warning) and cached for 6 hours: `ParentTenantId` never changes once a tenant exists.
+- A cache miss is the SuperAdmin check plus one grants query (current tenant), or plus the chain and the grants (hierarchy); a hit is the SuperAdmin check. Query-count tests hold this at 1,000 tenants and a chain 5 deep.
+- Hierarchy entries carry the version of every tenant of their chain, so a change in a parent makes them reload without walking the children.
+
+**Explaining the outcome.** `GET /api/members/{userId}/permissions` lists every catalogue permission (System-only keys left out) for a member of the current tenant: `effect` (Allowed 0, Denied 1, NotGranted 2), `reason` (SuperAdmin 0, TenantAdmin 1, Policy 2, None 3) and `sources` (tenant, role, policy, effect, and `applies`: false for a Deny that does not count because the user is TenantAdmin in its tenant). `?tenantId=` explains a tenant below the current one through the hierarchy check; any other tenant is `404`. The rows are built and paged in memory from one catalogue read, so a page costs a fixed number of queries. `GET /api/members/{userId}` returns one member (for the page header and a Pending member's notice: their roles have no effect until they accept).
 
 `AddGroundUpAuth` registers `IPolicyService` with `AddAuthorized`, like the services above.
 
@@ -378,7 +401,8 @@ Enum values are accepted as the number or the name (`2` or `Revoked`). A value t
 | Roles | `name`, `roleType`, `policyCount`, `activeMemberCount`, `pendingMemberCount` | `roleType`, `isSystem` | name, description | name |
 | Role members (`/api/roles/{id}/members`) | `email`, `displayName`, `status` | `status` | email, display name | email |
 | Permission catalogue (`/api/permissions`) | `name`, `key`, `module` | `module` | name, key, description | module, then key |
-| Policies | `name`, `roleCount`, `permissionCount` | none | name, description | name |
+| Policies | `name`, `roleCount`, `permissionCount` (allowed keys), `deniedCount` | none | name, description | name |
+| Member permissions (`/api/members/{userId}/permissions`, GU-103) | `key`, `name`, `module`, `effect` | `module`, `effect` | key, name | module, then key |
 
 `status` is the status the list shows: an invitation past its expiry is Expired even though it is stored as Pending, and a link past its expiry or use limit is Expired or UsedUp. Sorting by `status` follows the enum's numeric order. The service and repository list methods take `FilterParams` (they took `PaginationParams` before; SDK callers pass a `FilterParams`).
 

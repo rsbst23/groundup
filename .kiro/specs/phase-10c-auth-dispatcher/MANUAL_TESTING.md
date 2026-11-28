@@ -773,7 +773,7 @@ Needs two sessions: Alice in your normal browser, Carol in a private window (sig
 2. As Alice: `PUT /api/policies/<policy id>/permissions` with `{ "permissionKeys": [] }` → 200.
 3. As Carol, without signing in again: `GET /api/members` → **403** `PERMISSION_REQUIRED` (`errors: ["auth.members.read"]`), and `GET /auth/me` shows `"permissions": []`.
 4. As Alice: put `auth.members.read` back (`{ "permissionKeys": ["auth.members.read"] }`). Carol's next `GET /api/members` → 200.
-5. **Escalation guard:** Alice is TenantAdmin, so she can add any key. A member who holds `auth.permissions.write` but not `auth.members.manage` gets `403 PERMISSION_NOT_HELD` (with `auth.members.manage` in `errors`) when adding it to a policy. The automated tests cover this; to try it by hand, give Carol a role with a policy holding `auth.permissions.read` and `auth.permissions.write`.
+5. **Escalation guard:** Alice is TenantAdmin, so she can add any key (Deny: 15.8). A member who holds `auth.permissions.write` but not `auth.members.manage` gets `403 PERMISSION_NOT_HELD` (with `auth.members.manage` in `errors`) when adding it to a policy. The automated tests cover this; to try it by hand, give Carol a role with a policy holding `auth.permissions.read` and `auth.permissions.write`.
 
 This holds on one app instance. With several instances, others see the change when their cached permissions expire (`PermissionCacheTtlMinutes`, 15 by default).
 
@@ -787,6 +787,19 @@ As Alice, after 15.5 (there is a pending and a revoked invitation):
 5. `GET /api/roles?sortBy=policyCount desc` lists the roles with the most policies first (each role has `policyCount`); `GET /api/policies?searchTerm=basics` finds "Member basics" (GU-97). Each role has `activeMemberCount` and `pendingMemberCount`; `GET /api/roles/<Member id>/members?searchTerm=carol` lists Carol (GU-97d).
 
 The allowed fields per list are in ARCHITECTURE.md ("Lists and Permission Refusals"). Sorting by `status` follows the enum number, not the label.
+
+### 15.8 Denying a permission and seeing why (GU-103)
+> From the browser: the web app's TESTING.md, Part 6 (the policy editor's Allow/Deny switch and a member's Permissions page).
+
+Needs Carol (15.3) with the Member role and its policy ("Member basics") granting `auth.members.read`. Two sessions, as in 15.6.
+1. **Deny it.** As Alice: `POST /api/policies` with `{ "name": "No member list", "deniedPermissionKeys": ["auth.members.read"] }`, note `data.id`. **Expected:** 201, and `data.permissions` shows the key with `"effect": 1` (Deny). `POST /api/roles/<Member id>/policies/<that id>` → 201.
+2. **Carol is refused.** As Carol, without signing in again: `GET /api/members` → **403** `PERMISSION_REQUIRED`. `GET /auth/me` → `auth.members.read` is gone from `permissions` and listed in `deniedPermissions`. The Allow in "Member basics" does not help: a Deny wins.
+3. **See why.** As Alice: `GET /api/members/<Carol's id>` shows her row. `GET /api/members/<Carol's id>/permissions?filters[effect]=Denied` → one row, `auth.members.read`, `effect` 1, `reason` 2 (Policy), and a source naming the policy "No member list", the role Member and My Test Org, with `applies: true`. Without the filter every permission is listed (`effect` 0 Allowed, 2 Not granted).
+4. **Both lists at once.** `PUT /api/policies/<id>/permissions` with `{ "permissionKeys": ["auth.members.read"], "deniedPermissionKeys": ["auth.members.read"] }` → **400** "The permission 'auth.members.read' cannot be both allowed and denied."
+5. **TenantAdmin is not restricted in her own tenant.** Give Alice the Member role too (`POST /api/members/<Alice's id>/roles/<Member id>`). `GET /api/members` as Alice → 200. Her explanation shows the Deny with `applies: false` and `reason` 1 (TenantAdmin).
+6. **Put it back.** As Alice: `DELETE /api/members/<Alice's id>/roles/<Member id>`, then `DELETE /api/roles/<Member id>/policies/<id>`. Carol's next `GET /api/members` → 200.
+
+Lifting a Deny is guarded like granting: a member with `auth.roles.write` but not `auth.members.read` gets `403 PERMISSION_NOT_HELD` when detaching that policy (the automated tests cover it).
 
 ---
 

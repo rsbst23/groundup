@@ -48,9 +48,9 @@
   - [x] 4.6 Build, run all suites, commit, stop for review
   - _Requirements: 5, 8.1 to 8.3, 7.2, 7.3_
 
-- [ ] 5. Backend docs
-  - [ ] 5.1 ARCHITECTURE.md (evaluation, D4 and D5, hierarchy check, cost model, several instances, user version); API guide (policy body, one member, explanation, `/auth/me`)
-  - [ ] 5.2 Commit, stop for review; PR 103a-2 info
+- [x] 5. Backend docs
+  - [x] 5.1 ARCHITECTURE.md (evaluation, D4 and D5, hierarchy check, cost model, several instances, user version); API guide (policy body, one member, explanation, `/auth/me`)
+  - [x] 5.2 Commit, stop for review; PR 103a-2 info
   - _Requirements: 7.5_
 
 ## 103b: Web (new branch after 103a-2 merges)
