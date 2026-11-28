@@ -416,7 +416,11 @@ internal sealed class RoleService : IRoleService
             return OperationResult<RolePolicyDto>.NotFound("Policy not found.");
         }
 
-        var held = await _holdGuard.CheckHoldsAsync(_currentUser.UserId, policy.Data.Permissions.Select(p => p.Key), cancellationToken);
+        // Only the policy's Allow keys grant anything; a Deny restricts and needs no hold (GU-103)
+        var held = await _holdGuard.CheckHoldsAsync(
+            _currentUser.UserId,
+            policy.Data.Permissions.Where(p => p.Effect == GroundUp.Auth.Core.Enums.PermissionEffect.Allow).Select(p => p.Key),
+            cancellationToken);
         if (!held.Success)
         {
             return OperationResult<RolePolicyDto>.Fail(held.Message, held.StatusCode, held.ErrorCode, held.Errors);

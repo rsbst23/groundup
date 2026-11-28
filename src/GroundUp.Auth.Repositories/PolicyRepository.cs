@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Core.Entities;
+using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Repositories.Mappers;
 using GroundUp.Core;
@@ -153,7 +154,8 @@ public sealed class PolicyRepository : BaseTenantRepository<Policy, PolicyDto>, 
             Fields = new ListFieldMap<Policy>()
                 .Sort("name", p => p.Name)
                 .Sort("roleCount", roleCount)
-                .Sort("permissionCount", p => p.PolicyPermissions.Count())
+                .Sort("permissionCount", p => p.PolicyPermissions.Count(pp => pp.Effect == PermissionEffect.Allow))
+                .Sort("deniedCount", p => p.PolicyPermissions.Count(pp => pp.Effect == PermissionEffect.Deny))
                 .Search(p => p.Name, p => p.Description),
             DefaultOrder = q => q.OrderBy(p => p.Name),
             TieBreaker = p => p.Id
@@ -168,7 +170,8 @@ public sealed class PolicyRepository : BaseTenantRepository<Policy, PolicyDto>, 
                     p.Id,
                     p.Name,
                     p.Description,
-                    Keys = p.PolicyPermissions.Select(pp => pp.Permission.Key).OrderBy(k => k).ToList(),
+                    Keys = p.PolicyPermissions.Where(pp => pp.Effect == PermissionEffect.Allow).Select(pp => pp.Permission.Key).OrderBy(k => k).ToList(),
+                    DeniedKeys = p.PolicyPermissions.Where(pp => pp.Effect == PermissionEffect.Deny).Select(pp => pp.Permission.Key).OrderBy(k => k).ToList(),
                     RoleCount = p.RolePolicies.Count(rp => rp.Role.TenantId == tenantId)
                 },
                 options,
@@ -176,7 +179,7 @@ public sealed class PolicyRepository : BaseTenantRepository<Policy, PolicyDto>, 
 
         return OperationResult<PaginatedData<TenantPolicyDto>>.Ok(new PaginatedData<TenantPolicyDto>
         {
-            Items = page.Items.Select(r => new TenantPolicyDto(r.Id, r.Name, r.Description, r.Keys, r.RoleCount)).ToList(),
+            Items = page.Items.Select(r => new TenantPolicyDto(r.Id, r.Name, r.Description, r.Keys, r.RoleCount, r.DeniedKeys)).ToList(),
             PageNumber = page.PageNumber,
             PageSize = page.PageSize,
             TotalRecords = page.TotalRecords
@@ -203,8 +206,9 @@ public sealed class PolicyRepository : BaseTenantRepository<Policy, PolicyDto>, 
 
         var permissions = await Context.Set<PolicyPermission>().AsNoTracking()
             .Where(pp => pp.PolicyId == policyId)
-            .Select(pp => pp.Permission)
-            .OrderBy(p => p.Key)
+            .OrderBy(pp => pp.Permission.Key)
+            .Select(pp => new PolicyPermissionEntryDto(
+                pp.Permission.Id, pp.Permission.Key, pp.Permission.Name, pp.Permission.Description, pp.Permission.Module, pp.Effect))
             .ToListAsync(cancellationToken);
 
         var roles = await Context.Set<RolePolicy>().AsNoTracking()
@@ -217,17 +221,17 @@ public sealed class PolicyRepository : BaseTenantRepository<Policy, PolicyDto>, 
             policy.Id,
             policy.Name,
             policy.Description,
-            permissions.Select(AuthPermissionMapper.ToDto).ToList(),
+            permissions,
             roles.Select(r => new EntityRefDto(r.Id, r.Name)).ToList()));
     }
 
     /// <inheritdoc />
     public async Task<OperationResult<PolicyPermissionChangesDto>> ReplacePermissionsAsync(
         Guid policyId,
-        IReadOnlyCollection<Guid> permissionIds,
+        IReadOnlyDictionary<Guid, PermissionEffect> permissions,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(permissionIds);
+        ArgumentNullException.ThrowIfNull(permissions);
 
         var policyResult = await GetByIdAsync(policyId, cancellationToken);
         if (!policyResult.Success)
@@ -237,18 +241,27 @@ public sealed class PolicyRepository : BaseTenantRepository<Policy, PolicyDto>, 
 
         var links = Context.Set<PolicyPermission>();
         var existing = await links.Where(pp => pp.PolicyId == policyId).ToListAsync(cancellationToken);
-        var target = permissionIds.ToHashSet();
         var existingIds = existing.Select(pp => pp.PermissionId).ToHashSet();
 
-        var toRemove = existing.Where(pp => !target.Contains(pp.PermissionId)).ToList();
-        var toAdd = target
-            .Where(id => !existingIds.Contains(id))
-            .Select(id => new PolicyPermission { PolicyId = policyId, PermissionId = id })
+        var toRemove = existing.Where(pp => !permissions.ContainsKey(pp.PermissionId)).ToList();
+        var toChange = existing
+            .Where(pp => permissions.TryGetValue(pp.PermissionId, out var effect) && pp.Effect != effect)
+            .ToList();
+        var toAdd = permissions
+            .Where(p => !existingIds.Contains(p.Key))
+            .Select(p => new PolicyPermission { PolicyId = policyId, PermissionId = p.Key, Effect = p.Value })
             .ToList();
 
-        if (toRemove.Count == 0 && toAdd.Count == 0)
+        if (toRemove.Count == 0 && toAdd.Count == 0 && toChange.Count == 0)
         {
             return OperationResult<PolicyPermissionChangesDto>.Ok(new PolicyPermissionChangesDto([], []));
+        }
+
+        // The effect changes in place: the link keeps its id (GU-103)
+        var previousEffects = toChange.ToDictionary(pp => pp.Id, pp => pp.Effect);
+        foreach (var link in toChange)
+        {
+            link.Effect = permissions[link.PermissionId];
         }
 
         links.RemoveRange(toRemove);
@@ -265,6 +278,12 @@ public sealed class PolicyRepository : BaseTenantRepository<Policy, PolicyDto>, 
                 DiscardRejectedChanges(link);
             }
 
+            foreach (var link in toChange)
+            {
+                link.Effect = previousEffects[link.Id];
+                DiscardRejectedChanges(link);
+            }
+
             return OperationResult<PolicyPermissionChangesDto>.Fail(
                 "The policy's permissions were changed at the same time. Try again.",
                 409,
@@ -273,7 +292,8 @@ public sealed class PolicyRepository : BaseTenantRepository<Policy, PolicyDto>, 
 
         return OperationResult<PolicyPermissionChangesDto>.Ok(new PolicyPermissionChangesDto(
             toAdd.Select(ToLinkDto).ToList(),
-            toRemove.Select(ToLinkDto).ToList()));
+            toRemove.Select(ToLinkDto).ToList(),
+            toChange.Select(ToLinkDto).ToList()));
     }
 
     /// <inheritdoc />

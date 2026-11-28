@@ -28,7 +28,7 @@ public sealed class PoliciesController : BaseController
 
     /// <summary>
     /// Lists the tenant's policies (by name unless sorted), each with its permission keys and how many roles use it.
-    /// Accepts <c>FilterParams</c>: <c>sortBy</c> (name, roleCount, permissionCount), <c>searchTerm</c>
+    /// Accepts <c>FilterParams</c>: <c>sortBy</c> (name, roleCount, permissionCount (allowed keys), deniedCount), <c>searchTerm</c>
     /// (name, description); other fields are ignored.
     /// Needs <c>auth.permissions.read</c>. Pagination metadata is also returned in the X-Total-Count,
     /// X-Page-Number, X-Page-Size and X-Total-Pages headers.
@@ -55,8 +55,10 @@ public sealed class PoliciesController : BaseController
         => ToActionResult(await _policyService.GetAsync(id, cancellationToken));
 
     /// <summary>
-    /// Creates a policy, optionally with its permission keys. Needs <c>auth.permissions.write</c>, and
-    /// every key given must be held by the caller (unless TenantAdmin or SuperAdmin).
+    /// Creates a policy, optionally with allowed (<c>permissionKeys</c>) and denied
+    /// (<c>deniedPermissionKeys</c>) keys. Needs <c>auth.permissions.write</c>, and every allowed key
+    /// must be held by the caller (unless TenantAdmin or SuperAdmin); denied keys need no hold. A key
+    /// in both lists is 400.
     /// </summary>
     [HttpPost]
     public async Task<ActionResult<OperationResult<PolicyDetailDto>>> Create(
@@ -72,8 +74,10 @@ public sealed class PoliciesController : BaseController
         => ToActionResult(await _policyService.UpdateAsync(id, request, cancellationToken));
 
     /// <summary>
-    /// Replaces the policy's permissions with the given keys. Needs <c>auth.permissions.write</c>; keys
-    /// being added must be held by the caller (unless TenantAdmin or SuperAdmin).
+    /// Replaces the policy's permissions: <c>permissionKeys</c> are allowed, the optional
+    /// <c>deniedPermissionKeys</c> are denied (GU-103); a key in both lists is 400. Needs
+    /// <c>auth.permissions.write</c>. The caller must hold every key that becomes allowed, and every
+    /// key whose Deny is removed or turned into an Allow (unless TenantAdmin or SuperAdmin).
     /// </summary>
     [HttpPut("{id:guid}/permissions")]
     public async Task<ActionResult<OperationResult<PolicyDetailDto>>> SetPermissions(

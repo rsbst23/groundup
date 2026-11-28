@@ -490,7 +490,10 @@ public sealed class RoleServiceTests
 
     private static readonly PolicyDetailDto EditorsPolicy = new(
         Guid.NewGuid(), "Editors", null,
-        [new PermissionDto(Guid.NewGuid(), "docs.read", "Read docs", null, "docs"), new PermissionDto(Guid.NewGuid(), "docs.write", "Write docs", null, "docs")],
+        [
+            new PolicyPermissionEntryDto(Guid.NewGuid(), "docs.read", "Read docs", null, "docs", GroundUp.Auth.Core.Enums.PermissionEffect.Allow),
+            new PolicyPermissionEntryDto(Guid.NewGuid(), "docs.write", "Write docs", null, "docs", GroundUp.Auth.Core.Enums.PermissionEffect.Allow)
+        ],
         []);
 
     [Theory]
@@ -560,6 +563,28 @@ public sealed class RoleServiceTests
         result.Errors.Should().Equal("docs.write");
         await _roles.DidNotReceiveWithAnyArgs().AssignPolicyAsync(default, default, default);
         _cacheVersions.Current(TenantId).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task AttachPolicyAsync_PolicyDeniesAKeyTheCallerLacks_Allowed()
+    {
+        // GU-103: only the Allow keys grant anything; a Deny restricts and needs no hold
+        var limits = EditorsPolicy with
+        {
+            Permissions =
+            [
+                EditorsPolicy.Permissions[0],
+                EditorsPolicy.Permissions[1] with { Effect = GroundUp.Auth.Core.Enums.PermissionEffect.Deny }
+            ]
+        };
+        GivenPolicy(limits);
+        GivenCallerHolds("docs.read");
+        _roles.AssignPolicyAsync(Editor.Id, limits.Id, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<RolePolicyDto>.Ok(new RolePolicyDto(Guid.NewGuid(), Editor.Id, limits.Id), "Created", 201));
+
+        var result = await _sut.AttachPolicyAsync(Editor.Id, limits.Id);
+
+        result.StatusCode.Should().Be(201, result.Message);
     }
 
     [Fact]

@@ -101,7 +101,7 @@ public sealed class PolicyRepositoryTests : AuthIntegrationTestBase
         await LinkPermissionAsync(policy, keep);
         await LinkPermissionAsync(policy, drop);
 
-        var changes = await CreatePolicyRepository(tenantId).ReplacePermissionsAsync(policy, [keep, add]);
+        var changes = await CreatePolicyRepository(tenantId).ReplacePermissionsAsync(policy, Allow(keep, add));
 
         changes.Success.Should().BeTrue(changes.Message);
         changes.Data!.Added.Should().ContainSingle(l => l.PermissionId == add && l.PolicyId == policy && l.Id != Guid.Empty);
@@ -117,7 +117,7 @@ public sealed class PolicyRepositoryTests : AuthIntegrationTestBase
         var policy = await SeedPolicyAsync(tenantId, "Same");
         await LinkPermissionAsync(policy, keep);
 
-        var changes = await CreatePolicyRepository(tenantId).ReplacePermissionsAsync(policy, [keep]);
+        var changes = await CreatePolicyRepository(tenantId).ReplacePermissionsAsync(policy, Allow(keep));
 
         changes.Data!.HasChanges.Should().BeFalse();
     }
@@ -129,10 +129,89 @@ public sealed class PolicyRepositoryTests : AuthIntegrationTestBase
         var policy = await SeedPolicyAsync(tenantId, "Emptied");
         await LinkPermissionAsync(policy, await SeedPermissionAsync(Key("one"), "One", "test"));
 
-        var changes = await CreatePolicyRepository(tenantId).ReplacePermissionsAsync(policy, []);
+        var changes = await CreatePolicyRepository(tenantId).ReplacePermissionsAsync(policy, Allow());
 
         changes.Data!.Removed.Should().HaveCount(1);
         (await LinkedPermissionsAsync(policy)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ReplacePermissionsAsync_EffectChange_UpdatesInPlaceAndReportsChanged()
+    {
+        var tenantId = await NewTenantAsync();
+        var flip = await SeedPermissionAsync(Key("flip"), "Flip", "test");
+        var newDeny = await SeedPermissionAsync(Key("newdeny"), "New deny", "test");
+        var policy = await SeedPolicyAsync(tenantId, "Flipping");
+        await LinkPermissionAsync(policy, flip);
+        await using var before = Fixture.CreateContext();
+        var linkId = (await before.PolicyPermissions.AsNoTracking().SingleAsync(pp => pp.PolicyId == policy)).Id;
+
+        var changes = await CreatePolicyRepository(tenantId).ReplacePermissionsAsync(policy, new Dictionary<Guid, PermissionEffect>
+        {
+            [flip] = PermissionEffect.Deny,
+            [newDeny] = PermissionEffect.Deny
+        });
+
+        changes.Success.Should().BeTrue(changes.Message);
+        changes.Data!.Changed.Should().ContainSingle(l => l.Id == linkId && l.PermissionId == flip && l.Effect == PermissionEffect.Deny);
+        changes.Data.Added.Should().ContainSingle(l => l.PermissionId == newDeny && l.Effect == PermissionEffect.Deny);
+        changes.Data.Removed.Should().BeEmpty();
+        (await LinkedEffectsAsync(policy)).Should().BeEquivalentTo(new[] { (flip, PermissionEffect.Deny), (newDeny, PermissionEffect.Deny) });
+    }
+
+    [Fact]
+    public async Task ReplacePermissionsAsync_SameEffects_NoChanges()
+    {
+        var tenantId = await NewTenantAsync();
+        var denied = await SeedPermissionAsync(Key("denied"), "Denied", "test");
+        var policy = await SeedPolicyAsync(tenantId, "Steady");
+        await LinkPermissionAsync(policy, denied, PermissionEffect.Deny);
+
+        var changes = await CreatePolicyRepository(tenantId).ReplacePermissionsAsync(
+            policy, new Dictionary<Guid, PermissionEffect> { [denied] = PermissionEffect.Deny });
+
+        changes.Data!.HasChanges.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task GetDetailAsync_ListsEachPermissionWithItsEffect()
+    {
+        var tenantId = await NewTenantAsync();
+        var allowKey = Key("allow");
+        var denyKey = Key("deny");
+        var allow = await SeedPermissionAsync(allowKey, "Allow", "test");
+        var deny = await SeedPermissionAsync(denyKey, "Deny", "test");
+        var policy = await SeedPolicyAsync(tenantId, "Effects");
+        await LinkPermissionAsync(policy, allow);
+        await LinkPermissionAsync(policy, deny, PermissionEffect.Deny);
+
+        var detail = await CreatePolicyRepository(tenantId).GetDetailAsync(policy);
+
+        detail.Data!.Permissions.Select(p => (p.Key, p.Effect)).Should().BeEquivalentTo(new[]
+        {
+            (allowKey, PermissionEffect.Allow), (denyKey, PermissionEffect.Deny)
+        });
+    }
+
+    [Fact]
+    public async Task ListAsync_SplitsAllowedAndDeniedKeysAndSortsByDeniedCount()
+    {
+        var tenantId = await NewTenantAsync();
+        var a = await SeedPermissionAsync(Key("a"), "A", "test");
+        var b = await SeedPermissionAsync(Key("b"), "B", "test");
+        var restricted = await SeedPolicyAsync(tenantId, "Restricted");
+        var open = await SeedPolicyAsync(tenantId, "Open");
+        await LinkPermissionAsync(restricted, a);
+        await LinkPermissionAsync(restricted, b, PermissionEffect.Deny);
+        await LinkPermissionAsync(open, a);
+
+        var page = await CreatePolicyRepository(tenantId).ListAsync(new FilterParams { SortBy = "deniedCount desc" });
+
+        page.Data!.Items.Select(p => p.Name).Should().Equal("Restricted", "Open");
+        var row = page.Data.Items[0];
+        row.PermissionKeys.Should().ContainSingle();
+        row.DeniedPermissionKeys.Should().ContainSingle();
+        page.Data.Items[1].DeniedPermissionKeys.Should().BeEmpty();
     }
 
     [Fact]
@@ -140,7 +219,7 @@ public sealed class PolicyRepositoryTests : AuthIntegrationTestBase
     {
         var policy = await SeedPolicyAsync(await NewTenantAsync(), "Foreign");
 
-        (await CreatePolicyRepository(await NewTenantAsync()).ReplacePermissionsAsync(policy, [])).StatusCode.Should().Be(404);
+        (await CreatePolicyRepository(await NewTenantAsync()).ReplacePermissionsAsync(policy, Allow())).StatusCode.Should().Be(404);
     }
 
     [Fact]
@@ -292,11 +371,20 @@ public sealed class PolicyRepositoryTests : AuthIntegrationTestBase
         return added.Data!.Id;
     }
 
-    private async Task LinkPermissionAsync(Guid policyId, Guid permissionId)
+    private async Task LinkPermissionAsync(Guid policyId, Guid permissionId, PermissionEffect effect = PermissionEffect.Allow)
     {
-        DbContext.PolicyPermissions.Add(new PolicyPermission { PolicyId = policyId, PermissionId = permissionId });
+        DbContext.PolicyPermissions.Add(new PolicyPermission { PolicyId = policyId, PermissionId = permissionId, Effect = effect });
         await DbContext.SaveChangesAsync();
     }
+
+    private static Dictionary<Guid, PermissionEffect> Allow(params Guid[] permissionIds)
+        => permissionIds.ToDictionary(id => id, _ => PermissionEffect.Allow);
+
+    private Task<List<(Guid PermissionId, PermissionEffect Effect)>> LinkedEffectsAsync(Guid policyId)
+        => Fixture.CreateContext().PolicyPermissions.AsNoTracking()
+            .Where(pp => pp.PolicyId == policyId)
+            .Select(pp => new ValueTuple<Guid, PermissionEffect>(pp.PermissionId, pp.Effect))
+            .ToListAsync();
 
     /// <summary>Inserts a link directly, so links to another tenant's role (hand-edited data) can be made.</summary>
     private async Task LinkPolicyAsync(Guid roleId, Guid policyId)

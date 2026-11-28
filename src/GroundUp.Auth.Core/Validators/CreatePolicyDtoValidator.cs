@@ -16,5 +16,14 @@ public sealed class CreatePolicyDtoValidator : AbstractValidator<CreatePolicyDto
         RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
         RuleFor(x => x.Description).MaximumLength(1000).When(x => x.Description is not null);
         PermissionKeyListRules.Apply(RuleFor(x => x.PermissionKeys));
+        PermissionKeyListRules.Apply(RuleFor(x => x.DeniedPermissionKeys));
+        RuleFor(x => x)
+            .Custom((dto, context) =>
+            {
+                foreach (var key in PermissionKeyListRules.InBothLists(dto.PermissionKeys, dto.DeniedPermissionKeys))
+                {
+                    context.AddFailure(nameof(CreatePolicyDto.DeniedPermissionKeys), PermissionKeyListRules.BothListsMessage(key));
+                }
+            });
     }
 }

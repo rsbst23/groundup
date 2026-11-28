@@ -31,16 +31,16 @@
 
 ## 103a-2: Policy writes, hold checks, endpoints (new branch after 103a-1 merges)
 
-- [ ] 3. Writing effects on policies
-  - [ ] 3.1 DTOs: `SetPolicyPermissionsDto` and `CreatePolicyDto` with `DeniedPermissionKeys`; validator (a key in both lists); `PolicyPermissionEntryDto`; `TenantPolicyDto.DeniedPermissionKeys`; `PolicyPermissionChangesDto.Changed`
-  - [ ] 3.2 `PolicyRepository.ReplacePermissionsAsync` with effects (update in place); detail and list projections; sort field `deniedCount`
-  - [ ] 3.3 `PolicyService.CreateAsync` and `SetPermissionsAsync`: both lists, hold check (D7), events including `EntityUpdatedEvent<PolicyPermissionDto>`
-  - [ ] 3.4 Unit and integration tests (both lists, effect change, 400, hold guard, list and detail fields)
-  - [ ] 3.5 Build, run all suites, commit, stop for review
+- [x] 3. Writing effects on policies
+  - [x] 3.1 DTOs: `SetPolicyPermissionsDto` and `CreatePolicyDto` with `DeniedPermissionKeys`; validator (a key in both lists); `PolicyPermissionEntryDto`; `TenantPolicyDto.DeniedPermissionKeys`; `PolicyPermissionChangesDto.Changed`
+  - [x] 3.2 `PolicyRepository.ReplacePermissionsAsync` with effects (update in place); detail and list projections; sort field `deniedCount`
+  - [x] 3.3 `PolicyService.CreateAsync` and `SetPermissionsAsync`: both lists, hold check (D7), events including `EntityUpdatedEvent<PolicyPermissionDto>`
+  - [x] 3.4 Unit and integration tests (both lists, effect change, 400, hold guard, list and detail fields)
+  - [x] 3.5 Build, run all suites, commit, stop for review
   - _Requirements: 2, 8.1_
 
 - [ ] 4. Hold checks elsewhere, one member, explanation
-  - [ ] 4.1 `GetPermissionGrantsAsync` with effect; Allow-only checks in `RoleService.AttachPolicyAsync` and `RoleGrantPolicy`
+  - [ ] 4.1 `GetPermissionGrantsAsync` with effect; Allow-only checks in `RoleService.AttachPolicyAsync` (done in task 3, it reads the policy detail) and `RoleGrantPolicy`
   - [ ] 4.2 `DenyLiftGuard`; checks in detach policy, remove role from member, delete role, remove member
   - [ ] 4.3 `IMemberManagementService.GetMemberAsync` and `GET /api/members/{userId}`
   - [ ] 4.4 `GetEffectivePermissionsAsync` on the member service; `GET /api/members/{userId}/permissions` (field map, `tenantId` in the subtree, 404s)

@@ -16,5 +16,14 @@ public sealed class SetPolicyPermissionsDtoValidator : AbstractValidator<SetPoli
     {
         RuleFor(x => x.PermissionKeys).NotNull().WithMessage("permissionKeys is required (an empty list removes all permissions).");
         PermissionKeyListRules.Apply(RuleFor(x => x.PermissionKeys)!);
+        PermissionKeyListRules.Apply(RuleFor(x => x.DeniedPermissionKeys));
+        RuleFor(x => x)
+            .Custom((dto, context) =>
+            {
+                foreach (var key in PermissionKeyListRules.InBothLists(dto.PermissionKeys, dto.DeniedPermissionKeys))
+                {
+                    context.AddFailure(nameof(SetPolicyPermissionsDto.DeniedPermissionKeys), PermissionKeyListRules.BothListsMessage(key));
+                }
+            });
     }
 }

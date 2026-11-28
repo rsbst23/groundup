@@ -1,6 +1,7 @@
 using FluentValidation;
 using GroundUp.Auth.Core;
 using GroundUp.Auth.Core.Dtos;
+using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services.Events;
 using GroundUp.Auth.Services.Roles;
@@ -144,13 +145,15 @@ internal sealed class PolicyService : IPolicyService
                 validation.Errors[0].ErrorMessage, validation.Errors.Select(e => e.ErrorMessage).ToList());
         }
 
-        var permissions = await ResolveKeysAsync(request.PermissionKeys, cancellationToken);
+        var permissions = await ResolveEntriesAsync(request.PermissionKeys, request.DeniedPermissionKeys, cancellationToken);
         if (!permissions.Success)
         {
             return OperationResult<PolicyDetailDto>.Fail(permissions.Message, permissions.StatusCode, permissions.ErrorCode, permissions.Errors);
         }
 
-        var held = await _holdGuard.CheckHoldsAsync(_currentUser.UserId, permissions.Data!.Select(p => p.Key), cancellationToken);
+        // Only an Allow grants anything; a Deny restricts and needs no hold (GU-103 D7)
+        var held = await _holdGuard.CheckHoldsAsync(
+            _currentUser.UserId, permissions.Data!.Where(p => p.Effect == PermissionEffect.Allow).Select(p => p.Key), cancellationToken);
         if (!held.Success)
         {
             return OperationResult<PolicyDetailDto>.Fail(held.Message, held.StatusCode, held.ErrorCode, held.Errors);
@@ -178,7 +181,7 @@ internal sealed class PolicyService : IPolicyService
                     return;
                 }
 
-                var replaced = await _policyRepository.ReplacePermissionsAsync(created.Id, permissions.Data.Select(p => p.Id).ToList(), ct);
+                var replaced = await _policyRepository.ReplacePermissionsAsync(created.Id, ToTarget(permissions.Data), ct);
                 if (!replaced.Success || replaced.Data is null)
                 {
                     throw new AbortException(OperationResult.Fail(replaced.Message, replaced.StatusCode, replaced.ErrorCode));
@@ -268,23 +271,31 @@ internal sealed class PolicyService : IPolicyService
                 validation.Errors[0].ErrorMessage, validation.Errors.Select(e => e.ErrorMessage).ToList());
         }
 
-        var permissions = await ResolveKeysAsync(request.PermissionKeys, cancellationToken);
+        var permissions = await ResolveEntriesAsync(request.PermissionKeys, request.DeniedPermissionKeys, cancellationToken);
         if (!permissions.Success)
         {
             return OperationResult<PolicyDetailDto>.Fail(permissions.Message, permissions.StatusCode, permissions.ErrorCode, permissions.Errors);
         }
 
-        // Only what is added grants anything new; keeping or removing a key is never an escalation
-        var current = existing.Data!.Permissions.Select(p => p.Key).ToHashSet(StringComparer.Ordinal);
-        var addedKeys = permissions.Data!.Select(p => p.Key).Where(k => !current.Contains(k));
-        var held = await _holdGuard.CheckHoldsAsync(_currentUser.UserId, addedKeys, cancellationToken);
+        // Escalation guard (GU-96, GU-103 D7): what can grant something new is checked. That is an
+        // Allow the policy did not have, and a Deny that goes away (turned into an Allow, or removed).
+        // Keeping a key, adding a Deny or removing an Allow only restricts.
+        var current = existing.Data!.Permissions.ToDictionary(p => p.Key, p => p.Effect, StringComparer.Ordinal);
+        var target = permissions.Data!.ToDictionary(p => p.Key, p => p.Effect, StringComparer.Ordinal);
+        var newAllows = target
+            .Where(t => t.Value == PermissionEffect.Allow && (!current.TryGetValue(t.Key, out var was) || was != PermissionEffect.Allow))
+            .Select(t => t.Key);
+        var liftedDenies = current
+            .Where(c => c.Value == PermissionEffect.Deny && (!target.TryGetValue(c.Key, out var now) || now != PermissionEffect.Deny))
+            .Select(c => c.Key);
+        var held = await _holdGuard.CheckHoldsAsync(_currentUser.UserId, newAllows.Concat(liftedDenies).Distinct(StringComparer.Ordinal), cancellationToken);
         if (!held.Success)
         {
             return OperationResult<PolicyDetailDto>.Fail(held.Message, held.StatusCode, held.ErrorCode, held.Errors);
         }
 
         var tenantId = _tenantContext.TenantId;
-        var replaced = await _policyRepository.ReplacePermissionsAsync(policyId, permissions.Data.Select(p => p.Id).ToList(), cancellationToken);
+        var replaced = await _policyRepository.ReplacePermissionsAsync(policyId, ToTarget(permissions.Data), cancellationToken);
         if (!replaced.Success || replaced.Data is null)
         {
             return OperationResult<PolicyDetailDto>.Fail(replaced.Message, replaced.StatusCode, replaced.ErrorCode);
@@ -295,8 +306,8 @@ internal sealed class PolicyService : IPolicyService
             _cacheVersions.Bump(tenantId);
             await PublishLinkEventsAsync(replaced.Data, tenantId, cancellationToken);
             _logger.LogInformation(
-                "Permissions of policy {PolicyId} in tenant {TenantId} changed by {CallerId}: {Added} added, {Removed} removed",
-                policyId, tenantId, _currentUser.UserId, replaced.Data.Added.Count, replaced.Data.Removed.Count);
+                "Permissions of policy {PolicyId} in tenant {TenantId} changed by {CallerId}: {Added} added, {Removed} removed, {Changed} changed effect",
+                policyId, tenantId, _currentUser.UserId, replaced.Data.Added.Count, replaced.Data.Removed.Count, replaced.Data.Changed.Count);
         }
 
         return OperationResult<PolicyDetailDto>.Ok(existing.Data with { Permissions = permissions.Data });
@@ -406,6 +417,31 @@ internal sealed class PolicyService : IPolicyService
             : OperationResult<List<PermissionDto>>.BadRequest(errors[0], errors);
     }
 
+    /// <summary>
+    /// The catalogue permissions for the allowed and the denied keys, each with its effect, sorted by
+    /// key (GU-103). Unknown and system-only keys are refused in either list. The validator already
+    /// refused a key given in both lists.
+    /// </summary>
+    private async Task<OperationResult<List<PolicyPermissionEntryDto>>> ResolveEntriesAsync(
+        IEnumerable<string>? allowedKeys, IEnumerable<string>? deniedKeys, CancellationToken cancellationToken)
+    {
+        var denied = (deniedKeys ?? []).Select(k => k.Trim()).ToHashSet(StringComparer.Ordinal);
+        var resolved = await ResolveKeysAsync((allowedKeys ?? []).Concat(denied), cancellationToken);
+        if (!resolved.Success || resolved.Data is null)
+        {
+            return OperationResult<List<PolicyPermissionEntryDto>>.Fail(resolved.Message, resolved.StatusCode, resolved.ErrorCode, resolved.Errors);
+        }
+
+        return OperationResult<List<PolicyPermissionEntryDto>>.Ok(resolved.Data
+            .Select(p => new PolicyPermissionEntryDto(
+                p.Id, p.Key, p.Name, p.Description, p.Module,
+                denied.Contains(p.Key) ? PermissionEffect.Deny : PermissionEffect.Allow))
+            .ToList());
+    }
+
+    private static Dictionary<Guid, PermissionEffect> ToTarget(IEnumerable<PolicyPermissionEntryDto> entries)
+        => entries.ToDictionary(e => e.Id, e => e.Effect);
+
     private async Task PublishLinkEventsAsync(PolicyPermissionChangesDto? changes, Guid tenantId, CancellationToken cancellationToken)
     {
         if (changes is null)
@@ -421,6 +457,11 @@ internal sealed class PolicyService : IPolicyService
         foreach (var link in changes.Removed)
         {
             await PublishAsync(new EntityDeletedEvent<PolicyPermissionDto> { EntityId = link.Id, TenantId = tenantId, UserId = _currentUser.UserId }, cancellationToken);
+        }
+
+        foreach (var link in changes.Changed)
+        {
+            await PublishAsync(new EntityUpdatedEvent<PolicyPermissionDto> { Entity = link, TenantId = tenantId, UserId = _currentUser.UserId }, cancellationToken);
         }
     }
 
