@@ -1,4 +1,5 @@
 using GroundUp.Auth.Core.Dtos;
+using GroundUp.Auth.Core.Enums;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using GroundUp.Data.Abstractions;
@@ -67,18 +68,19 @@ public interface IPolicyRepository : IBaseRepository<PolicyDto>
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Makes the policy grant exactly <paramref name="permissionIds"/>: removes the other links and
-    /// adds the missing ones, in one save (GU-96).
+    /// Makes the policy hold exactly <paramref name="permissions"/> with their effects: removes the
+    /// other links, adds the missing ones and updates the effect of links whose effect differs, in
+    /// one save (GU-96, GU-103).
     /// </summary>
     /// <param name="policyId">A policy of the current tenant.</param>
-    /// <param name="permissionIds">The permissions the policy grants afterwards (existing permission ids).</param>
+    /// <param name="permissions">The permissions the policy holds afterwards (existing permission ids) and each one's effect.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>
-    /// The links added and removed; NotFound for a policy that is not in the current tenant; 409
-    /// <c>CONFLICT</c> when a concurrent change added the same link.
+    /// The links added, removed and changed; NotFound for a policy that is not in the current tenant;
+    /// 409 <c>CONFLICT</c> when a concurrent change added the same link.
     /// </returns>
     Task<OperationResult<PolicyPermissionChangesDto>> ReplacePermissionsAsync(
         Guid policyId,
-        IReadOnlyCollection<Guid> permissionIds,
+        IReadOnlyDictionary<Guid, PermissionEffect> permissions,
         CancellationToken cancellationToken = default);
 }

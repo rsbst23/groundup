@@ -318,14 +318,15 @@ public sealed class RoleRepository : BaseTenantRepository<Role, RoleDto>, IRoleR
             {
                 pp.Permission.Key,
                 rp.PolicyId,
-                PolicyName = rp.Policy.Name
+                PolicyName = rp.Policy.Name,
+                pp.Effect
             }))
             .OrderBy(g => g.Key)
             .ThenBy(g => g.PolicyName)
             .ToListAsync(cancellationToken);
 
         return OperationResult<List<RoleGrantDto>>.Ok(
-            grants.Select(g => new RoleGrantDto(g.Key, g.PolicyId, g.PolicyName)).ToList());
+            grants.Select(g => new RoleGrantDto(g.Key, g.PolicyId, g.PolicyName, g.Effect)).ToList());
     }
 
     private static RolePolicyDto ToLinkDto(RolePolicy link) => new(link.Id, link.RoleId, link.PolicyId);

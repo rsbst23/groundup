@@ -490,7 +490,10 @@ public sealed class RoleServiceTests
 
     private static readonly PolicyDetailDto EditorsPolicy = new(
         Guid.NewGuid(), "Editors", null,
-        [new PermissionDto(Guid.NewGuid(), "docs.read", "Read docs", null, "docs"), new PermissionDto(Guid.NewGuid(), "docs.write", "Write docs", null, "docs")],
+        [
+            new PolicyPermissionEntryDto(Guid.NewGuid(), "docs.read", "Read docs", null, "docs", GroundUp.Auth.Core.Enums.PermissionEffect.Allow),
+            new PolicyPermissionEntryDto(Guid.NewGuid(), "docs.write", "Write docs", null, "docs", GroundUp.Auth.Core.Enums.PermissionEffect.Allow)
+        ],
         []);
 
     [Theory]
@@ -563,6 +566,28 @@ public sealed class RoleServiceTests
     }
 
     [Fact]
+    public async Task AttachPolicyAsync_PolicyDeniesAKeyTheCallerLacks_Allowed()
+    {
+        // GU-103: only the Allow keys grant anything; a Deny restricts and needs no hold
+        var limits = EditorsPolicy with
+        {
+            Permissions =
+            [
+                EditorsPolicy.Permissions[0],
+                EditorsPolicy.Permissions[1] with { Effect = GroundUp.Auth.Core.Enums.PermissionEffect.Deny }
+            ]
+        };
+        GivenPolicy(limits);
+        GivenCallerHolds("docs.read");
+        _roles.AssignPolicyAsync(Editor.Id, limits.Id, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<RolePolicyDto>.Ok(new RolePolicyDto(Guid.NewGuid(), Editor.Id, limits.Id), "Created", 201));
+
+        var result = await _sut.AttachPolicyAsync(Editor.Id, limits.Id);
+
+        result.StatusCode.Should().Be(201, result.Message);
+    }
+
+    [Fact]
     public async Task AttachPolicyAsync_NewLink_BumpsAndPublishes()
     {
         GivenPolicy(EditorsPolicy);
@@ -626,6 +651,53 @@ public sealed class RoleServiceTests
         await _permissions.DidNotReceiveWithAnyArgs().GetPermissionSummaryAsync(default, default);
         await _eventBus.Received(1).PublishAsync(
             Arg.Is<EntityDeletedEvent<RolePolicyDto>>(e => e.EntityId == link.Id), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task DetachPolicyAsync_PolicyDeniesAKeyTheCallerLacks_PermissionNotHeld()
+    {
+        // GU-103: detaching lifts the policy's Denies for the role's holders
+        GivenPolicy(EditorsPolicy with
+        {
+            Permissions = [EditorsPolicy.Permissions[0] with { Effect = GroundUp.Auth.Core.Enums.PermissionEffect.Deny }]
+        });
+        GivenCallerHolds();
+
+        var result = await _sut.DetachPolicyAsync(Editor.Id, EditorsPolicy.Id);
+
+        result.ErrorCode.Should().Be(AuthErrorCodes.PermissionNotHeld);
+        result.Errors.Should().Equal("docs.read");
+        await _roles.DidNotReceiveWithAnyArgs().RemovePolicyAsync(default, default, default);
+    }
+
+    [Fact]
+    public async Task DetachPolicyAsync_PolicyOnlyAllows_NoHoldNeeded()
+    {
+        GivenPolicy(EditorsPolicy);
+        GivenCallerHolds();
+        _roles.RemovePolicyAsync(Editor.Id, EditorsPolicy.Id, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<RolePolicyDto>.Ok(new RolePolicyDto(Guid.NewGuid(), Editor.Id, EditorsPolicy.Id)));
+
+        (await _sut.DetachPolicyAsync(Editor.Id, EditorsPolicy.Id)).Success.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task GetPermissionsAsync_DeniedKeys_ListDeniedByAndNotGrantedBy()
+    {
+        var readers = Guid.NewGuid();
+        var limits = Guid.NewGuid();
+        _roles.GetPermissionGrantsAsync(Editor.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<List<RoleGrantDto>>.Ok(
+        [
+            new RoleGrantDto("docs.read", readers, "Readers"),
+            new RoleGrantDto("docs.read", limits, "Limits", GroundUp.Auth.Core.Enums.PermissionEffect.Deny)
+        ]));
+        _permissionCatalogue.GetByKeysAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<List<PermissionDto>>.Ok([new PermissionDto(Guid.NewGuid(), "docs.read", "Read docs", null, "docs")]));
+
+        var permission = (await _sut.GetPermissionsAsync(Editor.Id)).Data!.Permissions.Single();
+
+        permission.GrantedBy.Should().Equal(new EntityRefDto(readers, "Readers"));
+        permission.DeniedBy.Should().Equal(new EntityRefDto(limits, "Limits"));
     }
 
     [Fact]

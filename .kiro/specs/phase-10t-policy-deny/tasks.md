@@ -31,26 +31,26 @@
 
 ## 103a-2: Policy writes, hold checks, endpoints (new branch after 103a-1 merges)
 
-- [ ] 3. Writing effects on policies
-  - [ ] 3.1 DTOs: `SetPolicyPermissionsDto` and `CreatePolicyDto` with `DeniedPermissionKeys`; validator (a key in both lists); `PolicyPermissionEntryDto`; `TenantPolicyDto.DeniedPermissionKeys`; `PolicyPermissionChangesDto.Changed`
-  - [ ] 3.2 `PolicyRepository.ReplacePermissionsAsync` with effects (update in place); detail and list projections; sort field `deniedCount`
-  - [ ] 3.3 `PolicyService.CreateAsync` and `SetPermissionsAsync`: both lists, hold check (D7), events including `EntityUpdatedEvent<PolicyPermissionDto>`
-  - [ ] 3.4 Unit and integration tests (both lists, effect change, 400, hold guard, list and detail fields)
-  - [ ] 3.5 Build, run all suites, commit, stop for review
+- [x] 3. Writing effects on policies
+  - [x] 3.1 DTOs: `SetPolicyPermissionsDto` and `CreatePolicyDto` with `DeniedPermissionKeys`; validator (a key in both lists); `PolicyPermissionEntryDto`; `TenantPolicyDto.DeniedPermissionKeys`; `PolicyPermissionChangesDto.Changed`
+  - [x] 3.2 `PolicyRepository.ReplacePermissionsAsync` with effects (update in place); detail and list projections; sort field `deniedCount`
+  - [x] 3.3 `PolicyService.CreateAsync` and `SetPermissionsAsync`: both lists, hold check (D7), events including `EntityUpdatedEvent<PolicyPermissionDto>`
+  - [x] 3.4 Unit and integration tests (both lists, effect change, 400, hold guard, list and detail fields)
+  - [x] 3.5 Build, run all suites, commit, stop for review
   - _Requirements: 2, 8.1_
 
-- [ ] 4. Hold checks elsewhere, one member, explanation
-  - [ ] 4.1 `GetPermissionGrantsAsync` with effect; Allow-only checks in `RoleService.AttachPolicyAsync` and `RoleGrantPolicy`
-  - [ ] 4.2 `DenyLiftGuard`; checks in detach policy, remove role from member, delete role, remove member
-  - [ ] 4.3 `IMemberManagementService.GetMemberAsync` and `GET /api/members/{userId}`
-  - [ ] 4.4 `GetEffectivePermissionsAsync` on the member service; `GET /api/members/{userId}/permissions` (field map, `tenantId` in the subtree, 404s)
-  - [ ] 4.5 Unit and integration tests for 4.1 to 4.4; explanation query count (20 and 500 keys)
-  - [ ] 4.6 Build, run all suites, commit, stop for review
+- [x] 4. Hold checks elsewhere, one member, explanation
+  - [x] 4.1 `GetPermissionGrantsAsync` with effect; Allow-only checks in `RoleService.AttachPolicyAsync` (done in task 3, it reads the policy detail) and `RoleGrantPolicy`
+  - [x] 4.2 `PermissionHoldGuard.CheckCanLiftDeniesAsync`; checks in detach policy, remove role from member, remove member (delete role needs none: a role with holders is refused already); `deniedBy` on role permissions
+  - [x] 4.3 `IMemberManagementService.GetMemberAsync` and `GET /api/members/{userId}`
+  - [x] 4.4 `GetEffectivePermissionsAsync` on the member service; `GET /api/members/{userId}/permissions` (field map, `tenantId` in the subtree, 404s)
+  - [x] 4.5 Unit and integration tests for 4.1 to 4.4; explanation query count (20 and 500 keys)
+  - [x] 4.6 Build, run all suites, commit, stop for review
   - _Requirements: 5, 8.1 to 8.3, 7.2, 7.3_
 
-- [ ] 5. Backend docs
-  - [ ] 5.1 ARCHITECTURE.md (evaluation, D4 and D5, hierarchy check, cost model, several instances, user version); API guide (policy body, one member, explanation, `/auth/me`)
-  - [ ] 5.2 Commit, stop for review; PR 103a-2 info
+- [x] 5. Backend docs
+  - [x] 5.1 ARCHITECTURE.md (evaluation, D4 and D5, hierarchy check, cost model, several instances, user version); API guide (policy body, one member, explanation, `/auth/me`)
+  - [x] 5.2 Commit, stop for review; PR 103a-2 info
   - _Requirements: 7.5_
 
 ## 103b: Web (new branch after 103a-2 merges)

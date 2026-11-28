@@ -6,11 +6,11 @@
 /// <param name="Id">The policy id.</param>
 /// <param name="Name">The policy name.</param>
 /// <param name="Description">An optional description.</param>
-/// <param name="Permissions">The permissions the policy grants, sorted by key.</param>
+/// <param name="Permissions">The permissions of the policy with their effect (Allow or Deny, GU-103), sorted by key.</param>
 /// <param name="Roles">The roles of the tenant that use the policy, sorted by name.</param>
 public sealed record PolicyDetailDto(
     Guid Id,
     string Name,
     string? Description,
-    List<PermissionDto> Permissions,
+    List<PolicyPermissionEntryDto> Permissions,
     List<EntityRefDto> Roles);

@@ -102,11 +102,14 @@ internal sealed class RoleGrantPolicy
             });
         }
 
-        // GU-96: a holder of auth.roles.assign can only grant a role whose permissions they all hold.
-        // Admins hold everything; removing a role grants nothing.
-        if (throughAssignPermission && change == RoleChange.Assign)
+        // GU-96: a holder of auth.roles.assign can only grant a role whose allowed permissions they all
+        // hold. GU-103: removing a role lifts its Denies, so they must hold the denied keys too.
+        // Admins hold everything.
+        if (throughAssignPermission)
         {
-            var held = await CheckCallerHoldsRolePermissionsAsync(callerUserId, role, cancellationToken);
+            var held = change == RoleChange.Assign
+                ? await CheckCallerHoldsRolePermissionsAsync(callerUserId, role, cancellationToken)
+                : await CheckCallerCanLiftRoleDeniesAsync(callerUserId, role, cancellationToken);
             if (!held.Success)
             {
                 return held;
@@ -139,11 +142,33 @@ internal sealed class RoleGrantPolicy
             return OperationResult.Forbidden($"The permissions of the role '{role.Name}' could not be checked.");
         }
 
-        var held = await _holdGuard.CheckHoldsAsync(callerUserId, grants.Data.Select(g => g.PermissionKey), cancellationToken);
+        var held = await _holdGuard.CheckHoldsAsync(
+            callerUserId, grants.Data.Where(g => g.Effect == PermissionEffect.Allow).Select(g => g.PermissionKey), cancellationToken);
         return held.Success
             ? held
             : OperationResult.Fail(
                 $"You cannot grant the role '{role.Name}' because it has permissions you do not hold.",
+                held.StatusCode, held.ErrorCode, held.Errors);
+    }
+
+    /// <summary>
+    /// GU-103: removing the role lifts the Denies of its policies for that member, so the caller must
+    /// hold the denied keys. If the role's permissions cannot be read the removal is refused.
+    /// </summary>
+    private async Task<OperationResult> CheckCallerCanLiftRoleDeniesAsync(Guid callerUserId, RoleDto role, CancellationToken cancellationToken)
+    {
+        var grants = await _roleRepository.GetPermissionGrantsAsync(role.Id, cancellationToken);
+        if (grants is not { Success: true, Data: not null })
+        {
+            return OperationResult.Forbidden($"The permissions of the role '{role.Name}' could not be checked.");
+        }
+
+        var held = await _holdGuard.CheckCanLiftDeniesAsync(
+            callerUserId, grants.Data.Where(g => g.Effect == PermissionEffect.Deny).Select(g => g.PermissionKey), cancellationToken);
+        return held.Success
+            ? held
+            : OperationResult.Fail(
+                $"You cannot remove the role '{role.Name}' because it denies permissions you do not hold.",
                 held.StatusCode, held.ErrorCode, held.Errors);
     }
 

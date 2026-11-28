@@ -2,6 +2,7 @@ using System.Reflection;
 using FluentAssertions;
 using GroundUp.Auth.Core;
 using GroundUp.Auth.Core.Dtos;
+using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Core.Validators;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services;
@@ -34,7 +35,7 @@ public sealed class PolicyServiceTests
     private static readonly PermissionDto AssignSystem = new(Guid.NewGuid(), PermissionKeysAuth.RolesAssignSystem, "Assign system roles", null, "auth");
     private static readonly PermissionDto[] Catalogue = [DocsWrite, SettingsRead, AssignSystem, DocsRead];
 
-    private static readonly PolicyDetailDto Editors = new(Guid.NewGuid(), "Editors", null, [DocsRead], []);
+    private static readonly PolicyDetailDto Editors = new(Guid.NewGuid(), "Editors", null, [Entry(DocsRead)], []);
 
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ITenantContext _tenantContext = Substitute.For<ITenantContext>();
@@ -154,7 +155,7 @@ public sealed class PolicyServiceTests
     public async Task CreateAsync_WithKeys_LinksThemInTheTransactionAndPublishesEachLink()
     {
         var created = GivenAddReturns("Writers");
-        _policies.ReplacePermissionsAsync(created.Id, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _policies.ReplacePermissionsAsync(created.Id, Arg.Any<IReadOnlyDictionary<Guid, PermissionEffect>>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<PolicyPermissionChangesDto>.Ok(new PolicyPermissionChangesDto(
                 [new PolicyPermissionDto(Guid.NewGuid(), created.Id, DocsRead.Id), new PolicyPermissionDto(Guid.NewGuid(), created.Id, DocsWrite.Id)], [])));
 
@@ -163,7 +164,7 @@ public sealed class PolicyServiceTests
         result.StatusCode.Should().Be(201);
         await _policies.Received(1).ReplacePermissionsAsync(
             created.Id,
-            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2 && ids.Contains(DocsRead.Id) && ids.Contains(DocsWrite.Id)),
+            Arg.Is<IReadOnlyDictionary<Guid, PermissionEffect>>(ids => ids.Count == 2 && ids[DocsRead.Id] == PermissionEffect.Allow && ids[DocsWrite.Id] == PermissionEffect.Allow),
             Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>());
         await _eventBus.Received(2).PublishAsync(Arg.Any<EntityCreatedEvent<PolicyPermissionDto>>(), Arg.Any<CancellationToken>());
@@ -272,7 +273,7 @@ public sealed class PolicyServiceTests
     public async Task SetPermissionsAsync_RemovingAKeyTheCallerLacks_Allowed()
     {
         GivenCallerHolds();
-        _policies.ReplacePermissionsAsync(Editors.Id, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _policies.ReplacePermissionsAsync(Editors.Id, Arg.Any<IReadOnlyDictionary<Guid, PermissionEffect>>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<PolicyPermissionChangesDto>.Ok(new PolicyPermissionChangesDto([], [new PolicyPermissionDto(Guid.NewGuid(), Editors.Id, DocsRead.Id)])));
 
         var result = await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto([]));
@@ -298,7 +299,7 @@ public sealed class PolicyServiceTests
     [Fact]
     public async Task SetPermissionsAsync_Unchanged_NoBumpOrEvent()
     {
-        _policies.ReplacePermissionsAsync(Editors.Id, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _policies.ReplacePermissionsAsync(Editors.Id, Arg.Any<IReadOnlyDictionary<Guid, PermissionEffect>>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<PolicyPermissionChangesDto>.Ok(new PolicyPermissionChangesDto([], [])));
 
         (await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto(["docs.read"]))).Success.Should().BeTrue();
@@ -310,7 +311,7 @@ public sealed class PolicyServiceTests
     [Fact]
     public async Task SetPermissionsAsync_ConcurrentChange_ConflictPassedThrough()
     {
-        _policies.ReplacePermissionsAsync(Editors.Id, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _policies.ReplacePermissionsAsync(Editors.Id, Arg.Any<IReadOnlyDictionary<Guid, PermissionEffect>>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<PolicyPermissionChangesDto>.Fail("Try again.", 409, CoreErrorCodes.Conflict));
 
         var result = await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto(["docs.read", "docs.write"]));
@@ -335,6 +336,148 @@ public sealed class PolicyServiceTests
         GivenReplaceAdds(SettingsRead);
 
         (await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto(["docs.read", "settings.read"]))).Success.Should().BeTrue();
+    }
+
+    // ── Effects (GU-103) ──────────────────────────────────────────
+
+    [Fact]
+    public async Task SetPermissionsAsync_BothLists_SendsEachKeyWithItsEffect()
+    {
+        GivenReplaceAdds(DocsWrite);
+
+        var result = await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto(["docs.read"], ["docs.write"]));
+
+        result.Success.Should().BeTrue(result.Message);
+        result.Data!.Permissions.Should().Equal(Entry(DocsRead), Entry(DocsWrite, PermissionEffect.Deny));
+        await _policies.Received(1).ReplacePermissionsAsync(
+            Editors.Id,
+            Arg.Is<IReadOnlyDictionary<Guid, PermissionEffect>>(t =>
+                t.Count == 2 && t[DocsRead.Id] == PermissionEffect.Allow && t[DocsWrite.Id] == PermissionEffect.Deny),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SetPermissionsAsync_KeyInBothLists_BadRequestNamingIt()
+    {
+        var result = await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto(["docs.read", "docs.write"], [" docs.write "]));
+
+        result.StatusCode.Should().Be(400);
+        result.Errors.Should().Contain("The permission 'docs.write' cannot be both allowed and denied.");
+        await _policies.DidNotReceiveWithAnyArgs().ReplacePermissionsAsync(default, default!, default);
+    }
+
+    [Fact]
+    public async Task SetPermissionsAsync_UnknownDeniedKey_BadRequest()
+    {
+        var result = await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto([], ["nope.nothing"]));
+
+        result.StatusCode.Should().Be(400);
+        result.Errors.Should().Contain("Unknown permission 'nope.nothing'.");
+    }
+
+    [Fact]
+    public async Task SetPermissionsAsync_SystemOnlyDeniedKey_BadRequest()
+    {
+        (await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto([], [PermissionKeysAuth.RolesAssignSystem])))
+            .StatusCode.Should().Be(400);
+    }
+
+    [Fact]
+    public async Task SetPermissionsAsync_AddingADenyOfAKeyTheCallerLacks_Allowed()
+    {
+        // A Deny restricts: it needs no hold (D7)
+        GivenCallerHolds();
+        GivenReplaceAdds(SettingsRead);
+
+        var result = await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto(["docs.read"], ["settings.read"]));
+
+        result.Success.Should().BeTrue(result.Message);
+    }
+
+    [Fact]
+    public async Task SetPermissionsAsync_RemovingADenyTheCallerLacks_PermissionNotHeld()
+    {
+        GivenPolicy(Editors with { Permissions = [Entry(DocsRead), Entry(SettingsRead, PermissionEffect.Deny)] });
+        GivenCallerHolds("docs.read");
+
+        var result = await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto(["docs.read"]));
+
+        result.ErrorCode.Should().Be(AuthErrorCodes.PermissionNotHeld);
+        result.Errors.Should().Equal("settings.read");
+    }
+
+    [Fact]
+    public async Task SetPermissionsAsync_TurningADenyIntoAnAllowTheCallerLacks_PermissionNotHeld()
+    {
+        GivenPolicy(Editors with { Permissions = [Entry(SettingsRead, PermissionEffect.Deny)] });
+        GivenCallerHolds();
+
+        var result = await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto(["settings.read"]));
+
+        result.ErrorCode.Should().Be(AuthErrorCodes.PermissionNotHeld);
+        result.Errors.Should().Equal("settings.read");
+    }
+
+    [Fact]
+    public async Task SetPermissionsAsync_TurningAnAllowIntoADeny_NoHoldNeeded()
+    {
+        GivenCallerHolds();
+        GivenReplaceChanges(DocsRead);
+
+        var result = await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto([], ["docs.read"]));
+
+        result.Success.Should().BeTrue(result.Message);
+    }
+
+    [Fact]
+    public async Task SetPermissionsAsync_KeepingADeny_NoHoldNeeded()
+    {
+        GivenPolicy(Editors with { Permissions = [Entry(SettingsRead, PermissionEffect.Deny)] });
+        GivenCallerHolds();
+        _policies.ReplacePermissionsAsync(Editors.Id, Arg.Any<IReadOnlyDictionary<Guid, PermissionEffect>>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<PolicyPermissionChangesDto>.Ok(new PolicyPermissionChangesDto([], [])));
+
+        (await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto([], ["settings.read"]))).Success.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task SetPermissionsAsync_EffectChanged_BumpsAndPublishesUpdated()
+    {
+        GivenReplaceChanges(DocsRead);
+
+        await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto([], ["docs.read"]));
+
+        _versions.Current(TenantId).Should().Be(1);
+        await _eventBus.Received(1).PublishAsync(
+            Arg.Is<EntityUpdatedEvent<PolicyPermissionDto>>(e => e.Entity.PermissionId == DocsRead.Id && e.Entity.Effect == PermissionEffect.Deny),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateAsync_DeniedKeysTheCallerLacks_CreatedWithEffects()
+    {
+        GivenCallerHolds("docs.read");
+        var created = GivenAddReturns("Limited");
+        _policies.ReplacePermissionsAsync(created.Id, Arg.Any<IReadOnlyDictionary<Guid, PermissionEffect>>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<PolicyPermissionChangesDto>.Ok(new PolicyPermissionChangesDto([], [])));
+
+        var result = await _sut.CreateAsync(new CreatePolicyDto("Limited", null, ["docs.read"], ["settings.read"]));
+
+        result.StatusCode.Should().Be(201, result.Message);
+        await _policies.Received(1).ReplacePermissionsAsync(
+            created.Id,
+            Arg.Is<IReadOnlyDictionary<Guid, PermissionEffect>>(t =>
+                t[DocsRead.Id] == PermissionEffect.Allow && t[SettingsRead.Id] == PermissionEffect.Deny),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateAsync_KeyInBothLists_BadRequest()
+    {
+        var result = await _sut.CreateAsync(new CreatePolicyDto("Odd", null, ["docs.read"], ["docs.read"]));
+
+        result.StatusCode.Should().Be(400);
+        result.Errors.Should().Contain("The permission 'docs.read' cannot be both allowed and denied.");
     }
 
     // ── Delete ────────────────────────────────────────────────────
@@ -451,10 +594,18 @@ public sealed class PolicyServiceTests
         => _policies.GetDetailAsync(policy.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<PolicyDetailDto>.Ok(policy));
 
     private void GivenReplaceAdds(params PermissionDto[] added)
-        => _policies.ReplacePermissionsAsync(Editors.Id, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        => _policies.ReplacePermissionsAsync(Editors.Id, Arg.Any<IReadOnlyDictionary<Guid, PermissionEffect>>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<PolicyPermissionChangesDto>.Ok(new PolicyPermissionChangesDto(
                 added.Select(p => new PolicyPermissionDto(Guid.NewGuid(), Editors.Id, p.Id)).ToList(), [])));
 
+    private void GivenReplaceChanges(params PermissionDto[] changedToDeny)
+        => _policies.ReplacePermissionsAsync(Editors.Id, Arg.Any<IReadOnlyDictionary<Guid, PermissionEffect>>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<PolicyPermissionChangesDto>.Ok(new PolicyPermissionChangesDto(
+                [], [], changedToDeny.Select(p => new PolicyPermissionDto(Guid.NewGuid(), Editors.Id, p.Id, PermissionEffect.Deny)).ToList())));
+
     private void GivenCallerHolds(params string[] keys)
         => _permissions.GetPermissionSummaryAsync(CallerId, Arg.Any<CancellationToken>()).Returns(new PermissionSummaryDto(false, keys.ToList()));
+
+    private static PolicyPermissionEntryDto Entry(PermissionDto p, PermissionEffect effect = PermissionEffect.Allow)
+        => new(p.Id, p.Key, p.Name, p.Description, p.Module, effect);
 }

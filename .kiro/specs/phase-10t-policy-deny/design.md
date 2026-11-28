@@ -165,16 +165,18 @@ The existing callers of `PermissionHoldGuard`:
 - `RoleService.AttachPolicyAsync` checks `policy.Permissions.Where(Effect == Allow)`.
 - `RoleGrantPolicy.CheckCallerHoldsRolePermissionsAsync` checks `GetPermissionGrantsAsync(roleId)`. That method gains `Effect`, and the check filters to Allow.
 
-New checks, through a shared helper `DenyLiftGuard.CheckAsync(callerId, deniedKeys)` that calls the hold guard with the message "You cannot remove a restriction on permissions you do not hold.":
+New checks, through `PermissionHoldGuard.CheckCanLiftDeniesAsync(callerId, deniedKeys)` (a second method on the existing guard rather than a new class, so no constructor changes), with the message "You cannot remove a restriction on permissions you do not hold.":
 
 | Action | Code | Denied keys |
 |---|---|---|
 | Detach a policy | `RoleService.DetachPolicyAsync` | the policy's Deny keys |
-| Remove a role from a member | `IUserRoleService` remove | the role's Deny keys (`GetPermissionGrantsAsync`) |
-| Delete a role | `RoleService.DeleteAsync` | the role's Deny keys, only if it has Active or Pending members |
-| Remove a member | `MemberManagementService.RemoveMemberAsync` | the Deny keys of the member's roles in the tenant (`GetGrantsAsync(user, [tenant])`) |
+| Remove a role from a member | `RoleGrantPolicy` (remove), used by `IUserRoleService` | the role's Deny keys (`GetPermissionGrantsAsync`) |
+| Remove a member | `MemberManagementService.RemoveMemberAsync`, which runs `RoleGrantPolicy` (remove) for each role and passes `PERMISSION_NOT_HELD` through | the Deny keys of each role |
+| Delete a role | none needed | a role with holders is already refused (409 `ROLE_IN_USE`), so no Deny is lifted |
 
-The check runs after the existing rules (last admin, TenantAdmin rules) and before the write.
+As before, TenantAdmins and SuperAdmins pass; the guard limits managers acting through `auth.roles.assign` or `auth.roles.write`.
+
+`GET /api/roles/{id}/permissions` lists each key with `grantedBy` (Allow) and the new `deniedBy` (Deny), so the role page does not show a denied key as granted.
 
 ## 5c. One member (103a, R8.3)
 
@@ -204,8 +206,11 @@ public sealed record EffectivePermissionDto(
 
 public sealed record PermissionSourceDto(
     Guid TenantId, string TenantName, Guid RoleId, string RoleName,
-    Guid? PolicyId, string? PolicyName, PermissionEffect? Effect);   // a TenantAdmin source has no policy
+    Guid? PolicyId, string? PolicyName, PermissionEffect? Effect,     // a TenantAdmin source has no policy
+    bool Applies);                                                     // false: a Deny ignored because the user is TenantAdmin there
 ```
+
+Enums are serialized as numbers like the rest of the API: `effect` Allowed 0, Denied 1, NotGranted 2; `reason` SuperAdmin 0, TenantAdmin 1, Policy 2, None 3. `filters[effect]` accepts the name or the number. The service layer cannot use the repository list pipeline, so the rows are filtered, sorted and paged by `EffectivePermissionRows` in memory.
 
 How each row is decided:
 - SuperAdmin: Allowed, reason SuperAdmin, no sources.

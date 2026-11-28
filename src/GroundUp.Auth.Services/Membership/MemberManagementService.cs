@@ -28,7 +28,15 @@ internal sealed class MemberManagementService : IMemberManagementService
     private readonly LastAdminGuard _lastAdminGuard;
     private readonly TenantAccessRevoker _accessRevoker;
     private readonly ILogger<MemberManagementService> _logger;
+    private readonly IPermissionService? _permissionService;
+    private readonly IPermissionRepository? _permissionRepository;
+    private readonly ITenantRepository? _tenantRepository;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="MemberManagementService"/>. The permission service and
+    /// the permission and tenant repositories are used by the explanation (GU-103) only; registered by
+    /// <c>AddGroundUpAuth</c>.
+    /// </summary>
     public MemberManagementService(
         ICurrentUser currentUser,
         ITenantContext tenantContext,
@@ -39,8 +47,14 @@ internal sealed class MemberManagementService : IMemberManagementService
         RoleGrantPolicy rolePolicy,
         LastAdminGuard lastAdminGuard,
         TenantAccessRevoker accessRevoker,
-        ILogger<MemberManagementService> logger)
+        ILogger<MemberManagementService> logger,
+        IPermissionService? permissionService = null,
+        IPermissionRepository? permissionRepository = null,
+        ITenantRepository? tenantRepository = null)
     {
+        _permissionService = permissionService;
+        _permissionRepository = permissionRepository;
+        _tenantRepository = tenantRepository;
         _currentUser = currentUser;
         _tenantContext = tenantContext;
         _userTenantRepository = userTenantRepository;
@@ -151,6 +165,67 @@ internal sealed class MemberManagementService : IMemberManagementService
         return OperationResult.Ok();
     }
 
+    /// <inheritdoc />
+    public async Task<OperationResult<TenantMemberDto>> GetMemberAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var tenantId = _tenantContext.TenantId;
+        if (tenantId == Guid.Empty)
+        {
+            return OperationResult<TenantMemberDto>.Fail("A tenant must be selected to view members.", 403, ErrorCodes.TenantRequired);
+        }
+
+        return await _userTenantRepository.GetMemberAsync(tenantId, userId, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<PaginatedData<EffectivePermissionDto>>> GetEffectivePermissionsAsync(
+        Guid userId,
+        FilterParams filterParams,
+        Guid? tenantId = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(filterParams);
+        if (_permissionService is null || _permissionRepository is null || _tenantRepository is null)
+        {
+            throw new InvalidOperationException("The permission explanation needs the services registered by AddGroundUpAuth.");
+        }
+
+        var currentTenantId = _tenantContext.TenantId;
+        if (currentTenantId == Guid.Empty)
+        {
+            return OperationResult<PaginatedData<EffectivePermissionDto>>.Fail(
+                "A tenant must be selected to view permissions.", 403, ErrorCodes.TenantRequired);
+        }
+
+        var member = await _userTenantRepository.GetMemberAsync(currentTenantId, userId, cancellationToken);
+        if (!member.Success)
+        {
+            return OperationResult<PaginatedData<EffectivePermissionDto>>.Fail(member.Message, member.StatusCode, member.ErrorCode);
+        }
+
+        // The target is the current tenant or one of its descendants: its chain must reach the current tenant
+        var report = await _permissionService.GetEffectivePermissionsAsync(userId, tenantId ?? currentTenantId, cancellationToken);
+        if (!report.Chain.TenantIds.Contains(currentTenantId))
+        {
+            return OperationResult<PaginatedData<EffectivePermissionDto>>.NotFound("Tenant not found.");
+        }
+
+        var catalogue = await _permissionRepository.ListAllAsync(cancellationToken);
+        if (!catalogue.Success || catalogue.Data is null)
+        {
+            return OperationResult<PaginatedData<EffectivePermissionDto>>.Fail(catalogue.Message, catalogue.StatusCode, catalogue.ErrorCode);
+        }
+
+        var tenants = await _tenantRepository.GetByIdsBypassFilterAsync(report.Chain.TenantIds, cancellationToken);
+        var tenantNames = (tenants.Data ?? []).ToDictionary(t => t.Id, t => t.Name);
+
+        var rows = EffectivePermissionRows.Build(
+            report,
+            catalogue.Data.Where(p => !PermissionKeysAuth.SystemOnly.Contains(p.Key)),
+            tenantNames);
+        return OperationResult<PaginatedData<EffectivePermissionDto>>.Ok(EffectivePermissionRows.Page(rows, filterParams));
+    }
+
     private async Task<OperationResult> RevokeInvitationsAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken)
     {
         var revoked = await _invitationRepository.RevokePendingForUserAsync(tenantId, userId, _currentUser.UserId, cancellationToken);
@@ -187,6 +262,14 @@ internal sealed class MemberManagementService : IMemberManagementService
 
             var check = await _rolePolicy.CheckAsync(
                 _currentUser.UserId, userId, role.Data, RoleChange.Remove, RoleAssignmentSource.Manual, cancellationToken);
+            if (!check.Success && check.ErrorCode == AuthErrorCodes.PermissionNotHeld)
+            {
+                // GU-103: the role denies keys the caller does not hold; removing the member would lift them
+                return OperationResult.Fail(
+                    $"You cannot remove this member because their role '{role.Data.Name}' denies permissions you do not hold.",
+                    check.StatusCode, check.ErrorCode, check.Errors);
+            }
+
             if (!check.Success)
             {
                 return OperationResult.Forbidden(
