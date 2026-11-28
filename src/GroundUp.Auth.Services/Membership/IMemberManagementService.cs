@@ -46,4 +46,30 @@ public interface IMemberManagementService
     /// </returns>
     [RequiresPermission(PermissionKeysAuth.MembersManage)]
     Task<OperationResult> RemoveMemberAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// One Active or Pending member of the current tenant, as a row of the members list (GU-103).
+    /// </summary>
+    /// <returns>The member; 404 when the user is not an Active or Pending member.</returns>
+    [RequiresPermission(PermissionKeysAuth.MembersRead)]
+    Task<OperationResult<TenantMemberDto>> GetMemberAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Explains a member's permissions (GU-103): one row per catalogue permission (System-only keys
+    /// left out) with the outcome, the reason and the grants behind it. For the current tenant, or for
+    /// <paramref name="tenantId"/> and its parents when given (the hierarchy check); that tenant must
+    /// be the current tenant or one of its descendants. Sort: <c>key</c>, <c>name</c>, <c>module</c>,
+    /// <c>effect</c>; filter: <c>module</c>, <c>effect</c>; search: key and name. By module then key
+    /// unless sorted.
+    /// </summary>
+    /// <returns>
+    /// A page of rows; 404 when the user is not an Active or Pending member of the current tenant, or
+    /// when <paramref name="tenantId"/> is not the current tenant or below it.
+    /// </returns>
+    [RequiresPermission(PermissionKeysAuth.MembersRead, PermissionKeysAuth.PermissionsRead)]
+    Task<OperationResult<PaginatedData<EffectivePermissionDto>>> GetEffectivePermissionsAsync(
+        Guid userId,
+        FilterParams filterParams,
+        Guid? tenantId = null,
+        CancellationToken cancellationToken = default);
 }

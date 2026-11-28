@@ -154,11 +154,31 @@ public sealed class UserTenantRepository : BaseTenantRepository<UserTenant, User
         CancellationToken cancellationToken = default)
         => ListMembersAsync(tenantId, roleId, filterParams, cancellationToken);
 
+    /// <inheritdoc />
+    /// <remarks>SYSTEM BYPASS: targets <paramref name="tenantId"/> explicitly. The members list's row, filtered to one user.</remarks>
+    public async Task<OperationResult<TenantMemberDto>> GetMemberAsync(
+        Guid tenantId,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        var page = await ListMembersAsync(tenantId, roleId: null, new FilterParams(), cancellationToken, userId);
+        if (!page.Success || page.Data is null)
+        {
+            return OperationResult<TenantMemberDto>.Fail(page.Message, page.StatusCode, page.ErrorCode);
+        }
+
+        var member = page.Data.Items.SingleOrDefault();
+        return member is null
+            ? OperationResult<TenantMemberDto>.NotFound("The user is not a member of this organization.")
+            : OperationResult<TenantMemberDto>.Ok(member);
+    }
+
     private async Task<OperationResult<PaginatedData<TenantMemberDto>>> ListMembersAsync(
         Guid tenantId,
         Guid? roleId,
         FilterParams filterParams,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? userId = null)
     {
         var options = new ListQueryOptions<UserTenant>
         {
@@ -175,6 +195,11 @@ public sealed class UserTenantRepository : BaseTenantRepository<UserTenant, User
             .AsNoTracking()
             .Where(ut => ut.TenantId == tenantId
                 && (ut.Status == MembershipStatus.Active || ut.Status == MembershipStatus.Pending));
+        if (userId is { } onlyUser)
+        {
+            members = members.Where(ut => ut.UserId == onlyUser);
+        }
+
         if (roleId is { } role)
         {
             var userRoles = Context.Set<UserRole>();

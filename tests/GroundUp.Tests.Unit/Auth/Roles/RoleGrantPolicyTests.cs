@@ -194,9 +194,40 @@ public sealed class RoleGrantPolicyTests
         GivenRoleGrants(EditorRole, "docs.delete");
         GivenCallerHolds();
 
+        // Removing a role lifts only its Denies (GU-103); it has none here
         (await CreateSut().CheckAsync(CallerId, TargetId, EditorRole, RoleChange.Remove, RoleAssignmentSource.Manual))
             .Success.Should().BeTrue();
-        await _roles.DidNotReceiveWithAnyArgs().GetPermissionGrantsAsync(default, default);
+    }
+
+    [Fact]
+    public async Task CheckAsync_AssignHolderRemovesARoleThatDeniesAKeyTheyLack_PermissionNotHeld()
+    {
+        GivenCaller(Caller.AssignPermission);
+        _roles.GetPermissionGrantsAsync(EditorRole.Id, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<List<RoleGrantDto>>.Ok([
+                new RoleGrantDto("docs.read", Guid.NewGuid(), "Readers"),
+                new RoleGrantDto("billing.view", Guid.NewGuid(), "Limits", PermissionEffect.Deny)]));
+        GivenCallerHolds("docs.read");
+
+        var result = await CreateSut().CheckAsync(CallerId, TargetId, EditorRole, RoleChange.Remove, RoleAssignmentSource.Manual);
+
+        result.ErrorCode.Should().Be(AuthErrorCodes.PermissionNotHeld);
+        result.Errors.Should().Equal("billing.view");
+        result.Message.Should().Contain("denies");
+    }
+
+    [Fact]
+    public async Task CheckAsync_AssignHolderGrantsARoleThatDeniesAKeyTheyLack_Allowed()
+    {
+        GivenCaller(Caller.AssignPermission);
+        _roles.GetPermissionGrantsAsync(EditorRole.Id, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<List<RoleGrantDto>>.Ok([
+                new RoleGrantDto("docs.read", Guid.NewGuid(), "Readers"),
+                new RoleGrantDto("billing.view", Guid.NewGuid(), "Limits", PermissionEffect.Deny)]));
+        GivenCallerHolds("docs.read");
+
+        (await CreateSut().CheckAsync(CallerId, TargetId, EditorRole, RoleChange.Assign, RoleAssignmentSource.Manual))
+            .Success.Should().BeTrue("a Deny restricts and needs no hold");
     }
 
     [Theory]

@@ -26,10 +26,33 @@ internal sealed class PermissionHoldGuard
     /// <param name="keys">The permission keys being granted (duplicates are fine).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Success, or 403 <c>PERMISSION_NOT_HELD</c> with the missing keys, sorted, in <c>errors</c>.</returns>
-    public async Task<OperationResult> CheckHoldsAsync(
+    public Task<OperationResult> CheckHoldsAsync(
         Guid callerUserId,
         IEnumerable<string> keys,
         CancellationToken cancellationToken = default)
+        => CheckAsync(callerUserId, keys, "You can only grant permissions you hold yourself.", cancellationToken);
+
+    /// <summary>
+    /// Succeeds when <paramref name="callerUserId"/> holds every key whose Deny the change would lift
+    /// (GU-103): detaching a policy that denies them, or removing a role (or a member) whose policies
+    /// deny them. Lifting a Deny can grant again, so it is held to the same rule as granting. The
+    /// check is conservative: a key denied elsewhere as well is still checked.
+    /// </summary>
+    /// <param name="callerUserId">Who is making the change.</param>
+    /// <param name="deniedKeys">The keys denied by what is removed (duplicates are fine).</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Success, or 403 <c>PERMISSION_NOT_HELD</c> with the missing keys, sorted, in <c>errors</c>.</returns>
+    public Task<OperationResult> CheckCanLiftDeniesAsync(
+        Guid callerUserId,
+        IEnumerable<string> deniedKeys,
+        CancellationToken cancellationToken = default)
+        => CheckAsync(callerUserId, deniedKeys, "You cannot remove a restriction on permissions you do not hold.", cancellationToken);
+
+    private async Task<OperationResult> CheckAsync(
+        Guid callerUserId,
+        IEnumerable<string> keys,
+        string message,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(keys);
         var wanted = keys.Distinct(StringComparer.Ordinal).ToList();
@@ -48,7 +71,6 @@ internal sealed class PermissionHoldGuard
         var missing = wanted.Where(k => !held.Contains(k)).Order(StringComparer.Ordinal).ToList();
         return missing.Count == 0
             ? OperationResult.Ok()
-            : OperationResult.Fail(
-                "You can only grant permissions you hold yourself.", 403, AuthErrorCodes.PermissionNotHeld, missing);
+            : OperationResult.Fail(message, 403, AuthErrorCodes.PermissionNotHeld, missing);
     }
 }

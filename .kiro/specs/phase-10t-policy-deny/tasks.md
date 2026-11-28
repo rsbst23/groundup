@@ -39,13 +39,13 @@
   - [x] 3.5 Build, run all suites, commit, stop for review
   - _Requirements: 2, 8.1_
 
-- [ ] 4. Hold checks elsewhere, one member, explanation
-  - [ ] 4.1 `GetPermissionGrantsAsync` with effect; Allow-only checks in `RoleService.AttachPolicyAsync` (done in task 3, it reads the policy detail) and `RoleGrantPolicy`
-  - [ ] 4.2 `DenyLiftGuard`; checks in detach policy, remove role from member, delete role, remove member
-  - [ ] 4.3 `IMemberManagementService.GetMemberAsync` and `GET /api/members/{userId}`
-  - [ ] 4.4 `GetEffectivePermissionsAsync` on the member service; `GET /api/members/{userId}/permissions` (field map, `tenantId` in the subtree, 404s)
-  - [ ] 4.5 Unit and integration tests for 4.1 to 4.4; explanation query count (20 and 500 keys)
-  - [ ] 4.6 Build, run all suites, commit, stop for review
+- [x] 4. Hold checks elsewhere, one member, explanation
+  - [x] 4.1 `GetPermissionGrantsAsync` with effect; Allow-only checks in `RoleService.AttachPolicyAsync` (done in task 3, it reads the policy detail) and `RoleGrantPolicy`
+  - [x] 4.2 `PermissionHoldGuard.CheckCanLiftDeniesAsync`; checks in detach policy, remove role from member, remove member (delete role needs none: a role with holders is refused already); `deniedBy` on role permissions
+  - [x] 4.3 `IMemberManagementService.GetMemberAsync` and `GET /api/members/{userId}`
+  - [x] 4.4 `GetEffectivePermissionsAsync` on the member service; `GET /api/members/{userId}/permissions` (field map, `tenantId` in the subtree, 404s)
+  - [x] 4.5 Unit and integration tests for 4.1 to 4.4; explanation query count (20 and 500 keys)
+  - [x] 4.6 Build, run all suites, commit, stop for review
   - _Requirements: 5, 8.1 to 8.3, 7.2, 7.3_
 
 - [ ] 5. Backend docs

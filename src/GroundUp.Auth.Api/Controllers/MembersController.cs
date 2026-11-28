@@ -51,6 +51,39 @@ public sealed class MembersController : BaseController
     }
 
     /// <summary>
+    /// One Active or Pending member of the tenant, as a row of the members list (GU-103). Needs
+    /// <c>auth.members.read</c>. 404 when the user is not a member.
+    /// </summary>
+    [HttpGet("{userId:guid}")]
+    public async Task<ActionResult<OperationResult<TenantMemberDto>>> Get(Guid userId, CancellationToken cancellationToken = default)
+        => ToActionResult(await _memberManagementService.GetMemberAsync(userId, cancellationToken));
+
+    /// <summary>
+    /// Explains a member's permissions (GU-103): every catalogue permission with its outcome
+    /// (Allowed, Denied, NotGranted), the reason and the grants behind it. Optional <c>tenantId</c>
+    /// explains a tenant below the current one, counting its parents. Needs <c>auth.members.read</c>
+    /// and <c>auth.permissions.read</c>. Accepts <c>FilterParams</c>: <c>sortBy</c> (key, name, module,
+    /// effect), <c>filters[module]</c>, <c>filters[effect]</c>, <c>searchTerm</c> (key, name). 404 when the
+    /// user is not a member or the tenant is not the current one or below it. Pagination metadata is
+    /// also returned in the X-Total-Count, X-Page-Number, X-Page-Size and X-Total-Pages headers.
+    /// </summary>
+    [HttpGet("{userId:guid}/permissions")]
+    public async Task<ActionResult<OperationResult<PaginatedData<EffectivePermissionDto>>>> Permissions(
+        Guid userId,
+        [FromQuery] FilterParams filterParams,
+        [FromQuery] Guid? tenantId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _memberManagementService.GetEffectivePermissionsAsync(userId, filterParams, tenantId, cancellationToken);
+        if (result.Success && result.Data is not null)
+        {
+            AddPaginationHeaders(result.Data);
+        }
+
+        return ToActionResult(result);
+    }
+
+    /// <summary>
     /// Removes a member from the tenant. Needs <c>auth.members.manage</c>, and the right to remove
     /// each role the member holds.
     /// </summary>

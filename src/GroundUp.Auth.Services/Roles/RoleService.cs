@@ -459,6 +459,21 @@ internal sealed class RoleService : IRoleService
             return OperationResult.Fail(refused.Message, refused.StatusCode, refused.ErrorCode);
         }
 
+        // GU-103: detaching lifts the policy's Denies for the role's holders, so the caller must hold
+        // the denied keys (the tenant-filtered read: another tenant's policy is left to the removal's 404)
+        var policy = await _policyRepository.GetDetailAsync(policyId, cancellationToken);
+        if (policy is { Success: true, Data: not null })
+        {
+            var lift = await _holdGuard.CheckCanLiftDeniesAsync(
+                _currentUser.UserId,
+                policy.Data.Permissions.Where(p => p.Effect == GroundUp.Auth.Core.Enums.PermissionEffect.Deny).Select(p => p.Key),
+                cancellationToken);
+            if (!lift.Success)
+            {
+                return lift;
+            }
+        }
+
         var removed = await _roleRepository.RemovePolicyAsync(roleId, policyId, cancellationToken);
         if (!removed.Success || removed.Data is null)
         {
@@ -503,13 +518,18 @@ internal sealed class RoleService : IRoleService
             .Select(g =>
             {
                 var known = byKey.GetValueOrDefault(g.Key);
+                List<EntityRefDto> By(GroundUp.Auth.Core.Enums.PermissionEffect effect) => g
+                    .Where(x => x.Effect == effect)
+                    .OrderBy(x => x.PolicyName, StringComparer.OrdinalIgnoreCase)
+                    .Select(x => new EntityRefDto(x.PolicyId, x.PolicyName))
+                    .ToList();
+
                 return new RolePermissionDto(
                     g.Key,
                     known?.Name ?? g.Key,
                     known?.Module ?? string.Empty,
-                    g.OrderBy(x => x.PolicyName, StringComparer.OrdinalIgnoreCase)
-                        .Select(x => new EntityRefDto(x.PolicyId, x.PolicyName))
-                        .ToList());
+                    By(GroundUp.Auth.Core.Enums.PermissionEffect.Allow),
+                    By(GroundUp.Auth.Core.Enums.PermissionEffect.Deny));
             })
             .ToList();
 

@@ -124,4 +124,17 @@ public interface IUserTenantRepository : IBaseRepository<UserTenantDto>
         Guid roleId,
         FilterParams filterParams,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// One Active or Pending member of <paramref name="tenantId"/>, as a row of the members list
+    /// (GU-103). System-level bypass: targets the tenant explicitly.
+    /// </summary>
+    /// <param name="tenantId">The tenant.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The member; NotFound when the user is not an Active or Pending member.</returns>
+    Task<OperationResult<TenantMemberDto>> GetMemberAsync(
+        Guid tenantId,
+        Guid userId,
+        CancellationToken cancellationToken = default);
 }
