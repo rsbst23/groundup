@@ -20,13 +20,13 @@
   - [x] 1.5 Build, run all suites, commit, stop for review
   - _Requirements: 1, 3.4, 4.2_
 
-- [ ] 2. Evaluator and PermissionService
-  - [ ] 2.1 `PermissionEvaluator` and `EffectivePermissions` (pure); unit tests for every rule in design section 3
-  - [ ] 2.2 `PermissionService` on the evaluator: current-tenant path (TenantAdmin query removed), `HasPermissionForTenantAsync`, `GetEffectivePermissionsAsync`; `PermissionSummaryDto.DeniedPermissions`; `/auth/me`
-  - [ ] 2.3 Cache: `CachedPermissions` with versions, chain entries, `tenant-chain:` entries; `PermissionCacheVersions` user version; `BumpUser` in `UserRoleChangedHandler` and `TenantAccessRevoker`
-  - [ ] 2.4 Unit tests (service paths, summary, cache and versions); integration tests (403 for a denied member, TenantAdmin passes, `/auth/me`, hierarchy on real tenants)
-  - [ ] 2.5 `CountingCommandInterceptor`, query-count fixture and collection (1,000 tenants, depth 5); current-tenant and hierarchy counts
-  - [ ] 2.6 Build, run all suites, commit, stop for review; PR 103a-1 info
+- [x] 2. Evaluator and PermissionService
+  - [x] 2.1 `PermissionEvaluator` and `EffectivePermissions` (pure); unit tests for every rule in design section 3
+  - [x] 2.2 `PermissionService` on the evaluator: current-tenant path (TenantAdmin query removed), `HasPermissionForTenantAsync`, `GetEffectivePermissionsAsync`; `PermissionSummaryDto.DeniedPermissions`; `/auth/me`
+  - [x] 2.3 Cache: `CachedPermissions` with versions, chain entries, `tenant-chain:` entries; `PermissionCacheVersions` user version; `BumpUser` in `UserRoleChangedHandler` and `TenantAccessRevoker`
+  - [x] 2.4 Unit tests (service paths, summary, cache and versions); integration tests (403 for a denied member, TenantAdmin passes, `/auth/me`, hierarchy on real tenants)
+  - [x] 2.5 `CountingCommandInterceptor`, query-count fixture and collection (1,000 tenants, depth 5); current-tenant and hierarchy counts
+  - [x] 2.6 Build, run all suites, commit, stop for review; PR 103a-1 info
   - _Requirements: 3, 4, 7.1 to 7.3_
 
 ## 103a-2: Policy writes, hold checks, endpoints (new branch after 103a-1 merges)

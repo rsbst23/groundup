@@ -53,7 +53,7 @@ public sealed class CacheInvalidationTests : AuthIntegrationTestBase
         var cache = new MemoryCache(new MemoryCacheOptions());
         var tenantContext = CreateTenantContext(tenantId);
         var options = Options.Create(new AuthOptions { PermissionCacheTtlMinutes = 15 });
-        var permissionService = new PermissionService(userRoleRepo, roleRepo, policyRepo, tenantContext, cache, options);
+        var permissionService = new PermissionService(userRoleRepo, new GroundUp.Auth.Data.Postgres.TenantAncestryQuery(DbContext), tenantContext, cache, options);
 
         // First resolution — populates cache with only perm1
         var initialPermissions = await permissionService.GetUserPermissionsAsync(userId);
@@ -102,7 +102,7 @@ public sealed class CacheInvalidationTests : AuthIntegrationTestBase
         var cache = new MemoryCache(new MemoryCacheOptions());
         var tenantContext = CreateTenantContext(tenantId);
         var options = Options.Create(new AuthOptions { PermissionCacheTtlMinutes = 15 });
-        var permissionService = new PermissionService(userRoleRepo, roleRepo, policyRepo, tenantContext, cache, options);
+        var permissionService = new PermissionService(userRoleRepo, new GroundUp.Auth.Data.Postgres.TenantAncestryQuery(DbContext), tenantContext, cache, options);
 
         // First resolution — populates cache
         var initialPermissions = await permissionService.GetUserPermissionsAsync(userId);
@@ -146,7 +146,7 @@ public sealed class CacheInvalidationTests : AuthIntegrationTestBase
         var cache = new MemoryCache(new MemoryCacheOptions());
         var tenantContext = CreateTenantContext(tenantId);
         var options = Options.Create(new AuthOptions { PermissionCacheTtlMinutes = 15 });
-        var permissionService = new PermissionService(userRoleRepo, roleRepo, policyRepo, tenantContext, cache, options);
+        var permissionService = new PermissionService(userRoleRepo, new GroundUp.Auth.Data.Postgres.TenantAncestryQuery(DbContext), tenantContext, cache, options);
 
         // First resolution — populates cache with perm1
         var initialPermissions = await permissionService.GetUserPermissionsAsync(userId);

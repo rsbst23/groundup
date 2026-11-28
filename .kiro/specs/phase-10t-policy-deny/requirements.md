@@ -53,7 +53,7 @@ What exists (checked):
 
 1. `HasPermissionAsync` and `HasAnyPermissionAsync` keep their signatures. For a user who is neither SuperAdmin nor the current tenant's TenantAdmin, a key is granted when an Allow for it exists and no Deny does, over all the user's roles in the current tenant (D2).
 2. SuperAdmin (D4) and the current tenant's TenantAdmin (D5) are allowed everything, as today.
-3. The cache stores the allowed and denied keys of each user and tenant, keyed and versioned as today. Bypass results are still not cached.
+3. The cache stores the allowed and denied keys of each user and tenant, keyed and versioned as today. SuperAdmin is still not cached. TenantAdmin is cached as an "all permissions" flag from the same grants query, never as a key set, so new permissions are still covered without a reload.
 4. The permissions are loaded with one query per tenant (roles, then policies, then permissions with their effect) instead of one per role and per policy.
 5. `GetPermissionSummaryAsync` and `PermissionSummaryDto` gain `DeniedPermissions` (sorted). `Permissions` lists only keys that are granted, so denied keys are left out. SuperAdmin and TenantAdmin keep `AllPermissions = true` with both lists empty.
 6. `PermissionHoldGuard` treats a denied key as not held.

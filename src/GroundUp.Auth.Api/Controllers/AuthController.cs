@@ -274,6 +274,7 @@ public sealed class AuthController : ControllerBase
             roles,
             allPermissions = access.AllPermissions,
             permissions = access.Permissions,
+            deniedPermissions = access.DeniedPermissions,
             issuedAt = ReadUnixTimeClaim("iat"),
             expiresAt = ReadUnixTimeClaim("exp"),
             authTime = ReadUnixTimeClaim("auth_time")

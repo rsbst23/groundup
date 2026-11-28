@@ -16,6 +16,7 @@ namespace GroundUp.Auth.Services;
 public sealed class PermissionCacheVersions
 {
     private readonly ConcurrentDictionary<Guid, long> _versions = new();
+    private readonly ConcurrentDictionary<Guid, long> _userVersions = new();
 
     /// <summary>
     /// The tenant's current version (0 until the first bump).
@@ -29,4 +30,19 @@ public sealed class PermissionCacheVersions
     /// <param name="tenantId">The tenant whose permissions changed.</param>
     /// <returns>The new version.</returns>
     public long Bump(Guid tenantId) => _versions.AddOrUpdate(tenantId, 1, (_, version) => version + 1);
+
+    /// <summary>
+    /// The user's current version (0 until the first bump), GU-103.
+    /// </summary>
+    /// <param name="userId">The user.</param>
+    public long CurrentUser(Guid userId) => _userVersions.TryGetValue(userId, out var version) ? version : 0;
+
+    /// <summary>
+    /// Makes every cached permission entry of the user stale, in every tenant and every tenant chain
+    /// (GU-103). Call after a change to the user's roles or memberships is saved: a role removed in a
+    /// parent tenant must also reach the entries of the tenants below it.
+    /// </summary>
+    /// <param name="userId">The user whose roles or memberships changed.</param>
+    /// <returns>The new version.</returns>
+    public long BumpUser(Guid userId) => _userVersions.AddOrUpdate(userId, 1, (_, version) => version + 1);
 }
