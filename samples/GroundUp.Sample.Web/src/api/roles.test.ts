@@ -118,7 +118,7 @@ describe('roles API', () => {
   });
 
   it('lists up to 100 policies for the attach picker', async () => {
-    const policy = { id: 'p1', name: 'Basics', description: null, permissionKeys: [], roleCount: 0 };
+    const policy = { id: 'p1', name: 'Basics', description: null, permissionKeys: [], roleCount: 0, deniedPermissionKeys: [] };
     mockFetch({ '/api/policies?pageNumber=1&pageSize=100': [ok(page([policy]))] });
 
     await expect(listAllPolicies()).resolves.toEqual([policy]);
@@ -192,7 +192,7 @@ describe('isRoleQuery', () => {
 });
 
 describe('attachablePolicies', () => {
-  const policy = (id: string, name: string) => ({ id, name, description: null, permissionKeys: [], roleCount: 0 });
+  const policy = (id: string, name: string) => ({ id, name, description: null, permissionKeys: [], roleCount: 0, deniedPermissionKeys: [] });
 
   it('leaves out the attached policies and sorts by name', () => {
     const all = [policy('p1', 'Writers'), policy('p2', 'Basics'), policy('p3', 'Admins')];

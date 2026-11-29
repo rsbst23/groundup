@@ -1,0 +1,62 @@
+import { z } from 'zod';
+import { EffectiveDecision, EffectiveReason } from '../../api/labels';
+import type { MemberPermissionsState } from '../../api/members';
+import { PermissionEffect, type EffectivePermissionDto, type PermissionSourceDto } from '../../api/types';
+import { listSearchSchema, type ListSearch } from '../list/listSearch';
+
+/** The permissions table's view: the list view (status = effect) plus a module (GU-103). */
+export const memberPermissionsViewSchema = listSearchSchema.extend({
+  module: z.string().trim().min(1).max(100).optional().catch(undefined),
+});
+
+/**
+ * The member permissions page's search params: the members list's view (for **‹ Members**) plus the
+ * table's view under `permissions`. The router writes the nested view as JSON; an invalid one is dropped.
+ */
+export const memberPermissionsSearchSchema = listSearchSchema.extend({
+  permissions: memberPermissionsViewSchema.optional().catch(undefined),
+});
+
+export type MemberPermissionsSearch = z.infer<typeof memberPermissionsSearchSchema>;
+
+/** The members list's view, for the back link. */
+export function membersListSearch(search: MemberPermissionsSearch): ListSearch {
+  return { page: search.page, sort: search.sort, q: search.q, status: search.status };
+}
+
+/** The table's view with defaults. */
+export function toMemberPermissionsState(search: z.infer<typeof memberPermissionsViewSchema> | undefined): MemberPermissionsState {
+  return { page: search?.page ?? 1, sort: search?.sort, q: search?.q, status: search?.status, module: search?.module };
+}
+
+/** The table's view as search params (defaults left out). */
+export function toMemberPermissionsSearch(state: MemberPermissionsState): z.infer<typeof memberPermissionsViewSchema> {
+  return {
+    page: state.page > 1 ? state.page : undefined,
+    sort: state.sort || undefined,
+    q: state.q?.trim() || undefined,
+    status: state.status,
+    module: state.module || undefined,
+  };
+}
+
+/** One source as a sentence: "Denied by policy No settings (role Auditor, Acme West)". */
+export function sourceText(source: PermissionSourceDto): string {
+  if (source.policyName === null) {
+    return `TenantAdmin of ${source.tenantName}`;
+  }
+  const verb = source.effect === PermissionEffect.Deny ? 'Denied' : 'Allowed';
+  const text = `${verb} by policy ${source.policyName} (role ${source.roleName}, ${source.tenantName})`;
+  return source.applies ? text : `${text}, not counted: TenantAdmin there`;
+}
+
+/** Why a row has its outcome: one line per source, or a single line when there are none. */
+export function whyLines(row: EffectivePermissionDto): string[] {
+  if (row.reason === EffectiveReason.SuperAdmin) {
+    return ['SuperAdmin: allowed everything'];
+  }
+  if (row.sources.length === 0) {
+    return [row.effect === EffectiveDecision.NotGranted ? 'No policy allows it' : ''];
+  }
+  return row.sources.map(sourceText);
+}

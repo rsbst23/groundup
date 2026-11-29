@@ -13,7 +13,7 @@ import {
 import type { CreatePolicyRequest, TenantPolicyDto, UpdatePolicyRequest } from '../../api/types';
 import { withoutPageItems } from '../list/cachedPages';
 import type { ListState } from '../list/listSearch';
-import { rolesKey } from '../members/membersQuery';
+import { membersKey, rolesKey } from '../members/membersQuery';
 import { policiesKey } from '../roles/rolesQuery';
 import { onSessionRefreshed } from '../session/sessionQuery';
 
@@ -64,6 +64,8 @@ export function usePolicyActions() {
   const reload = async () => {
     await queryClient.invalidateQueries({ queryKey: policiesKey });
     await queryClient.invalidateQueries({ queryKey: rolesKey });
+    // A member's permission explanation depends on the policies (GU-103)
+    await queryClient.invalidateQueries({ queryKey: membersKey });
     await onSessionRefreshed(queryClient);
   };
   return {
@@ -73,7 +75,8 @@ export function usePolicyActions() {
       onSuccess: reload,
     }),
     setPermissions: useMutation({
-      mutationFn: ({ policyId, keys }: { policyId: string; keys: string[] }) => setPolicyPermissions(policyId, keys),
+      mutationFn: ({ policyId, keys, deniedKeys }: { policyId: string; keys: string[]; deniedKeys?: string[] }) =>
+        setPolicyPermissions(policyId, keys, deniedKeys ?? []),
       onSuccess: reload,
     }),
     /** `leave` runs after the delete and before the reload, like deleting a role from its page. */

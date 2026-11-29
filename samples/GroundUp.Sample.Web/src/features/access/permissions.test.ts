@@ -54,6 +54,13 @@ describe('can', () => {
     expect(can(me({ allPermissions: true }), 'anything.at.all')).toBe(true);
   });
 
+  it('is false for a denied key, even when listed or with allPermissions (GU-103)', () => {
+    const denied = [PermissionKeys.MembersRead];
+    expect(can(me({ permissions: [PermissionKeys.MembersRead], deniedPermissions: denied }), PermissionKeys.MembersRead)).toBe(false);
+    expect(can(me({ allPermissions: true, deniedPermissions: denied }), PermissionKeys.MembersRead)).toBe(false);
+    expect(can(me({ allPermissions: true, deniedPermissions: denied }), PermissionKeys.MembersManage)).toBe(true);
+  });
+
   it('is false signed out', () => {
     expect(can(null, PermissionKeys.MembersRead)).toBe(false);
     expect(can(undefined, PermissionKeys.MembersRead)).toBe(false);

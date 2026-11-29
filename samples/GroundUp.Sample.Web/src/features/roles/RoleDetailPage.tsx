@@ -25,6 +25,7 @@ import type { ListSearch } from '../list/listSearch';
 import { useSession } from '../session/sessionQuery';
 import { AttachPolicyDialog } from './AttachPolicyDialog';
 import { RoleMembersSection } from './RoleMembersSection';
+import { policyCountsText, policyEffectCounts } from './rolePermissionCounts';
 import { rolesListSearch } from './roleSearch';
 import { EditRoleDialog } from './EditRoleDialog';
 import {
@@ -177,24 +178,26 @@ function RoleContent({ role, tenantId, back, listSearch }: RoleContentProps) {
                 <TableRow>
                   <TableCell>Policy</TableCell>
                   <TableCell>Description</TableCell>
+                  <TableCell>Permissions</TableCell>
                   <TableCell align="right">Actions</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {policies.isPending && (
                   <TableRow>
-                    <TableCell colSpan={3}>Loading…</TableCell>
+                    <TableCell colSpan={4}>Loading…</TableCell>
                   </TableRow>
                 )}
                 {policies.data?.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={3}>No policies: the role grants no permissions yet.</TableCell>
+                    <TableCell colSpan={4}>No policies: the role grants no permissions yet.</TableCell>
                   </TableRow>
                 )}
                 {policies.data?.map((policy) => (
                   <TableRow key={policy.id}>
                     <TableCell>{policy.name}</TableCell>
                     <TableCell>{policy.description ?? ''}</TableCell>
+                    <TableCell>{policyCountsText(policyEffectCounts(permissions.data?.permissions, policy.id))}</TableCell>
                     <TableCell align="right">
                       <PermissionButton
                         permission={PermissionKeys.RolesWrite}
@@ -229,31 +232,44 @@ function RoleContent({ role, tenantId, back, listSearch }: RoleContentProps) {
               <TableHead>
                 <TableRow>
                   <TableCell>Permission</TableCell>
+                  <TableCell>Effect</TableCell>
                   <TableCell>Granted by</TableCell>
+                  <TableCell>Denied by</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {permissions.isPending && (
                   <TableRow>
-                    <TableCell colSpan={2}>Loading…</TableCell>
+                    <TableCell colSpan={4}>Loading…</TableCell>
                   </TableRow>
                 )}
                 {permissions.data?.permissions.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={2}>None.</TableCell>
+                    <TableCell colSpan={4}>None.</TableCell>
                   </TableRow>
                 )}
-                {permissions.data?.permissions.map((permission) => (
-                  <TableRow key={permission.key}>
-                    <TableCell>
-                      <Typography variant="body2">{permission.name}</Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace' }}>
-                        {permission.key}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>{permission.grantedBy.map((p) => p.name).join(', ')}</TableCell>
-                  </TableRow>
-                ))}
+                {permissions.data?.permissions.map((permission) => {
+                  const deniedBy = permission.deniedBy ?? [];
+                  return (
+                    <TableRow key={permission.key}>
+                      <TableCell>
+                        <Typography variant="body2">{permission.name}</Typography>
+                        <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace' }}>
+                          {permission.key}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>
+                        {deniedBy.length > 0 ? (
+                          <Chip size="small" color="error" label="Denied" />
+                        ) : (
+                          <Chip size="small" color="success" variant="outlined" label="Allowed" />
+                        )}
+                      </TableCell>
+                      <TableCell>{permission.grantedBy.map((p) => p.name).join(', ')}</TableCell>
+                      <TableCell>{deniedBy.map((p) => p.name).join(', ')}</TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           )}

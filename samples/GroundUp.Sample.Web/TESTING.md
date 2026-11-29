@@ -334,11 +334,11 @@ The roles and policies pages replace the API guide's 15.1 steps 1 and 2. Start a
 
 ### 6.2 A policy for Members (Alice)
 1. Open **Policies**, **New policy**: name `Member basics`, **Create and choose permissions**. **Expected:** the policy's page opens: "0 permissions", **Available** on the left, **In this policy (0)** on the right.
-2. **Available**: type `members` in the search. **Expected:** after a moment only the members permissions; pick **Module** `auth` too. Click **Add ›** on **Read Members** (`auth.members.read`). **Expected:** it shows "In policy" on the left, and on the right with a **new** chip; the bar says "1 permission · unsaved changes: +1, −0".
+2. **Available**: type `members` in the search. **Expected:** after a moment only the members permissions; pick **Module** `auth` too. Click **Add ›** on **Read Members** (`auth.members.read`). **Expected:** it shows "In policy" on the left, and on the right with a **new** chip and **Allow** selected; the bar says "1 allowed · 0 denied · unsaved changes: +1, −0".
 3. Click **‹ Policies**. **Expected:** the browser asks to discard the unsaved changes; **Cancel** keeps you on the page.
-4. **Save**. **Expected:** the **new** chip goes, the bar says "1 permission", and the Policies list shows Permissions 1.
+4. **Save**. **Expected:** the **new** chip goes, the bar says "1 allowed · 0 denied", and the Policies list shows Allowed 1, Denied 0.
 5. **Remove** it on the right, then **Undo**; then **Remove** and **Discard**. **Expected:** struck through with **Undo** after Remove; back to the saved state after Undo and after Discard.
-6. Open **Roles** › **Member** › **Attach policy**, pick Member basics (the dialog shows what it grants), **Attach**. **Expected:** the policy is listed, and Effective permissions shows the members read permission "Granted by Member basics". **Roles** shows Policies 1 for Member; **Policies** shows Roles 1, and the policy's page lists "Used by: Member".
+6. Open **Roles** › **Member** › **Attach policy**, pick Member basics (the dialog shows what it grants), **Attach**. **Expected:** the policy is listed with "1 allowed · 0 denied", and Effective permissions shows the members read permission as **Allowed**, granted by Member basics. **Roles** shows Policies 1 for Member; **Policies** shows Roles 1, and the policy's page lists "Used by: Member".
 
 ### 6.3 The catalogue at scale (Alice)
 1. On **Member basics**, sort **Available** by **Key** (twice) and **Module**, page through it, and search a key (`settings.read`) and a word of a description. **Expected:** the order and the rows change, the address bar has `available=…`, and the browser **Back** button returns to the previous view without the discard prompt.
@@ -367,10 +367,21 @@ Use two browsers: Alice in your normal one, Carol in a private window (sign in a
 
 ### 6.7 Sorting and search on the lists
 1. **Roles**: click **Policies**, **Active** and **Pending** twice (most first), **Type**, **Name**. **Expected:** the order changes and the address bar has `sort=…`. Search `regular`: only Member (its description).
-2. **Policies**: sort by **Permissions** and **Roles**; search `basics`.
+2. **Policies**: sort by **Allowed**, **Denied** and **Roles**; search `basics`.
 3. On a role's page, **‹ Roles** returns to the same sort and search; on a policy's page, **‹ Policies** does the same.
 
-**Record the result** in `.kiro/specs/phase-10t-roles-followup/tasks.md`, task 5.
+### 6.8 Denying a permission, and seeing why (Alice and Carol, GU-103)
+Two browsers as in 6.6; Carol holds Member, and Member basics allows `auth.members.read`.
+1. As Alice, **Policies** › **New policy** `No member list`. On its page add **Read Members**, then click **Deny** on its row. **Expected:** the row shows a red **Deny** chip; the bar says "0 allowed · 1 denied · unsaved changes: +1, −0". **Save**. **Expected:** the Policies list shows Allowed 0, Denied 1.
+2. **Roles** › **Member** › **Attach policy**: pick No member list. **Expected:** the dialog shows "Denies: auth.members.read" in red. **Attach**. **Expected:** the policy row says "0 allowed · 1 denied"; Effective permissions shows the members read permission as **Denied**, granted by Member basics and denied by No member list.
+3. As Carol, reload **Members**. **Expected:** "Permission needed. You need the permission auth.members.read…": the Deny wins over Member basics' Allow.
+4. As Alice, **Members** › **Permissions** on Carol's row. **Expected:** her name, email and an **Active** chip; a table of every permission. Filter **Effect** **Denied**: one row, **Read Members**, red **Denied**, "Denied by policy No member list (role Member, My Test Org)". Clear the filter: **Allowed** rows say "Allowed by policy Member basics (…)", and the rest **Not granted** with "No policy allows it". Sort by **Effect**, search `members`, pick a **Module**: the address bar keeps `permissions=…`, and **‹ Members** returns to the members list's view.
+5. Open **Permissions** on Alice's own row. **Expected:** everything **Allowed**, "TenantAdmin of My Test Org".
+6. **Effect changes.** On No member list, switch the row back to **Allow**. **Expected:** a **changed** chip and "1 effect change"; **Discard** removes it.
+7. **Clean up:** **Roles** › **Member**: **Detach** No member list. As Carol, reload **Members**: the list again. Delete the policy from **Policies**.
+8. A pending member (an open invitation, Part 5.6): their **Permissions** page shows "Roles have no effect until the invitation is accepted." and everything **Not granted**.
+
+**Record the result** in `.kiro/specs/phase-10t-policy-deny/tasks.md`, task 7 (6.1 to 6.7 were recorded under GU-97d).
 ---
 
 ## Parts to Come

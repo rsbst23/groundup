@@ -26,6 +26,10 @@ export function can(me: MeDto | null | undefined, key: string): boolean {
   if (!me) {
     return false;
   }
+  // An explicit Deny wins (GU-103); the server only lists denies that apply to the session
+  if ((me.deniedPermissions ?? []).includes(key)) {
+    return false;
+  }
   return me.allPermissions === true || (me.permissions ?? []).includes(key);
 }
 

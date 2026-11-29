@@ -35,10 +35,20 @@ export async function updatePolicy(policyId: string, request: UpdatePolicyReques
   return (await apiFetch<PolicyDetailDto>(`/api/policies/${segment(policyId)}`, { method: 'PUT', body: request })).data;
 }
 
-/** PUT /api/policies/{id}/permissions: replaces the set. 403 PERMISSION_NOT_HELD past the escalation guard. */
-export async function setPolicyPermissions(policyId: string, permissionKeys: string[]): Promise<PolicyDetailDto> {
+/**
+ * PUT /api/policies/{id}/permissions: replaces the set, allowed and denied keys (GU-103). 403
+ * PERMISSION_NOT_HELD past the escalation guard (new Allows and lifted Denies); 400 for a key in both.
+ */
+export async function setPolicyPermissions(
+  policyId: string,
+  permissionKeys: string[],
+  deniedPermissionKeys: string[] = [],
+): Promise<PolicyDetailDto> {
   return (
-    await apiFetch<PolicyDetailDto>(`/api/policies/${segment(policyId)}/permissions`, { method: 'PUT', body: { permissionKeys } })
+    await apiFetch<PolicyDetailDto>(`/api/policies/${segment(policyId)}/permissions`, {
+      method: 'PUT',
+      body: { permissionKeys, deniedPermissionKeys },
+    })
   ).data;
 }
 

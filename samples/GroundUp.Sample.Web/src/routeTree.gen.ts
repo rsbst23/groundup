@@ -25,6 +25,7 @@ import { Route as PoliciesIndexRouteImport } from './routes/policies.index'
 import { Route as PoliciesPolicyIdRouteImport } from './routes/policies.$policyId'
 import { Route as RolesIndexRouteImport } from './routes/roles.index'
 import { Route as RolesRoleIdRouteImport } from './routes/roles.$roleId'
+import { Route as MembersUserIdPermissionsRouteImport } from './routes/members_.$userId.permissions'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -106,6 +107,12 @@ const RolesRoleIdRoute = RolesRoleIdRouteImport.update({
   path: '/roles/$roleId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MembersUserIdPermissionsRoute =
+  MembersUserIdPermissionsRouteImport.update({
+    id: '/members_/$userId/permissions',
+    path: '/members/$userId/permissions',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -124,6 +131,7 @@ export interface FileRoutesByFullPath {
   '/roles/$roleId': typeof RolesRoleIdRoute
   '/policies/': typeof PoliciesIndexRoute
   '/roles/': typeof RolesIndexRoute
+  '/members/$userId/permissions': typeof MembersUserIdPermissionsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -142,6 +150,7 @@ export interface FileRoutesByTo {
   '/roles/$roleId': typeof RolesRoleIdRoute
   '/policies': typeof PoliciesIndexRoute
   '/roles': typeof RolesIndexRoute
+  '/members/$userId/permissions': typeof MembersUserIdPermissionsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -161,6 +170,7 @@ export interface FileRoutesById {
   '/roles/$roleId': typeof RolesRoleIdRoute
   '/policies/': typeof PoliciesIndexRoute
   '/roles/': typeof RolesIndexRoute
+  '/members_/$userId/permissions': typeof MembersUserIdPermissionsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -181,6 +191,7 @@ export interface FileRouteTypes {
     | '/roles/$roleId'
     | '/policies/'
     | '/roles/'
+    | '/members/$userId/permissions'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -199,6 +210,7 @@ export interface FileRouteTypes {
     | '/roles/$roleId'
     | '/policies'
     | '/roles'
+    | '/members/$userId/permissions'
   id:
     | '__root__'
     | '/'
@@ -217,6 +229,7 @@ export interface FileRouteTypes {
     | '/roles/$roleId'
     | '/policies/'
     | '/roles/'
+    | '/members_/$userId/permissions'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -236,6 +249,7 @@ export interface RootRouteChildren {
   RolesRoleIdRoute: typeof RolesRoleIdRoute
   PoliciesIndexRoute: typeof PoliciesIndexRoute
   RolesIndexRoute: typeof RolesIndexRoute
+  MembersUserIdPermissionsRoute: typeof MembersUserIdPermissionsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -352,6 +366,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RolesRoleIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/members_/$userId/permissions': {
+      id: '/members_/$userId/permissions'
+      path: '/members/$userId/permissions'
+      fullPath: '/members/$userId/permissions'
+      preLoaderRoute: typeof MembersUserIdPermissionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -372,6 +393,7 @@ const rootRouteChildren: RootRouteChildren = {
   RolesRoleIdRoute: RolesRoleIdRoute,
   PoliciesIndexRoute: PoliciesIndexRoute,
   RolesIndexRoute: RolesIndexRoute,
+  MembersUserIdPermissionsRoute: MembersUserIdPermissionsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

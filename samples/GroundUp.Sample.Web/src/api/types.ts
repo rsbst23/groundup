@@ -11,8 +11,10 @@ export interface MeDto {
   roles: string[];
   /** True for a SuperAdmin and for a TenantAdmin of the current tenant: they pass every permission check (GU-96). */
   allPermissions: boolean;
-  /** The permission keys held in the current tenant, sorted. Empty when `allPermissions` is true. */
+  /** The permission keys held in the current tenant, sorted (denied keys left out). Empty when `allPermissions` is true. */
   permissions: string[];
+  /** The keys explicitly denied in the current tenant, sorted (GU-103). Missing from older servers. */
+  deniedPermissions?: string[];
   issuedAt: string | null;
   expiresAt: string | null;
   authTime: string | null;
@@ -71,6 +73,29 @@ export interface TenantMemberDto {
   roles: MemberRoleDto[];
 }
 
+/** One grant behind a permission's outcome (GU-103). A TenantAdmin source has no policy. */
+export interface PermissionSourceDto {
+  tenantId: string;
+  tenantName: string;
+  roleId: string;
+  roleName: string;
+  policyId: string | null;
+  policyName: string | null;
+  effect: PermissionEffect | null;
+  /** False for a Deny that does not count because the member is TenantAdmin in its tenant. */
+  applies: boolean;
+}
+
+/** One row of GET /api/members/{userId}/permissions. `effect` is an EffectiveDecision, `reason` an EffectiveReason (labels.ts). */
+export interface EffectivePermissionDto {
+  key: string;
+  name: string;
+  module: string;
+  effect: number;
+  reason: number;
+  sources: PermissionSourceDto[];
+}
+
 /** POST /api/members/{userId}/roles/{roleId} (201). */
 export interface UserRoleDto {
   id: string;
@@ -126,13 +151,25 @@ export interface PolicyDto {
   tenantId: string;
 }
 
-/** A policy in the policies list: its permission keys and how many roles use it. */
+/** A PermissionEffect (GU-103), as a number on the wire. */
+export const PermissionEffect = { Allow: 0, Deny: 1 } as const;
+export type PermissionEffect = (typeof PermissionEffect)[keyof typeof PermissionEffect];
+
+/** A policy in the policies list: its allowed and denied keys and how many roles use it. */
 export interface TenantPolicyDto {
   id: string;
   name: string;
   description: string | null;
+  /** The keys the policy allows. */
   permissionKeys: string[];
   roleCount: number;
+  /** The keys the policy denies (GU-103). */
+  deniedPermissionKeys: string[];
+}
+
+/** A permission of a policy with the policy's effect on it (GU-103). */
+export interface PolicyPermissionEntryDto extends PermissionDto {
+  effect: PermissionEffect;
 }
 
 /** GET /api/policies/{id}: the policy with its permissions and the roles using it. */
@@ -140,15 +177,16 @@ export interface PolicyDetailDto {
   id: string;
   name: string;
   description: string | null;
-  permissions: PermissionDto[];
+  permissions: PolicyPermissionEntryDto[];
   roles: EntityRefDto[];
 }
 
-/** POST /api/policies. Keys must be in the catalogue; System-only keys are refused. */
+/** POST /api/policies. Keys must be in the catalogue; System-only keys are refused; a key cannot be in both lists. */
 export interface CreatePolicyRequest {
   name: string;
   description?: string | null;
   permissionKeys?: string[];
+  deniedPermissionKeys?: string[];
 }
 
 /** PUT /api/policies/{id}: name and description only (the permissions have their own call). */
@@ -172,12 +210,13 @@ export interface PermissionDto {
   module: string;
 }
 
-/** A permission a role grants and the policies granting it. */
+/** A permission of a role's policies: the policies allowing it and those denying it (a Deny wins, GU-103). */
 export interface RolePermissionDto {
   key: string;
   name: string;
   module: string;
   grantedBy: EntityRefDto[];
+  deniedBy?: EntityRefDto[];
 }
 
 /** GET /api/roles/{id}/permissions. `allPermissions` is true for TenantAdmin (no list then). */

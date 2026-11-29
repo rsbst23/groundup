@@ -158,6 +158,8 @@ export function useRoleActions() {
   const reload = async () => {
     await queryClient.invalidateQueries({ queryKey: rolesKey });
     await queryClient.invalidateQueries({ queryKey: policiesKey });
+    // Attaching and detaching policies change members' permission explanations (GU-103)
+    await queryClient.invalidateQueries({ queryKey: membersKey });
     await onSessionRefreshed(queryClient);
   };
   return {
