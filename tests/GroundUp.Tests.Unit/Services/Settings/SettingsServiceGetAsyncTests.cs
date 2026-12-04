@@ -1,6 +1,7 @@
 using FluentAssertions;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
+using GroundUp.Core.Scopes;
 using GroundUp.Tests.Unit.Services.Settings.TestHelpers;
 using NSubstitute;
 
@@ -71,7 +72,7 @@ public sealed class SettingsServiceGetAsyncTests : IDisposable
         var scopeChain = new List<SettingScopeEntry>
         {
             new(tenantLevelId, tenantScopeId),
-            new(systemLevelId, null)
+            new(systemLevelId, ScopeIds.System)
         };
 
         // Act
@@ -104,7 +105,7 @@ public sealed class SettingsServiceGetAsyncTests : IDisposable
         var scopeChain = new List<SettingScopeEntry>
         {
             new(disallowedLevelId, Guid.NewGuid()),
-            new(allowedLevelId, null)
+            new(allowedLevelId, ScopeIds.System)
         };
 
         // Act
@@ -160,7 +161,7 @@ public sealed class SettingsServiceGetAsyncTests : IDisposable
         _fixture.EncryptionProvider.Decrypt("encrypted_value").Returns("decrypted_secret");
 
         var service = _fixture.CreateServiceWithEncryption(context);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAsync<string>("ApiKey", scopeChain);
@@ -187,7 +188,7 @@ public sealed class SettingsServiceGetAsyncTests : IDisposable
         await SettingsTestFixture.SeedValueAsync(context, definition.Id, levelId, null, "encrypted_data");
 
         var service = _fixture.CreateService(context, encryptionProvider: null);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAsync<string>("Secret", scopeChain);
@@ -214,7 +215,7 @@ public sealed class SettingsServiceGetAsyncTests : IDisposable
         await SettingsTestFixture.SeedValueAsync(context, definition.Id, levelId, null, "my_secret_password");
 
         var service = _fixture.CreateService(context);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAsync<string>("DbPassword", scopeChain);

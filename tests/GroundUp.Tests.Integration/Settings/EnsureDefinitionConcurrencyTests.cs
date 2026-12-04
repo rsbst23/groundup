@@ -132,7 +132,7 @@ public sealed class EnsureDefinitionConcurrencyTests : IAsyncLifetime
         Category: null,
         GroupKey: "test.concurrent.group",
         GroupDisplayName: "Concurrent Group",
-        AllowedLevelNames: new[] { "system" });
+        AllowedLevelKeys: new[] { "system" });
 
     /// <summary>Builds the service under test over the given context.</summary>
     private static SettingsService CreateService(TestSettingsDbContext context)

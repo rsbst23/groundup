@@ -53,7 +53,7 @@ public sealed class KeycloakOptionsSetupTests
         return services.BuildServiceProvider();
     }
 
-    private static SettingChangedEvent Changed(string key) => new() { SettingKey = key, LevelId = Guid.NewGuid() };
+    private static SettingChangedEvent Changed(string key) => new() { SettingKey = key, LevelId = Guid.NewGuid(), ScopeId = Guid.NewGuid() };
 
     private static string[] ValuesOf(KeycloakOptions o) =>
         new[] { o.PublicBaseUrl, o.SharedRealmName, o.InternalBaseUrl, o.AdminClientId, o.AdminClientSecret, o.AppClientId };

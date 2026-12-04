@@ -265,7 +265,7 @@ public sealed class FirstAdminIdempotencyIntegrationTests : IAsyncLifetime
             Category: null,
             GroupKey: "groundup.setup",
             GroupDisplayName: "Setup",
-            AllowedLevelNames: new[] { ScopeLevelKeys.System },
+            AllowedLevelKeys: new[] { ScopeLevelKeys.System },
             IsRequired: true,
             IsSecret: false,
             IsEncrypted: false));
@@ -279,7 +279,7 @@ public sealed class FirstAdminIdempotencyIntegrationTests : IAsyncLifetime
             Category: null,
             GroupKey: "groundup.setup",
             GroupDisplayName: "Setup",
-            AllowedLevelNames: new[] { ScopeLevelKeys.System },
+            AllowedLevelKeys: new[] { ScopeLevelKeys.System },
             IsRequired: true,
             IsSecret: true,
             IsEncrypted: true));

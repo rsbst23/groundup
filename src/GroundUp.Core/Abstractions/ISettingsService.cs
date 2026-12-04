@@ -40,7 +40,9 @@ public interface ISettingsService
     /// <param name="value">The serialized value to store.</param>
     /// <param name="levelId">The cascade level to set the value at.</param>
     /// <param name="scopeId">
-    /// The specific entity at the level (e.g., TenantId). Null for system level.
+    /// The specific entity at the level (e.g., TenantId). At the System level, null or
+    /// <see cref="Scopes.ScopeIds.System"/> (null is stored as the System scope id). Every other
+    /// level needs a scope: null there is 400.
     /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>

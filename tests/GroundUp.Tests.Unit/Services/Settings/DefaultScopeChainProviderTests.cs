@@ -64,7 +64,7 @@ public sealed class DefaultScopeChainProviderTests
         result[0].LevelId.Should().Be(TenantLevel.Id);
         result[0].ScopeId.Should().Be(tenantId);
         result[1].LevelId.Should().Be(SystemLevel.Id);
-        result[1].ScopeId.Should().BeNull();
+        result[1].ScopeId.Should().Be(ScopeIds.System);
     }
 
     [Fact]

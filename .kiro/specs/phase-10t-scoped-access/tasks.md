@@ -21,13 +21,13 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
   - [x] 1.8 Build, run all suites, commit, stop for review
   - _Requirements: 1.1 to 1.3, 1.6; design §2.1, §2.2_
 
-- [ ] 2. Settings on keys and the fixed System scope
-  - [ ] 2.1 Name lookups become key lookups (design §2.3 table): `ISettingsRepository.GetLevelIdByNameAsync`/`GetLevelNameByIdAsync` replaced by the registry; `SettingsAuthorizer`, `SessionPolicyProvider`, `SessionPolicyWriteValidator`, `SetupWizardService`
-  - [ ] 2.2 `SettingWriteContext.LevelKey`; `ISettingsAuthorizer` by key; `EnsureSettingDefinitionRequest.AllowedLevelKeys`; `DefaultAuthSettingsSeeder`
-  - [ ] 2.3 `ScopeIds.System`; `SettingScopeEntry(Guid LevelId, Guid ScopeId)`; System values use `ScopeIds.System` (`DefaultScopeChainProvider`, `SessionPolicyProvider`, setup wizard, dev seeder)
-  - [ ] 2.4 Sample migration: `SettingValues.ScopeId` non-null, existing null System scopes set to `ScopeIds.System`
-  - [ ] 2.5 Tests for key lookups, System values with the fixed id and the migration
-  - [ ] 2.6 Build, run all suites, start the sample by hand, commit, stop for review; PR 105a-1 info
+- [x] 2. Settings on keys and the fixed System scope
+  - [x] 2.1 Name lookups become key lookups (design §2.3 table): `ISettingsRepository.GetLevelIdByKeyAsync`/`GetLevelKeyByIdAsync` replace the name lookups (one read per write, so `SettingsService` keeps its constructor); `SettingsAuthorizer`, `SessionPolicyProvider`, `SessionPolicyWriteValidator`, `SetupWizardService`
+  - [x] 2.2 `SettingWriteContext.LevelKey`; `ISettingsAuthorizer` and `ISettingScopeOwnerResolver` by key; `EnsureSettingDefinitionRequest.AllowedLevelKeys`; `DefaultAuthSettingsSeeder`
+  - [x] 2.3 `ScopeIds.System`; `SettingScopeEntry(Guid LevelId, Guid ScopeId)`; `SettingValue.ScopeId`, `SettingValueDto.ScopeId` and `SettingChangedEvent.ScopeId` non-null; `SetAsync` stores a System value under `ScopeIds.System` (an empty scope is still accepted there), 400 for another scope at System or no scope at another level
+  - [x] 2.4 Sample migration `SettingValueScopeRequired`: null System scopes set to `ScopeIds.System` (newest kept when there were several), unreachable null-scope rows at other levels removed
+  - [x] 2.5 Tests: scope rules in `SetAsync`, key lookups, the migration on Postgres (duplicates, unique index now holding), `PUT` without a scope at Tenant; settings integration tests use the real System and Tenant levels; API guide SQL updated
+  - [x] 2.6 Build, run all suites, commit, stop for review; PR 105a-1 info. Starting the sample (it migrates the dev database) is left to Rob
   - _Requirements: 1.4, 1.5, 10.1, 10.3; design §2.3, §3.4 (settings part)_
 
 ## 105a-2: Hierarchy, chain and current scope (new branch after 105a-1 merges)

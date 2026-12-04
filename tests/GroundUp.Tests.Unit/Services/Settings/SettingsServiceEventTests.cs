@@ -1,5 +1,6 @@
 using FluentAssertions;
 using GroundUp.Core.Enums;
+using GroundUp.Core.Scopes;
 using GroundUp.Events;
 using GroundUp.Tests.Unit.Services.Settings.TestHelpers;
 using NSubstitute;
@@ -32,7 +33,7 @@ public sealed class SettingsServiceEventTests : IDisposable
             Arg.Is<SettingChangedEvent>(e =>
                 e.SettingKey == "EventSetting" &&
                 e.LevelId == levelId &&
-                e.ScopeId == null &&
+                e.ScopeId == ScopeIds.System &&
                 e.OldValue == null &&
                 e.NewValue == "new_value"),
             Arg.Any<CancellationToken>());

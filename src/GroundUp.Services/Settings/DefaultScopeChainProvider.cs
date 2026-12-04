@@ -48,11 +48,11 @@ public sealed class DefaultScopeChainProvider : IScopeChainProvider
             }
         }
 
-        // Always include the System level last (scope = null for system-wide settings)
+        // Always include the System level last, at its one scope
         var systemLevel = await _levels.GetAsync(ScopeLevelKeys.System, cancellationToken);
         if (systemLevel is not null)
         {
-            chain.Add(new SettingScopeEntry(systemLevel.Id, null));
+            chain.Add(new SettingScopeEntry(systemLevel.Id, ScopeIds.System));
         }
 
         return chain;

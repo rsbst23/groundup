@@ -1,6 +1,7 @@
 using FluentAssertions;
 using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
+using GroundUp.Core.Scopes;
 using GroundUp.Data.Postgres;
 using GroundUp.Repositories.Scopes;
 using GroundUp.Sample.Data;
@@ -20,6 +21,7 @@ namespace GroundUp.Tests.Integration.Scopes;
 public sealed class ScopeLevelPostgresTests : IAsyncLifetime
 {
     private const string MigrationBeforeScopeLevels = "20260524221608_AddBootstrapStateAndSetupTransactionLog";
+    private const string MigrationBeforeScopeRequired = "20261204195319_ScopeLevels";
 
     private PostgreSqlContainer _postgres = null!;
 
@@ -137,6 +139,63 @@ public sealed class ScopeLevelPostgresTests : IAsyncLifetime
         var sync = await SyncAsync();
         sync.Inserted.Should().BeEmpty();
         sync.Unregistered.Should().BeEquivalentTo(["my-level", $"my-level-{customB.ToString()[..8]}"]);
+    }
+
+    [Fact]
+    public async Task Migration_SettingValueScopeRequired_KeepsNewestSystemRowAndDropsUnreachableRows()
+    {
+        // Arrange: the schema just before the scope column became required
+        await using (var context = CreateContext())
+        {
+            await context.GetService<IMigrator>().MigrateAsync(MigrationBeforeScopeRequired);
+        }
+
+        var systemId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var definitionId = Guid.NewGuid();
+        var olderSystemValue = Guid.NewGuid();
+        var newerSystemValue = Guid.NewGuid();
+        var tenantValue = Guid.NewGuid();
+        var unreachableValue = Guid.NewGuid();
+        var someTenant = Guid.NewGuid();
+        await using (var context = CreateContext())
+        {
+            await context.Database.ExecuteSqlRawAsync($"""
+                INSERT INTO "ScopeLevels" ("Id", "Key", "Name", "ParentLevelId", "InheritsRoles", "AllowsNesting", "DisplayOrder", "CreatedAt") VALUES
+                    ('{systemId}', 'system', 'System', NULL, FALSE, FALSE, 0, now()),
+                    ('{tenantId}', 'tenant', 'Tenant', '{systemId}', TRUE, TRUE, 1, now());
+                INSERT INTO "SettingDefinitions" ("Id", "Key", "DataType", "DisplayName", "CreatedAt")
+                    VALUES ('{definitionId}', 'test.scope', 0, 'Scope test', now());
+                INSERT INTO "SettingValues" ("Id", "SettingDefinitionId", "LevelId", "ScopeId", "Value", "CreatedAt", "UpdatedAt") VALUES
+                    ('{olderSystemValue}', '{definitionId}', '{systemId}', NULL, 'older', now() - interval '2 hours', NULL),
+                    ('{newerSystemValue}', '{definitionId}', '{systemId}', NULL, 'newer', now() - interval '3 hours', now() - interval '1 hour'),
+                    ('{tenantValue}', '{definitionId}', '{tenantId}', '{someTenant}', 'tenant', now(), NULL),
+                    ('{unreachableValue}', '{definitionId}', '{tenantId}', NULL, 'unreachable', now(), NULL);
+                """);
+        }
+
+        // Act
+        await using (var context = CreateContext())
+        {
+            await context.Database.MigrateAsync();
+        }
+
+        // Assert
+        await using var check = CreateContext();
+        var values = await check.Set<SettingValue>().AsNoTracking()
+            .Where(v => v.SettingDefinitionId == definitionId)
+            .ToDictionaryAsync(v => v.Id);
+        values.Keys.Should().BeEquivalentTo([newerSystemValue, tenantValue]);
+        values[newerSystemValue].ScopeId.Should().Be(ScopeIds.System);
+        values[newerSystemValue].Value.Should().Be("newer");
+        values[tenantValue].ScopeId.Should().Be(someTenant);
+
+        // The unique index now holds for System values: a second System row is refused
+        var act = () => check.Database.ExecuteSqlRawAsync($"""
+            INSERT INTO "SettingValues" ("Id", "SettingDefinitionId", "LevelId", "ScopeId", "Value", "CreatedAt")
+            VALUES ('{Guid.NewGuid()}', '{definitionId}', '{systemId}', '{ScopeIds.System}', 'duplicate', now());
+            """);
+        await act.Should().ThrowAsync<Npgsql.PostgresException>().Where(e => e.SqlState == "23505");
     }
 
     private async Task<GroundUp.Data.Abstractions.ScopeLevelSyncResult> SyncAsync()

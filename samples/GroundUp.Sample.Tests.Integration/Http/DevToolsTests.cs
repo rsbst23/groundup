@@ -200,14 +200,14 @@ public sealed class DevToolsTests
 
     private static Task<string?> ValueAsync(SampleDbContext db, Guid definitionId, Guid levelId)
         => db.Set<SettingValue>().AsNoTracking()
-            .Where(v => v.SettingDefinitionId == definitionId && v.LevelId == levelId && v.ScopeId == null)
+            .Where(v => v.SettingDefinitionId == definitionId && v.LevelId == levelId && v.ScopeId == ScopeIds.System)
             .Select(v => v.Value)
             .SingleOrDefaultAsync();
 
     private static async Task SetValueAsync(SampleDbContext db, Guid definitionId, Guid levelId, string value)
     {
         await RemoveValueAsync(db, definitionId, levelId);
-        db.Set<SettingValue>().Add(new SettingValue { SettingDefinitionId = definitionId, LevelId = levelId, Value = value });
+        db.Set<SettingValue>().Add(new SettingValue { SettingDefinitionId = definitionId, LevelId = levelId, ScopeId = ScopeIds.System, Value = value });
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
     }
@@ -215,7 +215,7 @@ public sealed class DevToolsTests
     private static async Task RemoveValueAsync(SampleDbContext db, Guid definitionId, Guid levelId)
     {
         await db.Set<SettingValue>()
-            .Where(v => v.SettingDefinitionId == definitionId && v.LevelId == levelId && v.ScopeId == null)
+            .Where(v => v.SettingDefinitionId == definitionId && v.LevelId == levelId && v.ScopeId == ScopeIds.System)
             .ExecuteDeleteAsync();
         db.ChangeTracker.Clear();
     }

@@ -385,7 +385,7 @@ namespace GroundUp.Sample.Data.Migrations
                     b.Property<Guid>("LevelId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid?>("ScopeId")
+                    b.Property<Guid>("ScopeId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("SettingDefinitionId")

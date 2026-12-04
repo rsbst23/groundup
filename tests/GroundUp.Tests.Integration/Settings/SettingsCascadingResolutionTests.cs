@@ -6,6 +6,7 @@ using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 
 namespace GroundUp.Tests.Integration.Settings;
 
@@ -44,7 +45,7 @@ public sealed class SettingsCascadingResolutionTests : IAsyncLifetime
     public async Task Resolve_SystemValueSet_ReturnsSystemValue()
     {
         // Arrange
-        var systemLevel = await CreateLevelAsync("System");
+        var systemLevel = await GetLevelAsync(ScopeLevelKeys.System);
         var key = UniqueKey("SysFallback");
 
         await CreateDefinitionAsync(key, SettingDataType.String, "default-val",
@@ -54,7 +55,7 @@ public sealed class SettingsCascadingResolutionTests : IAsyncLifetime
 
         // Configure scope chain to include system level
         SettingsApiFactory.TestScopeChain.Clear();
-        SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(systemLevel.Id, null));
+        SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(systemLevel.Id, ScopeIds.System));
 
         // Act
         var result = await GetSettingAsync(key);
@@ -69,8 +70,8 @@ public sealed class SettingsCascadingResolutionTests : IAsyncLifetime
     public async Task Resolve_TenantOverrideExists_ReturnsTenantValue()
     {
         // Arrange
-        var systemLevel = await CreateLevelAsync("System");
-        var tenantLevel = await CreateLevelAsync("Tenant", systemLevel.Id);
+        var systemLevel = await GetLevelAsync(ScopeLevelKeys.System);
+        var tenantLevel = await GetLevelAsync(ScopeLevelKeys.Tenant);
         var tenantId = Guid.NewGuid();
         var key = UniqueKey("TenantOvr");
 
@@ -86,7 +87,7 @@ public sealed class SettingsCascadingResolutionTests : IAsyncLifetime
         // Configure scope chain: tenant (most specific) → system (least specific)
         SettingsApiFactory.TestScopeChain.Clear();
         SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(tenantLevel.Id, tenantId));
-        SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(systemLevel.Id, null));
+        SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(systemLevel.Id, ScopeIds.System));
 
         // Act
         var result = await GetSettingAsync(key);
@@ -101,8 +102,8 @@ public sealed class SettingsCascadingResolutionTests : IAsyncLifetime
     public async Task Resolve_DifferentTenantWithoutOverride_ReturnsSystemValue()
     {
         // Arrange
-        var systemLevel = await CreateLevelAsync("System");
-        var tenantLevel = await CreateLevelAsync("Tenant", systemLevel.Id);
+        var systemLevel = await GetLevelAsync(ScopeLevelKeys.System);
+        var tenantLevel = await GetLevelAsync(ScopeLevelKeys.Tenant);
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
         var key = UniqueKey("DiffTenant");
@@ -119,7 +120,7 @@ public sealed class SettingsCascadingResolutionTests : IAsyncLifetime
         // Configure scope chain for tenant B (no override)
         SettingsApiFactory.TestScopeChain.Clear();
         SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(tenantLevel.Id, tenantB));
-        SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(systemLevel.Id, null));
+        SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(systemLevel.Id, ScopeIds.System));
 
         // Act
         var result = await GetSettingAsync(key);
@@ -134,8 +135,8 @@ public sealed class SettingsCascadingResolutionTests : IAsyncLifetime
     public async Task Resolve_DeleteTenantOverride_RevertsToSystemValue()
     {
         // Arrange
-        var systemLevel = await CreateLevelAsync("System");
-        var tenantLevel = await CreateLevelAsync("Tenant", systemLevel.Id);
+        var systemLevel = await GetLevelAsync(ScopeLevelKeys.System);
+        var tenantLevel = await GetLevelAsync(ScopeLevelKeys.Tenant);
         var tenantId = Guid.NewGuid();
         var key = UniqueKey("DelRevert");
 
@@ -152,7 +153,7 @@ public sealed class SettingsCascadingResolutionTests : IAsyncLifetime
         // Configure scope chain: tenant → system
         SettingsApiFactory.TestScopeChain.Clear();
         SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(tenantLevel.Id, tenantId));
-        SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(systemLevel.Id, null));
+        SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(systemLevel.Id, ScopeIds.System));
 
         // Verify tenant override is active
         var before = await GetSettingAsync(key);
@@ -172,7 +173,7 @@ public sealed class SettingsCascadingResolutionTests : IAsyncLifetime
     public async Task Resolve_NoValueSet_ReturnsDefaultValue()
     {
         // Arrange
-        var systemLevel = await CreateLevelAsync("System");
+        var systemLevel = await GetLevelAsync(ScopeLevelKeys.System);
         var key = UniqueKey("DefaultOnly");
 
         await CreateDefinitionAsync(key, SettingDataType.String, "the-default",
@@ -180,7 +181,7 @@ public sealed class SettingsCascadingResolutionTests : IAsyncLifetime
 
         // Configure scope chain with system level (no values set)
         SettingsApiFactory.TestScopeChain.Clear();
-        SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(systemLevel.Id, null));
+        SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(systemLevel.Id, ScopeIds.System));
 
         // Act
         var result = await GetSettingAsync(key);
@@ -207,8 +208,7 @@ public sealed class SettingsCascadingResolutionTests : IAsyncLifetime
     private static string UniqueKey(string prefix) =>
         $"{prefix}_{Guid.NewGuid():N}"[..32];
 
-    private Task<ScopeLevelDto> CreateLevelAsync(string name, Guid? parentId = null)
-        => _factory.CreateLevelAsync(name, parentId);
+    private Task<ScopeLevelDto> GetLevelAsync(string key) => _factory.GetLevelAsync(key);
 
     private async Task<SettingDefinitionDto> CreateDefinitionAsync(
         string key, SettingDataType dataType, string? defaultValue, Guid[] allowedLevelIds)

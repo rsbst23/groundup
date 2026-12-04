@@ -1,4 +1,3 @@
-using GroundUp.Core.Entities.Scopes;
 using System.Net;
 using System.Net.Http.Json;
 using System.Reflection;
@@ -12,8 +11,10 @@ using GroundUp.Auth.Services.Settings;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Entities.Scopes;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Enums;
+using GroundUp.Core.Scopes;
 using GroundUp.Data.Postgres;
 using GroundUp.Repositories.Scopes;
 using GroundUp.Repositories.Settings;
@@ -322,11 +323,11 @@ public sealed class SettingsAuthorizationIntegrationTests : AuthFlowTestBase, IA
         var authorizer = scope.ServiceProvider.GetRequiredService<ISettingsAuthorizer>();
         authorizer.Should().BeOfType<SettingsAuthorizer>();
 
-        (await authorizer.AuthorizeWriteAsync("auth.keycloak.public-base-url", _systemLevelId, "System", null))
+        (await authorizer.AuthorizeWriteAsync("auth.keycloak.public-base-url", _systemLevelId, ScopeLevelKeys.System, ScopeIds.System))
             .Should().Be(SettingsAuthorizationResult.Allowed);
-        (await authorizer.AuthorizeWriteAsync(Key, _systemLevelId, "System", null))
+        (await authorizer.AuthorizeWriteAsync(Key, _systemLevelId, ScopeLevelKeys.System, ScopeIds.System))
             .Should().Be(SettingsAuthorizationResult.Unauthenticated);
-        (await authorizer.AuthorizeDeleteAsync("auth.keycloak.public-base-url", _systemLevelId, "System", null))
+        (await authorizer.AuthorizeDeleteAsync("auth.keycloak.public-base-url", _systemLevelId, ScopeLevelKeys.System, ScopeIds.System))
             .Should().Be(SettingsAuthorizationResult.Unauthenticated);
     }
 

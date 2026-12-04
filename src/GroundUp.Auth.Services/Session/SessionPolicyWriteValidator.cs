@@ -2,6 +2,7 @@ using System.Globalization;
 using GroundUp.Auth.Core;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
+using GroundUp.Core.Scopes;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GroundUp.Auth.Services.Session;
@@ -51,8 +52,8 @@ public sealed class SessionPolicyWriteValidator : ISettingWriteValidator
             return $"Setting '{context.Key}' must be a whole number of minutes.";
         }
 
-        var isTenant = string.Equals(context.LevelName, "Tenant", StringComparison.OrdinalIgnoreCase);
-        var isSystem = string.Equals(context.LevelName, "System", StringComparison.OrdinalIgnoreCase);
+        var isTenant = context.LevelKey == ScopeLevelKeys.Tenant;
+        var isSystem = context.LevelKey == ScopeLevelKeys.System;
         if (!isTenant && !isSystem)
         {
             return null;
@@ -63,7 +64,7 @@ public sealed class SessionPolicyWriteValidator : ISettingWriteValidator
 
         if (isTenant)
         {
-            if (context.ScopeId is null)
+            if (context.ScopeId == Guid.Empty)
             {
                 return $"A tenant value for '{context.Key}' must specify the tenant.";
             }
@@ -75,7 +76,7 @@ public sealed class SessionPolicyWriteValidator : ISettingWriteValidator
                 return $"A tenant value for '{context.Key}' cannot be longer than the System value ({systemMinutes} minutes).";
             }
 
-            policy = await provider.GetPolicyForTenantAsync(context.ScopeId.Value, cancellationToken);
+            policy = await provider.GetPolicyForTenantAsync(context.ScopeId, cancellationToken);
         }
         else
         {

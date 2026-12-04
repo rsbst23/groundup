@@ -7,6 +7,7 @@ using GroundUp.Core.Dtos.Scopes;
 using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -24,7 +25,7 @@ public sealed class SessionPolicyProviderTests : IDisposable
     private readonly MemoryCache _cache = new(new MemoryCacheOptions());
 
     // (key, levelId, scopeId) -> value
-    private readonly Dictionary<(string, Guid, Guid?), int> _values = new();
+    private readonly Dictionary<(string, Guid, Guid), int> _values = new();
 
     public SessionPolicyProviderTests()
     {
@@ -65,7 +66,7 @@ public sealed class SessionPolicyProviderTests : IDisposable
             }),
             NullLogger<SessionPolicyProvider>.Instance);
 
-    private void SetSystem(string key, int value) => _values[(key, SystemLevelId, null)] = value;
+    private void SetSystem(string key, int value) => _values[(key, SystemLevelId, ScopeIds.System)] = value;
     private void SetTenant(string key, Guid tenantId, int value) => _values[(key, TenantLevelId, tenantId)] = value;
 
     [Fact]

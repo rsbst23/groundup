@@ -12,13 +12,13 @@ public sealed class AllowAllSettingsAuthorizer : ISettingsAuthorizer
 {
     /// <inheritdoc />
     public Task<SettingsAuthorizationResult> AuthorizeWriteAsync(
-        string key, Guid levelId, string? levelName, Guid? scopeId,
+        string key, Guid levelId, string? levelKey, Guid scopeId,
         CancellationToken cancellationToken = default)
         => Task.FromResult(SettingsAuthorizationResult.Allowed);
 
     /// <inheritdoc />
     public Task<SettingsAuthorizationResult> AuthorizeDeleteAsync(
-        string key, Guid levelId, string? levelName, Guid? scopeId,
+        string key, Guid levelId, string? levelKey, Guid scopeId,
         CancellationToken cancellationToken = default)
         => Task.FromResult(SettingsAuthorizationResult.Allowed);
 }

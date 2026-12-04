@@ -2,6 +2,7 @@ using GroundUp.Auth.Core;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
+using GroundUp.Core.Scopes;
 using GroundUp.Services.Settings;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -14,7 +15,7 @@ public sealed class SettingsAuthorizationDefaultsTests
     {
         var sut = new AllowAllSettingsAuthorizer();
 
-        var result = await sut.AuthorizeWriteAsync("any.key", Guid.NewGuid(), "System", null);
+        var result = await sut.AuthorizeWriteAsync("any.key", Guid.NewGuid(), ScopeLevelKeys.System, ScopeIds.System);
 
         Assert.Equal(SettingsAuthorizationResult.Allowed, result);
     }
@@ -91,11 +92,11 @@ public sealed class SettingsAuthorizationDefaultsTests
     private sealed class StubAuthorizer : ISettingsAuthorizer
     {
         public Task<SettingsAuthorizationResult> AuthorizeWriteAsync(
-            string key, Guid levelId, string? levelName, Guid? scopeId, CancellationToken cancellationToken = default)
+            string key, Guid levelId, string? levelKey, Guid scopeId, CancellationToken cancellationToken = default)
             => Task.FromResult(SettingsAuthorizationResult.Forbidden);
 
         public Task<SettingsAuthorizationResult> AuthorizeDeleteAsync(
-            string key, Guid levelId, string? levelName, Guid? scopeId, CancellationToken cancellationToken = default)
+            string key, Guid levelId, string? levelKey, Guid scopeId, CancellationToken cancellationToken = default)
             => Task.FromResult(SettingsAuthorizationResult.Forbidden);
     }
 }

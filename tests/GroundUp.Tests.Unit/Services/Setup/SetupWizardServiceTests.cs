@@ -101,7 +101,7 @@ public sealed class SetupWizardServiceTests : IDisposable
                 var key = callInfo.ArgAt<string>(0);
                 var value = callInfo.ArgAt<string>(1);
                 return Task.FromResult(OperationResult<SettingValueDto>.Ok(
-                    new SettingValueDto(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, value)));
+                    new SettingValueDto(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), ScopeIds.System, value)));
             });
 
         _sut = new SetupWizardService(

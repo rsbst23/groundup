@@ -55,7 +55,7 @@ public sealed class DevSettingsSeeder : IDataSeeder
 
         var value = await _dbContext.Set<SettingValue>()
             .FirstOrDefaultAsync(
-                v => v.SettingDefinitionId == definition.Id && v.LevelId == systemLevel.Id && v.ScopeId == null,
+                v => v.SettingDefinitionId == definition.Id && v.LevelId == systemLevel.Id && v.ScopeId == ScopeIds.System,
                 cancellationToken);
         if (value is not null && !string.IsNullOrWhiteSpace(value.Value))
         {
@@ -68,7 +68,7 @@ public sealed class DevSettingsSeeder : IDataSeeder
             {
                 SettingDefinitionId = definition.Id,
                 LevelId = systemLevel.Id,
-                ScopeId = null,
+                ScopeId = ScopeIds.System,
                 Value = AcceptUrl
             });
         }

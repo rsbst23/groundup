@@ -3,6 +3,7 @@ using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
+using GroundUp.Core.Scopes;
 using GroundUp.Events;
 using GroundUp.Services.Settings;
 using Microsoft.Data.Sqlite;
@@ -114,14 +115,22 @@ public sealed class SettingsTestFixture : IDisposable
     }
 
     /// <summary>
-    /// Seeds a SettingLevel and returns its ID.
+    /// Seeds a level and returns its ID. The key is the name in lower case ("System" is the
+    /// <c>system</c> level, whose one scope is <see cref="ScopeIds.System"/>), so a context holds one
+    /// level per name; seeding a name again returns the existing level.
     /// </summary>
     public static async Task<Guid> SeedLevelAsync(TestSettingsDbContext context, string name = "System", int displayOrder = 0)
     {
+        var existing = await context.Set<ScopeLevel>().FirstOrDefaultAsync(l => l.Key == name.ToLowerInvariant());
+        if (existing is not null)
+        {
+            return existing.Id;
+        }
+
         var level = new ScopeLevel
         {
             Id = Guid.NewGuid(),
-            Key = $"test-{Guid.NewGuid():N}"[..30],
+            Key = name.ToLowerInvariant(),
             Name = name,
             DisplayOrder = displayOrder,
             CreatedAt = DateTime.UtcNow
@@ -194,7 +203,7 @@ public sealed class SettingsTestFixture : IDisposable
     }
 
     /// <summary>
-    /// Seeds a SettingValue and returns its ID.
+    /// Seeds a SettingValue and returns its ID. A null scope is the System scope.
     /// </summary>
     public static async Task<Guid> SeedValueAsync(
         TestSettingsDbContext context,
@@ -208,7 +217,7 @@ public sealed class SettingsTestFixture : IDisposable
             Id = Guid.NewGuid(),
             SettingDefinitionId = definitionId,
             LevelId = levelId,
-            ScopeId = scopeId,
+            ScopeId = scopeId ?? ScopeIds.System,
             Value = value,
             CreatedAt = DateTime.UtcNow
         };

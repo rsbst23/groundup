@@ -313,6 +313,6 @@ internal sealed class SetupWizardTestScopeChainProvider : IScopeChainProvider
         if (systemLevel is null)
             return Array.Empty<SettingScopeEntry>();
 
-        return new[] { new SettingScopeEntry(systemLevel.Id, null) };
+        return new[] { new SettingScopeEntry(systemLevel.Id, ScopeIds.System) };
     }
 }

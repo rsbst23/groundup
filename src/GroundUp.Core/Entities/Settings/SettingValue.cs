@@ -21,10 +21,10 @@ public sealed class SettingValue : BaseEntity, IAuditable
     public ScopeLevel Level { get; set; } = null!;
 
     /// <summary>
-    /// The specific entity at this level (e.g., a TenantId or UserId).
-    /// Null indicates the root/system level where no specific entity scope applies.
+    /// The specific entity at this level (e.g., a TenantId or UserId). System values use
+    /// <see cref="Scopes.ScopeIds.System"/>, so (definition, level, scope) is unique for every row.
     /// </summary>
-    public Guid? ScopeId { get; set; }
+    public Guid ScopeId { get; set; }
 
     /// <summary>
     /// The serialized setting value. Encrypted if the definition's

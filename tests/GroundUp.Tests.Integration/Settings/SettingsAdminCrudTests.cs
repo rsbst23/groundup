@@ -6,6 +6,7 @@ using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 
 namespace GroundUp.Tests.Integration.Settings;
 
@@ -131,7 +132,7 @@ public sealed class SettingsAdminCrudTests : IAsyncLifetime
     public async Task CreateDefinition_WithOptionsAndAllowedLevels_ReturnsFullDefinition()
     {
         // Arrange
-        var level = await CreateLevelAsync("System");
+        var level = await GetLevelAsync(ScopeLevelKeys.System);
         var key = $"Def_{Guid.NewGuid():N}"[..20];
 
         var options = new List<CreateSettingOptionDto>
@@ -203,14 +204,14 @@ public sealed class SettingsAdminCrudTests : IAsyncLifetime
     public async Task SetValue_ThenResolve_ReturnsSetValue()
     {
         // Arrange
-        var level = await CreateLevelAsync("System");
+        var level = await GetLevelAsync(ScopeLevelKeys.System);
         var key = $"Def_{Guid.NewGuid():N}"[..20];
 
         await CreateSimpleDefinitionAsync(key, SettingDataType.String, "default", level.Id);
 
         // Configure scope chain to include the system level
         SettingsApiFactory.TestScopeChain.Clear();
-        SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(level.Id, null));
+        SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(level.Id, ScopeIds.System));
 
         // Act — set a value
         var setDto = new SetSettingValueDto("custom-value", level.Id, null);
@@ -228,10 +229,27 @@ public sealed class SettingsAdminCrudTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SetValue_TenantLevelWithoutScope_Returns400()
+    {
+        // Arrange
+        var tenant = await GetLevelAsync(ScopeLevelKeys.Tenant);
+        var key = $"Def_{Guid.NewGuid():N}"[..20];
+        await CreateSimpleDefinitionAsync(key, SettingDataType.String, "default", tenant.Id);
+
+        // Act
+        var response = await _client.PutAsJsonAsync($"/api/settings/{key}", new SetSettingValueDto("v", tenant.Id, null));
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var result = await response.Content.ReadFromJsonAsync<OperationResult<object>>();
+        result!.Message.Should().Be("A scope is required at the 'tenant' level.");
+    }
+
+    [Fact]
     public async Task DeleteDefinition_RemovesDefinition()
     {
         // Arrange
-        var level = await CreateLevelAsync("System");
+        var level = await GetLevelAsync(ScopeLevelKeys.System);
         var key = $"Def_{Guid.NewGuid():N}"[..20];
         var definition = await CreateSimpleDefinitionAsync(key, SettingDataType.String, "x", level.Id);
 
@@ -250,7 +268,7 @@ public sealed class SettingsAdminCrudTests : IAsyncLifetime
     public async Task GetAllDefinitions_ReturnsDefinitions()
     {
         // Arrange — create a definition to ensure at least one exists
-        var level = await CreateLevelAsync("System");
+        var level = await GetLevelAsync(ScopeLevelKeys.System);
         var key = $"Def_{Guid.NewGuid():N}"[..20];
         await CreateSimpleDefinitionAsync(key, SettingDataType.String, "val", level.Id);
 
@@ -270,7 +288,7 @@ public sealed class SettingsAdminCrudTests : IAsyncLifetime
 
     #region Helper Methods
 
-    private Task<ScopeLevelDto> CreateLevelAsync(string name) => _factory.CreateLevelAsync(name);
+    private Task<ScopeLevelDto> GetLevelAsync(string key) => _factory.GetLevelAsync(key);
 
     private async Task<SettingDefinitionDto> CreateSimpleDefinitionAsync(
         string key, SettingDataType dataType, string? defaultValue, Guid allowedLevelId)

@@ -709,7 +709,7 @@ internal sealed class SetupWizardService : ISetupWizardService
 
     private async Task<Guid> GetSystemLevelIdAsync(CancellationToken ct)
     {
-        var levelId = await _settingsRepository.GetLevelIdByNameAsync("System", ct);
+        var levelId = await _settingsRepository.GetLevelIdByKeyAsync(GroundUp.Core.Scopes.ScopeLevelKeys.System, ct);
         return levelId ?? throw new InvalidOperationException("System setting level not found.");
     }
 
@@ -730,7 +730,7 @@ internal sealed class SetupWizardService : ISetupWizardService
             Category: null,
             GroupKey: "groundup.setup",
             GroupDisplayName: "Setup",
-            AllowedLevelNames: new[] { "system" },
+            AllowedLevelKeys: new[] { "system" },
             IsRequired: true,
             IsSecret: false,
             IsEncrypted: false), ct);
@@ -744,7 +744,7 @@ internal sealed class SetupWizardService : ISetupWizardService
             Category: null,
             GroupKey: "groundup.setup",
             GroupDisplayName: "Setup",
-            AllowedLevelNames: new[] { "system" },
+            AllowedLevelKeys: new[] { "system" },
             RegexPattern: @"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$",
             IsRequired: false,
             IsSecret: false,
@@ -762,7 +762,7 @@ internal sealed class SetupWizardService : ISetupWizardService
             Category: null,
             GroupKey: "groundup.setup",
             GroupDisplayName: "Setup",
-            AllowedLevelNames: new[] { "system" },
+            AllowedLevelKeys: new[] { "system" },
             IsRequired: true,
             IsSecret: false,
             IsEncrypted: false), ct);
@@ -776,7 +776,7 @@ internal sealed class SetupWizardService : ISetupWizardService
             Category: null,
             GroupKey: "groundup.setup",
             GroupDisplayName: "Setup",
-            AllowedLevelNames: new[] { "system" },
+            AllowedLevelKeys: new[] { "system" },
             IsRequired: false,
             IsSecret: false,
             IsEncrypted: false), ct);
@@ -790,7 +790,7 @@ internal sealed class SetupWizardService : ISetupWizardService
             Category: null,
             GroupKey: "groundup.setup",
             GroupDisplayName: "Setup",
-            AllowedLevelNames: new[] { "system" },
+            AllowedLevelKeys: new[] { "system" },
             IsRequired: true,
             IsSecret: false,
             IsEncrypted: false), ct);
@@ -807,7 +807,7 @@ internal sealed class SetupWizardService : ISetupWizardService
             Category: null,
             GroupKey: "groundup.setup",
             GroupDisplayName: "Setup",
-            AllowedLevelNames: new[] { "system" },
+            AllowedLevelKeys: new[] { "system" },
             IsRequired: true,
             IsSecret: false,
             IsEncrypted: false), ct);
@@ -821,7 +821,7 @@ internal sealed class SetupWizardService : ISetupWizardService
             Category: null,
             GroupKey: "groundup.setup",
             GroupDisplayName: "Setup",
-            AllowedLevelNames: new[] { "system" },
+            AllowedLevelKeys: new[] { "system" },
             IsRequired: true,
             IsSecret: true,
             IsEncrypted: true), ct);

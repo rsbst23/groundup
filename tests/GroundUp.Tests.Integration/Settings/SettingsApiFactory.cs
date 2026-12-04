@@ -5,6 +5,7 @@ using GroundUp.Core.Models;
 using GroundUp.Data.Abstractions;
 using GroundUp.Sample.Data;
 using GroundUp.Services.Scopes;
+using Microsoft.EntityFrameworkCore;
 using GroundUp.Tests.Common.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -39,25 +40,19 @@ public sealed class SettingsApiFactory : GroundUpWebApplicationFactory<Program, 
     }
 
     /// <summary>
-    /// Inserts a level row with a unique key, for tests that need a level of their own. Levels are
-    /// registered in code and cannot be created over HTTP; a row without a registration is only logged
-    /// by the level sync, so it is safe here.
+    /// A registered level (for example <c>system</c> or <c>tenant</c>), synced first. Tests isolate
+    /// themselves with unique setting keys, so they share the real levels.
     /// </summary>
-    /// <param name="name">The level name (the key is generated).</param>
-    /// <param name="parentLevelId">The parent level, or null.</param>
-    public async Task<ScopeLevelDto> CreateLevelAsync(string name, Guid? parentLevelId = null)
+    /// <param name="key">The level key.</param>
+    public async Task<ScopeLevelDto> GetLevelAsync(string key)
     {
+        await SyncLevelsAsync();
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<SampleDbContext>();
-        var level = new ScopeLevel
-        {
-            Key = $"test-{Guid.NewGuid():N}"[..30],
-            Name = name,
-            ParentLevelId = parentLevelId
-        };
-        db.Set<ScopeLevel>().Add(level);
-        await db.SaveChangesAsync();
-        return new ScopeLevelDto(level.Id, level.Key, level.Name, null, parentLevelId, false, false, 0);
+        var level = await db.Set<ScopeLevel>().AsNoTracking().SingleAsync(l => l.Key == key);
+        return new ScopeLevelDto(
+            level.Id, level.Key, level.Name, level.Description, level.ParentLevelId,
+            level.InheritsRoles, level.AllowsNesting, level.DisplayOrder);
     }
 
     /// <inheritdoc />

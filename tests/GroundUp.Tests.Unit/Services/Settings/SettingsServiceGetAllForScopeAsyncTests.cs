@@ -1,6 +1,7 @@
 using FluentAssertions;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
+using GroundUp.Core.Scopes;
 using GroundUp.Tests.Unit.Services.Settings.TestHelpers;
 
 namespace GroundUp.Tests.Unit.Services.Settings;
@@ -29,7 +30,7 @@ public sealed class SettingsServiceGetAllForScopeAsyncTests : IDisposable
             allowedLevelIds: levelId);
 
         var service = _fixture.CreateService(context);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAllForScopeAsync(scopeChain);
@@ -62,7 +63,7 @@ public sealed class SettingsServiceGetAllForScopeAsyncTests : IDisposable
         var scopeChain = new List<SettingScopeEntry>
         {
             new(tenantLevelId, tenantScopeId),
-            new(systemLevelId, null)
+            new(systemLevelId, ScopeIds.System)
         };
 
         // Act
@@ -96,7 +97,7 @@ public sealed class SettingsServiceGetAllForScopeAsyncTests : IDisposable
         var scopeChain = new List<SettingScopeEntry>
         {
             new(tenantLevelId, Guid.NewGuid()),
-            new(systemLevelId, null)
+            new(systemLevelId, ScopeIds.System)
         };
 
         // Act
@@ -125,7 +126,7 @@ public sealed class SettingsServiceGetAllForScopeAsyncTests : IDisposable
         await SettingsTestFixture.SeedValueAsync(context, definition.Id, levelId, null, "super_secret");
 
         var service = _fixture.CreateService(context);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAllForScopeAsync(scopeChain);

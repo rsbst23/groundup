@@ -457,7 +457,7 @@ public class AuthFlowTestFixture : WebApplicationFactory<Program>, IAsyncLifetim
             .FirstOrDefaultAsync(v =>
                 v.SettingDefinitionId == definition.Id &&
                 v.LevelId == systemLevel.Id &&
-                v.ScopeId == null);
+                v.ScopeId == ScopeIds.System);
 
         if (existingValue is null)
         {
@@ -465,7 +465,7 @@ public class AuthFlowTestFixture : WebApplicationFactory<Program>, IAsyncLifetim
             {
                 SettingDefinitionId = definition.Id,
                 LevelId = systemLevel.Id,
-                ScopeId = null,
+                ScopeId = ScopeIds.System,
                 Value = value,
                 CreatedAt = DateTime.UtcNow
             };
@@ -503,6 +503,6 @@ internal sealed class AuthFlowTestScopeChainProvider : GroundUp.Core.Abstraction
         }
 
         // Return system level with null scope (system-wide setting)
-        return new[] { new GroundUp.Core.Models.SettingScopeEntry(systemLevel.Id, null) };
+        return new[] { new GroundUp.Core.Models.SettingScopeEntry(systemLevel.Id, ScopeIds.System) };
     }
 }

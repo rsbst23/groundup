@@ -58,7 +58,7 @@ public sealed class DefaultAuthSettingsSeederTests
                 && r.MinValue == "2"
                 && r.MaxValue == "120"
                 && r.GroupDisplayName == "Security > Sessions"
-                && r.AllowedLevelNames.SequenceEqual(new[] { "system", "tenant" })),
+                && r.AllowedLevelKeys.SequenceEqual(new[] { "system", "tenant" })),
             Arg.Any<CancellationToken>());
     }
 
@@ -77,7 +77,7 @@ public sealed class DefaultAuthSettingsSeederTests
                 && r.MinValue == "10"
                 && r.MaxValue == "1440"
                 && r.GroupDisplayName == "Security > Sessions"
-                && r.AllowedLevelNames.SequenceEqual(new[] { "system", "tenant" })),
+                && r.AllowedLevelKeys.SequenceEqual(new[] { "system", "tenant" })),
             Arg.Any<CancellationToken>());
     }
 
@@ -156,17 +156,17 @@ public sealed class DefaultAuthSettingsSeederTests
             Arg.Is<EnsureSettingDefinitionRequest>(r =>
                 r.Key == GroundUp.Auth.Core.InvitationSettingKeys.LifetimeHours
                 && r.DefaultValue == "168" && r.MinValue == "1" && r.MaxValue == "720"
-                && r.AllowedLevelNames.SequenceEqual(new[] { "system", "tenant" })),
+                && r.AllowedLevelKeys.SequenceEqual(new[] { "system", "tenant" })),
             Arg.Any<CancellationToken>());
         await _settingsService.Received(1).EnsureDefinitionAsync(
             Arg.Is<EnsureSettingDefinitionRequest>(r =>
                 r.Key == GroundUp.Auth.Core.InvitationSettingKeys.AcceptUrl && r.DefaultValue == ""
-                && r.AllowedLevelNames.SequenceEqual(new[] { "system" })),
+                && r.AllowedLevelKeys.SequenceEqual(new[] { "system" })),
             Arg.Any<CancellationToken>());
         await _settingsService.Received(1).EnsureDefinitionAsync(
             Arg.Is<EnsureSettingDefinitionRequest>(r =>
                 r.Key == GroundUp.Auth.Core.InvitationSettingKeys.RequireVerifiedEmail && r.DefaultValue == "false"
-                && r.AllowedLevelNames.SequenceEqual(new[] { "system" })),
+                && r.AllowedLevelKeys.SequenceEqual(new[] { "system" })),
             Arg.Any<CancellationToken>());
     }
 

@@ -3,6 +3,7 @@ using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Enums;
+using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using GroundUp.Data.Postgres;
 using GroundUp.Repositories.Settings;
@@ -239,7 +240,7 @@ public sealed class SettingsRepositoryRuntimeTests : IDisposable
         Guid valueId;
         await using (var context = CreateContext())
         {
-            valueId = (await CreateRepository(context).UpsertValueAsync(definitionId, _systemLevelId, null, "5")).Value.Id;
+            valueId = (await CreateRepository(context).UpsertValueAsync(definitionId, _systemLevelId, ScopeIds.System, "5")).Value.Id;
         }
 
         await using var readContext = CreateContext();
@@ -268,9 +269,9 @@ public sealed class SettingsRepositoryRuntimeTests : IDisposable
         await using (var context = CreateContext())
         {
             var writer = CreateRepository(context);
-            await writer.UpsertValueAsync(first, _systemLevelId, null, "sys");
+            await writer.UpsertValueAsync(first, _systemLevelId, ScopeIds.System, "sys");
             await writer.UpsertValueAsync(first, _tenantLevelId, tenantId, "ten");
-            await writer.UpsertValueAsync(second, _systemLevelId, null, "other");
+            await writer.UpsertValueAsync(second, _systemLevelId, ScopeIds.System, "other");
         }
 
         await using var readContext = CreateContext();
@@ -279,7 +280,7 @@ public sealed class SettingsRepositoryRuntimeTests : IDisposable
         // Act
         var tenantValue = await sut.GetValueAsync(first, _tenantLevelId, tenantId);
         var otherTenant = await sut.GetValueAsync(first, _tenantLevelId, Guid.NewGuid());
-        var systemValue = await sut.GetValueAsync(first, _systemLevelId, null);
+        var systemValue = await sut.GetValueAsync(first, _systemLevelId, ScopeIds.System);
         var batch = await sut.GetValuesForDefinitionsAsync(new[] { first });
 
         // Assert
@@ -302,7 +303,7 @@ public sealed class SettingsRepositoryRuntimeTests : IDisposable
         Category: null,
         GroupKey: "auth",
         GroupDisplayName: "Auth",
-        AllowedLevelNames: levelNames);
+        AllowedLevelKeys: levelNames);
 
     private static SettingsRepository CreateRepository(DbContext context)
         => new(context, SqliteUniqueConstraintDetector.Instance);

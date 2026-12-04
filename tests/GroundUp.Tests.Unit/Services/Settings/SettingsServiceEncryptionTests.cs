@@ -2,6 +2,7 @@ using FluentAssertions;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
+using GroundUp.Core.Scopes;
 using GroundUp.Services.Settings;
 using GroundUp.Tests.Unit.Services.Settings.TestHelpers;
 using NSubstitute;
@@ -117,7 +118,7 @@ public sealed class SettingsServiceEncryptionTests : IDisposable
         _fixture.EncryptionProvider.Decrypt("aes-gcm-v1:enc-data").Returns("real-password");
 
         var service = _fixture.CreateServiceWithEncryption(context);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAsync<string>("DbPassword", scopeChain);
@@ -147,7 +148,7 @@ public sealed class SettingsServiceEncryptionTests : IDisposable
         await SettingsTestFixture.SeedValueAsync(context, definition.Id, levelId, null, storedValue);
 
         var service = _fixture.CreateServiceWithEncryption(context);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAsync<string>("EncEmpty", scopeChain);
@@ -175,7 +176,7 @@ public sealed class SettingsServiceEncryptionTests : IDisposable
         await SettingsTestFixture.SeedValueAsync(context, definition.Id, levelId, null, null);
 
         var service = _fixture.CreateServiceWithEncryption(context);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAsync<string>("EncNullStored", scopeChain);
@@ -201,7 +202,7 @@ public sealed class SettingsServiceEncryptionTests : IDisposable
         await SettingsTestFixture.SeedValueAsync(context, definition.Id, levelId, null, "plain-value");
 
         var service = _fixture.CreateServiceWithEncryption(context);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAsync<string>("PlainRead", scopeChain);
@@ -256,7 +257,7 @@ public sealed class SettingsServiceEncryptionTests : IDisposable
         await SettingsTestFixture.SeedValueAsync(context, definition.Id, levelId, null, "encrypted-blob");
 
         var service = _fixture.CreateService(context, encryptionProvider: null);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAsync<string>("NeedDecrypt", scopeChain);
@@ -311,7 +312,7 @@ public sealed class SettingsServiceEncryptionTests : IDisposable
         await SettingsTestFixture.SeedValueAsync(context, definition.Id, levelId, null, encrypted ? "aes-gcm-v1:n:c:t" : "actual-secret-value");
         _fixture.EncryptionProvider.Decrypt("aes-gcm-v1:n:c:t").Returns("actual-secret-value");
         _fixture.ScopeChainProvider.GetScopeChainAsync(Arg.Any<CancellationToken>())
-            .Returns(new List<SettingScopeEntry> { new(levelId, null) });
+            .Returns(new List<SettingScopeEntry> { new(levelId, ScopeIds.System) });
         var service = _fixture.CreateServiceWithEncryption(context);
 
         // Act
@@ -333,7 +334,7 @@ public sealed class SettingsServiceEncryptionTests : IDisposable
             isSecret: true,
             allowedLevelIds: levelId);
         _fixture.ScopeChainProvider.GetScopeChainAsync(Arg.Any<CancellationToken>())
-            .Returns(new List<SettingScopeEntry> { new(levelId, null) });
+            .Returns(new List<SettingScopeEntry> { new(levelId, ScopeIds.System) });
         var service = _fixture.CreateService(context);
 
         var result = await service.GetTypedValueAsync("EmptySecret");
@@ -355,7 +356,7 @@ public sealed class SettingsServiceEncryptionTests : IDisposable
             allowedLevelIds: levelId);
         await SettingsTestFixture.SeedValueAsync(context, definition.Id, levelId, null, "actual-secret-value");
         _fixture.ScopeChainProvider.GetScopeChainAsync(Arg.Any<CancellationToken>())
-            .Returns(new List<SettingScopeEntry> { new(levelId, null) });
+            .Returns(new List<SettingScopeEntry> { new(levelId, ScopeIds.System) });
         var service = _fixture.CreateService(context);
 
         var result = await service.GetAsync<string>("InternalSecret");
@@ -379,7 +380,7 @@ public sealed class SettingsServiceEncryptionTests : IDisposable
         await SettingsTestFixture.SeedValueAsync(context, definition.Id, levelId, null, "actual-secret-value");
 
         var service = _fixture.CreateService(context);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAllForScopeAsync(scopeChain);
@@ -405,7 +406,7 @@ public sealed class SettingsServiceEncryptionTests : IDisposable
             allowedLevelIds: levelId);
 
         var service = _fixture.CreateService(context);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAllForScopeAsync(scopeChain);
@@ -434,7 +435,7 @@ public sealed class SettingsServiceEncryptionTests : IDisposable
         await SettingsTestFixture.SeedValueAsync(context, definition.Id, levelId, null, "hidden-value");
 
         var service = _fixture.CreateService(context);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetGroupAsync("security", scopeChain);
@@ -461,7 +462,7 @@ public sealed class SettingsServiceEncryptionTests : IDisposable
         await SettingsTestFixture.SeedValueAsync(context, definition.Id, levelId, null, "real-secret");
 
         var service = _fixture.CreateService(context);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAsync<string>("SecretDirect", scopeChain);
@@ -520,7 +521,7 @@ public sealed class SettingsServiceEncryptionTests : IDisposable
         _fixture.EncryptionProvider.Decrypt("aes-gcm-v1:cipher").Returns("decrypted-secret");
 
         var service = _fixture.CreateServiceWithEncryption(context);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act — GetAsync returns the decrypted value for service-layer consumers
         var result = await service.GetAsync<string>("SecretEncRead", scopeChain);
@@ -550,7 +551,7 @@ public sealed class SettingsServiceEncryptionTests : IDisposable
         _fixture.EncryptionProvider.Decrypt("aes-gcm-v1:bulk-cipher").Returns("decrypted-bulk");
 
         var service = _fixture.CreateServiceWithEncryption(context);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAllForScopeAsync(scopeChain);
@@ -583,7 +584,7 @@ public sealed class SettingsServiceEncryptionTests : IDisposable
         _fixture.EncryptionProvider.Decrypt("aes-gcm-v1:group-cipher").Returns("decrypted-group");
 
         var service = _fixture.CreateServiceWithEncryption(context);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetGroupAsync("secrets", scopeChain);
@@ -624,7 +625,7 @@ public sealed class SettingsServiceEncryptionTests : IDisposable
         result.Data!.Id.Should().NotBeEmpty();
         result.Data.SettingDefinitionId.Should().NotBeEmpty();
         result.Data.LevelId.Should().Be(levelId);
-        result.Data.ScopeId.Should().BeNull();
+        result.Data.ScopeId.Should().Be(ScopeIds.System);
     }
 
     [Fact]

@@ -71,7 +71,7 @@ public sealed class SettingsServiceAuthorizationTests : IDisposable
     }
 
     [Fact]
-    public async Task SetAsync_Allowed_PassesKeyLevelNameAndScopeToAuthorizer()
+    public async Task SetAsync_Allowed_PassesKeyLevelKeyAndScopeToAuthorizer()
     {
         using var context = _fixture.CreateContext();
         var levelId = await SettingsTestFixture.SeedLevelAsync(context, "Tenant");
@@ -82,7 +82,7 @@ public sealed class SettingsServiceAuthorizationTests : IDisposable
         var result = await CreateService(context).SetAsync("Guarded", "value", levelId, tenantId);
 
         result.Success.Should().BeTrue();
-        await _authorizer.Received(1).AuthorizeWriteAsync("Guarded", levelId, "Tenant", tenantId, Arg.Any<CancellationToken>());
+        await _authorizer.Received(1).AuthorizeWriteAsync("Guarded", levelId, "tenant", tenantId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public sealed class SettingsServiceAuthorizationTests : IDisposable
         var result = await CreateService(context).DeleteValueAsync(valueId);
 
         result.Success.Should().BeTrue();
-        await _authorizer.Received(1).AuthorizeDeleteAsync("Guarded", levelId, "Tenant", tenantId, Arg.Any<CancellationToken>());
+        await _authorizer.Received(1).AuthorizeDeleteAsync("Guarded", levelId, "tenant", tenantId, Arg.Any<CancellationToken>());
     }
 
     [Fact]

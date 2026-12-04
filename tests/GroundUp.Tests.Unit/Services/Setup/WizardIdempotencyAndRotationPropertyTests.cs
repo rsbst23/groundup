@@ -300,7 +300,7 @@ public sealed class WizardIdempotencyAndRotationPropertyTests
                 var value = callInfo.ArgAt<string>(1);
                 store[key] = value;
                 return Task.FromResult(OperationResult<SettingValueDto>.Ok(
-                    new SettingValueDto(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, value)));
+                    new SettingValueDto(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), ScopeIds.System, value)));
             });
 
         return settingsService;

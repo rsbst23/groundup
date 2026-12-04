@@ -20,15 +20,15 @@ public interface ISettingsAuthorizer
     /// </summary>
     /// <param name="key">The setting key.</param>
     /// <param name="levelId">The level the value is written at.</param>
-    /// <param name="levelName">The name of that level (for example "System" or "Tenant").</param>
-    /// <param name="scopeId">The scope the value applies to (tenant ID, user ID, or null for System).</param>
+    /// <param name="levelKey">The key of that level (for example "system" or "tenant"); null for an unknown level.</param>
+    /// <param name="scopeId">The scope the value applies to (tenant ID, user ID, or <see cref="Scopes.ScopeIds.System"/>).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Whether the write is allowed.</returns>
     Task<SettingsAuthorizationResult> AuthorizeWriteAsync(
         string key,
         Guid levelId,
-        string? levelName,
-        Guid? scopeId,
+        string? levelKey,
+        Guid scopeId,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -36,14 +36,14 @@ public interface ISettingsAuthorizer
     /// </summary>
     /// <param name="key">The setting key.</param>
     /// <param name="levelId">The level of the stored value.</param>
-    /// <param name="levelName">The name of that level.</param>
+    /// <param name="levelKey">The key of that level; null for an unknown level.</param>
     /// <param name="scopeId">The scope of the stored value.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Whether the delete is allowed.</returns>
     Task<SettingsAuthorizationResult> AuthorizeDeleteAsync(
         string key,
         Guid levelId,
-        string? levelName,
-        Guid? scopeId,
+        string? levelKey,
+        Guid scopeId,
         CancellationToken cancellationToken = default);
 }

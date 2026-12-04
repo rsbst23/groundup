@@ -43,22 +43,22 @@ public sealed class SettingsRepository : ISettingsRepository
     #region Levels
 
     /// <inheritdoc />
-    public async Task<Guid?> GetLevelIdByNameAsync(string name, CancellationToken cancellationToken = default)
+    public async Task<Guid?> GetLevelIdByKeyAsync(string key, CancellationToken cancellationToken = default)
     {
         return await Levels
             .AsNoTracking()
-            .Where(l => l.Name == name)
+            .Where(l => l.Key == key)
             .Select(l => (Guid?)l.Id)
             .FirstOrDefaultAsync(cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<string?> GetLevelNameByIdAsync(Guid levelId, CancellationToken cancellationToken = default)
+    public async Task<string?> GetLevelKeyByIdAsync(Guid levelId, CancellationToken cancellationToken = default)
     {
         return await Levels
             .AsNoTracking()
             .Where(l => l.Id == levelId)
-            .Select(l => l.Name)
+            .Select(l => l.Key)
             .FirstOrDefaultAsync(cancellationToken);
     }
 
@@ -125,13 +125,13 @@ public sealed class SettingsRepository : ISettingsRepository
                 await _context.SaveChangesAsync(cancellationToken);
             }
 
-            // Resolve level ids from names (case-insensitive)
-            var levelNames = request.AllowedLevelNames
-                .Select(n => n.ToLowerInvariant())
+            // Resolve level ids from keys (keys are stored lower case)
+            var levelKeys = request.AllowedLevelKeys
+                .Select(k => k.ToLowerInvariant())
                 .ToList();
             var levelIds = await Levels
                 .AsNoTracking()
-                .Where(l => levelNames.Contains(l.Name.ToLower()))
+                .Where(l => levelKeys.Contains(l.Key))
                 .Select(l => l.Id)
                 .ToListAsync(cancellationToken);
 
@@ -196,7 +196,7 @@ public sealed class SettingsRepository : ISettingsRepository
 
     /// <inheritdoc />
     public async Task<SettingValueDto?> GetValueAsync(
-        Guid definitionId, Guid levelId, Guid? scopeId, CancellationToken cancellationToken = default)
+        Guid definitionId, Guid levelId, Guid scopeId, CancellationToken cancellationToken = default)
     {
         var value = await Values
             .AsNoTracking()
@@ -221,7 +221,7 @@ public sealed class SettingsRepository : ISettingsRepository
 
     /// <inheritdoc />
     public async Task<SettingValueChangeDto> UpsertValueAsync(
-        Guid definitionId, Guid levelId, Guid? scopeId, string? value, CancellationToken cancellationToken = default)
+        Guid definitionId, Guid levelId, Guid scopeId, string? value, CancellationToken cancellationToken = default)
     {
         var entity = await FindTrackedValueAsync(definitionId, levelId, scopeId, cancellationToken);
         var inserted = entity is null;
@@ -291,7 +291,7 @@ public sealed class SettingsRepository : ISettingsRepository
     }
 
     private Task<SettingValue?> FindTrackedValueAsync(
-        Guid definitionId, Guid levelId, Guid? scopeId, CancellationToken cancellationToken)
+        Guid definitionId, Guid levelId, Guid scopeId, CancellationToken cancellationToken)
         => Values.FirstOrDefaultAsync(v =>
             v.SettingDefinitionId == definitionId &&
             v.LevelId == levelId &&

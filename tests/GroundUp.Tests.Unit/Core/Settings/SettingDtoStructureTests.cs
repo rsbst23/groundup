@@ -125,7 +125,7 @@ public sealed class SettingDtoStructureTests
         propDict.Should().ContainKey("Id").WhoseValue.Should().Be(typeof(Guid));
         propDict.Should().ContainKey("SettingDefinitionId").WhoseValue.Should().Be(typeof(Guid));
         propDict.Should().ContainKey("LevelId").WhoseValue.Should().Be(typeof(Guid));
-        propDict.Should().ContainKey("ScopeId").WhoseValue.Should().Be(typeof(Guid?));
+        propDict.Should().ContainKey("ScopeId").WhoseValue.Should().Be(typeof(Guid));
         propDict.Should().ContainKey("Value").WhoseValue.Should().Be(typeof(string));
     }
 

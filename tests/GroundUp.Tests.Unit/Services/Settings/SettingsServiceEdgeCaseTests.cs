@@ -1,6 +1,7 @@
 using FluentAssertions;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
+using GroundUp.Core.Scopes;
 using GroundUp.Tests.Unit.Services.Settings.TestHelpers;
 
 namespace GroundUp.Tests.Unit.Services.Settings;
@@ -19,7 +20,7 @@ public sealed class SettingsServiceEdgeCaseTests : IDisposable
         // Arrange
         using var context = _fixture.CreateContext();
         var service = _fixture.CreateService(context);
-        var scopeChain = new List<SettingScopeEntry> { new(Guid.NewGuid(), null) };
+        var scopeChain = new List<SettingScopeEntry> { new(Guid.NewGuid(), ScopeIds.System) };
 
         // Act
         var result = await service.GetAllForScopeAsync(scopeChain);
@@ -39,7 +40,7 @@ public sealed class SettingsServiceEdgeCaseTests : IDisposable
 
         // Group exists but has no definitions assigned to it
         var service = _fixture.CreateService(context);
-        var scopeChain = new List<SettingScopeEntry> { new(Guid.NewGuid(), null) };
+        var scopeChain = new List<SettingScopeEntry> { new(Guid.NewGuid(), ScopeIds.System) };
 
         // Act
         var result = await service.GetGroupAsync("EmptyGroup", scopeChain);
@@ -116,7 +117,7 @@ public sealed class SettingsServiceEdgeCaseTests : IDisposable
         {
             new(userLevelId, userScopeId),
             new(tenantLevelId, tenantScopeId),
-            new(systemLevelId, null)
+            new(systemLevelId, ScopeIds.System)
         };
 
         // Act
@@ -146,11 +147,11 @@ public sealed class SettingsServiceEdgeCaseTests : IDisposable
         // Assert
         result.Success.Should().BeTrue();
         result.Data.Should().NotBeNull();
-        result.Data!.ScopeId.Should().BeNull();
+        result.Data!.ScopeId.Should().Be(ScopeIds.System);
         result.Data.Value.Should().Be("system_value");
 
         // Verify we can read it back
-        var scopeChain = new List<SettingScopeEntry> { new(systemLevelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(systemLevelId, ScopeIds.System) };
         var getResult = await service.GetAsync<string>("SystemSetting", scopeChain);
         getResult.Success.Should().BeTrue();
         getResult.Data.Should().Be("system_value");

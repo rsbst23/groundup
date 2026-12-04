@@ -2,6 +2,7 @@ using GroundUp.Auth.Core;
 using GroundUp.Auth.Services.Configuration;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
+using GroundUp.Core.Scopes;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -10,7 +11,7 @@ namespace GroundUp.Auth.Services.Session;
 
 /// <summary>
 /// Resolves session timeouts from the <c>auth.session.*</c> settings. The scope chain is built
-/// here from level names (Tenant, then System) instead of from the request's tenant context,
+/// here from the level keys (Tenant, then System) instead of from the request's tenant context,
 /// because the token refresh middleware runs before tenant resolution.
 /// <para>
 /// Rules: a tenant value is never longer than the System value; the absolute lifetime is never
@@ -76,7 +77,7 @@ public sealed class SessionPolicyProvider : ISessionPolicyProvider
                 return ToPolicy(fallbackToken, fallbackAbsolute);
             }
 
-            var systemChain = new List<SettingScopeEntry> { new(levels.SystemLevelId.Value, null) };
+            var systemChain = new List<SettingScopeEntry> { new(levels.SystemLevelId.Value, ScopeIds.System) };
             var systemToken = await ReadAsync(SessionSettingKeys.TokenLifetimeMinutes, systemChain, cancellationToken);
             var systemAbsolute = await ReadAsync(SessionSettingKeys.AbsoluteLifetimeMinutes, systemChain, cancellationToken);
 
@@ -88,7 +89,7 @@ public sealed class SessionPolicyProvider : ISessionPolicyProvider
                 var tenantChain = new List<SettingScopeEntry>
                 {
                     new(levels.TenantLevelId.Value, tenantId.Value),
-                    new(levels.SystemLevelId.Value, null)
+                    new(levels.SystemLevelId.Value, ScopeIds.System)
                 };
 
                 var tenantToken = await ReadAsync(SessionSettingKeys.TokenLifetimeMinutes, tenantChain, cancellationToken);
@@ -156,8 +157,8 @@ public sealed class SessionPolicyProvider : ISessionPolicyProvider
             return new LevelIds(null, null);
         }
 
-        var system = result.Data.FirstOrDefault(l => string.Equals(l.Name, "System", StringComparison.OrdinalIgnoreCase));
-        var tenant = result.Data.FirstOrDefault(l => string.Equals(l.Name, "Tenant", StringComparison.OrdinalIgnoreCase));
+        var system = result.Data.FirstOrDefault(l => l.Key == ScopeLevelKeys.System);
+        var tenant = result.Data.FirstOrDefault(l => l.Key == ScopeLevelKeys.Tenant);
         var ids = new LevelIds(system?.Id, tenant?.Id);
 
         // Do not cache an incomplete answer: the levels may be seeded a moment later.

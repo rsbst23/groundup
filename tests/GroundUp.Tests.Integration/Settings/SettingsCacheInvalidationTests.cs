@@ -6,6 +6,7 @@ using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 
 namespace GroundUp.Tests.Integration.Settings;
 
@@ -42,7 +43,7 @@ public sealed class SettingsCacheInvalidationTests : IAsyncLifetime
     public async Task SetReadUpdateRead_ReturnsUpdatedValue()
     {
         // Arrange
-        var level = await CreateLevelAsync("System");
+        var level = await GetLevelAsync(ScopeLevelKeys.System);
         var key = UniqueKey("CacheUpd");
 
         await CreateDefinitionAsync(key, SettingDataType.String, "default",
@@ -50,7 +51,7 @@ public sealed class SettingsCacheInvalidationTests : IAsyncLifetime
 
         // Configure scope chain to include system level
         SettingsApiFactory.TestScopeChain.Clear();
-        SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(level.Id, null));
+        SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(level.Id, ScopeIds.System));
 
         // Set initial value
         await SetValueAsync(key, "initial-value", level.Id, null);
@@ -76,7 +77,7 @@ public sealed class SettingsCacheInvalidationTests : IAsyncLifetime
     public async Task DeleteValue_ThenRead_FallsBackToDefault()
     {
         // Arrange
-        var level = await CreateLevelAsync("System");
+        var level = await GetLevelAsync(ScopeLevelKeys.System);
         var key = UniqueKey("CacheDel");
 
         await CreateDefinitionAsync(key, SettingDataType.String, "the-default",
@@ -84,7 +85,7 @@ public sealed class SettingsCacheInvalidationTests : IAsyncLifetime
 
         // Configure scope chain
         SettingsApiFactory.TestScopeChain.Clear();
-        SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(level.Id, null));
+        SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(level.Id, ScopeIds.System));
 
         // Set a value
         var setValue = await SetValueAsync(key, "override-value", level.Id, null);
@@ -110,7 +111,7 @@ public sealed class SettingsCacheInvalidationTests : IAsyncLifetime
     public async Task MultipleReads_AfterSet_ReturnConsistentValue()
     {
         // Arrange
-        var level = await CreateLevelAsync("System");
+        var level = await GetLevelAsync(ScopeLevelKeys.System);
         var key = UniqueKey("CacheCons");
 
         await CreateDefinitionAsync(key, SettingDataType.String, "0",
@@ -118,7 +119,7 @@ public sealed class SettingsCacheInvalidationTests : IAsyncLifetime
 
         // Configure scope chain
         SettingsApiFactory.TestScopeChain.Clear();
-        SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(level.Id, null));
+        SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(level.Id, ScopeIds.System));
 
         await SetValueAsync(key, "42", level.Id, null);
 
@@ -138,7 +139,7 @@ public sealed class SettingsCacheInvalidationTests : IAsyncLifetime
     private static string UniqueKey(string prefix) =>
         $"{prefix}_{Guid.NewGuid():N}"[..32];
 
-    private Task<ScopeLevelDto> CreateLevelAsync(string name) => _factory.CreateLevelAsync(name);
+    private Task<ScopeLevelDto> GetLevelAsync(string key) => _factory.GetLevelAsync(key);
 
     private async Task<SettingDefinitionDto> CreateDefinitionAsync(
         string key, SettingDataType dataType, string? defaultValue, Guid[] allowedLevelIds)
