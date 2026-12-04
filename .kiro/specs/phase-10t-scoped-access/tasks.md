@@ -1,0 +1,132 @@
+# Tasks: Scoped Access (GU-105)
+
+Spec: [requirements.md](requirements.md), [design.md](design.md) (gap analysis in §12), [model.md](model.md).
+
+Workflow: one numbered task group at a time; build, run every suite (unit, integration, sample, web), commit, stop for review. PR info at the end of each PR section. Baselines before GU-105: unit 2302, integration 738, sample 30, web 248.
+
+Line endings: keep each file's existing style (Auth.Core and Data files CRLF, web LF, tests mixed).
+
+## 105a-1: Shared levels (branch `phase-10/gu-105a-levels`)
+
+- [ ] 1. Level entity, registration and sync
+  - [ ] 1.1 Core: `ScopeLevel` (replaces `SettingLevel`), `ScopeLevelKeys`, `ScopeLevelInfo`, `IScopeLevelRegistry`; Data.Abstractions: `IScopeLevelRepository`
+  - [ ] 1.2 Data.Postgres: `ScopeLevelConfiguration` (table `ScopeLevels`, unique `Key`, parent FK `Restrict`); settings configurations point at it
+  - [ ] 1.3 Repositories: `ScopeLevelRepository`; Services: `ScopeLevelRegistry` (lazy load, refresh), `AddGroundUpScopes(...)` builder (`AddLevel`, `WithHierarchy<T>`, `WithoutTenantLevel`), startup validation (unique keys, one root, parents, cycles, a hierarchy per level)
+  - [ ] 1.4 `ScopeLevelSeeder` (Order 1: insert, update, warn on unregistered rows); remove `DefaultSettingLevelSeeder`; `AddGroundUpSettings` calls `AddGroundUpScopes()` when absent
+  - [ ] 1.5 Unit tests: builder validation, seeder sync cases, registry lookups; integration tests: sync on Postgres, rerun is idempotent
+  - [ ] 1.6 Build, run all suites, commit, stop for review
+  - _Requirements: 1.1 to 1.3; design §2.1, §2.2_
+
+- [ ] 2. Settings on shared levels
+  - [ ] 2.1 Replace `SettingLevel` everywhere (entities, DTOs, mapper, repositories, services); name lookups become key lookups (design §2.3 table)
+  - [ ] 2.2 `SettingWriteContext.LevelKey`; `ISettingsAuthorizer` and `SessionPolicyWriteValidator` by key; `EnsureSettingDefinitionRequest.AllowedLevelKeys`; `DefaultAuthSettingsSeeder`, sample `DefaultSettingsSeeder`
+  - [ ] 2.3 `ScopeIds.System`; `SettingScopeEntry(Guid LevelId, Guid ScopeId)`; System values use `ScopeIds.System` (`DefaultScopeChainProvider`, `SessionPolicyProvider`, setup wizard)
+  - [ ] 2.4 Sample: `SettingLevelsController` read-only; remove level create, update and delete (service methods, DTOs, validators)
+  - [ ] 2.5 Sample migration `ScopeLevels` (rename table, new columns, `SettingValues.ScopeId` non-null) with the empty-table guard; `scripts/dev-reset.ps1`; TESTING.md "Resetting the dev environment"
+  - [ ] 2.6 Update unit, integration and sample tests for the renames; tests for System values with the fixed id and the migration guard
+  - [ ] 2.7 Build, run all suites, run the reset script and start the sample by hand, commit, stop for review; PR 105a-1 info
+  - _Requirements: 1.4 to 1.6, 10.1 to 10.3; design §2.3, §3.4 (settings part), §4.4_
+
+## 105a-2: Hierarchy, chain and current scope (new branch after 105a-1 merges)
+
+- [ ] 3. Scopes, hierarchies and the chain
+  - [ ] 3.1 Core: `ScopeRef`, `ScopeNode`, `ScopeChain`, `IScopeHierarchy`, `IScopeChainService`, `ICurrentScope`
+  - [ ] 3.2 Services: `SystemScopeHierarchy`, `FlatTenantHierarchy`, `ScopeChainService` (level rules, nesting, depth 32, cache `scope-chain:`, `Evict`, owning tenant), `DefaultCurrentScope`
+  - [ ] 3.3 Auth: `TenantScopeHierarchy` over `AuthDbContext` (uses `ITenantAncestryQuery`); registered by `AddGroundUpAuth`; `tenant-chain:` cache folded into `scope-chain:`
+  - [ ] 3.4 Sample: Workspace level (`InheritsRoles = false`) and `WorkspaceScopeHierarchy` over `Project`
+  - [ ] 3.5 `DefaultScopeChainProvider` built on `ICurrentScope` and the chain service (full chain)
+  - [ ] 3.6 Unit tests: chain rules (wrong parent level, nesting, depth, unknown scope), owning tenant, current scope defaults; integration tests: Tenant and Workspace hierarchies, children paging and search, chain query count (at most 2 cold, 0 warm)
+  - [ ] 3.7 Build, run all suites, commit, stop for review
+  - _Requirements: 2, 3.1; design §3_
+
+- [ ] 4. Scope in the token
+  - [ ] 4.1 `scp` claim in `TokenService`; `JwtCurrentScope` (parse, fall back, log); `FixedCurrentScope` (G5)
+  - [ ] 4.2 `AuthSessionService.SetScopeAsync` and `POST /auth/set-scope`; set-tenant clears `scp`. Memberships are still per tenant at this point, so the interim check is an Active membership in the scope's owning tenant (or SuperAdmin); task 9 replaces it with the final rule (membership at the scope, System Admin, or a counted role)
+  - [ ] 4.3 `/auth/me` `scope` (chain with names; `null` rule G4); `GET /auth/me/scopes`
+  - [ ] 4.4 Unit tests (claim round trip, parse failures, set-scope refusals); integration tests (set-scope into a workspace, back to the tenant, unknown scope 404, foreign tenant's workspace 403)
+  - [ ] 4.5 Build, run all suites, commit, stop for review; PR 105a-2 info
+  - _Requirements: 3.2 to 3.6; design §6, G4, G5_
+
+## 105b-1: Auth data model (new branch after 105a-2 merges)
+
+- [ ] 5. Scoped auth tables
+  - [ ] 5.1 Entities: `Membership` (was `UserTenant`, with `LevelId`, `ScopeId`, `ParentMembershipId`); `Role` (owner scope, assignable level, `IsBuiltIn`; `RoleType` and `TenantId` removed); `Policy` (owner scope); `UserRole` (scope); DTOs and mappers
+  - [ ] 5.2 Configurations, indexes and unique keys (design §4.1); auth migration `ScopedAccess` with the empty-table guard
+  - [ ] 5.3 Seeders: System tenant, `FullAccess` policy and SuperAdmin row removed; `LevelAdminSeeder` (one built-in Admin per level, owned at System); `AuthRoleNames.SystemAdmin`, `AdminOf`
+  - [ ] 5.4 Compile-level updates across the auth projects so the solution builds (behaviour changes follow in tasks 6 to 8)
+  - [ ] 5.5 Integration tests: migration, unique keys, seeders idempotent
+  - [ ] 5.6 Build, run all suites, commit, stop for review
+  - _Requirements: 4.1, 4.2, 4.4, 4.7, 5.1, 6.1, 7.5, 10.1; design §4.1, §4.2_
+
+- [ ] 6. Scoped repositories
+  - [ ] 6.1 `ScopedQueries`; `RoleRepository` and `PolicyRepository` list and get at a chain (owner fields, `isInherited`, field maps); usage counts at every scope (G8)
+  - [ ] 6.2 `MembershipRepository` (per scope, add with parent link, status, subtree CTE, row lock for G11)
+  - [ ] 6.3 `UserRoleRepository.GetGrantsAsync(userId, scopes)`, `IsSystemAdminAsync`; holders at a scope (G9); `PermissionGrantDto` with scope
+  - [ ] 6.4 `MergePendingUserAsync` for scoped memberships (G6); `/auth/me/tenants` and set-tenant auto-select on Tenant-level memberships (G10)
+  - [ ] 6.5 Integration tests for each repository method (Active-membership gate, Pending ignored, subtree, lock, merge cases)
+  - [ ] 6.6 Build, run all suites, commit, stop for review; PR 105b-1 info
+  - _Requirements: 4.5, 5.1, 6; design §4.3, G6, G8 to G11_
+
+## 105b-2: Permission check at a scope (new branch after 105b-1 merges)
+
+- [ ] 7. Evaluator, service and cache
+  - [ ] 7.1 Counted scopes (design §5.1); `PermissionEvaluator` on scopes and `IsBuiltIn` admins
+  - [ ] 7.2 `PermissionService`: `HasPermissionAtScopeAsync`, `GetEffectivePermissionsAsync(scope)`, `HasPermissionAsync` at `ICurrentScope`, summary, `IsSystemAdminAsync` first (D18); `HasPermissionForTenantAsync` and the system-role methods removed; callers updated
+  - [ ] 7.3 Cache keys and versions by scope (full-chain versions, §5.5); event handlers bump by scope (G2)
+  - [ ] 7.4 `[RequiresSystemAdmin]` replaces `[RequiresRole(SuperAdmin)]`; interceptor; rename SuperAdmin to System Admin in code and messages
+  - [ ] 7.5 `settings.manage` key rename (catalogue, seeder, authorizer)
+  - [ ] 7.6 Unit tests (counted scopes, evaluator rules per scope, System Admin everywhere including a workspace, cache invalidation from an owner at System); integration tests (parent tenant's role in a child tenant, not in a workspace; Deny at a child; set-scope with an inherited role); query counts (design §9)
+  - [ ] 7.7 Build, run all suites, commit, stop for review; PR 105b-2 info
+  - _Requirements: 5.2 to 5.7, 7.6, 8; design §5.1, §5.2, §5.5, §5.6, G2_
+
+## 105b-3: Granting, membership and lifecycle (new branch after 105b-2 merges)
+
+- [ ] 8. Granting and last admin
+  - [ ] 8.1 `RoleKinds`; `RoleGrantPolicy` (assignable level, `NOT_A_MEMBER`, upward search, hold check at A, rules with scope); `UserRoleService` without `EnsureMembershipAsync`, with the scope
+  - [ ] 8.2 `LastAdminGuard` (System and top-level scopes)
+  - [ ] 8.3 Role and policy services at any scope: `TENANT_REQUIRED` checks removed (G3), owner checks, attach policies owned above, `SystemOnly` rule (§5.6)
+  - [ ] 8.4 Unit and integration tests (every rule in §5.3; attaching an owned-above policy; System-only policy refused on a tenant role)
+  - [ ] 8.5 Build, run all suites, commit, stop for review
+  - _Requirements: 4.3, 4.5, 4.6, 7.1 to 7.3; design §5.3, §5.6, G3_
+
+- [ ] 9. Membership, lifecycle and flows
+  - [ ] 9.1 `IMembershipService`: add at a scope (parent gate, none directly under System), System members by email, remove and leave with cascade (one transaction, locks), `ScopeAccessRevoker`
+  - [ ] 9.1a Set-scope and set-tenant use the final rule (design §6)
+  - [ ] 9.2 `IScopeLifecycleService` (created: membership and Admin; deleted: cleanup); organization provisioning; sample `ProjectService` create and delete
+  - [ ] 9.3 Flows add the membership first: invitations and join links (role rule G1, Pending rule G7), `DefaultRoleAssigner`, setup wizard and identity bootstrap (System membership, System Admin)
+  - [ ] 9.4 Unit and integration tests (parent gate, top-level direct add refused, cascade, first admin of a project, invitation with a System-owned role, rejoin keeps children Inactive, setup wizard first admin)
+  - [ ] 9.5 Build, run all suites, run the reset script and the setup wizard by hand, commit, stop for review; PR 105b-3 info
+  - _Requirements: 6, 7.4, 7.5; design §5.4, §7, G1, G7_
+
+## 105c-1: API and docs (new branch after 105b-3 merges)
+
+- [ ] 10. Endpoints
+  - [ ] 10.1 Roles and policies endpoints (§8.1 rows); members at the current scope (list, add, remove; assign and remove roles with `?level=&scope=`; permissions at a scope)
+  - [ ] 10.2 `api/system/members`; `api/scopes/levels`; `api/scopes/{levelKey}/{scopeId}/children`
+  - [ ] 10.3 Sample integration tests over HTTP (the three setups of D3, role and member endpoints, error codes)
+  - [ ] 10.4 Build, run all suites, commit, stop for review
+  - _Requirements: 9.1 to 9.4, 9.6; design §8.1_
+
+- [ ] 11. Docs
+  - [ ] 11.1 ARCHITECTURE.md (levels, hierarchy, access versus isolation, counted chain, granting, membership, cost, renames); API guide; BUILD_PHASES.md; model.md in step
+  - [ ] 11.2 Commit, stop for review; PR 105c-1 info
+  - _Requirements: 11.5_
+
+## 105c-2: Web console (new branch after 105c-1 merges)
+
+- [ ] 12. Mockups
+  - [ ] 12.1 SVG mockups: scope picker, roles list with owners, members page with add member, System members page; review with Rob before building
+  - _Requirements: 9.5_
+
+- [ ] 13. Web pages
+  - [ ] 13.1 API types and functions; session `scope`; scope picker in the top bar
+  - [ ] 13.2 Roles and policies pages (owner, inherited, assignable level); members page (add, roles at this scope); System members page; permissions page scope selector; renames in the UI
+  - [ ] 13.3 Web tests; `npx tsc -b --noEmit`, `npm run lint`, `npm test`, `npm run build`
+  - [ ] 13.4 TESTING.md part for scoped access (child tenant, workspace, inherited Admin, explicit workspace access, System members), run by hand with Rob
+  - [ ] 13.5 Build, run all suites, commit, stop for review; PR 105c-2 info
+  - _Requirements: 9.5, 11.4, 11.5; design §8.2_
+
+## After GU-105
+
+- Revise the GU-91 requirements (`.kiro/specs/phase-10t-web-settings/requirements.md`, uncommitted) against GU-105: hierarchy and current scope come from GU-105; settings authorization moves onto `HasPermissionAtScopeAsync`; the System row uses the fixed id.
+- Jira: GU-105 Done; comment on GU-101 that scoped grants are built centrally and case databases remain its question.
