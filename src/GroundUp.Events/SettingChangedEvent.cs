@@ -19,10 +19,9 @@ public sealed record SettingChangedEvent : BaseEvent
     public required Guid LevelId { get; init; }
 
     /// <summary>
-    /// The specific scope entity where the change occurred.
-    /// Null for system-level changes.
+    /// The specific scope entity where the change occurred (the System scope id for System values).
     /// </summary>
-    public Guid? ScopeId { get; init; }
+    public required Guid ScopeId { get; init; }
 
     /// <summary>
     /// The previous value before the change. Null for new creates.

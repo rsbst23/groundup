@@ -7,11 +7,11 @@ namespace GroundUp.Core.Models;
 /// <param name="Key">The setting key.</param>
 /// <param name="Value">The new value as submitted (may be empty when clearing a value).</param>
 /// <param name="LevelId">The level the value is written at.</param>
-/// <param name="LevelName">The name of that level (for example "System" or "Tenant").</param>
-/// <param name="ScopeId">The scope the value applies to (tenant ID, user ID, or null for System).</param>
+/// <param name="LevelKey">The key of that level (for example "system" or "tenant"); null for an unknown level.</param>
+/// <param name="ScopeId">The scope the value applies to (tenant ID, user ID, or <see cref="Scopes.ScopeIds.System"/>).</param>
 public sealed record SettingWriteContext(
     string Key,
     string Value,
     Guid LevelId,
-    string? LevelName,
-    Guid? ScopeId);
+    string? LevelKey,
+    Guid ScopeId);

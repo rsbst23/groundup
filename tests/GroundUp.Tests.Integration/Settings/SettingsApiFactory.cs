@@ -1,6 +1,11 @@
 using GroundUp.Core.Abstractions;
+using GroundUp.Core.Dtos.Scopes;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Models;
+using GroundUp.Data.Abstractions;
 using GroundUp.Sample.Data;
+using GroundUp.Services.Scopes;
+using Microsoft.EntityFrameworkCore;
 using GroundUp.Tests.Common.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -21,6 +26,34 @@ public sealed class SettingsApiFactory : GroundUpWebApplicationFactory<Program, 
     /// Tests can set this before making requests to simulate different scope contexts.
     /// </summary>
     public static List<SettingScopeEntry> TestScopeChain { get; set; } = new();
+
+    /// <summary>
+    /// Runs the level sync (<see cref="ScopeLevelSeeder"/>). The host starts before the factory migrates
+    /// the database, so the seeders that ran at startup found no tables; tests that need the registered
+    /// levels call this first. Idempotent.
+    /// </summary>
+    public async Task SyncLevelsAsync()
+    {
+        using var scope = Services.CreateScope();
+        var seeder = scope.ServiceProvider.GetServices<IDataSeeder>().OfType<ScopeLevelSeeder>().Single();
+        await seeder.SeedAsync();
+    }
+
+    /// <summary>
+    /// A registered level (for example <c>system</c> or <c>tenant</c>), synced first. Tests isolate
+    /// themselves with unique setting keys, so they share the real levels.
+    /// </summary>
+    /// <param name="key">The level key.</param>
+    public async Task<ScopeLevelDto> GetLevelAsync(string key)
+    {
+        await SyncLevelsAsync();
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SampleDbContext>();
+        var level = await db.Set<ScopeLevel>().AsNoTracking().SingleAsync(l => l.Key == key);
+        return new ScopeLevelDto(
+            level.Id, level.Key, level.Name, level.Description, level.ParentLevelId,
+            level.InheritsRoles, level.AllowsNesting, level.DisplayOrder);
+    }
 
     /// <inheritdoc />
     protected override void ConfigureTestServices(IServiceCollection services)

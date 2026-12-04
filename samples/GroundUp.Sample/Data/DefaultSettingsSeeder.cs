@@ -1,12 +1,15 @@
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Enums;
+using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
 namespace GroundUp.Sample.Data;
 
 /// <summary>
-/// Seeds example setting levels, groups, and definitions on application startup.
+/// Seeds example setting groups and definitions on application startup (the levels come from
+/// <c>AddGroundUpScopes</c>).
 /// Uses check-before-insert logic for idempotency — running multiple times
 /// produces the same result as running once.
 /// </summary>
@@ -29,8 +32,9 @@ public sealed class DefaultSettingsSeeder : IDataSeeder
     /// <inheritdoc />
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
-        var systemLevel = await SeedLevelAsync("System", null, 0, cancellationToken);
-        var tenantLevel = await SeedLevelAsync("Tenant", systemLevel.Id, 1, cancellationToken);
+        // The levels are synced by ScopeLevelSeeder (Order 1)
+        var systemLevel = await GetLevelAsync(ScopeLevelKeys.System, cancellationToken);
+        var tenantLevel = await GetLevelAsync(ScopeLevelKeys.Tenant, cancellationToken);
 
         var dbGroup = await SeedGroupAsync(
             "DatabaseConnection",
@@ -113,32 +117,13 @@ public sealed class DefaultSettingsSeeder : IDataSeeder
             cancellationToken: cancellationToken);
     }
 
-    private async Task<SettingLevel> SeedLevelAsync(
-        string name,
-        Guid? parentId,
-        int displayOrder,
-        CancellationToken cancellationToken)
+    private async Task<ScopeLevel> GetLevelAsync(string key, CancellationToken cancellationToken)
     {
-        var existing = await _dbContext.Set<SettingLevel>()
-            .FirstOrDefaultAsync(l => l.Name == name, cancellationToken);
-
-        if (existing is not null)
-        {
-            return existing;
-        }
-
-        var entity = new SettingLevel
-        {
-            Name = name,
-            ParentId = parentId,
-            DisplayOrder = displayOrder,
-            CreatedAt = DateTime.UtcNow
-        };
-
-        _dbContext.Set<SettingLevel>().Add(entity);
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        return entity;
+        return await _dbContext.Set<ScopeLevel>()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(l => l.Key == key, cancellationToken)
+            ?? throw new InvalidOperationException(
+                $"The '{key}' level does not exist; the scope level seeder must run first.");
     }
 
     private async Task<SettingGroup> SeedGroupAsync(
@@ -231,7 +216,7 @@ public sealed class DefaultSettingsSeeder : IDataSeeder
             var defLevel = new SettingDefinitionLevel
             {
                 SettingDefinitionId = entity.Id,
-                SettingLevelId = levelId
+                LevelId = levelId
             };
             _dbContext.Set<SettingDefinitionLevel>().Add(defLevel);
         }

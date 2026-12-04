@@ -2,6 +2,7 @@ using FluentAssertions;
 using GroundUp.Auth.Core;
 using GroundUp.Auth.Services.Session;
 using GroundUp.Core.Models;
+using GroundUp.Core.Scopes;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 
@@ -27,13 +28,13 @@ public sealed class SessionPolicyWriteValidatorTests
         _sut = new SessionPolicyWriteValidator(services.BuildServiceProvider());
     }
 
-    private static SettingWriteContext Ctx(string key, string value, string level, Guid? scope) =>
+    private static SettingWriteContext Ctx(string key, string value, string level, Guid scope) =>
         new(key, value, LevelId, level, scope);
 
     [Fact]
     public async Task ValidateAsync_UnrelatedKey_ReturnsNull()
     {
-        var result = await _sut.ValidateAsync(Ctx("other.key", "9999", "Tenant", TenantId));
+        var result = await _sut.ValidateAsync(Ctx("other.key", "9999", ScopeLevelKeys.Tenant, TenantId));
 
         result.Should().BeNull();
     }
@@ -41,7 +42,7 @@ public sealed class SessionPolicyWriteValidatorTests
     [Fact]
     public async Task ValidateAsync_EmptyValue_ReturnsNull()
     {
-        var result = await _sut.ValidateAsync(Ctx(SessionSettingKeys.TokenLifetimeMinutes, "", "Tenant", TenantId));
+        var result = await _sut.ValidateAsync(Ctx(SessionSettingKeys.TokenLifetimeMinutes, "", ScopeLevelKeys.Tenant, TenantId));
 
         result.Should().BeNull();
     }
@@ -49,7 +50,7 @@ public sealed class SessionPolicyWriteValidatorTests
     [Fact]
     public async Task ValidateAsync_NotANumber_ReturnsError()
     {
-        var result = await _sut.ValidateAsync(Ctx(SessionSettingKeys.TokenLifetimeMinutes, "abc", "System", null));
+        var result = await _sut.ValidateAsync(Ctx(SessionSettingKeys.TokenLifetimeMinutes, "abc", ScopeLevelKeys.System, ScopeIds.System));
 
         result.Should().Contain("whole number");
     }
@@ -57,7 +58,7 @@ public sealed class SessionPolicyWriteValidatorTests
     [Fact]
     public async Task ValidateAsync_UnknownLevel_ReturnsNull()
     {
-        var result = await _sut.ValidateAsync(Ctx(SessionSettingKeys.TokenLifetimeMinutes, "5", "User", Guid.NewGuid()));
+        var result = await _sut.ValidateAsync(Ctx(SessionSettingKeys.TokenLifetimeMinutes, "5", "user", Guid.NewGuid()));
 
         result.Should().BeNull();
     }
@@ -67,7 +68,7 @@ public sealed class SessionPolicyWriteValidatorTests
     [InlineData(SessionSettingKeys.AbsoluteLifetimeMinutes, "481")]
     public async Task ValidateAsync_TenantValueAboveSystem_ReturnsError(string key, string value)
     {
-        var result = await _sut.ValidateAsync(Ctx(key, value, "Tenant", TenantId));
+        var result = await _sut.ValidateAsync(Ctx(key, value, ScopeLevelKeys.Tenant, TenantId));
 
         result.Should().Contain("cannot be longer than the System value");
     }
@@ -79,7 +80,7 @@ public sealed class SessionPolicyWriteValidatorTests
     [InlineData(SessionSettingKeys.AbsoluteLifetimeMinutes, "100")]
     public async Task ValidateAsync_TenantValueEqualOrBelowSystem_ReturnsNull(string key, string value)
     {
-        var result = await _sut.ValidateAsync(Ctx(key, value, "Tenant", TenantId));
+        var result = await _sut.ValidateAsync(Ctx(key, value, ScopeLevelKeys.Tenant, TenantId));
 
         result.Should().BeNull();
     }
@@ -87,7 +88,7 @@ public sealed class SessionPolicyWriteValidatorTests
     [Fact]
     public async Task ValidateAsync_TenantWithoutScope_ReturnsError()
     {
-        var result = await _sut.ValidateAsync(Ctx(SessionSettingKeys.TokenLifetimeMinutes, "10", "Tenant", null));
+        var result = await _sut.ValidateAsync(Ctx(SessionSettingKeys.TokenLifetimeMinutes, "10", ScopeLevelKeys.Tenant, Guid.Empty));
 
         result.Should().Contain("must specify the tenant");
     }
@@ -99,7 +100,7 @@ public sealed class SessionPolicyWriteValidatorTests
         _provider.GetPolicyForTenantAsync(TenantId, Arg.Any<CancellationToken>())
             .Returns(new SessionPolicy(TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(30)));
 
-        var result = await _sut.ValidateAsync(Ctx(SessionSettingKeys.TokenLifetimeMinutes, "45", "Tenant", TenantId));
+        var result = await _sut.ValidateAsync(Ctx(SessionSettingKeys.TokenLifetimeMinutes, "45", ScopeLevelKeys.Tenant, TenantId));
 
         result.Should().Contain("cannot be longer than the absolute session lifetime");
     }
@@ -110,7 +111,7 @@ public sealed class SessionPolicyWriteValidatorTests
         _provider.GetPolicyForTenantAsync(TenantId, Arg.Any<CancellationToken>())
             .Returns(new SessionPolicy(TimeSpan.FromMinutes(40), TimeSpan.FromMinutes(480)));
 
-        var result = await _sut.ValidateAsync(Ctx(SessionSettingKeys.AbsoluteLifetimeMinutes, "30", "Tenant", TenantId));
+        var result = await _sut.ValidateAsync(Ctx(SessionSettingKeys.AbsoluteLifetimeMinutes, "30", ScopeLevelKeys.Tenant, TenantId));
 
         result.Should().Contain("cannot be shorter than the token lifetime");
     }
@@ -118,7 +119,7 @@ public sealed class SessionPolicyWriteValidatorTests
     [Fact]
     public async Task ValidateAsync_SystemTokenAboveAbsolute_ReturnsError()
     {
-        var result = await _sut.ValidateAsync(Ctx(SessionSettingKeys.TokenLifetimeMinutes, "500", "System", null));
+        var result = await _sut.ValidateAsync(Ctx(SessionSettingKeys.TokenLifetimeMinutes, "500", ScopeLevelKeys.System, ScopeIds.System));
 
         result.Should().Contain("cannot be longer than the absolute session lifetime");
     }
@@ -126,7 +127,7 @@ public sealed class SessionPolicyWriteValidatorTests
     [Fact]
     public async Task ValidateAsync_SystemAbsoluteBelowToken_ReturnsError()
     {
-        var result = await _sut.ValidateAsync(Ctx(SessionSettingKeys.AbsoluteLifetimeMinutes, "30", "System", null));
+        var result = await _sut.ValidateAsync(Ctx(SessionSettingKeys.AbsoluteLifetimeMinutes, "30", ScopeLevelKeys.System, ScopeIds.System));
 
         result.Should().Contain("cannot be shorter than the token lifetime");
     }
@@ -134,7 +135,7 @@ public sealed class SessionPolicyWriteValidatorTests
     [Fact]
     public async Task ValidateAsync_SystemValidValues_ReturnsNull()
     {
-        (await _sut.ValidateAsync(Ctx(SessionSettingKeys.TokenLifetimeMinutes, "30", "System", null))).Should().BeNull();
-        (await _sut.ValidateAsync(Ctx(SessionSettingKeys.AbsoluteLifetimeMinutes, "60", "System", null))).Should().BeNull();
+        (await _sut.ValidateAsync(Ctx(SessionSettingKeys.TokenLifetimeMinutes, "30", ScopeLevelKeys.System, ScopeIds.System))).Should().BeNull();
+        (await _sut.ValidateAsync(Ctx(SessionSettingKeys.AbsoluteLifetimeMinutes, "60", ScopeLevelKeys.System, ScopeIds.System))).Should().BeNull();
     }
 }

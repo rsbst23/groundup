@@ -1,6 +1,7 @@
 using FluentAssertions;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
+using GroundUp.Core.Scopes;
 using GroundUp.Tests.Unit.Services.Settings.TestHelpers;
 using NSubstitute;
 
@@ -92,7 +93,7 @@ public sealed class SettingsServiceConvenienceOverloadTests : IDisposable
             groupId: groupId,
             allowedLevelIds: levelId);
 
-        var providerScopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var providerScopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
         _fixture.ScopeChainProvider.GetScopeChainAsync(Arg.Any<CancellationToken>())
             .Returns(providerScopeChain);
 

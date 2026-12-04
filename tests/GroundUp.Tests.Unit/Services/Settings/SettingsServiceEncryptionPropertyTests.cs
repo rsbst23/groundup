@@ -2,6 +2,7 @@ using FsCheck;
 using FsCheck.Xunit;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
+using GroundUp.Core.Scopes;
 using GroundUp.Services.Settings;
 using GroundUp.Tests.Unit.Services.Settings.TestHelpers;
 using NSubstitute;
@@ -43,7 +44,7 @@ public sealed class SettingsServiceEncryptionPropertyTests : IDisposable
 
         // Use Guid to ensure unique keys across all iterations
         var uniqueKey = $"EncSetting_{Guid.NewGuid():N}";
-        var levelId = SettingsTestFixture.SeedLevelAsync(context, $"Level_{Guid.NewGuid():N}")
+        var levelId = SettingsTestFixture.SeedLevelAsync(context, "System")
             .GetAwaiter().GetResult();
         SettingsTestFixture.SeedDefinitionAsync(context,
             key: uniqueKey,
@@ -82,7 +83,7 @@ public sealed class SettingsServiceEncryptionPropertyTests : IDisposable
 
             // Seed a level and an encrypted definition with a unique key
             var uniqueKey = $"EncSetting_{Guid.NewGuid():N}";
-            var levelId = SettingsTestFixture.SeedLevelAsync(context, $"Level_{Guid.NewGuid():N}")
+            var levelId = SettingsTestFixture.SeedLevelAsync(context, "System")
                 .GetAwaiter().GetResult();
             SettingsTestFixture.SeedDefinitionAsync(context,
                 key: uniqueKey,
@@ -140,7 +141,7 @@ public sealed class SettingsServiceEncryptionPropertyTests : IDisposable
             .GetAwaiter().GetResult();
 
         // Act
-        var scopeChain = new[] { new SettingScopeEntry(levelId, null) };
+        var scopeChain = new[] { new SettingScopeEntry(levelId, ScopeIds.System) };
         var result = service.GetAsync<string>(uniqueKey, scopeChain).GetAwaiter().GetResult();
 
         // Assert: Decrypt never called — this is the core property being validated

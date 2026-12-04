@@ -181,7 +181,7 @@ public interface ICurrentScope
 
 ### 4.4 Migrations and reset
 
-- One new migration in `GroundUp.Auth.Data.Postgres` (`ScopedAccess`) and one in the sample (`ScopeLevels`: rename `SettingLevels` to `ScopeLevels` with the new columns, make `SettingValues.ScopeId` non-null). Both assume empty tables (D11); each starts with a guard that fails with "run scripts/dev-reset.ps1 first" when the affected tables have rows, so nobody migrates real data by accident.
+- The sample's settings migrations carry rows over, because the change is mechanical: `ScopeLevels` renames `SettingLevels` (ids kept, keys from names, Tenant flags), and a second migration in task 2 makes `SettingValues.ScopeId` non-null with null System scopes set to `ScopeIds.System`. The new auth migration (`ScopedAccess`, 105b-1) assumes empty tables (D11) and starts with a guard that fails with "run scripts/dev-reset.ps1 first" when the affected tables have rows, so nobody migrates real data by accident.
 - `scripts/dev-reset.ps1`: `docker compose down -v` (Postgres and Keycloak volumes), `docker compose up -d`, wait for health, then `dotnet ef database update` for `AuthDbContext` (until GU-104 migrates it at startup). The sample migrates its own context and runs the seeders on start; the setup wizard runs again from the beginning. Keycloak is reset too because the wizard's Keycloak step writes the admin client secret into settings, which the reset deletes. TESTING.md gets a "Resetting the dev environment" section.
 
 ## 5. Permissions (105b)

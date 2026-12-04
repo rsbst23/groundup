@@ -1,5 +1,7 @@
 using FluentAssertions;
+using GroundUp.Core.Dtos.Scopes;
 using GroundUp.Core.Dtos.Settings;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Enums;
 using GroundUp.Repositories.Mappers;
@@ -20,8 +22,8 @@ public sealed class SettingsMapperTests
         var definition = CreateFullDefinition();
         var levelA = Guid.NewGuid();
         var levelB = Guid.NewGuid();
-        definition.AllowedLevels.Add(new SettingDefinitionLevel { Id = Guid.NewGuid(), SettingDefinitionId = definition.Id, SettingLevelId = levelA });
-        definition.AllowedLevels.Add(new SettingDefinitionLevel { Id = Guid.NewGuid(), SettingDefinitionId = definition.Id, SettingLevelId = levelB });
+        definition.AllowedLevels.Add(new SettingDefinitionLevel { Id = Guid.NewGuid(), SettingDefinitionId = definition.Id, LevelId = levelA });
+        definition.AllowedLevels.Add(new SettingDefinitionLevel { Id = Guid.NewGuid(), SettingDefinitionId = definition.Id, LevelId = levelB });
 
         var optionLast = NewOption(definition.Id, "z", displayOrder: 2);
         var optionFirstB = NewOption(definition.Id, "b", displayOrder: 1, isDefault: true, parent: "p");
@@ -66,17 +68,17 @@ public sealed class SettingsMapperTests
     }
 
     [Fact]
-    public void SettingLevelMapper_ToDto_MapsEveryField()
+    public void ScopeLevelMapper_ToDto_MapsEveryField()
     {
         // Arrange
         var parentId = Guid.NewGuid();
-        var level = new SettingLevel { Id = Guid.NewGuid(), Name = "Tenant", Description = "Per tenant", ParentId = parentId, DisplayOrder = 1 };
+        var level = new ScopeLevel { Id = Guid.NewGuid(), Key = "tenant", Name = "Tenant", Description = "Per tenant", ParentLevelId = parentId, InheritsRoles = true, AllowsNesting = true, DisplayOrder = 1 };
 
         // Act
-        var dto = SettingLevelMapper.ToDto(level);
+        var dto = ScopeLevelMapper.ToDto(level);
 
         // Assert
-        dto.Should().Be(new SettingLevelDto(level.Id, "Tenant", "Per tenant", parentId, 1));
+        dto.Should().Be(new ScopeLevelDto(level.Id, "tenant", "Tenant", "Per tenant", parentId, true, true, 1));
     }
 
     [Fact]

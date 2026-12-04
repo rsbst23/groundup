@@ -167,8 +167,8 @@ public sealed class SettingsAdminServiceDefinitionTests : IDisposable
             .Where(dl => dl.SettingDefinitionId == result.Data.Id)
             .ToListAsync();
         Assert.Equal(2, allowedLevels.Count);
-        Assert.Contains(allowedLevels, al => al.SettingLevelId == systemLevelId);
-        Assert.Contains(allowedLevels, al => al.SettingLevelId == tenantLevelId);
+        Assert.Contains(allowedLevels, al => al.LevelId == systemLevelId);
+        Assert.Contains(allowedLevels, al => al.LevelId == tenantLevelId);
 
         // The returned DTO carries the options (by display order) and allowed levels
         Assert.Equal(new[] { "light", "dark", "auto" }, result.Data.Options.Select(o => o.Value));
@@ -303,8 +303,8 @@ public sealed class SettingsAdminServiceDefinitionTests : IDisposable
             .Where(dl => dl.SettingDefinitionId == definition.Id)
             .ToListAsync();
         Assert.Equal(2, allowedLevels.Count);
-        Assert.Contains(allowedLevels, al => al.SettingLevelId == systemLevelId);
-        Assert.Contains(allowedLevels, al => al.SettingLevelId == tenantLevelId);
+        Assert.Contains(allowedLevels, al => al.LevelId == systemLevelId);
+        Assert.Contains(allowedLevels, al => al.LevelId == tenantLevelId);
 
         // The returned DTO reflects the replacement, not the old option and level
         Assert.Equal(new[] { "dark", "midnight" }, result.Data.Options.Select(o => o.Value));

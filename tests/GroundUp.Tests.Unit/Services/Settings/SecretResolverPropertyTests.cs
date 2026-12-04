@@ -4,6 +4,7 @@ using GroundUp.Core.Abstractions;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
+using GroundUp.Core.Scopes;
 using GroundUp.Services.Settings;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
@@ -70,7 +71,7 @@ public sealed class SecretResolverPropertyTests : IDisposable
 
             var scopeChain = new List<SettingScopeEntry>
             {
-                new(levelId, null)
+                new(levelId, ScopeIds.System)
             };
 
             // Act: read the value
@@ -124,7 +125,7 @@ public sealed class SecretResolverPropertyTests : IDisposable
 
             var scopeChain = new List<SettingScopeEntry>
             {
-                new(levelId, null)
+                new(levelId, ScopeIds.System)
             };
 
             // Act: read the value

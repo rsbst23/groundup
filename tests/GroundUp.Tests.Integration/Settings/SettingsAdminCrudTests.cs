@@ -1,15 +1,17 @@
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
+using GroundUp.Core.Dtos.Scopes;
 using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 
 namespace GroundUp.Tests.Integration.Settings;
 
 /// <summary>
-/// Admin CRUD tests via HTTP endpoints (POST/PUT/DELETE on levels, groups, definitions).
+/// Admin tests via HTTP endpoints (levels read-only; POST/PUT/DELETE on groups and definitions).
 /// Uses <see cref="SettingsApiFactory"/> with Testcontainers Postgres.
 /// </summary>
 [Collection("SettingsApi")]
@@ -36,84 +38,13 @@ public sealed class SettingsAdminCrudTests : IAsyncLifetime
         return Task.CompletedTask;
     }
 
-    #region Level CRUD
+    #region Levels (read-only)
 
     [Fact]
-    public async Task CreateLevel_ReturnsCreatedLevel()
+    public async Task GetAllLevels_ReturnsTheSyncedSystemAndTenantLevels()
     {
         // Arrange
-        var name = $"Level_{Guid.NewGuid():N}"[..20];
-        var dto = new CreateSettingLevelDto(name, "Test level", null, 5);
-
-        // Act
-        var response = await _client.PostAsJsonAsync("/api/settings/levels", dto);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var result = await response.Content.ReadFromJsonAsync<OperationResult<SettingLevelDto>>();
-        result.Should().NotBeNull();
-        result!.Success.Should().BeTrue();
-        result.Data!.Name.Should().Be(name);
-        result.Data.Description.Should().Be("Test level");
-        result.Data.ParentId.Should().BeNull();
-        result.Data.DisplayOrder.Should().Be(5);
-        result.Data.Id.Should().NotBeEmpty();
-    }
-
-    [Fact]
-    public async Task UpdateLevel_PersistsChanges()
-    {
-        // Arrange
-        var name = $"Level_{Guid.NewGuid():N}"[..20];
-        var createDto = new CreateSettingLevelDto(name, null, null, 0);
-        var createResponse = await _client.PostAsJsonAsync("/api/settings/levels", createDto);
-        createResponse.EnsureSuccessStatusCode();
-        var created = (await createResponse.Content
-            .ReadFromJsonAsync<OperationResult<SettingLevelDto>>())!.Data!;
-
-        var updatedName = $"Updated_{Guid.NewGuid():N}"[..20];
-        var updateDto = new UpdateSettingLevelDto(updatedName, "Updated desc", null, 10);
-
-        // Act
-        var response = await _client.PutAsJsonAsync(
-            $"/api/settings/levels/{created.Id}", updateDto);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var result = await response.Content.ReadFromJsonAsync<OperationResult<SettingLevelDto>>();
-        result!.Success.Should().BeTrue();
-        result.Data!.Name.Should().Be(updatedName);
-        result.Data.Description.Should().Be("Updated desc");
-        result.Data.DisplayOrder.Should().Be(10);
-    }
-
-    [Fact]
-    public async Task DeleteLevel_WithNoReferences_Succeeds()
-    {
-        // Arrange
-        var name = $"Level_{Guid.NewGuid():N}"[..20];
-        var createDto = new CreateSettingLevelDto(name, null, null, 0);
-        var createResponse = await _client.PostAsJsonAsync("/api/settings/levels", createDto);
-        createResponse.EnsureSuccessStatusCode();
-        var created = (await createResponse.Content
-            .ReadFromJsonAsync<OperationResult<SettingLevelDto>>())!.Data!;
-
-        // Act
-        var response = await _client.DeleteAsync($"/api/settings/levels/{created.Id}");
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var result = await response.Content.ReadFromJsonAsync<OperationResult<object>>();
-        result!.Success.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task GetAllLevels_ReturnsLevels()
-    {
-        // Arrange — create a level to ensure at least one exists
-        var name = $"Level_{Guid.NewGuid():N}"[..20];
-        var createDto = new CreateSettingLevelDto(name, null, null, 0);
-        await _client.PostAsJsonAsync("/api/settings/levels", createDto);
+        await _factory.SyncLevelsAsync();
 
         // Act
         var response = await _client.GetAsync("/api/settings/levels");
@@ -121,9 +52,32 @@ public sealed class SettingsAdminCrudTests : IAsyncLifetime
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var result = await response.Content
-            .ReadFromJsonAsync<OperationResult<List<SettingLevelDto>>>();
+            .ReadFromJsonAsync<OperationResult<List<ScopeLevelDto>>>();
         result!.Success.Should().BeTrue();
-        result.Data.Should().NotBeEmpty();
+        var system = result.Data!.Single(l => l.Key == "system");
+        var tenant = result.Data!.Single(l => l.Key == "tenant");
+        system.ParentLevelId.Should().BeNull();
+        tenant.ParentLevelId.Should().Be(system.Id);
+        tenant.InheritsRoles.Should().BeTrue();
+        tenant.AllowsNesting.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("POST")]
+    [InlineData("PUT")]
+    [InlineData("DELETE")]
+    public async Task LevelWrites_AreNotOffered_Return405(string method)
+    {
+        // Levels are registered in code (GU-105 D13); only GET remains
+        var path = method == "POST" ? "/api/settings/levels" : $"/api/settings/levels/{Guid.NewGuid()}";
+        using var request = new HttpRequestMessage(new HttpMethod(method), path)
+        {
+            Content = JsonContent.Create(new { name = "Level" })
+        };
+
+        var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().BeOneOf(HttpStatusCode.MethodNotAllowed, HttpStatusCode.NotFound);
     }
 
     #endregion
@@ -178,7 +132,7 @@ public sealed class SettingsAdminCrudTests : IAsyncLifetime
     public async Task CreateDefinition_WithOptionsAndAllowedLevels_ReturnsFullDefinition()
     {
         // Arrange
-        var level = await CreateLevelAsync("System");
+        var level = await GetLevelAsync(ScopeLevelKeys.System);
         var key = $"Def_{Guid.NewGuid():N}"[..20];
 
         var options = new List<CreateSettingOptionDto>
@@ -250,14 +204,14 @@ public sealed class SettingsAdminCrudTests : IAsyncLifetime
     public async Task SetValue_ThenResolve_ReturnsSetValue()
     {
         // Arrange
-        var level = await CreateLevelAsync("System");
+        var level = await GetLevelAsync(ScopeLevelKeys.System);
         var key = $"Def_{Guid.NewGuid():N}"[..20];
 
         await CreateSimpleDefinitionAsync(key, SettingDataType.String, "default", level.Id);
 
         // Configure scope chain to include the system level
         SettingsApiFactory.TestScopeChain.Clear();
-        SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(level.Id, null));
+        SettingsApiFactory.TestScopeChain.Add(new SettingScopeEntry(level.Id, ScopeIds.System));
 
         // Act — set a value
         var setDto = new SetSettingValueDto("custom-value", level.Id, null);
@@ -275,10 +229,27 @@ public sealed class SettingsAdminCrudTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SetValue_TenantLevelWithoutScope_Returns400()
+    {
+        // Arrange
+        var tenant = await GetLevelAsync(ScopeLevelKeys.Tenant);
+        var key = $"Def_{Guid.NewGuid():N}"[..20];
+        await CreateSimpleDefinitionAsync(key, SettingDataType.String, "default", tenant.Id);
+
+        // Act
+        var response = await _client.PutAsJsonAsync($"/api/settings/{key}", new SetSettingValueDto("v", tenant.Id, null));
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var result = await response.Content.ReadFromJsonAsync<OperationResult<object>>();
+        result!.Message.Should().Be("A scope is required at the 'tenant' level.");
+    }
+
+    [Fact]
     public async Task DeleteDefinition_RemovesDefinition()
     {
         // Arrange
-        var level = await CreateLevelAsync("System");
+        var level = await GetLevelAsync(ScopeLevelKeys.System);
         var key = $"Def_{Guid.NewGuid():N}"[..20];
         var definition = await CreateSimpleDefinitionAsync(key, SettingDataType.String, "x", level.Id);
 
@@ -297,7 +268,7 @@ public sealed class SettingsAdminCrudTests : IAsyncLifetime
     public async Task GetAllDefinitions_ReturnsDefinitions()
     {
         // Arrange — create a definition to ensure at least one exists
-        var level = await CreateLevelAsync("System");
+        var level = await GetLevelAsync(ScopeLevelKeys.System);
         var key = $"Def_{Guid.NewGuid():N}"[..20];
         await CreateSimpleDefinitionAsync(key, SettingDataType.String, "val", level.Id);
 
@@ -317,16 +288,7 @@ public sealed class SettingsAdminCrudTests : IAsyncLifetime
 
     #region Helper Methods
 
-    private async Task<SettingLevelDto> CreateLevelAsync(string name)
-    {
-        var uniqueName = $"{name}_{Guid.NewGuid():N}"[..20];
-        var dto = new CreateSettingLevelDto(uniqueName, null, null, 0);
-        var response = await _client.PostAsJsonAsync("/api/settings/levels", dto);
-        response.EnsureSuccessStatusCode();
-        var result = await response.Content.ReadFromJsonAsync<OperationResult<SettingLevelDto>>();
-        result!.Success.Should().BeTrue();
-        return result.Data!;
-    }
+    private Task<ScopeLevelDto> GetLevelAsync(string key) => _factory.GetLevelAsync(key);
 
     private async Task<SettingDefinitionDto> CreateSimpleDefinitionAsync(
         string key, SettingDataType dataType, string? defaultValue, Guid allowedLevelId)

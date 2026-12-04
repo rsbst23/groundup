@@ -5,7 +5,9 @@ using System.Text.Json;
 using FluentAssertions;
 using GroundUp.Auth.Core;
 using GroundUp.Auth.Services.Invitations;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
+using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using GroundUp.Sample.Controllers;
 using GroundUp.Sample.Data;
@@ -171,11 +173,11 @@ public sealed class DevToolsTests
     /// <summary>The setting definition and the System level, created when the host's seeders have not.</summary>
     private static async Task<(Guid DefinitionId, Guid LevelId)> EnsureDefinitionAndSystemLevelAsync(SampleDbContext db)
     {
-        var level = await db.Set<SettingLevel>().Where(l => l.ParentId == null).OrderBy(l => l.Name == "System" ? 0 : 1).FirstOrDefaultAsync();
+        var level = await db.Set<ScopeLevel>().FirstOrDefaultAsync(l => l.Key == ScopeLevelKeys.System);
         if (level is null)
         {
-            level = new SettingLevel { Name = "System", DisplayOrder = 0 };
-            db.Set<SettingLevel>().Add(level);
+            level = new ScopeLevel { Key = ScopeLevelKeys.System, Name = "System", DisplayOrder = 0 };
+            db.Set<ScopeLevel>().Add(level);
         }
 
         var definition = await db.Set<SettingDefinition>().FirstOrDefaultAsync(d => d.Key == InvitationSettingKeys.AcceptUrl);
@@ -198,14 +200,14 @@ public sealed class DevToolsTests
 
     private static Task<string?> ValueAsync(SampleDbContext db, Guid definitionId, Guid levelId)
         => db.Set<SettingValue>().AsNoTracking()
-            .Where(v => v.SettingDefinitionId == definitionId && v.LevelId == levelId && v.ScopeId == null)
+            .Where(v => v.SettingDefinitionId == definitionId && v.LevelId == levelId && v.ScopeId == ScopeIds.System)
             .Select(v => v.Value)
             .SingleOrDefaultAsync();
 
     private static async Task SetValueAsync(SampleDbContext db, Guid definitionId, Guid levelId, string value)
     {
         await RemoveValueAsync(db, definitionId, levelId);
-        db.Set<SettingValue>().Add(new SettingValue { SettingDefinitionId = definitionId, LevelId = levelId, Value = value });
+        db.Set<SettingValue>().Add(new SettingValue { SettingDefinitionId = definitionId, LevelId = levelId, ScopeId = ScopeIds.System, Value = value });
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
     }
@@ -213,7 +215,7 @@ public sealed class DevToolsTests
     private static async Task RemoveValueAsync(SampleDbContext db, Guid definitionId, Guid levelId)
     {
         await db.Set<SettingValue>()
-            .Where(v => v.SettingDefinitionId == definitionId && v.LevelId == levelId && v.ScopeId == null)
+            .Where(v => v.SettingDefinitionId == definitionId && v.LevelId == levelId && v.ScopeId == ScopeIds.System)
             .ExecuteDeleteAsync();
         db.ChangeTracker.Clear();
     }

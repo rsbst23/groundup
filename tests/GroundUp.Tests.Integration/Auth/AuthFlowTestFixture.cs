@@ -5,7 +5,9 @@ using System.Text;
 using GroundUp.Auth.Core.Abstractions;
 using GroundUp.Auth.Data.Postgres;
 using GroundUp.Auth.Services;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using GroundUp.Data.Postgres.Interceptors;
 using GroundUp.Sample.Data;
@@ -405,19 +407,20 @@ public class AuthFlowTestFixture : WebApplicationFactory<Program>, IAsyncLifetim
         await using var dbContext = new SampleDbContext(options);
 
         // Ensure a System level exists
-        var systemLevel = await dbContext.Set<GroundUp.Core.Entities.Settings.SettingLevel>()
-            .FirstOrDefaultAsync(l => l.Name == "System");
+        var systemLevel = await dbContext.Set<GroundUp.Core.Entities.Scopes.ScopeLevel>()
+            .FirstOrDefaultAsync(l => l.Key == ScopeLevelKeys.System);
 
         if (systemLevel is null)
         {
-            systemLevel = new GroundUp.Core.Entities.Settings.SettingLevel
+            systemLevel = new GroundUp.Core.Entities.Scopes.ScopeLevel
             {
+                Key = ScopeLevelKeys.System,
                 Name = "System",
-                ParentId = null,
+                ParentLevelId = null,
                 DisplayOrder = 0,
                 CreatedAt = DateTime.UtcNow
             };
-            dbContext.Set<GroundUp.Core.Entities.Settings.SettingLevel>().Add(systemLevel);
+            dbContext.Set<GroundUp.Core.Entities.Scopes.ScopeLevel>().Add(systemLevel);
             await dbContext.SaveChangesAsync();
         }
 
@@ -443,7 +446,7 @@ public class AuthFlowTestFixture : WebApplicationFactory<Program>, IAsyncLifetim
             var defLevel = new GroundUp.Core.Entities.Settings.SettingDefinitionLevel
             {
                 SettingDefinitionId = definition.Id,
-                SettingLevelId = systemLevel.Id
+                LevelId = systemLevel.Id
             };
             dbContext.Set<GroundUp.Core.Entities.Settings.SettingDefinitionLevel>().Add(defLevel);
             await dbContext.SaveChangesAsync();
@@ -454,7 +457,7 @@ public class AuthFlowTestFixture : WebApplicationFactory<Program>, IAsyncLifetim
             .FirstOrDefaultAsync(v =>
                 v.SettingDefinitionId == definition.Id &&
                 v.LevelId == systemLevel.Id &&
-                v.ScopeId == null);
+                v.ScopeId == ScopeIds.System);
 
         if (existingValue is null)
         {
@@ -462,7 +465,7 @@ public class AuthFlowTestFixture : WebApplicationFactory<Program>, IAsyncLifetim
             {
                 SettingDefinitionId = definition.Id,
                 LevelId = systemLevel.Id,
-                ScopeId = null,
+                ScopeId = ScopeIds.System,
                 Value = value,
                 CreatedAt = DateTime.UtcNow
             };
@@ -490,9 +493,9 @@ internal sealed class AuthFlowTestScopeChainProvider : GroundUp.Core.Abstraction
     public async Task<IReadOnlyList<GroundUp.Core.Models.SettingScopeEntry>> GetScopeChainAsync(
         CancellationToken cancellationToken = default)
     {
-        var systemLevel = await _dbContext.Set<GroundUp.Core.Entities.Settings.SettingLevel>()
+        var systemLevel = await _dbContext.Set<GroundUp.Core.Entities.Scopes.ScopeLevel>()
             .AsNoTracking()
-            .FirstOrDefaultAsync(l => l.Name == "System", cancellationToken);
+            .FirstOrDefaultAsync(l => l.Key == ScopeLevelKeys.System, cancellationToken);
 
         if (systemLevel is null)
         {
@@ -500,6 +503,6 @@ internal sealed class AuthFlowTestScopeChainProvider : GroundUp.Core.Abstraction
         }
 
         // Return system level with null scope (system-wide setting)
-        return new[] { new GroundUp.Core.Models.SettingScopeEntry(systemLevel.Id, null) };
+        return new[] { new GroundUp.Core.Models.SettingScopeEntry(systemLevel.Id, ScopeIds.System) };
     }
 }

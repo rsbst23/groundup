@@ -1,5 +1,6 @@
 using System.Reflection;
 using FluentAssertions;
+using GroundUp.Core.Dtos.Scopes;
 using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Enums;
 
@@ -14,7 +15,7 @@ public sealed class SettingDtoStructureTests
     // ── Record type verification ─────────────────────────────
 
     [Theory]
-    [InlineData(typeof(SettingLevelDto))]
+    [InlineData(typeof(ScopeLevelDto))]
     [InlineData(typeof(SettingGroupDto))]
     [InlineData(typeof(SettingDefinitionDto))]
     [InlineData(typeof(SettingOptionDto))]
@@ -26,18 +27,21 @@ public sealed class SettingDtoStructureTests
         dtoType.GetMethod("<Clone>$").Should().NotBeNull();
     }
 
-    // ── SettingLevelDto properties ───────────────────────────
+    // ── ScopeLevelDto properties ─────────────────────────────
 
     [Fact]
-    public void SettingLevelDto_HasExpectedProperties()
+    public void ScopeLevelDto_HasExpectedProperties()
     {
-        var props = typeof(SettingLevelDto).GetProperties(BindingFlags.Public | BindingFlags.Instance);
+        var props = typeof(ScopeLevelDto).GetProperties(BindingFlags.Public | BindingFlags.Instance);
         var propDict = props.ToDictionary(p => p.Name, p => p.PropertyType);
 
         propDict.Should().ContainKey("Id").WhoseValue.Should().Be(typeof(Guid));
+        propDict.Should().ContainKey("Key").WhoseValue.Should().Be(typeof(string));
         propDict.Should().ContainKey("Name").WhoseValue.Should().Be(typeof(string));
         propDict.Should().ContainKey("Description").WhoseValue.Should().Be(typeof(string));
-        propDict.Should().ContainKey("ParentId").WhoseValue.Should().Be(typeof(Guid?));
+        propDict.Should().ContainKey("ParentLevelId").WhoseValue.Should().Be(typeof(Guid?));
+        propDict.Should().ContainKey("InheritsRoles").WhoseValue.Should().Be(typeof(bool));
+        propDict.Should().ContainKey("AllowsNesting").WhoseValue.Should().Be(typeof(bool));
         propDict.Should().ContainKey("DisplayOrder").WhoseValue.Should().Be(typeof(int));
     }
 
@@ -121,14 +125,14 @@ public sealed class SettingDtoStructureTests
         propDict.Should().ContainKey("Id").WhoseValue.Should().Be(typeof(Guid));
         propDict.Should().ContainKey("SettingDefinitionId").WhoseValue.Should().Be(typeof(Guid));
         propDict.Should().ContainKey("LevelId").WhoseValue.Should().Be(typeof(Guid));
-        propDict.Should().ContainKey("ScopeId").WhoseValue.Should().Be(typeof(Guid?));
+        propDict.Should().ContainKey("ScopeId").WhoseValue.Should().Be(typeof(Guid));
         propDict.Should().ContainKey("Value").WhoseValue.Should().Be(typeof(string));
     }
 
     // ── No navigation properties ─────────────────────────────
 
     [Theory]
-    [InlineData(typeof(SettingLevelDto))]
+    [InlineData(typeof(ScopeLevelDto))]
     [InlineData(typeof(SettingGroupDto))]
     [InlineData(typeof(SettingDefinitionDto))]
     [InlineData(typeof(SettingOptionDto))]
@@ -146,7 +150,7 @@ public sealed class SettingDtoStructureTests
     // ── No audit fields ──────────────────────────────────────
 
     [Theory]
-    [InlineData(typeof(SettingLevelDto))]
+    [InlineData(typeof(ScopeLevelDto))]
     [InlineData(typeof(SettingGroupDto))]
     [InlineData(typeof(SettingDefinitionDto))]
     [InlineData(typeof(SettingOptionDto))]

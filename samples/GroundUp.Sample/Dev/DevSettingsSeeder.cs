@@ -1,5 +1,7 @@
 using GroundUp.Auth.Core;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
+using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using GroundUp.Sample.Data;
 using Microsoft.EntityFrameworkCore;
@@ -41,11 +43,8 @@ public sealed class DevSettingsSeeder : IDataSeeder
     {
         var definition = await _dbContext.Set<SettingDefinition>()
             .FirstOrDefaultAsync(d => d.Key == InvitationSettingKeys.AcceptUrl, cancellationToken);
-        var systemLevel = await _dbContext.Set<SettingLevel>()
-            .Where(l => l.ParentId == null)
-            .OrderBy(l => l.Name == "System" ? 0 : 1)
-            .ThenBy(l => l.DisplayOrder)
-            .FirstOrDefaultAsync(cancellationToken);
+        var systemLevel = await _dbContext.Set<ScopeLevel>()
+            .FirstOrDefaultAsync(l => l.Key == ScopeLevelKeys.System, cancellationToken);
         if (definition is null || systemLevel is null)
         {
             _logger.LogWarning(
@@ -56,7 +55,7 @@ public sealed class DevSettingsSeeder : IDataSeeder
 
         var value = await _dbContext.Set<SettingValue>()
             .FirstOrDefaultAsync(
-                v => v.SettingDefinitionId == definition.Id && v.LevelId == systemLevel.Id && v.ScopeId == null,
+                v => v.SettingDefinitionId == definition.Id && v.LevelId == systemLevel.Id && v.ScopeId == ScopeIds.System,
                 cancellationToken);
         if (value is not null && !string.IsNullOrWhiteSpace(value.Value))
         {
@@ -69,7 +68,7 @@ public sealed class DevSettingsSeeder : IDataSeeder
             {
                 SettingDefinitionId = definition.Id,
                 LevelId = systemLevel.Id,
-                ScopeId = null,
+                ScopeId = ScopeIds.System,
                 Value = AcceptUrl
             });
         }

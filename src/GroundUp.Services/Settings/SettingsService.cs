@@ -5,6 +5,7 @@ using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using GroundUp.Events;
 using Microsoft.Extensions.Caching.Memory;
@@ -124,8 +125,16 @@ public sealed class SettingsService : ISettingsService
         Guid? scopeId,
         CancellationToken cancellationToken = default)
     {
-        // Authorization first, so a caller without rights learns nothing about the key or its rules.
-        var denied = await AuthorizeAsync<SettingValueDto>(write: true, key, levelId, scopeId, cancellationToken);
+        // The level's key decides the scope: System has one scope, every other level needs one.
+        // This only checks the request's shape, so it may run before authorization.
+        var levelKey = await _repository.GetLevelKeyByIdAsync(levelId, cancellationToken);
+        if (!TryResolveScope(levelKey, scopeId, out var effectiveScopeId, out var scopeError))
+        {
+            return OperationResult<SettingValueDto>.BadRequest(scopeError);
+        }
+
+        // Authorization next, so a caller without rights learns nothing about the key or its rules.
+        var denied = await AuthorizeAsync<SettingValueDto>(write: true, key, levelId, levelKey, effectiveScopeId, cancellationToken);
         if (denied is not null)
         {
             return denied;
@@ -195,9 +204,7 @@ public sealed class SettingsService : ISettingsService
         // Validation: registered cross-value validators (for example "tenant value <= System value")
         if (_writeValidators.Count > 0)
         {
-            var levelName = await _repository.GetLevelNameByIdAsync(levelId, cancellationToken);
-
-            var writeContext = new SettingWriteContext(key, value, levelId, levelName, scopeId);
+            var writeContext = new SettingWriteContext(key, value, levelId, levelKey, effectiveScopeId);
 
             foreach (var validator in _writeValidators)
             {
@@ -230,7 +237,7 @@ public sealed class SettingsService : ISettingsService
 
         // Upsert: insert or update the value at this level and scope
         var change = await _repository.UpsertValueAsync(
-            definition.Id, levelId, scopeId, valueToStore, cancellationToken);
+            definition.Id, levelId, effectiveScopeId, valueToStore, cancellationToken);
         var oldValue = change.OldValue;
 
         // Publish event (fire-and-forget)
@@ -240,7 +247,7 @@ public sealed class SettingsService : ISettingsService
             {
                 SettingKey = key,
                 LevelId = levelId,
-                ScopeId = scopeId,
+                ScopeId = effectiveScopeId,
                 OldValue = oldValue,
                 NewValue = value
             }, cancellationToken);
@@ -269,7 +276,8 @@ public sealed class SettingsService : ISettingsService
         var levelId = found.Value.LevelId;
         var scopeId = found.Value.ScopeId;
 
-        var deniedDelete = await AuthorizeAsync<object>(write: false, settingKey, levelId, scopeId, cancellationToken);
+        var levelKey = await _repository.GetLevelKeyByIdAsync(levelId, cancellationToken);
+        var deniedDelete = await AuthorizeAsync<object>(write: false, settingKey, levelId, levelKey, scopeId, cancellationToken);
         if (deniedDelete is not null)
         {
             return deniedDelete.StatusCode == 401
@@ -309,13 +317,11 @@ public sealed class SettingsService : ISettingsService
     /// otherwise a Forbidden or Unauthorized result to return to the caller. Nothing is written or published on denial.
     /// </summary>
     private async Task<OperationResult<T>?> AuthorizeAsync<T>(
-        bool write, string key, Guid levelId, Guid? scopeId, CancellationToken cancellationToken)
+        bool write, string key, Guid levelId, string? levelKey, Guid scopeId, CancellationToken cancellationToken)
     {
-        var levelName = await _repository.GetLevelNameByIdAsync(levelId, cancellationToken);
-
         var decision = write
-            ? await _authorizer.AuthorizeWriteAsync(key, levelId, levelName, scopeId, cancellationToken)
-            : await _authorizer.AuthorizeDeleteAsync(key, levelId, levelName, scopeId, cancellationToken);
+            ? await _authorizer.AuthorizeWriteAsync(key, levelId, levelKey, scopeId, cancellationToken)
+            : await _authorizer.AuthorizeDeleteAsync(key, levelId, levelKey, scopeId, cancellationToken);
 
         return decision switch
         {
@@ -488,6 +494,37 @@ public sealed class SettingsService : ISettingsService
     }
 
     #region Private Helpers
+
+    /// <summary>
+    /// The scope a value is stored under. At the System level the one System scope (a request may
+    /// leave the scope empty); every other level needs a scope. An unknown level passes the scope
+    /// through (empty when missing): authorization and the allowed-levels check refuse it.
+    /// </summary>
+    private static bool TryResolveScope(string? levelKey, Guid? scopeId, out Guid effectiveScopeId, out string error)
+    {
+        error = string.Empty;
+
+        if (levelKey == ScopeLevelKeys.System)
+        {
+            effectiveScopeId = ScopeIds.System;
+            if (scopeId is null || scopeId == ScopeIds.System)
+            {
+                return true;
+            }
+
+            error = "The System level has one scope; leave the scope empty.";
+            return false;
+        }
+
+        effectiveScopeId = scopeId ?? Guid.Empty;
+        if (levelKey is not null && (scopeId is null || scopeId == Guid.Empty || scopeId == ScopeIds.System))
+        {
+            error = $"A scope is required at the '{levelKey}' level.";
+            return false;
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// Resolves a single setting from the database (bypassing cache).

@@ -48,7 +48,7 @@ public sealed class DefaultAuthSettingsSeeder : IDataSeeder
             Category: "Application",
             GroupKey: "auth.application",
             GroupDisplayName: "Auth Application",
-            AllowedLevelNames: ["system"]),
+            AllowedLevelKeys: ["system"]),
             cancellationToken);
 
         await _settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
@@ -60,7 +60,7 @@ public sealed class DefaultAuthSettingsSeeder : IDataSeeder
             Category: "Keycloak",
             GroupKey: "auth.keycloak",
             GroupDisplayName: "Auth Keycloak",
-            AllowedLevelNames: ["system"]),
+            AllowedLevelKeys: ["system"]),
             cancellationToken);
 
         await _settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
@@ -72,7 +72,7 @@ public sealed class DefaultAuthSettingsSeeder : IDataSeeder
             Category: "Keycloak",
             GroupKey: "auth.keycloak",
             GroupDisplayName: "Auth Keycloak",
-            AllowedLevelNames: ["system"]),
+            AllowedLevelKeys: ["system"]),
             cancellationToken);
 
         await _settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
@@ -84,7 +84,7 @@ public sealed class DefaultAuthSettingsSeeder : IDataSeeder
             Category: "Application",
             GroupKey: "auth.application",
             GroupDisplayName: "Auth Application",
-            AllowedLevelNames: ["system"]),
+            AllowedLevelKeys: ["system"]),
             cancellationToken);
 
         // The default role for new members is Tenant.DefaultRoleId, set through the roles API (GU-95).
@@ -100,7 +100,7 @@ public sealed class DefaultAuthSettingsSeeder : IDataSeeder
             Category: "Invitations",
             GroupKey: "auth.invitations",
             GroupDisplayName: "Members > Invitations",
-            AllowedLevelNames: ["system", "tenant"],
+            AllowedLevelKeys: ["system", "tenant"],
             MinValue: InvitationSettingKeys.LifetimeHoursMin.ToString(CultureInfo.InvariantCulture),
             MaxValue: InvitationSettingKeys.LifetimeHoursMax.ToString(CultureInfo.InvariantCulture)),
             cancellationToken);
@@ -114,7 +114,7 @@ public sealed class DefaultAuthSettingsSeeder : IDataSeeder
             Category: "Invitations",
             GroupKey: "auth.invitations",
             GroupDisplayName: "Members > Invitations",
-            AllowedLevelNames: ["system"]),
+            AllowedLevelKeys: ["system"]),
             cancellationToken);
 
         await _settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
@@ -126,7 +126,7 @@ public sealed class DefaultAuthSettingsSeeder : IDataSeeder
             Category: "Invitations",
             GroupKey: "auth.invitations",
             GroupDisplayName: "Members > Invitations",
-            AllowedLevelNames: ["system"]),
+            AllowedLevelKeys: ["system"]),
             cancellationToken);
 
         await _settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
@@ -138,7 +138,7 @@ public sealed class DefaultAuthSettingsSeeder : IDataSeeder
             Category: "Application",
             GroupKey: "auth.application",
             GroupDisplayName: "Auth Application",
-            AllowedLevelNames: ["system"]),
+            AllowedLevelKeys: ["system"]),
             cancellationToken);
 
         // Session timeouts. System administrators set the System value; a tenant may only
@@ -152,7 +152,7 @@ public sealed class DefaultAuthSettingsSeeder : IDataSeeder
             Category: "Sessions",
             GroupKey: "auth.session",
             GroupDisplayName: "Security > Sessions",
-            AllowedLevelNames: ["system", "tenant"],
+            AllowedLevelKeys: ["system", "tenant"],
             MinValue: SessionSettingKeys.TokenLifetimeMin.ToString(CultureInfo.InvariantCulture),
             MaxValue: SessionSettingKeys.TokenLifetimeMax.ToString(CultureInfo.InvariantCulture)),
             cancellationToken);
@@ -166,7 +166,7 @@ public sealed class DefaultAuthSettingsSeeder : IDataSeeder
             Category: "Sessions",
             GroupKey: "auth.session",
             GroupDisplayName: "Security > Sessions",
-            AllowedLevelNames: ["system", "tenant"],
+            AllowedLevelKeys: ["system", "tenant"],
             MinValue: SessionSettingKeys.AbsoluteLifetimeMin.ToString(CultureInfo.InvariantCulture),
             MaxValue: SessionSettingKeys.AbsoluteLifetimeMax.ToString(CultureInfo.InvariantCulture)),
             cancellationToken);

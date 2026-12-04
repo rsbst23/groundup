@@ -19,12 +19,12 @@ public class SettingDefinitionLevelConfiguration : IEntityTypeConfiguration<Sett
             .HasForeignKey(e => e.SettingDefinitionId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne(e => e.SettingLevel)
+        builder.HasOne(e => e.Level)
             .WithMany()
-            .HasForeignKey(e => e.SettingLevelId)
+            .HasForeignKey(e => e.LevelId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasIndex(e => new { e.SettingDefinitionId, e.SettingLevelId })
+        builder.HasIndex(e => new { e.SettingDefinitionId, e.LevelId })
             .IsUnique();
     }
 }

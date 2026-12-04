@@ -3,6 +3,7 @@ using GroundUp.Core.Abstractions;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
+using GroundUp.Core.Scopes;
 using GroundUp.Services.Settings;
 using GroundUp.Tests.Unit.Services.Settings.TestHelpers;
 using NSubstitute;
@@ -42,7 +43,7 @@ public sealed class SettingsServiceSecretResolverTests : IDisposable
             .Returns("actual-keycloak-secret-value");
 
         var service = CreateServiceWithResolver(context, secretResolver);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAsync<string>("keycloak.client-secret", scopeChain);
@@ -72,7 +73,7 @@ public sealed class SettingsServiceSecretResolverTests : IDisposable
             .Returns("db-password-123");
 
         var service = CreateServiceWithResolver(context, secretResolver);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAsync<string>("aws.secret", scopeChain);
@@ -102,7 +103,7 @@ public sealed class SettingsServiceSecretResolverTests : IDisposable
 
         // No secret resolver registered (null)
         var service = CreateServiceWithResolver(context, secretResolver: null);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAsync<string>("external.secret", scopeChain);
@@ -126,7 +127,7 @@ public sealed class SettingsServiceSecretResolverTests : IDisposable
         await SettingsTestFixture.SeedValueAsync(context, definition.Id, levelId, null, "plain-value");
 
         var service = CreateServiceWithResolver(context, secretResolver: null);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAsync<string>("plain.setting", scopeChain);
@@ -159,7 +160,7 @@ public sealed class SettingsServiceSecretResolverTests : IDisposable
             .Returns((string?)null);
 
         var service = CreateServiceWithResolver(context, secretResolver);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAsync<string>("missing.secret", scopeChain);
@@ -188,7 +189,7 @@ public sealed class SettingsServiceSecretResolverTests : IDisposable
             .Returns((string?)null);
 
         var service = CreateServiceWithResolver(context, secretResolver);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAsync<string>("app.api-key", scopeChain);
@@ -222,7 +223,7 @@ public sealed class SettingsServiceSecretResolverTests : IDisposable
             .Returns(innerRef);
 
         var service = CreateServiceWithResolver(context, secretResolver);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAsync<string>("chained.secret", scopeChain);
@@ -250,7 +251,7 @@ public sealed class SettingsServiceSecretResolverTests : IDisposable
 
         var secretResolver = Substitute.For<ISecretResolver>();
         var service = CreateServiceWithResolver(context, secretResolver);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAsync<string>("normal.setting", scopeChain);
@@ -349,7 +350,7 @@ public sealed class SettingsServiceSecretResolverTests : IDisposable
             .Returns("final-resolved-value");
 
         var service = CreateServiceWithResolverAndEncryption(context, secretResolver);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAsync<string>("encrypted.secretref", scopeChain);
@@ -387,7 +388,7 @@ public sealed class SettingsServiceSecretResolverTests : IDisposable
 
         var secretResolver = Substitute.For<ISecretResolver>();
         var service = CreateServiceWithResolver(context, secretResolver);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAsync<string>("nullable.setting", scopeChain);

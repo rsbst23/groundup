@@ -16,7 +16,7 @@ namespace GroundUp.Core.Dtos.Settings;
 /// <param name="Category">Optional category for additional grouping.</param>
 /// <param name="GroupKey">Key of the group this definition belongs to.</param>
 /// <param name="GroupDisplayName">Display name for the group (created if not exists).</param>
-/// <param name="AllowedLevelNames">Names of cascade levels where this setting can be overridden.</param>
+/// <param name="AllowedLevelKeys">Keys of the levels where this setting can be overridden (for example "system", "tenant").</param>
 /// <param name="RegexPattern">Optional regex pattern for value validation.</param>
 /// <param name="ValidationMessage">Optional custom validation message.</param>
 /// <param name="IsRequired">Whether a value is required.</param>
@@ -33,7 +33,7 @@ public record EnsureSettingDefinitionRequest(
     string? Category,
     string GroupKey,
     string GroupDisplayName,
-    IReadOnlyList<string> AllowedLevelNames,
+    IReadOnlyList<string> AllowedLevelKeys,
     string? RegexPattern = null,
     string? ValidationMessage = null,
     bool IsRequired = false,

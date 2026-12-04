@@ -36,26 +36,6 @@ public sealed class SettingsAdminServiceDuplicateKeyTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateLevelAsync_DuplicateName_ReturnsBadRequest()
-    {
-        // Arrange
-        var dto = new CreateSettingLevelDto("System", null, null, 0);
-
-        // Act — create first
-        var first = await _adminService.CreateLevelAsync(dto);
-        first.Success.Should().BeTrue();
-
-        // Act — create second with same name
-        var second = await _adminService.CreateLevelAsync(dto);
-
-        // Assert — returns BadRequest with descriptive message
-        second.Success.Should().BeFalse();
-        second.StatusCode.Should().Be(400);
-        second.Message.Should().Contain("System");
-        second.Message.Should().Contain("already exists");
-    }
-
-    [Fact]
     public async Task CreateGroupAsync_DuplicateKey_ReturnsBadRequest()
     {
         // Arrange

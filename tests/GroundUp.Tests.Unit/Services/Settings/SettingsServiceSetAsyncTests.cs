@@ -1,6 +1,9 @@
 using FluentAssertions;
+using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Enums;
+using GroundUp.Core.Scopes;
 using GroundUp.Tests.Unit.Services.Settings.TestHelpers;
+using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 
 namespace GroundUp.Tests.Unit.Services.Settings;
@@ -24,6 +27,81 @@ public sealed class SettingsServiceSetAsyncTests : IDisposable
         result.StatusCode.Should().Be(404);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SetAsync_SystemLevelWithoutScopeOrWithSystemScope_StoresUnderTheSystemScope(bool passSystemScope)
+    {
+        // Arrange
+        using var context = _fixture.CreateContext();
+        var levelId = await SettingsTestFixture.SeedLevelAsync(context, "System");
+        await SettingsTestFixture.SeedDefinitionAsync(context, key: "SysScope", allowedLevelIds: levelId);
+        var service = _fixture.CreateService(context);
+
+        // Act
+        var result = await service.SetAsync("SysScope", "v", levelId, passSystemScope ? ScopeIds.System : null);
+
+        // Assert
+        result.Success.Should().BeTrue();
+        result.Data!.ScopeId.Should().Be(ScopeIds.System);
+        (await context.Set<SettingValue>().SingleAsync()).ScopeId.Should().Be(ScopeIds.System);
+    }
+
+    [Fact]
+    public async Task SetAsync_SystemLevelWithAnotherScope_ReturnsBadRequestAndWritesNothing()
+    {
+        // Arrange
+        using var context = _fixture.CreateContext();
+        var levelId = await SettingsTestFixture.SeedLevelAsync(context, "System");
+        await SettingsTestFixture.SeedDefinitionAsync(context, key: "SysScope", allowedLevelIds: levelId);
+        var service = _fixture.CreateService(context);
+
+        // Act
+        var result = await service.SetAsync("SysScope", "v", levelId, Guid.NewGuid());
+
+        // Assert
+        result.StatusCode.Should().Be(400);
+        result.Message.Should().Contain("The System level has one scope");
+        (await context.Set<SettingValue>().AnyAsync()).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SetAsync_TenantLevelWithoutScope_ReturnsBadRequest(bool passSystemScope)
+    {
+        // Arrange: null, or the System scope id, is not a tenant
+        using var context = _fixture.CreateContext();
+        var levelId = await SettingsTestFixture.SeedLevelAsync(context, "Tenant");
+        await SettingsTestFixture.SeedDefinitionAsync(context, key: "TenantScope", allowedLevelIds: levelId);
+        var service = _fixture.CreateService(context);
+
+        // Act
+        var result = await service.SetAsync("TenantScope", "v", levelId, passSystemScope ? ScopeIds.System : null);
+
+        // Assert
+        result.StatusCode.Should().Be(400);
+        result.Message.Should().Be("A scope is required at the 'tenant' level.");
+        (await context.Set<SettingValue>().AnyAsync()).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task SetAsync_UnknownLevel_IsRefusedByTheAllowedLevelsCheck()
+    {
+        // Arrange: a level id that is not in the table passes the scope step and is refused later
+        using var context = _fixture.CreateContext();
+        var levelId = await SettingsTestFixture.SeedLevelAsync(context, "System");
+        await SettingsTestFixture.SeedDefinitionAsync(context, key: "Known", allowedLevelIds: levelId);
+        var service = _fixture.CreateService(context);
+
+        // Act
+        var result = await service.SetAsync("Known", "v", Guid.NewGuid(), null);
+
+        // Assert
+        result.StatusCode.Should().Be(400);
+        result.Message.Should().Contain("not allowed");
+    }
+
     [Fact]
     public async Task SetAsync_DisallowedLevel_ReturnsBadRequest()
     {
@@ -39,7 +117,7 @@ public sealed class SettingsServiceSetAsyncTests : IDisposable
         var service = _fixture.CreateService(context);
 
         // Act
-        var result = await service.SetAsync("Setting1", "value", disallowedLevelId, null);
+        var result = await service.SetAsync("Setting1", "value", disallowedLevelId, Guid.NewGuid());
 
         // Assert
         result.Success.Should().BeFalse();

@@ -13,13 +13,13 @@ public interface ISettingScopeOwnerResolver
     /// does not know the level or the scope. A <c>null</c> answer denies the operation.
     /// </summary>
     /// <param name="levelId">The level of the scope.</param>
-    /// <param name="levelName">The name of that level.</param>
+    /// <param name="levelKey">The key of that level.</param>
     /// <param name="scopeId">The scope (for example a group id or user id).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The owning tenant id, or <c>null</c>.</returns>
     Task<Guid?> GetOwningTenantIdAsync(
         Guid levelId,
-        string? levelName,
+        string? levelKey,
         Guid scopeId,
         CancellationToken cancellationToken = default);
 }

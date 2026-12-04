@@ -1,6 +1,7 @@
 using FluentAssertions;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
+using GroundUp.Core.Scopes;
 using GroundUp.Tests.Unit.Services.Settings.TestHelpers;
 
 namespace GroundUp.Tests.Unit.Services.Settings;
@@ -57,7 +58,7 @@ public sealed class SettingsServiceGetGroupAsyncTests : IDisposable
         await SettingsTestFixture.SeedValueAsync(context, def1.Id, levelId, null, "prod-db.example.com");
 
         var service = _fixture.CreateService(context);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetGroupAsync("DatabaseGroup", scopeChain);
@@ -103,7 +104,7 @@ public sealed class SettingsServiceGetGroupAsyncTests : IDisposable
             allowedLevelIds: levelId);
 
         var service = _fixture.CreateService(context);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetGroupAsync("OrderedGroup", scopeChain);

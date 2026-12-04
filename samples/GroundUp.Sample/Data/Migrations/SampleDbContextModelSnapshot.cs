@@ -17,7 +17,7 @@ namespace GroundUp.Sample.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.27")
+                .HasAnnotation("ProductVersion", "8.0.34")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -68,6 +68,62 @@ namespace GroundUp.Sample.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_BootstrapState_Singleton", "\"Id\" = '00000000-0000-0000-0000-000000000001'");
                         });
+                });
+
+            modelBuilder.Entity("GroundUp.Core.Entities.Scopes.ScopeLevel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("AllowsNesting")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("DisplayOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<bool>("InheritsRoles")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("ParentLevelId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.HasIndex("ParentLevelId");
+
+                    b.ToTable("ScopeLevels", (string)null);
                 });
 
             modelBuilder.Entity("GroundUp.Core.Entities.Settings.SettingDefinition", b =>
@@ -209,17 +265,17 @@ namespace GroundUp.Sample.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("SettingDefinitionId")
+                    b.Property<Guid>("LevelId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("SettingLevelId")
+                    b.Property<Guid>("SettingDefinitionId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("SettingLevelId");
+                    b.HasIndex("LevelId");
 
-                    b.HasIndex("SettingDefinitionId", "SettingLevelId")
+                    b.HasIndex("SettingDefinitionId", "LevelId")
                         .IsUnique();
 
                     b.ToTable("SettingDefinitionLevels", (string)null);
@@ -272,48 +328,6 @@ namespace GroundUp.Sample.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("SettingGroups", (string)null);
-                });
-
-            modelBuilder.Entity("GroundUp.Core.Entities.Settings.SettingLevel", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("CreatedBy")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
-
-                    b.Property<int>("DisplayOrder")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(0);
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<Guid?>("ParentId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("UpdatedBy")
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ParentId");
-
-                    b.ToTable("SettingLevels", (string)null);
                 });
 
             modelBuilder.Entity("GroundUp.Core.Entities.Settings.SettingOption", b =>
@@ -371,7 +385,7 @@ namespace GroundUp.Sample.Data.Migrations
                     b.Property<Guid>("LevelId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid?>("ScopeId")
+                    b.Property<Guid>("ScopeId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("SettingDefinitionId")
@@ -641,6 +655,16 @@ namespace GroundUp.Sample.Data.Migrations
                     b.ToTable("TodoItems");
                 });
 
+            modelBuilder.Entity("GroundUp.Core.Entities.Scopes.ScopeLevel", b =>
+                {
+                    b.HasOne("GroundUp.Core.Entities.Scopes.ScopeLevel", "ParentLevel")
+                        .WithMany()
+                        .HasForeignKey("ParentLevelId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ParentLevel");
+                });
+
             modelBuilder.Entity("GroundUp.Core.Entities.Settings.SettingDefinition", b =>
                 {
                     b.HasOne("GroundUp.Core.Entities.Settings.SettingGroup", "Group")
@@ -653,31 +677,21 @@ namespace GroundUp.Sample.Data.Migrations
 
             modelBuilder.Entity("GroundUp.Core.Entities.Settings.SettingDefinitionLevel", b =>
                 {
+                    b.HasOne("GroundUp.Core.Entities.Scopes.ScopeLevel", "Level")
+                        .WithMany()
+                        .HasForeignKey("LevelId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("GroundUp.Core.Entities.Settings.SettingDefinition", "SettingDefinition")
                         .WithMany("AllowedLevels")
                         .HasForeignKey("SettingDefinitionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("GroundUp.Core.Entities.Settings.SettingLevel", "SettingLevel")
-                        .WithMany()
-                        .HasForeignKey("SettingLevelId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                    b.Navigation("Level");
 
                     b.Navigation("SettingDefinition");
-
-                    b.Navigation("SettingLevel");
-                });
-
-            modelBuilder.Entity("GroundUp.Core.Entities.Settings.SettingLevel", b =>
-                {
-                    b.HasOne("GroundUp.Core.Entities.Settings.SettingLevel", "Parent")
-                        .WithMany("Children")
-                        .HasForeignKey("ParentId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.Navigation("Parent");
                 });
 
             modelBuilder.Entity("GroundUp.Core.Entities.Settings.SettingOption", b =>
@@ -693,7 +707,7 @@ namespace GroundUp.Sample.Data.Migrations
 
             modelBuilder.Entity("GroundUp.Core.Entities.Settings.SettingValue", b =>
                 {
-                    b.HasOne("GroundUp.Core.Entities.Settings.SettingLevel", "Level")
+                    b.HasOne("GroundUp.Core.Entities.Scopes.ScopeLevel", "Level")
                         .WithMany()
                         .HasForeignKey("LevelId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -733,11 +747,6 @@ namespace GroundUp.Sample.Data.Migrations
             modelBuilder.Entity("GroundUp.Core.Entities.Settings.SettingGroup", b =>
                 {
                     b.Navigation("Settings");
-                });
-
-            modelBuilder.Entity("GroundUp.Core.Entities.Settings.SettingLevel", b =>
-                {
-                    b.Navigation("Children");
                 });
 
             modelBuilder.Entity("GroundUp.Sample.Entities.Customer", b =>

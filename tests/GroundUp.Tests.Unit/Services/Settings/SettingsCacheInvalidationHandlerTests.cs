@@ -40,6 +40,7 @@ public sealed class SettingsCacheInvalidationHandlerTests : IDisposable
         {
             SettingKey = "MaxUploadSizeMB",
             LevelId = Guid.NewGuid(),
+            ScopeId = Guid.NewGuid(),
             NewValue = "100"
         };
 
@@ -72,6 +73,7 @@ public sealed class SettingsCacheInvalidationHandlerTests : IDisposable
         {
             SettingKey = "SomeOtherSetting",
             LevelId = Guid.NewGuid(),
+            ScopeId = Guid.NewGuid(),
             NewValue = "new"
         };
 
@@ -100,6 +102,7 @@ public sealed class SettingsCacheInvalidationHandlerTests : IDisposable
         {
             SettingKey = "Test",
             LevelId = Guid.NewGuid(),
+            ScopeId = Guid.NewGuid(),
             NewValue = "value"
         };
 

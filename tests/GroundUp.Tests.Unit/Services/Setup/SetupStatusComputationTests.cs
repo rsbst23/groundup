@@ -2,6 +2,7 @@ using FluentAssertions;
 using GroundUp.Auth.Core.Abstractions;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Configuration;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Results;
@@ -644,7 +645,7 @@ public sealed class SetupStatusComputationTests : IDisposable
                 entity.HasKey(e => e.Id);
             });
 
-            modelBuilder.Entity<SettingLevel>(entity =>
+            modelBuilder.Entity<ScopeLevel>(entity =>
             {
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.Name).HasMaxLength(100);

@@ -4,6 +4,7 @@ using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
+using GroundUp.Core.Scopes;
 using GroundUp.Tests.Unit.Services.Settings.TestHelpers;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
@@ -74,7 +75,7 @@ public sealed class SettingsServiceWriteValidatorTests : IDisposable
     }
 
     [Fact]
-    public async Task SetAsync_ValidatorRegistered_ReceivesKeyValueLevelNameAndScope()
+    public async Task SetAsync_ValidatorRegistered_ReceivesKeyValueLevelKeyAndScope()
     {
         // Arrange
         using var context = _fixture.CreateContext();
@@ -96,7 +97,7 @@ public sealed class SettingsServiceWriteValidatorTests : IDisposable
         captured!.Key.Should().Be("S1");
         captured.Value.Should().Be("42");
         captured.LevelId.Should().Be(levelId);
-        captured.LevelName.Should().Be("Tenant");
+        captured.LevelKey.Should().Be("tenant");
         captured.ScopeId.Should().Be(scopeId);
     }
 
@@ -138,7 +139,7 @@ public sealed class SettingsServiceWriteValidatorTests : IDisposable
             Category: null,
             GroupKey: "g",
             GroupDisplayName: "G",
-            AllowedLevelNames: ["system"],
+            AllowedLevelKeys: ["system"],
             MinValue: "2",
             MaxValue: "120"));
 
@@ -185,7 +186,7 @@ public sealed class SettingsServiceWriteValidatorTests : IDisposable
 
         List<SettingScopeEntry> Chain() =>
         [
-            new(userL, user), new(groupL, group), new(caseL, caseId), new(tenantL, tenant), new(systemL, null)
+            new(userL, user), new(groupL, group), new(caseL, caseId), new(tenantL, tenant), new(systemL, ScopeIds.System)
         ];
 
         // Act + Assert: no user value, so Group (4) wins over Case, Tenant and System

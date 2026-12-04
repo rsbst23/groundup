@@ -2,6 +2,7 @@ using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
 using GroundUp.Data.Abstractions;
 using GroundUp.Events;
+using GroundUp.Services.Scopes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -32,8 +33,9 @@ public static class SettingsServiceCollectionExtensions
         this IServiceCollection services,
         Action<SettingsCacheOptions>? configureCacheOptions = null)
     {
-        // The System and Tenant levels, created if the application has not seeded them
-        services.AddScoped<IDataSeeder, DefaultSettingLevelSeeder>();
+        // The levels (System, Tenant and the application's own), synced at startup. A no-op when the
+        // application has already called AddGroundUpScopes.
+        services.AddGroundUpScopes();
 
         // Phase 6B: resolution service
         services.AddScoped<ISettingsService, SettingsService>();

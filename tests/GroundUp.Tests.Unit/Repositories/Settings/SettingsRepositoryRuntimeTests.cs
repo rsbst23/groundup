@@ -1,7 +1,9 @@
 using FluentAssertions;
 using GroundUp.Core.Dtos.Settings;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Enums;
+using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using GroundUp.Data.Postgres;
 using GroundUp.Repositories.Settings;
@@ -29,9 +31,9 @@ public sealed class SettingsRepositoryRuntimeTests : IDisposable
         using var context = CreateContext();
         context.Database.EnsureCreated();
 
-        var system = new SettingLevel { Id = Guid.NewGuid(), Name = "System", CreatedAt = DateTime.UtcNow };
-        var tenant = new SettingLevel { Id = Guid.NewGuid(), Name = "Tenant", ParentId = system.Id, DisplayOrder = 1, CreatedAt = DateTime.UtcNow };
-        context.Set<SettingLevel>().AddRange(system, tenant);
+        var system = new ScopeLevel { Id = Guid.NewGuid(), Key = "system", Name = "System", CreatedAt = DateTime.UtcNow };
+        var tenant = new ScopeLevel { Id = Guid.NewGuid(), Key = "tenant", Name = "Tenant", ParentLevelId = system.Id, DisplayOrder = 1, CreatedAt = DateTime.UtcNow };
+        context.Set<ScopeLevel>().AddRange(system, tenant);
         context.SaveChanges();
         _systemLevelId = system.Id;
         _tenantLevelId = tenant.Id;
@@ -238,7 +240,7 @@ public sealed class SettingsRepositoryRuntimeTests : IDisposable
         Guid valueId;
         await using (var context = CreateContext())
         {
-            valueId = (await CreateRepository(context).UpsertValueAsync(definitionId, _systemLevelId, null, "5")).Value.Id;
+            valueId = (await CreateRepository(context).UpsertValueAsync(definitionId, _systemLevelId, ScopeIds.System, "5")).Value.Id;
         }
 
         await using var readContext = CreateContext();
@@ -267,9 +269,9 @@ public sealed class SettingsRepositoryRuntimeTests : IDisposable
         await using (var context = CreateContext())
         {
             var writer = CreateRepository(context);
-            await writer.UpsertValueAsync(first, _systemLevelId, null, "sys");
+            await writer.UpsertValueAsync(first, _systemLevelId, ScopeIds.System, "sys");
             await writer.UpsertValueAsync(first, _tenantLevelId, tenantId, "ten");
-            await writer.UpsertValueAsync(second, _systemLevelId, null, "other");
+            await writer.UpsertValueAsync(second, _systemLevelId, ScopeIds.System, "other");
         }
 
         await using var readContext = CreateContext();
@@ -278,7 +280,7 @@ public sealed class SettingsRepositoryRuntimeTests : IDisposable
         // Act
         var tenantValue = await sut.GetValueAsync(first, _tenantLevelId, tenantId);
         var otherTenant = await sut.GetValueAsync(first, _tenantLevelId, Guid.NewGuid());
-        var systemValue = await sut.GetValueAsync(first, _systemLevelId, null);
+        var systemValue = await sut.GetValueAsync(first, _systemLevelId, ScopeIds.System);
         var batch = await sut.GetValuesForDefinitionsAsync(new[] { first });
 
         // Assert
@@ -301,7 +303,7 @@ public sealed class SettingsRepositoryRuntimeTests : IDisposable
         Category: null,
         GroupKey: "auth",
         GroupDisplayName: "Auth",
-        AllowedLevelNames: levelNames);
+        AllowedLevelKeys: levelNames);
 
     private static SettingsRepository CreateRepository(DbContext context)
         => new(context, SqliteUniqueConstraintDetector.Instance);
@@ -327,8 +329,8 @@ public sealed class SettingsRepositoryRuntimeTests : IDisposable
             GroupId = groupId,
             CreatedAt = DateTime.UtcNow
         };
-        definition.AllowedLevels.Add(new SettingDefinitionLevel { Id = Guid.NewGuid(), SettingDefinitionId = definition.Id, SettingLevelId = _systemLevelId });
-        definition.AllowedLevels.Add(new SettingDefinitionLevel { Id = Guid.NewGuid(), SettingDefinitionId = definition.Id, SettingLevelId = _tenantLevelId });
+        definition.AllowedLevels.Add(new SettingDefinitionLevel { Id = Guid.NewGuid(), SettingDefinitionId = definition.Id, LevelId = _systemLevelId });
+        definition.AllowedLevels.Add(new SettingDefinitionLevel { Id = Guid.NewGuid(), SettingDefinitionId = definition.Id, LevelId = _tenantLevelId });
         if (withOption)
         {
             definition.Options.Add(new SettingOption { Id = Guid.NewGuid(), SettingDefinitionId = definition.Id, Value = "dark", Label = "Dark" });

@@ -3,6 +3,7 @@ using GroundUp.Auth.Services;
 using GroundUp.Auth.Services.Settings;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Enums;
+using GroundUp.Core.Scopes;
 using GroundUp.Services.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -54,7 +55,7 @@ public sealed class SettingsAuthorizerTests
         SignedOut();
         _bootstrap.IsCompleteAsync(Arg.Any<CancellationToken>()).Returns(false);
 
-        var result = await Create().AuthorizeWriteAsync(AllowlistedKey, _levelId, "System", null);
+        var result = await Create().AuthorizeWriteAsync(AllowlistedKey, _levelId, ScopeLevelKeys.System, ScopeIds.System);
 
         Assert.Equal(SettingsAuthorizationResult.Allowed, result);
     }
@@ -64,7 +65,7 @@ public sealed class SettingsAuthorizerTests
     {
         SignedOut();
 
-        var result = await Create().AuthorizeWriteAsync(AllowlistedKey, _levelId, "System", null);
+        var result = await Create().AuthorizeWriteAsync(AllowlistedKey, _levelId, ScopeLevelKeys.System, ScopeIds.System);
 
         Assert.Equal(SettingsAuthorizationResult.Unauthenticated, result);
     }
@@ -75,7 +76,7 @@ public sealed class SettingsAuthorizerTests
         SignedOut();
         _bootstrap.IsCompleteAsync(Arg.Any<CancellationToken>()).Returns(false);
 
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, "System", null);
+        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, ScopeLevelKeys.System, ScopeIds.System);
 
         Assert.Equal(SettingsAuthorizationResult.Unauthenticated, result);
     }
@@ -86,7 +87,7 @@ public sealed class SettingsAuthorizerTests
         SignedOut();
         _bootstrap.IsCompleteAsync(Arg.Any<CancellationToken>()).Returns(false);
 
-        var result = await Create().AuthorizeWriteAsync(AllowlistedKey, _levelId, "Tenant", _tenantId);
+        var result = await Create().AuthorizeWriteAsync(AllowlistedKey, _levelId, ScopeLevelKeys.Tenant, _tenantId);
 
         Assert.Equal(SettingsAuthorizationResult.Unauthenticated, result);
     }
@@ -97,7 +98,7 @@ public sealed class SettingsAuthorizerTests
         SignedOut();
         _bootstrap.IsCompleteAsync(Arg.Any<CancellationToken>()).Returns(false);
 
-        var result = await Create().AuthorizeWriteAsync(AllowlistedKey, _levelId, "System", Guid.NewGuid());
+        var result = await Create().AuthorizeWriteAsync(AllowlistedKey, _levelId, ScopeLevelKeys.System, Guid.NewGuid());
 
         Assert.Equal(SettingsAuthorizationResult.Unauthenticated, result);
     }
@@ -108,7 +109,7 @@ public sealed class SettingsAuthorizerTests
         SignedOut();
         _bootstrap.IsCompleteAsync(Arg.Any<CancellationToken>()).Returns(false);
 
-        var result = await Create().AuthorizeDeleteAsync(AllowlistedKey, _levelId, "System", null);
+        var result = await Create().AuthorizeDeleteAsync(AllowlistedKey, _levelId, ScopeLevelKeys.System, ScopeIds.System);
 
         Assert.Equal(SettingsAuthorizationResult.Unauthenticated, result);
     }
@@ -119,7 +120,7 @@ public sealed class SettingsAuthorizerTests
         SignedOut();
         _bootstrap.IsCompleteAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("db down"));
 
-        var result = await Create().AuthorizeWriteAsync(AllowlistedKey, _levelId, "System", null);
+        var result = await Create().AuthorizeWriteAsync(AllowlistedKey, _levelId, ScopeLevelKeys.System, ScopeIds.System);
 
         Assert.Equal(SettingsAuthorizationResult.Unauthenticated, result);
     }
@@ -129,7 +130,7 @@ public sealed class SettingsAuthorizerTests
     {
         SignedOut();
 
-        var result = await Create(withBootstrap: false).AuthorizeWriteAsync(AllowlistedKey, _levelId, "System", null);
+        var result = await Create(withBootstrap: false).AuthorizeWriteAsync(AllowlistedKey, _levelId, ScopeLevelKeys.System, ScopeIds.System);
 
         Assert.Equal(SettingsAuthorizationResult.Unauthenticated, result);
     }
@@ -139,7 +140,7 @@ public sealed class SettingsAuthorizerTests
     {
         SignedOut();
 
-        await Create().AuthorizeWriteAsync(SessionKey, _levelId, "System", null);
+        await Create().AuthorizeWriteAsync(SessionKey, _levelId, ScopeLevelKeys.System, ScopeIds.System);
 
         await _bootstrap.DidNotReceive().IsCompleteAsync(Arg.Any<CancellationToken>());
     }
@@ -151,21 +152,21 @@ public sealed class SettingsAuthorizerTests
     {
         SignedOut();
 
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, "Tenant", _tenantId);
+        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, ScopeLevelKeys.Tenant, _tenantId);
 
         Assert.Equal(SettingsAuthorizationResult.Unauthenticated, result);
     }
 
     [Theory]
-    [InlineData("System", false)]
-    [InlineData("Tenant", true)]
-    [InlineData("Group", true)]
-    public async Task Write_SuperAdmin_AllowedAtAnyLevelAndTenant(string levelName, bool withScope)
+    [InlineData(ScopeLevelKeys.System, false)]
+    [InlineData(ScopeLevelKeys.Tenant, true)]
+    [InlineData("group", true)]
+    public async Task Write_SuperAdmin_AllowedAtAnyLevelAndTenant(string levelKey, bool withScope)
     {
         MakeSuperAdmin();
-        Guid? scope = withScope ? Guid.NewGuid() : null; // a tenant that is not the current one
+        var scope = withScope ? Guid.NewGuid() : ScopeIds.System; // a tenant that is not the current one
 
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, levelName, scope);
+        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, levelKey, scope);
 
         Assert.Equal(SettingsAuthorizationResult.Allowed, result);
     }
@@ -175,7 +176,7 @@ public sealed class SettingsAuthorizerTests
     {
         MakeSuperAdmin();
 
-        var result = await Create().AuthorizeDeleteAsync(SessionKey, _levelId, "System", null);
+        var result = await Create().AuthorizeDeleteAsync(SessionKey, _levelId, ScopeLevelKeys.System, ScopeIds.System);
 
         Assert.Equal(SettingsAuthorizationResult.Allowed, result);
     }
@@ -187,7 +188,7 @@ public sealed class SettingsAuthorizerTests
     {
         GrantManageTenant();
 
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, "System", null);
+        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, ScopeLevelKeys.System, ScopeIds.System);
 
         Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
     }
@@ -197,7 +198,7 @@ public sealed class SettingsAuthorizerTests
     {
         GrantManageTenant();
 
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, "Region", Guid.NewGuid());
+        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, "region", Guid.NewGuid());
 
         Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
     }
@@ -209,25 +210,26 @@ public sealed class SettingsAuthorizerTests
     {
         GrantManageTenant();
 
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, "Tenant", _tenantId);
+        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, ScopeLevelKeys.Tenant, _tenantId);
 
         Assert.Equal(SettingsAuthorizationResult.Allowed, result);
     }
 
     [Fact]
-    public async Task Write_LevelNameIsCaseInsensitive()
+    public async Task Write_LevelKeyIsMatchedExactly_UpperCaseIsNotTheTenantLevel()
     {
+        // Level keys are lower case (validated at registration); the authorizer compares them exactly
         GrantManageTenant();
 
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, "tenant", _tenantId);
+        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, "TENANT", _tenantId);
 
-        Assert.Equal(SettingsAuthorizationResult.Allowed, result);
+        Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
     }
 
     [Fact]
     public async Task Write_OwnTenantWithoutPermission_Forbidden()
     {
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, "Tenant", _tenantId);
+        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, ScopeLevelKeys.Tenant, _tenantId);
 
         Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
     }
@@ -237,17 +239,17 @@ public sealed class SettingsAuthorizerTests
     {
         GrantManageTenant();
 
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, "Tenant", Guid.NewGuid());
+        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, ScopeLevelKeys.Tenant, Guid.NewGuid());
 
         Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
     }
 
     [Fact]
-    public async Task Write_TenantLevelWithoutScope_Forbidden()
+    public async Task Write_TenantLevelWithEmptyScope_Forbidden()
     {
         GrantManageTenant();
 
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, "Tenant", null);
+        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, ScopeLevelKeys.Tenant, Guid.Empty);
 
         Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
     }
@@ -258,7 +260,7 @@ public sealed class SettingsAuthorizerTests
         _tenantContext.TenantId.Returns(Guid.Empty);
         GrantManageTenant();
 
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, "Tenant", Guid.Empty);
+        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, ScopeLevelKeys.Tenant, Guid.Empty);
 
         Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
     }
@@ -268,7 +270,7 @@ public sealed class SettingsAuthorizerTests
     {
         GrantManageTenant();
 
-        var result = await Create().AuthorizeDeleteAsync(SessionKey, _levelId, "Tenant", _tenantId);
+        var result = await Create().AuthorizeDeleteAsync(SessionKey, _levelId, ScopeLevelKeys.Tenant, _tenantId);
 
         Assert.Equal(SettingsAuthorizationResult.Allowed, result);
     }
@@ -278,7 +280,7 @@ public sealed class SettingsAuthorizerTests
     {
         GrantManageTenant();
 
-        var result = await Create().AuthorizeDeleteAsync(SessionKey, _levelId, "Tenant", Guid.NewGuid());
+        var result = await Create().AuthorizeDeleteAsync(SessionKey, _levelId, ScopeLevelKeys.Tenant, Guid.NewGuid());
 
         Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
     }
@@ -290,9 +292,9 @@ public sealed class SettingsAuthorizerTests
     {
         GrantManageTenant();
         var groupId = Guid.NewGuid();
-        _resolver.GetOwningTenantIdAsync(_levelId, "Group", groupId, Arg.Any<CancellationToken>()).Returns(_tenantId);
+        _resolver.GetOwningTenantIdAsync(_levelId, "group", groupId, Arg.Any<CancellationToken>()).Returns(_tenantId);
 
-        var result = await Create(withResolver: true).AuthorizeWriteAsync(SessionKey, _levelId, "Group", groupId);
+        var result = await Create(withResolver: true).AuthorizeWriteAsync(SessionKey, _levelId, "group", groupId);
 
         Assert.Equal(SettingsAuthorizationResult.Allowed, result);
     }
@@ -302,9 +304,9 @@ public sealed class SettingsAuthorizerTests
     {
         GrantManageTenant();
         var groupId = Guid.NewGuid();
-        _resolver.GetOwningTenantIdAsync(_levelId, "Group", groupId, Arg.Any<CancellationToken>()).Returns(Guid.NewGuid());
+        _resolver.GetOwningTenantIdAsync(_levelId, "group", groupId, Arg.Any<CancellationToken>()).Returns(Guid.NewGuid());
 
-        var result = await Create(withResolver: true).AuthorizeWriteAsync(SessionKey, _levelId, "Group", groupId);
+        var result = await Create(withResolver: true).AuthorizeWriteAsync(SessionKey, _levelId, "group", groupId);
 
         Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
     }
@@ -314,9 +316,9 @@ public sealed class SettingsAuthorizerTests
     {
         GrantManageTenant();
         var groupId = Guid.NewGuid();
-        _resolver.GetOwningTenantIdAsync(_levelId, "Group", groupId, Arg.Any<CancellationToken>()).Returns((Guid?)null);
+        _resolver.GetOwningTenantIdAsync(_levelId, "group", groupId, Arg.Any<CancellationToken>()).Returns((Guid?)null);
 
-        var result = await Create(withResolver: true).AuthorizeWriteAsync(SessionKey, _levelId, "Group", groupId);
+        var result = await Create(withResolver: true).AuthorizeWriteAsync(SessionKey, _levelId, "group", groupId);
 
         Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
     }
@@ -326,7 +328,7 @@ public sealed class SettingsAuthorizerTests
     {
         GrantManageTenant();
 
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, "Group", Guid.NewGuid());
+        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, "group", Guid.NewGuid());
 
         Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
     }
@@ -335,9 +337,9 @@ public sealed class SettingsAuthorizerTests
     public async Task Write_BelowTenantResolverOwnerButNoPermission_Forbidden()
     {
         var groupId = Guid.NewGuid();
-        _resolver.GetOwningTenantIdAsync(_levelId, "Group", groupId, Arg.Any<CancellationToken>()).Returns(_tenantId);
+        _resolver.GetOwningTenantIdAsync(_levelId, "group", groupId, Arg.Any<CancellationToken>()).Returns(_tenantId);
 
-        var result = await Create(withResolver: true).AuthorizeWriteAsync(SessionKey, _levelId, "Group", groupId);
+        var result = await Create(withResolver: true).AuthorizeWriteAsync(SessionKey, _levelId, "group", groupId);
 
         Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
     }

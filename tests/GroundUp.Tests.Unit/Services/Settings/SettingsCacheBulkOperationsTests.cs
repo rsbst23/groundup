@@ -4,6 +4,7 @@ using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using GroundUp.Services.Settings;
 using GroundUp.Tests.Unit.Services.Settings.TestHelpers;
 
@@ -35,7 +36,7 @@ public sealed class SettingsCacheBulkOperationsTests : IDisposable
             allowedLevelIds: levelId);
 
         var service = _fixture.CreateService(_context);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetAllForScopeAsync(scopeChain);
@@ -58,7 +59,7 @@ public sealed class SettingsCacheBulkOperationsTests : IDisposable
             allowedLevelIds: levelId);
 
         var service = _fixture.CreateService(_context);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // First call populates cache
         await service.GetAllForScopeAsync(scopeChain);
@@ -91,7 +92,7 @@ public sealed class SettingsCacheBulkOperationsTests : IDisposable
             allowedLevelIds: levelId);
 
         var service = _fixture.CreateService(_context);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Act
         var result = await service.GetGroupAsync("CacheGroup", scopeChain);
@@ -116,7 +117,7 @@ public sealed class SettingsCacheBulkOperationsTests : IDisposable
             allowedLevelIds: levelId);
 
         var service = _fixture.CreateService(_context);
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // First call populates cache
         await service.GetGroupAsync("CacheHitGroup", scopeChain);

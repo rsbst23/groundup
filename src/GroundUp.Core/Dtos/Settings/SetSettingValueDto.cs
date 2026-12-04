@@ -7,7 +7,8 @@ namespace GroundUp.Core.Dtos.Settings;
 /// <param name="Value">The serialized setting value to store.</param>
 /// <param name="LevelId">The cascade level to set the value at.</param>
 /// <param name="ScopeId">
-/// The specific entity at the level (e.g., TenantId). Null for system level.
+/// The specific entity at the level (e.g., TenantId). At the System level null (or the System
+/// scope id); every other level needs one.
 /// </param>
 public record SetSettingValueDto(
     string Value,

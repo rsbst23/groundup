@@ -6,10 +6,12 @@ using GroundUp.Core.Abstractions;
 using GroundUp.Core.Configuration;
 using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Dtos.Setup;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using GroundUp.Data.Postgres;
 using GroundUp.Repositories.Setup;
 using GroundUp.Repositories.Settings;
@@ -62,10 +64,11 @@ public sealed class SetupWizardServiceTests : IDisposable
         _dbContext = new SetupWizardTestDbContext(options);
 
         // Seed system level
-        _dbContext.Set<SettingLevel>().Add(new SettingLevel
+        _dbContext.Set<ScopeLevel>().Add(new ScopeLevel
         {
             Id = Guid.NewGuid(),
-            Name = DefaultSettingLevelSeeder.SystemLevelName,
+            Key = ScopeLevelKeys.System,
+            Name = "System",
             CreatedAt = DateTime.UtcNow,
             CreatedBy = "test"
         });
@@ -98,7 +101,7 @@ public sealed class SetupWizardServiceTests : IDisposable
                 var key = callInfo.ArgAt<string>(0);
                 var value = callInfo.ArgAt<string>(1);
                 return Task.FromResult(OperationResult<SettingValueDto>.Ok(
-                    new SettingValueDto(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, value)));
+                    new SettingValueDto(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), ScopeIds.System, value)));
             });
 
         _sut = new SetupWizardService(
@@ -1117,7 +1120,7 @@ public sealed class SetupWizardServiceTests : IDisposable
                 entity.HasKey(e => e.Id);
             });
 
-            modelBuilder.Entity<SettingLevel>(entity =>
+            modelBuilder.Entity<ScopeLevel>(entity =>
             {
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.Name).HasMaxLength(100);

@@ -2,6 +2,7 @@ using GroundUp.Auth.Core;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
+using GroundUp.Core.Scopes;
 using Microsoft.Extensions.Logging;
 
 namespace GroundUp.Auth.Services.Settings;
@@ -23,9 +24,6 @@ namespace GroundUp.Auth.Services.Settings;
 /// </summary>
 public sealed class SettingsAuthorizer : ISettingsAuthorizer
 {
-    private const string SystemLevelName = "System";
-    private const string TenantLevelName = "Tenant";
-
     private readonly ICurrentUser _currentUser;
     private readonly ITenantContext _tenantContext;
     private readonly IPermissionService _permissionService;
@@ -61,24 +59,24 @@ public sealed class SettingsAuthorizer : ISettingsAuthorizer
 
     /// <inheritdoc />
     public Task<SettingsAuthorizationResult> AuthorizeWriteAsync(
-        string key, Guid levelId, string? levelName, Guid? scopeId,
+        string key, Guid levelId, string? levelKey, Guid scopeId,
         CancellationToken cancellationToken = default)
-        => AuthorizeAsync("write", key, levelId, levelName, scopeId, allowSetupException: true, cancellationToken);
+        => AuthorizeAsync("write", key, levelId, levelKey, scopeId, allowSetupException: true, cancellationToken);
 
     /// <inheritdoc />
     public Task<SettingsAuthorizationResult> AuthorizeDeleteAsync(
-        string key, Guid levelId, string? levelName, Guid? scopeId,
+        string key, Guid levelId, string? levelKey, Guid scopeId,
         CancellationToken cancellationToken = default)
-        => AuthorizeAsync("delete", key, levelId, levelName, scopeId, allowSetupException: false, cancellationToken);
+        => AuthorizeAsync("delete", key, levelId, levelKey, scopeId, allowSetupException: false, cancellationToken);
 
     private async Task<SettingsAuthorizationResult> AuthorizeAsync(
-        string action, string key, Guid levelId, string? levelName, Guid? scopeId,
+        string action, string key, Guid levelId, string? levelKey, Guid scopeId,
         bool allowSetupException, CancellationToken cancellationToken)
     {
         // 1. Setup exception: allowlisted key, System level, setup not complete. No user needed.
         if (allowSetupException
-            && IsLevel(levelName, SystemLevelName)
-            && scopeId is null
+            && levelKey == ScopeLevelKeys.System
+            && scopeId == ScopeIds.System
             && SettingsSetupAllowlist.Contains(key)
             && !await IsSetupCompleteAsync(cancellationToken))
         {
@@ -99,7 +97,7 @@ public sealed class SettingsAuthorizer : ISettingsAuthorizer
         }
 
         // 4. Find the tenant that owns the scope (Tenant level: the scope itself)
-        var ownerTenantId = await GetOwnerTenantIdAsync(levelId, levelName, scopeId, cancellationToken);
+        var ownerTenantId = await GetOwnerTenantIdAsync(levelId, levelKey, scopeId, cancellationToken);
 
         // 5. Tenant rule: current tenant only, with settings.manage.tenant
         if (ownerTenantId is { } owner
@@ -111,28 +109,28 @@ public sealed class SettingsAuthorizer : ISettingsAuthorizer
         }
 
         _logger.LogWarning(
-            "Settings {Action} denied for user {UserId} on key {SettingKey} at level {LevelName} (scope {ScopeId})",
-            action, userId, key, levelName, scopeId);
+            "Settings {Action} denied for user {UserId} on key {SettingKey} at level {LevelKey} (scope {ScopeId})",
+            action, userId, key, levelKey, scopeId);
 
         return SettingsAuthorizationResult.Forbidden;
     }
 
     private async Task<Guid?> GetOwnerTenantIdAsync(
-        Guid levelId, string? levelName, Guid? scopeId, CancellationToken cancellationToken)
+        Guid levelId, string? levelKey, Guid scopeId, CancellationToken cancellationToken)
     {
-        if (IsLevel(levelName, SystemLevelName) || scopeId is null)
+        if (levelKey is null || levelKey == ScopeLevelKeys.System || scopeId == Guid.Empty)
         {
             return null;
         }
 
-        if (IsLevel(levelName, TenantLevelName))
+        if (levelKey == ScopeLevelKeys.Tenant)
         {
             return scopeId;
         }
 
         return _ownerResolver is null
             ? null
-            : await _ownerResolver.GetOwningTenantIdAsync(levelId, levelName, scopeId.Value, cancellationToken);
+            : await _ownerResolver.GetOwningTenantIdAsync(levelId, levelKey, scopeId, cancellationToken);
     }
 
     private async Task<bool> IsSetupCompleteAsync(CancellationToken cancellationToken)
@@ -153,7 +151,4 @@ public sealed class SettingsAuthorizer : ISettingsAuthorizer
             return true;
         }
     }
-
-    private static bool IsLevel(string? levelName, string expected)
-        => string.Equals(levelName, expected, StringComparison.OrdinalIgnoreCase);
 }

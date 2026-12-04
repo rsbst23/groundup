@@ -1,4 +1,5 @@
 using FluentAssertions;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities;
 using GroundUp.Core.Entities.Settings;
 
@@ -11,31 +12,38 @@ namespace GroundUp.Tests.Unit.Core.Settings;
 /// </summary>
 public sealed class SettingEntityStructureTests
 {
-    // ── SettingLevel ──────────────────────────────────────────
+    // ── ScopeLevel ──────────────────────────────────────────
 
     [Fact]
-    public void SettingLevel_IsSealed_ReturnsTrue()
+    public void ScopeLevel_IsSealed_ReturnsTrue()
     {
-        typeof(SettingLevel).IsSealed.Should().BeTrue();
+        typeof(ScopeLevel).IsSealed.Should().BeTrue();
     }
 
     [Fact]
-    public void SettingLevel_ExtendsBaseEntity_ReturnsTrue()
+    public void ScopeLevel_ExtendsBaseEntity_ReturnsTrue()
     {
-        typeof(BaseEntity).IsAssignableFrom(typeof(SettingLevel)).Should().BeTrue();
+        typeof(BaseEntity).IsAssignableFrom(typeof(ScopeLevel)).Should().BeTrue();
     }
 
     [Fact]
-    public void SettingLevel_ImplementsIAuditable_ReturnsTrue()
+    public void ScopeLevel_ImplementsIAuditable_ReturnsTrue()
     {
-        typeof(IAuditable).IsAssignableFrom(typeof(SettingLevel)).Should().BeTrue();
+        typeof(IAuditable).IsAssignableFrom(typeof(ScopeLevel)).Should().BeTrue();
     }
 
     [Fact]
-    public void SettingLevel_ChildrenCollection_IsInitialized()
+    public void ScopeLevel_Properties_HaveExpectedTypesAndDefaults()
     {
-        var entity = new SettingLevel();
-        entity.Children.Should().NotBeNull();
+        var entity = new ScopeLevel();
+        entity.Key.Should().BeEmpty();
+        entity.Name.Should().BeEmpty();
+        entity.Description.Should().BeNull();
+        entity.ParentLevelId.Should().BeNull();
+        entity.ParentLevel.Should().BeNull();
+        entity.InheritsRoles.Should().BeFalse();
+        entity.AllowsNesting.Should().BeFalse();
+        entity.DisplayOrder.Should().Be(0);
     }
 
     // ── SettingGroup ─────────────────────────────────────────

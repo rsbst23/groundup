@@ -67,19 +67,19 @@ Calling `POST /auth/logout` without opening `logoutUrl` clears only the GroundUp
 This is a System-level setting, which only a SuperAdmin may change through the settings API (see Part 11). To keep the main script to Alice and Bob, use the database (pgAdmin/DBeaver, `groundup` database). Replace `'my-test-org'` with `''` to clear it.
 
 ```sql
--- 1. Is there already a system-level value row?
+-- 1. Is there already a system-level value row? (System values use the System scope id, GU-105)
 SELECT v."Id", v."Value"
 FROM "SettingValues" v
 JOIN "SettingDefinitions" d ON d."Id" = v."SettingDefinitionId"
-WHERE d."Key" = 'auth.application.default-tenant-slug' AND v."ScopeId" IS NULL;
+WHERE d."Key" = 'auth.application.default-tenant-slug' AND v."ScopeId" = '00000000-0000-0000-0000-000000000001';
 
 -- 2a. No row returned: insert one
 INSERT INTO "SettingValues" ("Id", "SettingDefinitionId", "LevelId", "ScopeId", "Value", "CreatedAt")
-SELECT gen_random_uuid(), d."Id", l."Id", NULL, 'my-test-org', now()
+SELECT gen_random_uuid(), d."Id", l."Id", '00000000-0000-0000-0000-000000000001', 'my-test-org', now()
 FROM "SettingDefinitions" d
-CROSS JOIN "SettingLevels" l
+CROSS JOIN "ScopeLevels" l
 WHERE d."Key" = 'auth.application.default-tenant-slug'
-  AND lower(l."Name") = 'system';
+  AND l."Key" = 'system';
 
 -- 2b. A row was returned: update it instead
 UPDATE "SettingValues" v
@@ -87,7 +87,7 @@ SET "Value" = 'my-test-org', "UpdatedAt" = now()
 FROM "SettingDefinitions" d
 WHERE d."Id" = v."SettingDefinitionId"
   AND d."Key" = 'auth.application.default-tenant-slug'
-  AND v."ScopeId" IS NULL;
+  AND v."ScopeId" = '00000000-0000-0000-0000-000000000001';
 ```
 
 Then **restart the app** (Shift+F5, then F5). Setting values are cached for 15 minutes, so a running app will not see the change.
@@ -529,7 +529,7 @@ The examples use the slugs `my-test-org` and `second-org`. Use your own if they 
    ```sql
    SELECT v."Value" FROM "SettingValues" v
    JOIN "SettingDefinitions" d ON d."Id" = v."SettingDefinitionId"
-   WHERE d."Key" = 'auth.application.default-domain' AND v."ScopeId" IS NULL;
+   WHERE d."Key" = 'auth.application.default-domain' AND v."ScopeId" = '00000000-0000-0000-0000-000000000001';
    ```
    Expected: `groundup.test`. Restart the app (Shift+F5, then F5).
 

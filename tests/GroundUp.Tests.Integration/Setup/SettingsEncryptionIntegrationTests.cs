@@ -1,8 +1,10 @@
 using FluentAssertions;
 using GroundUp.Core.Abstractions;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
+using GroundUp.Core.Scopes;
 using GroundUp.Data.Postgres;
 using GroundUp.Events;
 using GroundUp.Services.Security;
@@ -87,7 +89,7 @@ public sealed class SettingsEncryptionIntegrationTests : IAsyncLifetime
         var (service, levelId) = await SetupServiceWithEncryptedDefinition(
             context, "test.decrypt.key", "fallback");
 
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
 
         // Write an encrypted value
         var setResult = await service.SetAsync("test.decrypt.key", "sensitive-data-123", levelId, null);
@@ -110,7 +112,7 @@ public sealed class SettingsEncryptionIntegrationTests : IAsyncLifetime
         var (service, levelId) = await SetupServiceWithEncryptedDefinition(
             context, "test.roundtrip.key", null);
 
-        var scopeChain = new List<SettingScopeEntry> { new(levelId, null) };
+        var scopeChain = new List<SettingScopeEntry> { new(levelId, ScopeIds.System) };
         const string originalValue = "Hello, World! 🔐 Special chars: <>&\"'";
 
         // Act — write then read
@@ -149,15 +151,20 @@ public sealed class SettingsEncryptionIntegrationTests : IAsyncLifetime
         string key,
         string? defaultValue)
     {
-        // Create a setting level
-        var level = new SettingLevel
+        // The System level (shared by the tests in this class; each uses its own setting key)
+        var level = await context.Set<ScopeLevel>().FirstOrDefaultAsync(l => l.Key == ScopeLevelKeys.System);
+        if (level is null)
         {
-            Id = Guid.NewGuid(),
-            Name = $"System_{Guid.NewGuid():N}"[..20],
-            DisplayOrder = 0,
-            CreatedAt = DateTime.UtcNow
-        };
-        context.Set<SettingLevel>().Add(level);
+            level = new ScopeLevel
+            {
+                Id = Guid.NewGuid(),
+                Key = ScopeLevelKeys.System,
+                Name = "System",
+                DisplayOrder = 0,
+                CreatedAt = DateTime.UtcNow
+            };
+            context.Set<ScopeLevel>().Add(level);
+        }
 
         // Create an encrypted setting definition
         var definition = new SettingDefinition
@@ -183,7 +190,7 @@ public sealed class SettingsEncryptionIntegrationTests : IAsyncLifetime
         {
             Id = Guid.NewGuid(),
             SettingDefinitionId = definition.Id,
-            SettingLevelId = level.Id
+            LevelId = level.Id
         };
         context.Set<SettingDefinitionLevel>().Add(allowedLevel);
 
@@ -253,7 +260,7 @@ public sealed class SettingsEncryptionIntegrationTests : IAsyncLifetime
         {
             IReadOnlyList<SettingScopeEntry> chain = new List<SettingScopeEntry>
             {
-                new(_levelId, null)
+                new(_levelId, ScopeIds.System)
             };
             return Task.FromResult(chain);
         }
