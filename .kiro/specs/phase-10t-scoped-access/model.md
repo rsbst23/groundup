@@ -105,6 +105,20 @@ Services make this check (SDK-first). Controllers never do.
   - SuperAdmin roots at System.
 - Example, signed in at Acme West as its Admin: System and Acme are read-only, Acme West is editable, and Case 1042 is visible but read-only unless the user also holds `settings.manage` in Case 1042.
 
+## 9a. Access versus isolation
+
+Two different jobs, kept apart on purpose:
+
+- **Access** (who may do what, where) is fully scope-based: roles, policies, role assignments, memberships, permission checks, and the events and caches about them use a scope (level id plus scope id). None of them carries a `TenantId`.
+- **Isolation** (whose data this is, which organization someone signs in to) stays with **Tenant, the one named level**. The framework attaches to it what no other level needs:
+  - data partitioning: `ITenantEntity.TenantId` and `BaseTenantRepository` filter app data automatically;
+  - sign-in: host-based tenant resolution, enterprise realms, per-tenant `ExternalUserId`, the `tid` claim;
+  - onboarding: organization creation, invitations, join links, the default role;
+  - cross-cutting: per-tenant rate limits, `IEvent.TenantId`.
+- A tenant's scope id **is** its tenant id, so `tid` and the scope always agree; nothing is duplicated.
+- Data inside a lower level (for example a case) is still filtered by its tenant. A generic "filter by the current scope" base repository (`BaseScopedRepository`, on top of the tenant filter) is a possible later story.
+- An app without multi-tenancy registers no Tenant level and does not use `BaseTenantRepository`.
+
 ## 10. Data and caching
 
 - Each assignment, role and policy row carries its level and scope, so repositories can filter by scope automatically, the way `BaseTenantRepository` filters by tenant.

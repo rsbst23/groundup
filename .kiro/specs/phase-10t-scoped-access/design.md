@@ -17,6 +17,8 @@ GroundUp.Auth.*          TenantScopeHierarchy, JwtCurrentScope, Membership, scop
 Sample                   Workspace level over Project (WorkspaceScopeHierarchy), first admin on create
 ```
 
+**Rule: access is scope-based, isolation is tenant-based** (model §9a). Every access table, check, event and cache key uses a scope (`LevelId`, `ScopeId`) and never `TenantId`. Tenant stays the named isolation level: `ITenantEntity`, `BaseTenantRepository`, `ITenantContext`, `tid`, host resolution, realms, invitations, join links, the default role, rate limits and `IEvent.TenantId` keep `TenantId`. A tenant's scope id is its tenant id.
+
 Dependency rules stay as they are: Core has no GroundUp references; auth reaches levels through Core interfaces implemented in `GroundUp.Services` (which `GroundUp.Auth.Services` already references).
 
 ## 2. Levels (105a)
