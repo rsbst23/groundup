@@ -353,3 +353,19 @@ Because of the renames (`UserTenant` in 62 files, `TenantAdmin` in 106, `SuperAd
 3. **Last-admin guard only at System and top-level scopes** (§5.3), because an Admin above can always repair anything deeper. Agreed.
 4. **Dev reset wipes Keycloak too** (§4.4), and the setup wizard runs again from the start. Agreed.
 5. **PR split into seven** (§10) instead of three. Agreed.
+
+## 12. Gap analysis (agreed with Rob)
+
+| # | Gap (checked in code) | Resolution |
+|---|---|---|
+| G1 | `InvitationService.GetGrantableRoleAsync` and `JoinLinkService.GetGrantableRoleAsync` require `role.TenantId == tenantId`; the default role does the same | The role must be assignable at the Tenant level and owned in the tenant's chain (a System-owned role can be offered). Invitations and join links keep `TenantId` (isolation, §1). |
+| G2 | `UserRoleChangedHandler`, `RolePolicyChangedHandler`, `PolicyPermissionChangedHandler` evict by `TenantId` from event metadata | They bump scope versions: role and policy events carry the owner scope; assignment and membership events bump the user (§5.5). |
+| G3 | About 20 `TENANT_REQUIRED` checks in the role, policy, member, user-role services | Removed there: these work at any scope, including System for System Admins. Invitations and join links keep them. |
+| G4 | A tenantless session's current scope is System, where the user is not a member | `/auth/me` returns `scope: null` when the user has no membership and no counted role at the current scope (and is not a System Admin); the console keeps showing "No current tenant". |
+| G5 | `SystemTenantContext` / `SystemCurrentUser` exist for SDK and background jobs; no scope equivalent | `FixedCurrentScope(ScopeRef)` in Auth.Services/Identity. |
+| G6 | `UserRepository.MergePendingUserAsync` moves memberships and roles of an invited placeholder user | Moves scoped memberships with their `ParentMembershipId` links and assignments; when both users have a membership at the same scope, the Active one is kept and the other's children are re-pointed to it. |
+| G7 | Invitations create Pending tenant memberships | The parent rule needs an Active parent, never Pending. Accepting activates the tenant membership. Child memberships are never reactivated automatically when a parent becomes Active again. |
+| G8 | `RoleRepository.GetUsageAsync` counts holders in the role's tenant only | Counts assignments at every scope, plus invitations, join links and default-role use. |
+| G9 | `GET /api/roles/{id}/members` / `ListRoleMembersAsync` require the role in the current tenant | Lists holders at the current scope; the role must be visible there (owned at the scope or above). |
+| G10 | `GET /auth/me/tenants` and set-tenant's auto-select read all memberships | Tenant-level memberships only; other levels come from `/auth/me/scopes`. |
+| G11 | A membership cascade can race an assignment insert | The assignment's membership check and insert run in one transaction with the membership row locked (`SELECT … FOR UPDATE`, in the Postgres repository); the cascade locks the same rows, top down. |
