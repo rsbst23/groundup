@@ -5,10 +5,11 @@ Agreed with Rob during the GU-91 backlog review (November 2026). Specs that buil
 
 ## 1. Scopes
 
-- A **scope** is a level plus an id: `(Level, ScopeId)`. System is the one scope with no id.
+- A **scope** is a level plus an id: `(Level, ScopeId)`. System is an ordinary level that has exactly one scope, with a fixed id. There is no fake System tenant and no null scope id.
 - A **level** is a kind of scope: System, Tenant, Workspace, or whatever the app defines. Tenant is one level among others, not special.
 - Levels form a tree, with System at the top. Example: System → Tenant → child Tenant → Workspace.
-- Every level below System is **optional**. An app may have no tenants (System only, or its own levels), tenants only, or several levels.
+- Every level below System is **optional**. An app may have no tenants (System only, or its own levels), tenants only, or several levels. Code never branches on "multi-tenant or not"; it walks whatever levels are registered.
+- **Levels are defined in code** (System, Tenant, Case); **scopes are data** (each tenant, each case is a row). Startup syncs the registered levels to the level table.
 - The app tells GroundUp each scope's parent and children through a **hierarchy** interface, one per level. GroundUp ships the Tenant hierarchy (`ParentTenantId`). The sample adds Workspace over `Project`.
 - A level row carries a stable **key** (for example `workspace`) besides its display name.
 
@@ -47,6 +48,16 @@ Settings values, role definitions and policy definitions all follow it. Permissi
 - An **assignment** is user + role + scope. One user may hold different roles at different scopes: RoleA at Acme, RoleB at Workspace 1, RoleC (or RoleB again) at Workspace 2.
 - Policies attach to roles only. Assigning policies to users directly is not supported, because it would add a second path to the same result.
 
+## 4a. Membership
+
+- A **membership** is user + scope + status, at any level.
+- A membership at S needs an Active membership at S's parent, except directly under System. Example: Tenant A has users A, B and C; user A is assigned to Case 1, users B and C to Case 2. Each must be a member of Tenant A first.
+- A role can be assigned at S only to a member of S. **Assigning a role never creates a membership**; add the member first.
+- A member may hold **no role**; roles can be assigned later.
+- Ending a membership at S ends the memberships and assignments at S and below it.
+- Inherited roles need no membership where they count: a parent tenant's Admin acts in a child tenant through the parent membership.
+- **System membership is only for system administrators.** It is granted explicitly; signing in does not make anyone a System member.
+
 ## 5. Inheritance per level
 
 Each level has an **"inherits roles from parent"** flag.
@@ -63,10 +74,10 @@ Example: Pat holds Admin at Acme.
 To decide whether a user may do `key` at scope S:
 
 1. Walk up from S. Collect the scopes whose roles count: S itself, then each parent while the level of the scope just visited inherits.
-2. Collect the user's roles assigned at those scopes, and their policies.
-3. If any policy has **Deny** for the key, refuse (AWS rule: an explicit Deny anywhere wins).
-4. Otherwise allow if any policy has **Allow** for the key.
-5. SuperAdmin is never restricted.
+2. Collect the user's roles assigned at those scopes (through Active memberships there), and their policies. System is walked like any other parent.
+3. If any policy has **Deny** for the key, refuse (AWS rule: an explicit Deny anywhere wins). A Deny at scope S does not restrict S's own Admins.
+4. Otherwise allow if any policy has **Allow** for the key. A level's Admin role allows everything at its scope.
+5. System Admin has permission everywhere, at every scope including non-inheriting levels, and is never restricted.
 
 Services make this check (SDK-first). Controllers never do.
 
@@ -79,7 +90,8 @@ Services make this check (SDK-first). Controllers never do.
 
 ## 8. First admin
 
-- Every level has a built-in **Admin** role (TenantAdmin today becomes the Tenant level's Admin).
+- Every level has a built-in **Admin** role. TenantAdmin becomes the Tenant level's Admin; SuperAdmin is renamed **System Admin**, the System level's Admin.
+- Keycloak administration (realm and client management) stays in Keycloak and plays no part in GroundUp's permission checks.
 - Whoever creates a scope is assigned that level's Admin role there automatically, as organization creation does today.
 
 ## 9. Settings
@@ -115,6 +127,8 @@ Services make this check (SDK-first). Controllers never do.
 | Area | Today | Model |
 |---|---|---|
 | Assignment | `UserRole(UserId, RoleId, TenantId)` | user + role + scope |
+| Membership | `UserTenant`, tenants only | user + scope, at every level |
+| System | a fake tenant (`SystemTenantId`) holding SuperAdmin | an ordinary level with one scope; System Admin |
 | Role level | `RoleType.Workspace` is a label only | role level limits where it is assigned |
 | Owners | `Role.TenantId`, `Policy.TenantId` | any scope |
 | Inheritance | tenant chain always inherits (GU-103) | per-level flag |
