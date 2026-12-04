@@ -1,5 +1,7 @@
 using GroundUp.Core;
+using GroundUp.Core.Dtos.Scopes;
 using GroundUp.Core.Dtos.Settings;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Results;
 using GroundUp.Data.Abstractions;
@@ -28,81 +30,21 @@ public sealed class SettingsAdminRepository : ISettingsAdminRepository
         _uniqueConstraintDetector = uniqueConstraintDetector;
     }
 
-    private DbSet<SettingLevel> Levels => _context.Set<SettingLevel>();
+    private DbSet<ScopeLevel> Levels => _context.Set<ScopeLevel>();
     private DbSet<SettingGroup> Groups => _context.Set<SettingGroup>();
     private DbSet<SettingDefinition> Definitions => _context.Set<SettingDefinition>();
 
     #region Levels
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<SettingLevelDto>> GetAllLevelsAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ScopeLevelDto>> GetAllLevelsAsync(CancellationToken cancellationToken = default)
     {
-        var levels = await Levels.AsNoTracking().OrderBy(l => l.DisplayOrder).ToListAsync(cancellationToken);
-        return levels.Select(SettingLevelMapper.ToDto).ToList();
-    }
-
-    /// <inheritdoc />
-    public async Task<SettingLevelDto?> GetLevelByIdAsync(Guid id, CancellationToken cancellationToken = default)
-    {
-        var level = await Levels.AsNoTracking().FirstOrDefaultAsync(l => l.Id == id, cancellationToken);
-        return level is null ? null : SettingLevelMapper.ToDto(level);
-    }
-
-    /// <inheritdoc />
-    public Task<bool> LevelNameExistsAsync(string name, CancellationToken cancellationToken = default)
-        => Levels.AnyAsync(l => l.Name == name, cancellationToken);
-
-    /// <inheritdoc />
-    public Task<bool> LevelHasChildrenAsync(Guid id, CancellationToken cancellationToken = default)
-        => Levels.AnyAsync(l => l.ParentId == id, cancellationToken);
-
-    /// <inheritdoc />
-    public Task<bool> LevelHasValuesAsync(Guid id, CancellationToken cancellationToken = default)
-        => _context.Set<SettingValue>().AnyAsync(v => v.LevelId == id, cancellationToken);
-
-    /// <inheritdoc />
-    public async Task<OperationResult<SettingLevelDto>> CreateLevelAsync(
-        CreateSettingLevelDto dto, CancellationToken cancellationToken = default)
-    {
-        var entity = SettingLevelMapper.ToEntity(dto);
-        entity.CreatedAt = DateTime.UtcNow;
-        Levels.Add(entity);
-
-        var conflict = await SaveAsync<SettingLevelDto>(
-            $"A setting level with name '{dto.Name}' already exists", cancellationToken);
-        return conflict ?? OperationResult<SettingLevelDto>.Ok(SettingLevelMapper.ToDto(entity));
-    }
-
-    /// <inheritdoc />
-    public async Task<OperationResult<SettingLevelDto>> UpdateLevelAsync(
-        Guid id, UpdateSettingLevelDto dto, CancellationToken cancellationToken = default)
-    {
-        var entity = await Levels.FirstOrDefaultAsync(l => l.Id == id, cancellationToken);
-        if (entity is null)
-        {
-            return OperationResult<SettingLevelDto>.NotFound($"Setting level '{id}' not found");
-        }
-
-        SettingLevelMapper.UpdateEntity(dto, entity);
-        entity.UpdatedAt = DateTime.UtcNow;
-
-        var conflict = await SaveAsync<SettingLevelDto>(
-            $"A setting level with name '{dto.Name}' already exists", cancellationToken);
-        return conflict ?? OperationResult<SettingLevelDto>.Ok(SettingLevelMapper.ToDto(entity));
-    }
-
-    /// <inheritdoc />
-    public async Task<OperationResult> DeleteLevelAsync(Guid id, CancellationToken cancellationToken = default)
-    {
-        var entity = await Levels.FirstOrDefaultAsync(l => l.Id == id, cancellationToken);
-        if (entity is null)
-        {
-            return OperationResult.NotFound($"Setting level '{id}' not found");
-        }
-
-        Levels.Remove(entity);
-        await _context.SaveChangesAsync(cancellationToken);
-        return OperationResult.Ok();
+        var levels = await Levels
+            .AsNoTracking()
+            .OrderBy(l => l.DisplayOrder)
+            .ThenBy(l => l.Key)
+            .ToListAsync(cancellationToken);
+        return levels.Select(ScopeLevelMapper.ToDto).ToList();
     }
 
     #endregion
@@ -273,7 +215,7 @@ public sealed class SettingsAdminRepository : ISettingsAdminRepository
             _context.Set<SettingDefinitionLevel>().Add(new SettingDefinitionLevel
             {
                 SettingDefinitionId = definitionId,
-                SettingLevelId = levelId
+                LevelId = levelId
             });
         }
     }

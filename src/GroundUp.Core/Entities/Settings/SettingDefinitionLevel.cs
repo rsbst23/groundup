@@ -1,9 +1,11 @@
+using GroundUp.Core.Entities.Scopes;
+
 namespace GroundUp.Core.Entities.Settings;
 
 /// <summary>
-/// Junction entity declaring which cascade levels a setting definition
+/// Junction entity declaring which levels a setting definition
 /// can be overridden at. Unique on
-/// (<see cref="SettingDefinitionId"/>, <see cref="SettingLevelId"/>).
+/// (<see cref="SettingDefinitionId"/>, <see cref="LevelId"/>).
 /// </summary>
 public sealed class SettingDefinitionLevel : BaseEntity
 {
@@ -13,9 +15,9 @@ public sealed class SettingDefinitionLevel : BaseEntity
     /// <summary>Navigation to the setting definition.</summary>
     public SettingDefinition SettingDefinition { get; set; } = null!;
 
-    /// <summary>Foreign key to the <see cref="Settings.SettingLevel"/>.</summary>
-    public Guid SettingLevelId { get; set; }
+    /// <summary>Foreign key to the <see cref="ScopeLevel"/>.</summary>
+    public Guid LevelId { get; set; }
 
-    /// <summary>Navigation to the setting level.</summary>
-    public SettingLevel SettingLevel { get; set; } = null!;
+    /// <summary>Navigation to the level.</summary>
+    public ScopeLevel Level { get; set; } = null!;
 }

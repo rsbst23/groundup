@@ -1,4 +1,5 @@
 using GroundUp.Core.Dtos.Settings;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Results;
 using GroundUp.Data.Abstractions;
@@ -27,7 +28,7 @@ public sealed class SettingsRepository : ISettingsRepository
         _uniqueConstraintDetector = uniqueConstraintDetector;
     }
 
-    private DbSet<SettingLevel> Levels => _context.Set<SettingLevel>();
+    private DbSet<ScopeLevel> Levels => _context.Set<ScopeLevel>();
     private DbSet<SettingDefinition> Definitions => _context.Set<SettingDefinition>();
     private DbSet<SettingGroup> Groups => _context.Set<SettingGroup>();
     private DbSet<SettingValue> Values => _context.Set<SettingValue>();
@@ -59,33 +60,6 @@ public sealed class SettingsRepository : ISettingsRepository
             .Where(l => l.Id == levelId)
             .Select(l => l.Name)
             .FirstOrDefaultAsync(cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public async Task<SettingLevelDto> EnsureLevelAsync(
-        string name, Guid? parentId, int displayOrder, CancellationToken cancellationToken = default)
-    {
-        var existing = await Levels
-            .AsNoTracking()
-            .FirstOrDefaultAsync(l => l.Name == name, cancellationToken);
-
-        if (existing is not null)
-        {
-            return SettingLevelMapper.ToDto(existing);
-        }
-
-        var level = new SettingLevel
-        {
-            Name = name,
-            ParentId = parentId,
-            DisplayOrder = displayOrder,
-            CreatedAt = DateTime.UtcNow
-        };
-
-        Levels.Add(level);
-        await _context.SaveChangesAsync(cancellationToken);
-
-        return SettingLevelMapper.ToDto(level);
     }
 
     #endregion
@@ -191,7 +165,7 @@ public sealed class SettingsRepository : ISettingsRepository
                 _context.Set<SettingDefinitionLevel>().Add(new SettingDefinitionLevel
                 {
                     SettingDefinitionId = definition.Id,
-                    SettingLevelId = levelId
+                    LevelId = levelId
                 });
             }
 

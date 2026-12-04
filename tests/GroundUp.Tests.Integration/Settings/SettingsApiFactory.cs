@@ -1,6 +1,10 @@
 using GroundUp.Core.Abstractions;
+using GroundUp.Core.Dtos.Scopes;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Models;
+using GroundUp.Data.Abstractions;
 using GroundUp.Sample.Data;
+using GroundUp.Services.Scopes;
 using GroundUp.Tests.Common.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -21,6 +25,40 @@ public sealed class SettingsApiFactory : GroundUpWebApplicationFactory<Program, 
     /// Tests can set this before making requests to simulate different scope contexts.
     /// </summary>
     public static List<SettingScopeEntry> TestScopeChain { get; set; } = new();
+
+    /// <summary>
+    /// Runs the level sync (<see cref="ScopeLevelSeeder"/>). The host starts before the factory migrates
+    /// the database, so the seeders that ran at startup found no tables; tests that need the registered
+    /// levels call this first. Idempotent.
+    /// </summary>
+    public async Task SyncLevelsAsync()
+    {
+        using var scope = Services.CreateScope();
+        var seeder = scope.ServiceProvider.GetServices<IDataSeeder>().OfType<ScopeLevelSeeder>().Single();
+        await seeder.SeedAsync();
+    }
+
+    /// <summary>
+    /// Inserts a level row with a unique key, for tests that need a level of their own. Levels are
+    /// registered in code and cannot be created over HTTP; a row without a registration is only logged
+    /// by the level sync, so it is safe here.
+    /// </summary>
+    /// <param name="name">The level name (the key is generated).</param>
+    /// <param name="parentLevelId">The parent level, or null.</param>
+    public async Task<ScopeLevelDto> CreateLevelAsync(string name, Guid? parentLevelId = null)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SampleDbContext>();
+        var level = new ScopeLevel
+        {
+            Key = $"test-{Guid.NewGuid():N}"[..30],
+            Name = name,
+            ParentLevelId = parentLevelId
+        };
+        db.Set<ScopeLevel>().Add(level);
+        await db.SaveChangesAsync();
+        return new ScopeLevelDto(level.Id, level.Key, level.Name, null, parentLevelId, false, false, 0);
+    }
 
     /// <inheritdoc />
     protected override void ConfigureTestServices(IServiceCollection services)

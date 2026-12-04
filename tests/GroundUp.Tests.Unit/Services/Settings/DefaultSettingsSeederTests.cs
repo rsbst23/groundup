@@ -1,5 +1,7 @@
 using FluentAssertions;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
+using GroundUp.Core.Scopes;
 using GroundUp.Sample.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +22,7 @@ public sealed class DefaultSettingsSeederTests : IDisposable
         _connection.Open();
     }
 
-    private SampleDbContext CreateContext()
+    private SampleDbContext CreateContext(bool seedLevels = true)
     {
         var options = new DbContextOptionsBuilder<SampleDbContext>()
             .UseSqlite(_connection)
@@ -28,7 +30,31 @@ public sealed class DefaultSettingsSeederTests : IDisposable
 
         var context = new SampleDbContext(options);
         context.Database.EnsureCreated();
+
+        if (seedLevels && !context.Set<ScopeLevel>().Any())
+        {
+            // The seeder no longer creates levels; the scope level sync does at startup.
+            var system = new ScopeLevel { Id = Guid.NewGuid(), Key = ScopeLevelKeys.System, Name = "System", DisplayOrder = 0, CreatedAt = DateTime.UtcNow };
+            var tenant = new ScopeLevel { Id = Guid.NewGuid(), Key = ScopeLevelKeys.Tenant, Name = "Tenant", ParentLevelId = system.Id, InheritsRoles = true, AllowsNesting = true, DisplayOrder = 1, CreatedAt = DateTime.UtcNow };
+            context.Set<ScopeLevel>().AddRange(system, tenant);
+            context.SaveChanges();
+        }
+
         return context;
+    }
+
+    [Fact]
+    public async Task SeedAsync_ScopeLevelsMissing_ThrowsInvalidOperationException()
+    {
+        // Arrange
+        using var context = CreateContext(seedLevels: false);
+        var seeder = new DefaultSettingsSeeder(context);
+
+        // Act
+        var act = () => seeder.SeedAsync();
+
+        // Assert
+        await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]
@@ -42,7 +68,7 @@ public sealed class DefaultSettingsSeederTests : IDisposable
         await seeder.SeedAsync();
 
         // Assert — 2 levels: System, Tenant
-        var levels = await context.Set<SettingLevel>().ToListAsync();
+        var levels = await context.Set<ScopeLevel>().ToListAsync();
         levels.Should().HaveCount(2);
         levels.Select(l => l.Name).Should().Contain("System");
         levels.Select(l => l.Name).Should().Contain("Tenant");
@@ -74,7 +100,7 @@ public sealed class DefaultSettingsSeederTests : IDisposable
         await seeder.SeedAsync();
 
         // Assert — counts should be the same as after first run
-        var levels = await context.Set<SettingLevel>().ToListAsync();
+        var levels = await context.Set<ScopeLevel>().ToListAsync();
         levels.Should().HaveCount(2);
 
         var groups = await context.Set<SettingGroup>().ToListAsync();
@@ -97,7 +123,7 @@ public sealed class DefaultSettingsSeederTests : IDisposable
         await seeder.SeedAsync();
 
         // Assert — counts should be unchanged
-        var levels = await context.Set<SettingLevel>().ToListAsync();
+        var levels = await context.Set<ScopeLevel>().ToListAsync();
         levels.Should().HaveCount(2);
 
         var groups = await context.Set<SettingGroup>().ToListAsync();

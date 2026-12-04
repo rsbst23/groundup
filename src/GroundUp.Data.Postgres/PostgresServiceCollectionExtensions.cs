@@ -1,6 +1,7 @@
 using GroundUp.Data.Abstractions;
 using GroundUp.Data.Postgres.Interceptors;
 using GroundUp.Repositories.Bootstrap;
+using GroundUp.Repositories.Scopes;
 using GroundUp.Repositories.Settings;
 using GroundUp.Repositories.Setup;
 using Microsoft.EntityFrameworkCore;
@@ -59,6 +60,10 @@ public static class PostgresServiceCollectionExtensions
         // context, so they never resolve an unrelated DbContext such as a module's own).
         services.AddScoped<IBootstrapStateRepository>(sp =>
             new BootstrapStateRepository(sp.GetRequiredService<GroundUpDbContext>()));
+        services.AddScoped<IScopeLevelRepository>(sp =>
+            new ScopeLevelRepository(
+                sp.GetRequiredService<GroundUpDbContext>(),
+                sp.GetRequiredService<IUniqueConstraintDetector>()));
         services.AddScoped<ISettingsRepository>(sp =>
             new SettingsRepository(
                 sp.GetRequiredService<GroundUpDbContext>(),

@@ -1,4 +1,5 @@
 using GroundUp.Core.Attributes;
+using GroundUp.Core.Dtos.Scopes;
 using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Results;
 
@@ -15,47 +16,12 @@ public interface ISettingsAdminService
     #region Levels
 
     /// <summary>
-    /// Gets all setting levels ordered by display order.
+    /// Gets all levels ordered by display order. Levels are registered in code
+    /// (<c>AddGroundUpScopes</c>) and cannot be created, changed or deleted at runtime.
     /// </summary>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>An <see cref="OperationResult{T}"/> containing all setting levels.</returns>
-    Task<OperationResult<IReadOnlyList<SettingLevelDto>>> GetAllLevelsAsync(
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Creates a new setting level.
-    /// </summary>
-    /// <param name="dto">The level creation data.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>An <see cref="OperationResult{T}"/> containing the created level.</returns>
-    [RequiresRole("SuperAdmin")]
-    Task<OperationResult<SettingLevelDto>> CreateLevelAsync(
-        CreateSettingLevelDto dto,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Updates an existing setting level.
-    /// </summary>
-    /// <param name="id">The unique identifier of the level to update.</param>
-    /// <param name="dto">The level update data.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>An <see cref="OperationResult{T}"/> containing the updated level.</returns>
-    [RequiresRole("SuperAdmin")]
-    Task<OperationResult<SettingLevelDto>> UpdateLevelAsync(
-        Guid id,
-        UpdateSettingLevelDto dto,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Deletes a setting level. Returns <see cref="OperationResult.BadRequest"/>
-    /// if the level has child levels or is referenced by setting values.
-    /// </summary>
-    /// <param name="id">The unique identifier of the level to delete.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>An <see cref="OperationResult"/> indicating success or failure.</returns>
-    [RequiresRole("SuperAdmin")]
-    Task<OperationResult> DeleteLevelAsync(
-        Guid id,
+    /// <returns>An <see cref="OperationResult{T}"/> containing all levels.</returns>
+    Task<OperationResult<IReadOnlyList<ScopeLevelDto>>> GetAllLevelsAsync(
         CancellationToken cancellationToken = default);
 
     #endregion

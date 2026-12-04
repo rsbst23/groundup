@@ -1,6 +1,7 @@
 using FluentAssertions;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Dtos.Settings;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
@@ -40,14 +41,15 @@ public sealed class EnsureDefinitionConcurrencyTests : IAsyncLifetime
         await using var context = CreateContext();
         await context.Database.EnsureCreatedAsync();
 
-        var level = new SettingLevel
+        var level = new ScopeLevel
         {
             Id = Guid.NewGuid(),
+            Key = "system",
             Name = "System",
             DisplayOrder = 0,
             CreatedAt = DateTime.UtcNow
         };
-        context.Set<SettingLevel>().Add(level);
+        context.Set<ScopeLevel>().Add(level);
         await context.SaveChangesAsync();
         _systemLevelId = level.Id;
     }
@@ -92,7 +94,7 @@ public sealed class EnsureDefinitionConcurrencyTests : IAsyncLifetime
 
         var links = await verify.Set<SettingDefinitionLevel>().AsNoTracking()
             .Where(l => l.SettingDefinitionId == definitions[0].Id).ToListAsync();
-        links.Should().ContainSingle().Which.SettingLevelId.Should().Be(_systemLevelId);
+        links.Should().ContainSingle().Which.LevelId.Should().Be(_systemLevelId);
     }
 
     [Fact]

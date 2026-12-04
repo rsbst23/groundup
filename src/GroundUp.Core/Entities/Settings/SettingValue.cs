@@ -1,3 +1,5 @@
+using GroundUp.Core.Entities.Scopes;
+
 namespace GroundUp.Core.Entities.Settings;
 
 /// <summary>
@@ -12,11 +14,11 @@ public sealed class SettingValue : BaseEntity, IAuditable
     /// <summary>Navigation to the setting definition.</summary>
     public SettingDefinition SettingDefinition { get; set; } = null!;
 
-    /// <summary>Foreign key to the <see cref="SettingLevel"/> this value is set at.</summary>
+    /// <summary>Foreign key to the <see cref="ScopeLevel"/> this value is set at.</summary>
     public Guid LevelId { get; set; }
 
-    /// <summary>Navigation to the setting level.</summary>
-    public SettingLevel Level { get; set; } = null!;
+    /// <summary>Navigation to the level.</summary>
+    public ScopeLevel Level { get; set; } = null!;
 
     /// <summary>
     /// The specific entity at this level (e.g., a TenantId or UserId).

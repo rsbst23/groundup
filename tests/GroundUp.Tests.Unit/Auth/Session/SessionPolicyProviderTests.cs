@@ -3,6 +3,7 @@ using GroundUp.Auth.Core;
 using GroundUp.Auth.Services.Configuration;
 using GroundUp.Auth.Services.Session;
 using GroundUp.Core.Abstractions;
+using GroundUp.Core.Dtos.Scopes;
 using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
@@ -28,10 +29,10 @@ public sealed class SessionPolicyProviderTests : IDisposable
     public SessionPolicyProviderTests()
     {
         _admin.GetAllLevelsAsync(Arg.Any<CancellationToken>()).Returns(
-            OperationResult<IReadOnlyList<SettingLevelDto>>.Ok(new List<SettingLevelDto>
+            OperationResult<IReadOnlyList<ScopeLevelDto>>.Ok(new List<ScopeLevelDto>
             {
-                new(SystemLevelId, "System", null, null, 0),
-                new(TenantLevelId, "Tenant", null, SystemLevelId, 1)
+                new(SystemLevelId, "system", "System", null, null, false, false, 0),
+                new(TenantLevelId, "tenant", "Tenant", null, SystemLevelId, true, true, 1)
             }));
 
         // Simulates cascade resolution: first level in the chain with a value wins, else the default.
@@ -184,7 +185,7 @@ public sealed class SessionPolicyProviderTests : IDisposable
     public async Task GetSystemPolicyAsync_SystemLevelMissing_ReturnsAuthOptionsFallback()
     {
         _admin.GetAllLevelsAsync(Arg.Any<CancellationToken>()).Returns(
-            OperationResult<IReadOnlyList<SettingLevelDto>>.Ok(new List<SettingLevelDto>()));
+            OperationResult<IReadOnlyList<ScopeLevelDto>>.Ok(new List<ScopeLevelDto>()));
 
         var policy = await CreateSut(fallbackToken: 15, fallbackAbsolute: 90).GetSystemPolicyAsync();
 

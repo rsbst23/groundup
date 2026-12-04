@@ -1,13 +1,14 @@
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
-using GroundUp.Data.Abstractions;
+using GroundUp.Core.Scopes;
 
 namespace GroundUp.Services.Settings;
 
 /// <summary>
 /// Default implementation of <see cref="IScopeChainProvider"/>. Builds the chain Tenant, then
 /// System (most specific first) from <see cref="ITenantContext"/>. The Tenant entry is included
-/// only when a tenant context is active; the System entry is always included when the level exists.
+/// only when a tenant context is active and the Tenant level is registered; the System entry is
+/// always included when the level exists.
 /// <para>
 /// Consuming applications override this for complex hierarchies
 /// (e.g., User → Team → Tenant → System) by registering their own
@@ -17,17 +18,17 @@ namespace GroundUp.Services.Settings;
 public sealed class DefaultScopeChainProvider : IScopeChainProvider
 {
     private readonly ITenantContext _tenantContext;
-    private readonly ISettingsRepository _settingsRepository;
+    private readonly IScopeLevelRegistry _levels;
 
     /// <summary>
     /// Initializes a new instance of <see cref="DefaultScopeChainProvider"/>.
     /// </summary>
     /// <param name="tenantContext">Provides the current tenant identity.</param>
-    /// <param name="settingsRepository">Looks up setting levels by name.</param>
-    public DefaultScopeChainProvider(ITenantContext tenantContext, ISettingsRepository settingsRepository)
+    /// <param name="levels">Looks up levels by key.</param>
+    public DefaultScopeChainProvider(ITenantContext tenantContext, IScopeLevelRegistry levels)
     {
         _tenantContext = tenantContext;
-        _settingsRepository = settingsRepository;
+        _levels = levels;
     }
 
     /// <inheritdoc />
@@ -40,22 +41,18 @@ public sealed class DefaultScopeChainProvider : IScopeChainProvider
         // Include the Tenant level only when a tenant context is active
         if (_tenantContext.TenantId != Guid.Empty)
         {
-            var tenantLevelId = await _settingsRepository.GetLevelIdByNameAsync(
-                DefaultSettingLevelSeeder.TenantLevelName, cancellationToken);
-
-            if (tenantLevelId is not null)
+            var tenantLevel = await _levels.GetAsync(ScopeLevelKeys.Tenant, cancellationToken);
+            if (tenantLevel is not null)
             {
-                chain.Add(new SettingScopeEntry(tenantLevelId.Value, _tenantContext.TenantId));
+                chain.Add(new SettingScopeEntry(tenantLevel.Id, _tenantContext.TenantId));
             }
         }
 
         // Always include the System level last (scope = null for system-wide settings)
-        var systemLevelId = await _settingsRepository.GetLevelIdByNameAsync(
-            DefaultSettingLevelSeeder.SystemLevelName, cancellationToken);
-
-        if (systemLevelId is not null)
+        var systemLevel = await _levels.GetAsync(ScopeLevelKeys.System, cancellationToken);
+        if (systemLevel is not null)
         {
-            chain.Add(new SettingScopeEntry(systemLevelId.Value, null));
+            chain.Add(new SettingScopeEntry(systemLevel.Id, null));
         }
 
         return chain;

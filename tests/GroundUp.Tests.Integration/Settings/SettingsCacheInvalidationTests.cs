@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
+using GroundUp.Core.Dtos.Scopes;
 using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
@@ -137,16 +138,7 @@ public sealed class SettingsCacheInvalidationTests : IAsyncLifetime
     private static string UniqueKey(string prefix) =>
         $"{prefix}_{Guid.NewGuid():N}"[..32];
 
-    private async Task<SettingLevelDto> CreateLevelAsync(string name)
-    {
-        var uniqueName = $"{name}_{Guid.NewGuid():N}"[..20];
-        var dto = new CreateSettingLevelDto(uniqueName, null, null, 0);
-        var response = await _client.PostAsJsonAsync("/api/settings/levels", dto);
-        response.EnsureSuccessStatusCode();
-        var result = await response.Content.ReadFromJsonAsync<OperationResult<SettingLevelDto>>();
-        result!.Success.Should().BeTrue();
-        return result.Data!;
-    }
+    private Task<ScopeLevelDto> CreateLevelAsync(string name) => _factory.CreateLevelAsync(name);
 
     private async Task<SettingDefinitionDto> CreateDefinitionAsync(
         string key, SettingDataType dataType, string? defaultValue, Guid[] allowedLevelIds)

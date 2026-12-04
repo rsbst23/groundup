@@ -3,9 +3,11 @@ using GroundUp.Auth.Core.Abstractions;
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Configuration;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using GroundUp.Sample.Data;
 using GroundUp.Services.Bootstrap;
 using GroundUp.Services.Security;
@@ -59,15 +61,16 @@ public sealed class SetupWizardApiFactory : GroundUpWebApplicationFactory<Progra
         using var scope = Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<SampleDbContext>();
 
-        var exists = await dbContext.Set<SettingLevel>()
-            .AnyAsync(l => l.Name == DefaultSettingLevelSeeder.SystemLevelName);
+        var exists = await dbContext.Set<ScopeLevel>()
+            .AnyAsync(l => l.Key == ScopeLevelKeys.System);
 
         if (!exists)
         {
-            dbContext.Set<SettingLevel>().Add(new SettingLevel
+            dbContext.Set<ScopeLevel>().Add(new ScopeLevel
             {
                 Id = Guid.NewGuid(),
-                Name = DefaultSettingLevelSeeder.SystemLevelName,
+                Key = ScopeLevelKeys.System,
+                Name = "System",
                 DisplayOrder = 0,
                 CreatedAt = DateTime.UtcNow
             });
@@ -303,9 +306,9 @@ internal sealed class SetupWizardTestScopeChainProvider : IScopeChainProvider
     public async Task<IReadOnlyList<SettingScopeEntry>> GetScopeChainAsync(
         CancellationToken cancellationToken = default)
     {
-        var systemLevel = await _dbContext.Set<SettingLevel>()
+        var systemLevel = await _dbContext.Set<ScopeLevel>()
             .AsNoTracking()
-            .FirstOrDefaultAsync(l => l.Name == DefaultSettingLevelSeeder.SystemLevelName, cancellationToken);
+            .FirstOrDefaultAsync(l => l.Key == ScopeLevelKeys.System, cancellationToken);
 
         if (systemLevel is null)
             return Array.Empty<SettingScopeEntry>();

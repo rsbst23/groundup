@@ -1,4 +1,5 @@
 using FluentAssertions;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core;
 using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Entities.Settings;
@@ -157,22 +158,19 @@ public sealed class SettingsAdminRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task LevelQueries_ReportChildrenAndValues()
+    public async Task GetAllLevelsAsync_ReturnsLevelsWithParentLevelId()
     {
         // Arrange
         var systemId = await SeedLevelAsync("System");
-        var tenantId = await SeedLevelAsync("Tenant", systemId);
+        await SeedLevelAsync("Tenant", systemId);
         await using var context = CreateContext();
         var sut = CreateRepository(context);
 
         // Act and assert
-        (await sut.LevelNameExistsAsync("Tenant")).Should().BeTrue();
-        (await sut.LevelNameExistsAsync("User")).Should().BeFalse();
-        (await sut.LevelHasChildrenAsync(systemId)).Should().BeTrue();
-        (await sut.LevelHasChildrenAsync(tenantId)).Should().BeFalse();
-        (await sut.LevelHasValuesAsync(systemId)).Should().BeFalse();
-        (await sut.GetLevelByIdAsync(tenantId))!.ParentId.Should().Be(systemId);
-        (await sut.GetAllLevelsAsync()).Select(l => l.Name).Should().Equal("System", "Tenant");
+        var levels = await sut.GetAllLevelsAsync();
+        levels.Select(l => l.Name).Should().Equal("System", "Tenant");
+        levels[0].ParentLevelId.Should().BeNull();
+        levels[1].ParentLevelId.Should().Be(systemId);
     }
 
     private static SettingsAdminRepository CreateRepository(DbContext context)
@@ -191,15 +189,16 @@ public sealed class SettingsAdminRepositoryTests : IDisposable
     private async Task<Guid> SeedLevelAsync(string name, Guid? parentId = null)
     {
         await using var context = CreateContext();
-        var level = new SettingLevel
+        var level = new ScopeLevel
         {
             Id = Guid.NewGuid(),
+            Key = $"test-{Guid.NewGuid():N}"[..30],
             Name = name,
-            ParentId = parentId,
+            ParentLevelId = parentId,
             DisplayOrder = parentId is null ? 0 : 1,
             CreatedAt = DateTime.UtcNow
         };
-        context.Set<SettingLevel>().Add(level);
+        context.Set<ScopeLevel>().Add(level);
         await context.SaveChangesAsync();
         return level.Id;
     }

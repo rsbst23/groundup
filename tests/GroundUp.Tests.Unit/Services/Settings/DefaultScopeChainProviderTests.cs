@@ -1,27 +1,36 @@
 using FluentAssertions;
 using GroundUp.Core.Abstractions;
-using GroundUp.Core.Entities.Settings;
-using GroundUp.Repositories.Settings;
+using GroundUp.Core.Dtos.Scopes;
+using GroundUp.Core.Scopes;
 using GroundUp.Services.Settings;
-using GroundUp.Tests.Unit.Services.Settings.TestHelpers;
-using Microsoft.EntityFrameworkCore;
 using NSubstitute;
-using GroundUp.Tests.Unit.Repositories;
 
 namespace GroundUp.Tests.Unit.Services.Settings;
 
 /// <summary>
 /// Unit tests for <see cref="DefaultScopeChainProvider"/>.
 /// </summary>
-public sealed class DefaultScopeChainProviderTests : IDisposable
+public sealed class DefaultScopeChainProviderTests
 {
-    private readonly SettingsTestFixture _fixture;
-    private readonly TestSettingsDbContext _context;
+    private static readonly ScopeLevelDto SystemLevel =
+        new(Guid.NewGuid(), ScopeLevelKeys.System, "System", null, null, false, false, 0);
 
-    public DefaultScopeChainProviderTests()
+    private static readonly ScopeLevelDto TenantLevel =
+        new(Guid.NewGuid(), ScopeLevelKeys.Tenant, "Tenant", null, SystemLevel.Id, true, true, 1);
+
+    private static IScopeLevelRegistry CreateRegistry(ScopeLevelDto? system, ScopeLevelDto? tenant)
     {
-        _fixture = new SettingsTestFixture();
-        _context = _fixture.CreateContext();
+        var registry = Substitute.For<IScopeLevelRegistry>();
+        registry.GetAsync(ScopeLevelKeys.System, Arg.Any<CancellationToken>()).Returns(system);
+        registry.GetAsync(ScopeLevelKeys.Tenant, Arg.Any<CancellationToken>()).Returns(tenant);
+        return registry;
+    }
+
+    private static ITenantContext CreateTenantContext(Guid tenantId)
+    {
+        var tenantContext = Substitute.For<ITenantContext>();
+        tenantContext.TenantId.Returns(tenantId);
+        return tenantContext;
     }
 
     [Fact]
@@ -29,27 +38,14 @@ public sealed class DefaultScopeChainProviderTests : IDisposable
     {
         // Arrange
         var tenantId = Guid.NewGuid();
-        var tenantContext = Substitute.For<ITenantContext>();
-        tenantContext.TenantId.Returns(tenantId);
-
-        var tenantLevel = new SettingLevel
-        {
-            Id = Guid.NewGuid(),
-            Name = "Tenant",
-            DisplayOrder = 1,
-            CreatedAt = DateTime.UtcNow
-        };
-        _context.Set<SettingLevel>().Add(tenantLevel);
-        await _context.SaveChangesAsync();
-
-        var provider = new DefaultScopeChainProvider(tenantContext, new SettingsRepository(_context, SqliteUniqueConstraintDetector.Instance));
+        var provider = new DefaultScopeChainProvider(CreateTenantContext(tenantId), CreateRegistry(null, TenantLevel));
 
         // Act
         var result = await provider.GetScopeChainAsync();
 
         // Assert
         result.Should().HaveCount(1);
-        result[0].LevelId.Should().Be(tenantLevel.Id);
+        result[0].LevelId.Should().Be(TenantLevel.Id);
         result[0].ScopeId.Should().Be(tenantId);
     }
 
@@ -58,30 +54,16 @@ public sealed class DefaultScopeChainProviderTests : IDisposable
     {
         // Arrange
         var tenantId = Guid.NewGuid();
-        var tenantContext = Substitute.For<ITenantContext>();
-        tenantContext.TenantId.Returns(tenantId);
-
-        var systemLevel = new SettingLevel
-        {
-            Id = Guid.NewGuid(), Name = "System", DisplayOrder = 0, CreatedAt = DateTime.UtcNow
-        };
-        var tenantLevel = new SettingLevel
-        {
-            Id = Guid.NewGuid(), Name = "Tenant", DisplayOrder = 1, CreatedAt = DateTime.UtcNow
-        };
-        _context.Set<SettingLevel>().AddRange(systemLevel, tenantLevel);
-        await _context.SaveChangesAsync();
-
-        var provider = new DefaultScopeChainProvider(tenantContext, new SettingsRepository(_context, SqliteUniqueConstraintDetector.Instance));
+        var provider = new DefaultScopeChainProvider(CreateTenantContext(tenantId), CreateRegistry(SystemLevel, TenantLevel));
 
         // Act
         var result = await provider.GetScopeChainAsync();
 
         // Assert: most specific first
         result.Should().HaveCount(2);
-        result[0].LevelId.Should().Be(tenantLevel.Id);
+        result[0].LevelId.Should().Be(TenantLevel.Id);
         result[0].ScopeId.Should().Be(tenantId);
-        result[1].LevelId.Should().Be(systemLevel.Id);
+        result[1].LevelId.Should().Be(SystemLevel.Id);
         result[1].ScopeId.Should().BeNull();
     }
 
@@ -89,34 +71,21 @@ public sealed class DefaultScopeChainProviderTests : IDisposable
     public async Task GetScopeChainAsync_NoTenantContext_ReturnsSystemOnly()
     {
         // Arrange
-        var tenantContext = Substitute.For<ITenantContext>();
-        tenantContext.TenantId.Returns(Guid.Empty);
-
-        var systemLevel = new SettingLevel
-        {
-            Id = Guid.NewGuid(), Name = "System", DisplayOrder = 0, CreatedAt = DateTime.UtcNow
-        };
-        _context.Set<SettingLevel>().Add(systemLevel);
-        await _context.SaveChangesAsync();
-
-        var provider = new DefaultScopeChainProvider(tenantContext, new SettingsRepository(_context, SqliteUniqueConstraintDetector.Instance));
+        var provider = new DefaultScopeChainProvider(CreateTenantContext(Guid.Empty), CreateRegistry(SystemLevel, TenantLevel));
 
         // Act
         var result = await provider.GetScopeChainAsync();
 
         // Assert
         result.Should().ContainSingle();
-        result[0].LevelId.Should().Be(systemLevel.Id);
+        result[0].LevelId.Should().Be(SystemLevel.Id);
     }
 
     [Fact]
     public async Task GetScopeChainAsync_TenantIdIsEmpty_ReturnsEmptyList()
     {
         // Arrange
-        var tenantContext = Substitute.For<ITenantContext>();
-        tenantContext.TenantId.Returns(Guid.Empty);
-
-        var provider = new DefaultScopeChainProvider(tenantContext, new SettingsRepository(_context, SqliteUniqueConstraintDetector.Instance));
+        var provider = new DefaultScopeChainProvider(CreateTenantContext(Guid.Empty), CreateRegistry(null, null));
 
         // Act
         var result = await provider.GetScopeChainAsync();
@@ -129,34 +98,13 @@ public sealed class DefaultScopeChainProviderTests : IDisposable
     public async Task GetScopeChainAsync_TenantLevelNotFound_ReturnsSystemOnly()
     {
         // Arrange
-        var tenantId = Guid.NewGuid();
-        var tenantContext = Substitute.For<ITenantContext>();
-        tenantContext.TenantId.Returns(tenantId);
-
-        // Seed a level with a different name (not "Tenant")
-        var systemLevel = new SettingLevel
-        {
-            Id = Guid.NewGuid(),
-            Name = "System",
-            DisplayOrder = 0,
-            CreatedAt = DateTime.UtcNow
-        };
-        _context.Set<SettingLevel>().Add(systemLevel);
-        await _context.SaveChangesAsync();
-
-        var provider = new DefaultScopeChainProvider(tenantContext, new SettingsRepository(_context, SqliteUniqueConstraintDetector.Instance));
+        var provider = new DefaultScopeChainProvider(CreateTenantContext(Guid.NewGuid()), CreateRegistry(SystemLevel, null));
 
         // Act
         var result = await provider.GetScopeChainAsync();
 
         // Assert: the System level is always part of the chain
         result.Should().ContainSingle();
-        result[0].LevelId.Should().Be(systemLevel.Id);
-    }
-
-    public void Dispose()
-    {
-        _context.Dispose();
-        _fixture.Dispose();
+        result[0].LevelId.Should().Be(SystemLevel.Id);
     }
 }

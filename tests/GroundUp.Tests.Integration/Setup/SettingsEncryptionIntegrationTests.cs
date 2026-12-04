@@ -1,5 +1,6 @@
 using FluentAssertions;
 using GroundUp.Core.Abstractions;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
@@ -150,14 +151,15 @@ public sealed class SettingsEncryptionIntegrationTests : IAsyncLifetime
         string? defaultValue)
     {
         // Create a setting level
-        var level = new SettingLevel
+        var level = new ScopeLevel
         {
             Id = Guid.NewGuid(),
+            Key = $"test-{Guid.NewGuid():N}"[..30],
             Name = $"System_{Guid.NewGuid():N}"[..20],
             DisplayOrder = 0,
             CreatedAt = DateTime.UtcNow
         };
-        context.Set<SettingLevel>().Add(level);
+        context.Set<ScopeLevel>().Add(level);
 
         // Create an encrypted setting definition
         var definition = new SettingDefinition
@@ -183,7 +185,7 @@ public sealed class SettingsEncryptionIntegrationTests : IAsyncLifetime
         {
             Id = Guid.NewGuid(),
             SettingDefinitionId = definition.Id,
-            SettingLevelId = level.Id
+            LevelId = level.Id
         };
         context.Set<SettingDefinitionLevel>().Add(allowedLevel);
 

@@ -6,11 +6,14 @@ using System.Text.Json;
 using FluentAssertions;
 using GroundUp.Auth.Core;
 using GroundUp.Auth.Data.Postgres.Seeders;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Data.Postgres;
+using GroundUp.Repositories.Scopes;
 using GroundUp.Repositories.Settings;
+using GroundUp.Services.Scopes;
 using GroundUp.Services.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -45,10 +48,10 @@ public sealed class SessionPolicyIntegrationTests : AuthFlowTestBase, IAsyncLife
         var db = scope.ServiceProvider.GetRequiredService<GroundUpDbContext>();
         var settings = scope.ServiceProvider.GetRequiredService<ISettingsService>();
 
-        await new DefaultSettingLevelSeeder(new SettingsRepository(db, new PostgresUniqueConstraintDetector())).SeedAsync();
+        await new ScopeLevelRepository(db, new PostgresUniqueConstraintDetector()).SyncAsync(new ScopeLevelOptions().GetDefinitions());
         await new DefaultAuthSettingsSeeder(settings, NullLogger<DefaultAuthSettingsSeeder>.Instance).SeedAsync();
 
-        var levels = await db.Set<SettingLevel>().AsNoTracking().ToListAsync();
+        var levels = await db.Set<ScopeLevel>().AsNoTracking().ToListAsync();
         _systemLevelId = levels.Single(l => l.Name == "System").Id;
         _tenantLevelId = levels.Single(l => l.Name == "Tenant").Id;
 

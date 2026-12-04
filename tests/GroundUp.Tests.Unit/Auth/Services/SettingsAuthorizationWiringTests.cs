@@ -30,9 +30,6 @@ public sealed class SettingsAuthorizationWiringTests
     }
 
     [Theory]
-    [InlineData("CreateLevelAsync")]
-    [InlineData("UpdateLevelAsync")]
-    [InlineData("DeleteLevelAsync")]
     [InlineData("CreateGroupAsync")]
     [InlineData("UpdateGroupAsync")]
     [InlineData("DeleteGroupAsync")]

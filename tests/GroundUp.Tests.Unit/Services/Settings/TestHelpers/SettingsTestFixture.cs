@@ -1,4 +1,5 @@
 using GroundUp.Core.Abstractions;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
@@ -117,14 +118,15 @@ public sealed class SettingsTestFixture : IDisposable
     /// </summary>
     public static async Task<Guid> SeedLevelAsync(TestSettingsDbContext context, string name = "System", int displayOrder = 0)
     {
-        var level = new SettingLevel
+        var level = new ScopeLevel
         {
             Id = Guid.NewGuid(),
+            Key = $"test-{Guid.NewGuid():N}"[..30],
             Name = name,
             DisplayOrder = displayOrder,
             CreatedAt = DateTime.UtcNow
         };
-        context.Set<SettingLevel>().Add(level);
+        context.Set<ScopeLevel>().Add(level);
         await context.SaveChangesAsync();
         return level.Id;
     }
@@ -182,7 +184,7 @@ public sealed class SettingsTestFixture : IDisposable
             {
                 Id = Guid.NewGuid(),
                 SettingDefinitionId = definition.Id,
-                SettingLevelId = levelId
+                LevelId = levelId
             };
             context.Set<SettingDefinitionLevel>().Add(defLevel);
         }

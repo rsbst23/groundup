@@ -24,17 +24,6 @@ public interface ISettingsRepository
     Task<string?> GetLevelNameByIdAsync(Guid levelId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Returns the level with this exact name, creating it (with the given parent and display order)
-    /// when it does not exist. An existing level is returned unchanged.
-    /// </summary>
-    /// <param name="name">The level name.</param>
-    /// <param name="parentId">The parent level id used when creating; null for a root level.</param>
-    /// <param name="displayOrder">The display order used when creating.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    Task<SettingLevelDto> EnsureLevelAsync(
-        string name, Guid? parentId, int displayOrder, CancellationToken cancellationToken = default);
-
-    /// <summary>
     /// Returns the definition with this key, including its allowed levels and options, or null.
     /// </summary>
     /// <param name="key">The definition key.</param>

@@ -1,5 +1,6 @@
 using FluentAssertions;
 using GroundUp.Core.Dtos.Settings;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Enums;
 using GroundUp.Data.Abstractions;
@@ -29,9 +30,9 @@ public sealed class SettingsRepositoryRuntimeTests : IDisposable
         using var context = CreateContext();
         context.Database.EnsureCreated();
 
-        var system = new SettingLevel { Id = Guid.NewGuid(), Name = "System", CreatedAt = DateTime.UtcNow };
-        var tenant = new SettingLevel { Id = Guid.NewGuid(), Name = "Tenant", ParentId = system.Id, DisplayOrder = 1, CreatedAt = DateTime.UtcNow };
-        context.Set<SettingLevel>().AddRange(system, tenant);
+        var system = new ScopeLevel { Id = Guid.NewGuid(), Key = "system", Name = "System", CreatedAt = DateTime.UtcNow };
+        var tenant = new ScopeLevel { Id = Guid.NewGuid(), Key = "tenant", Name = "Tenant", ParentLevelId = system.Id, DisplayOrder = 1, CreatedAt = DateTime.UtcNow };
+        context.Set<ScopeLevel>().AddRange(system, tenant);
         context.SaveChanges();
         _systemLevelId = system.Id;
         _tenantLevelId = tenant.Id;
@@ -327,8 +328,8 @@ public sealed class SettingsRepositoryRuntimeTests : IDisposable
             GroupId = groupId,
             CreatedAt = DateTime.UtcNow
         };
-        definition.AllowedLevels.Add(new SettingDefinitionLevel { Id = Guid.NewGuid(), SettingDefinitionId = definition.Id, SettingLevelId = _systemLevelId });
-        definition.AllowedLevels.Add(new SettingDefinitionLevel { Id = Guid.NewGuid(), SettingDefinitionId = definition.Id, SettingLevelId = _tenantLevelId });
+        definition.AllowedLevels.Add(new SettingDefinitionLevel { Id = Guid.NewGuid(), SettingDefinitionId = definition.Id, LevelId = _systemLevelId });
+        definition.AllowedLevels.Add(new SettingDefinitionLevel { Id = Guid.NewGuid(), SettingDefinitionId = definition.Id, LevelId = _tenantLevelId });
         if (withOption)
         {
             definition.Options.Add(new SettingOption { Id = Guid.NewGuid(), SettingDefinitionId = definition.Id, Value = "dark", Label = "Dark" });

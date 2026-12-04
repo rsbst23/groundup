@@ -1,4 +1,5 @@
 using FluentAssertions;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Data.Postgres;
 using GroundUp.Repositories.Settings;
@@ -81,58 +82,19 @@ public sealed class SettingsRepositoryLevelTests : IDisposable
         result.Should().BeNull();
     }
 
-    [Fact]
-    public async Task EnsureLevelAsync_Missing_CreatesWithParentAndDisplayOrder()
-    {
-        // Arrange
-        var systemId = await SeedLevelAsync("System");
-        await using var context = CreateContext();
-
-        // Act
-        var result = await new SettingsRepository(context, SqliteUniqueConstraintDetector.Instance).EnsureLevelAsync("Tenant", systemId, 1);
-
-        // Assert
-        result.Name.Should().Be("Tenant");
-        result.ParentId.Should().Be(systemId);
-        result.DisplayOrder.Should().Be(1);
-
-        await using var verify = CreateContext();
-        var stored = await verify.Set<SettingLevel>().AsNoTracking().SingleAsync(l => l.Name == "Tenant");
-        stored.Id.Should().Be(result.Id);
-        stored.ParentId.Should().Be(systemId);
-        stored.DisplayOrder.Should().Be(1);
-    }
-
-    [Fact]
-    public async Task EnsureLevelAsync_Existing_ReturnsItUnchanged()
-    {
-        // Arrange
-        var existingId = await SeedLevelAsync("System", displayOrder: 7);
-        await using var context = CreateContext();
-
-        // Act
-        var result = await new SettingsRepository(context, SqliteUniqueConstraintDetector.Instance).EnsureLevelAsync("System", null, 0);
-
-        // Assert
-        result.Id.Should().Be(existingId);
-        result.DisplayOrder.Should().Be(7);
-
-        await using var verify = CreateContext();
-        (await verify.Set<SettingLevel>().CountAsync(l => l.Name == "System")).Should().Be(1);
-    }
-
     private async Task<Guid> SeedLevelAsync(string name, Guid? parentId = null, int displayOrder = 0)
     {
         await using var context = CreateContext();
-        var level = new SettingLevel
+        var level = new ScopeLevel
         {
             Id = Guid.NewGuid(),
+            Key = $"test-{Guid.NewGuid():N}"[..30],
             Name = name,
-            ParentId = parentId,
+            ParentLevelId = parentId,
             DisplayOrder = displayOrder,
             CreatedAt = DateTime.UtcNow
         };
-        context.Set<SettingLevel>().Add(level);
+        context.Set<ScopeLevel>().Add(level);
         await context.SaveChangesAsync();
         return level.Id;
     }

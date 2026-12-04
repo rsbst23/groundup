@@ -8,24 +8,27 @@ Line endings: keep each file's existing style (Auth.Core and Data files CRLF, we
 
 ## 105a-1: Shared levels (branch `phase-10/gu-105a-levels`)
 
-- [ ] 1. Level entity, registration and sync
-  - [ ] 1.1 Core: `ScopeLevel` (replaces `SettingLevel`), `ScopeLevelKeys`, `ScopeLevelInfo`, `IScopeLevelRegistry`; Data.Abstractions: `IScopeLevelRepository`
-  - [ ] 1.2 Data.Postgres: `ScopeLevelConfiguration` (table `ScopeLevels`, unique `Key`, parent FK `Restrict`); settings configurations point at it
-  - [ ] 1.3 Repositories: `ScopeLevelRepository`; Services: `ScopeLevelRegistry` (lazy load, refresh), `AddGroundUpScopes(...)` builder (`AddLevel`, `WithHierarchy<T>`, `WithoutTenantLevel`), startup validation (unique keys, one root, parents, cycles, a hierarchy per level)
-  - [ ] 1.4 `ScopeLevelSeeder` (Order 1: insert, update, warn on unregistered rows); remove `DefaultSettingLevelSeeder`; `AddGroundUpSettings` calls `AddGroundUpScopes()` when absent
-  - [ ] 1.5 Unit tests: builder validation, seeder sync cases, registry lookups; integration tests: sync on Postgres, rerun is idempotent
-  - [ ] 1.6 Build, run all suites, commit, stop for review
-  - _Requirements: 1.1 to 1.3; design §2.1, §2.2_
+Re-split while building task 1: replacing the entity changes the EF model, so the sample migration and the removal of the level write endpoints moved into task 1. The settings migrations carry rows over (keys from names, System values to the fixed id), so the dev reset script moved to 105b-1, where the auth tables cannot be migrated.
 
-- [ ] 2. Settings on shared levels
-  - [ ] 2.1 Replace `SettingLevel` everywhere (entities, DTOs, mapper, repositories, services); name lookups become key lookups (design §2.3 table)
-  - [ ] 2.2 `SettingWriteContext.LevelKey`; `ISettingsAuthorizer` and `SessionPolicyWriteValidator` by key; `EnsureSettingDefinitionRequest.AllowedLevelKeys`; `DefaultAuthSettingsSeeder`, sample `DefaultSettingsSeeder`
-  - [ ] 2.3 `ScopeIds.System`; `SettingScopeEntry(Guid LevelId, Guid ScopeId)`; System values use `ScopeIds.System` (`DefaultScopeChainProvider`, `SessionPolicyProvider`, setup wizard)
-  - [ ] 2.4 Sample: `SettingLevelsController` read-only; remove level create, update and delete (service methods, DTOs, validators)
-  - [ ] 2.5 Sample migration `ScopeLevels` (rename table, new columns, `SettingValues.ScopeId` non-null) with the empty-table guard; `scripts/dev-reset.ps1`; TESTING.md "Resetting the dev environment"
-  - [ ] 2.6 Update unit, integration and sample tests for the renames; tests for System values with the fixed id and the migration guard
-  - [ ] 2.7 Build, run all suites, run the reset script and start the sample by hand, commit, stop for review; PR 105a-1 info
-  - _Requirements: 1.4 to 1.6, 10.1 to 10.3; design §2.3, §3.4 (settings part), §4.4_
+- [x] 1. Level entity, registration, sync and migration
+  - [x] 1.1 Core: `ScopeLevel` (replaces `SettingLevel`; `ParentLevelId`, `Key`, `InheritsRoles`, `AllowsNesting`), `ScopeLevelDto` (replaces `SettingLevelDto`), `ScopeLevelKeys`, `ScopeLevelDefinition`, `IScopeLevelRegistry`; Data.Abstractions: `IScopeLevelRepository`; `SettingDefinitionLevel.LevelId`/`Level`
+  - [x] 1.2 Data.Postgres: `ScopeLevelConfiguration` (table `ScopeLevels`, unique `Key`, parent FK `Restrict`); settings configurations point at it
+  - [x] 1.3 Repositories: `ScopeLevelRepository` (sync in one transaction, one retry on a concurrent insert); Services: `ScopeLevelRegistry` (lazy load, empty table not cached, `Invalidate`), `AddGroundUpScopes(...)` builder (`AddLevel`, `WithoutTenantLevel`), `ScopeLevelOptionsValidator` on start (keys, names, built-in keys, parents, cycles). `WithHierarchy<T>` and "a hierarchy per level" come with the hierarchies in task 3
+  - [x] 1.4 `ScopeLevelSeeder` (Order 1: insert, update, warn on unregistered rows); `DefaultSettingLevelSeeder` removed; `AddGroundUpSettings` calls `AddGroundUpScopes()`; sample seeders read levels by key
+  - [x] 1.5 Level writes removed: `ISettingsAdminService`/`ISettingsAdminRepository` create, update, delete; `CreateSettingLevelDto`, `UpdateSettingLevelDto`; `SettingLevelsController` keeps `GET`
+  - [x] 1.6 Sample migration `ScopeLevels`: renames `SettingLevels` (rows and ids kept), keys from names (duplicates get an id suffix), Tenant flags, `SettingDefinitionLevels.LevelId`
+  - [x] 1.7 Tests: options and validator, sync on SQLite, registry, seeder, registration; Postgres sync, four concurrent syncs, migration from the old schema with links kept; existing tests moved to `ScopeLevel`
+  - [x] 1.8 Build, run all suites, commit, stop for review
+  - _Requirements: 1.1 to 1.3, 1.6; design §2.1, §2.2_
+
+- [ ] 2. Settings on keys and the fixed System scope
+  - [ ] 2.1 Name lookups become key lookups (design §2.3 table): `ISettingsRepository.GetLevelIdByNameAsync`/`GetLevelNameByIdAsync` replaced by the registry; `SettingsAuthorizer`, `SessionPolicyProvider`, `SessionPolicyWriteValidator`, `SetupWizardService`
+  - [ ] 2.2 `SettingWriteContext.LevelKey`; `ISettingsAuthorizer` by key; `EnsureSettingDefinitionRequest.AllowedLevelKeys`; `DefaultAuthSettingsSeeder`
+  - [ ] 2.3 `ScopeIds.System`; `SettingScopeEntry(Guid LevelId, Guid ScopeId)`; System values use `ScopeIds.System` (`DefaultScopeChainProvider`, `SessionPolicyProvider`, setup wizard, dev seeder)
+  - [ ] 2.4 Sample migration: `SettingValues.ScopeId` non-null, existing null System scopes set to `ScopeIds.System`
+  - [ ] 2.5 Tests for key lookups, System values with the fixed id and the migration
+  - [ ] 2.6 Build, run all suites, start the sample by hand, commit, stop for review; PR 105a-1 info
+  - _Requirements: 1.4, 1.5, 10.1, 10.3; design §2.3, §3.4 (settings part)_
 
 ## 105a-2: Hierarchy, chain and current scope (new branch after 105a-1 merges)
 
@@ -51,7 +54,7 @@ Line endings: keep each file's existing style (Auth.Core and Data files CRLF, we
 
 - [ ] 5. Scoped auth tables
   - [ ] 5.1 Entities: `Membership` (was `UserTenant`, with `LevelId`, `ScopeId`, `ParentMembershipId`); `Role` (owner scope, assignable level, `IsBuiltIn`; `RoleType` and `TenantId` removed); `Policy` (owner scope); `UserRole` (scope); DTOs and mappers
-  - [ ] 5.2 Configurations, indexes and unique keys (design §4.1); auth migration `ScopedAccess` with the empty-table guard
+  - [ ] 5.2 Configurations, indexes and unique keys (design §4.1); auth migration `ScopedAccess` with the empty-table guard; `scripts/dev-reset.ps1` and TESTING.md "Resetting the dev environment" (moved here from 105a-1)
   - [ ] 5.3 Seeders: System tenant, `FullAccess` policy and SuperAdmin row removed; `LevelAdminSeeder` (one built-in Admin per level, owned at System); `AuthRoleNames.SystemAdmin`, `AdminOf`
   - [ ] 5.4 Compile-level updates across the auth projects so the solution builds (behaviour changes follow in tasks 6 to 8)
   - [ ] 5.5 Integration tests: migration, unique keys, seeders idempotent

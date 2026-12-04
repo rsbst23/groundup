@@ -9,9 +9,11 @@ using GroundUp.Core.Abstractions;
 using GroundUp.Core.Configuration;
 using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Dtos.Setup;
+using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using GroundUp.Sample.Data;
 using GroundUp.Services.Security;
 using GroundUp.Services.Setup;
@@ -214,15 +216,16 @@ public sealed class FirstAdminIdempotencyIntegrationTests : IAsyncLifetime
         using var scope = _factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<SampleDbContext>();
 
-        var exists = await dbContext.Set<SettingLevel>()
-            .AnyAsync(l => l.Name == DefaultSettingLevelSeeder.SystemLevelName);
+        var exists = await dbContext.Set<ScopeLevel>()
+            .AnyAsync(l => l.Key == ScopeLevelKeys.System);
 
         if (!exists)
         {
-            dbContext.Set<SettingLevel>().Add(new SettingLevel
+            dbContext.Set<ScopeLevel>().Add(new ScopeLevel
             {
                 Id = Guid.NewGuid(),
-                Name = DefaultSettingLevelSeeder.SystemLevelName,
+                Key = ScopeLevelKeys.System,
+                Name = "System",
                 DisplayOrder = 0,
                 CreatedAt = DateTime.UtcNow
             });
@@ -262,7 +265,7 @@ public sealed class FirstAdminIdempotencyIntegrationTests : IAsyncLifetime
             Category: null,
             GroupKey: "groundup.setup",
             GroupDisplayName: "Setup",
-            AllowedLevelNames: new[] { DefaultSettingLevelSeeder.SystemLevelName },
+            AllowedLevelNames: new[] { ScopeLevelKeys.System },
             IsRequired: true,
             IsSecret: false,
             IsEncrypted: false));
@@ -276,15 +279,15 @@ public sealed class FirstAdminIdempotencyIntegrationTests : IAsyncLifetime
             Category: null,
             GroupKey: "groundup.setup",
             GroupDisplayName: "Setup",
-            AllowedLevelNames: new[] { DefaultSettingLevelSeeder.SystemLevelName },
+            AllowedLevelNames: new[] { ScopeLevelKeys.System },
             IsRequired: true,
             IsSecret: true,
             IsEncrypted: true));
 
         // Get the system level ID to persist values
         var dbContext = scope.ServiceProvider.GetRequiredService<SampleDbContext>();
-        var systemLevel = await dbContext.Set<SettingLevel>()
-            .FirstAsync(l => l.Name == DefaultSettingLevelSeeder.SystemLevelName);
+        var systemLevel = await dbContext.Set<ScopeLevel>()
+            .FirstAsync(l => l.Key == ScopeLevelKeys.System);
 
         await settingsService.SetAsync(
             "auth.keycloak.admin-client-id", "groundup-admin-client", systemLevel.Id, null);

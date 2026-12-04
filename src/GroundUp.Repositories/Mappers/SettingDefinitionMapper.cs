@@ -67,7 +67,7 @@ public static partial class SettingDefinitionMapper
     private static partial SettingOption ToOptionEntity(CreateSettingOptionDto dto);
 
     private static IReadOnlyList<Guid> MapAllowedLevelIds(ICollection<SettingDefinitionLevel> allowedLevels)
-        => allowedLevels.Select(l => l.SettingLevelId).ToList();
+        => allowedLevels.Select(l => l.LevelId).ToList();
 
     private static IReadOnlyList<SettingOptionDto> MapOptions(ICollection<SettingOption> options)
         => options

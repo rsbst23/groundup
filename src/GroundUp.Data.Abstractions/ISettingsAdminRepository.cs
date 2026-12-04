@@ -1,12 +1,13 @@
+using GroundUp.Core.Dtos.Scopes;
 using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Results;
 
 namespace GroundUp.Data.Abstractions;
 
 /// <summary>
-/// Data access for administering settings metadata: levels, groups and definitions (with their
-/// options and allowed levels). Writes return 404 when the target does not exist and 409
-/// <c>CONFLICT</c> when a unique key (level name, group key, definition key) is already taken.
+/// Data access for administering settings metadata: groups and definitions (with their options and
+/// allowed levels), plus a read of the levels. Writes return 404 when the target does not exist and
+/// 409 <c>CONFLICT</c> when a unique key (group key, definition key) is already taken.
 /// </summary>
 public interface ISettingsAdminRepository
 {
@@ -14,46 +15,7 @@ public interface ISettingsAdminRepository
 
     /// <summary>Returns all levels ordered by display order.</summary>
     /// <param name="cancellationToken">Cancellation token.</param>
-    Task<IReadOnlyList<SettingLevelDto>> GetAllLevelsAsync(CancellationToken cancellationToken = default);
-
-    /// <summary>Returns the level with this id, or null.</summary>
-    /// <param name="id">The level id.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    Task<SettingLevelDto?> GetLevelByIdAsync(Guid id, CancellationToken cancellationToken = default);
-
-    /// <summary>True when a level with this exact name exists.</summary>
-    /// <param name="name">The level name.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    Task<bool> LevelNameExistsAsync(string name, CancellationToken cancellationToken = default);
-
-    /// <summary>True when another level has this level as its parent.</summary>
-    /// <param name="id">The level id.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    Task<bool> LevelHasChildrenAsync(Guid id, CancellationToken cancellationToken = default);
-
-    /// <summary>True when any setting value is stored at this level.</summary>
-    /// <param name="id">The level id.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    Task<bool> LevelHasValuesAsync(Guid id, CancellationToken cancellationToken = default);
-
-    /// <summary>Creates a level.</summary>
-    /// <param name="dto">The new level.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The created level; 409 when the name is taken.</returns>
-    Task<OperationResult<SettingLevelDto>> CreateLevelAsync(CreateSettingLevelDto dto, CancellationToken cancellationToken = default);
-
-    /// <summary>Updates a level.</summary>
-    /// <param name="id">The level id.</param>
-    /// <param name="dto">The new values.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The updated level; 404 when missing; 409 when the name is taken.</returns>
-    Task<OperationResult<SettingLevelDto>> UpdateLevelAsync(Guid id, UpdateSettingLevelDto dto, CancellationToken cancellationToken = default);
-
-    /// <summary>Deletes a level.</summary>
-    /// <param name="id">The level id.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Ok; 404 when missing.</returns>
-    Task<OperationResult> DeleteLevelAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ScopeLevelDto>> GetAllLevelsAsync(CancellationToken cancellationToken = default);
 
     #endregion
 

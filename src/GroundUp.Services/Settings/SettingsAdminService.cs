@@ -1,4 +1,5 @@
 using GroundUp.Core.Abstractions;
+using GroundUp.Core.Dtos.Scopes;
 using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Results;
 using GroundUp.Data.Abstractions;
@@ -7,7 +8,7 @@ namespace GroundUp.Services.Settings;
 
 /// <summary>
 /// Sealed, scoped implementation of <see cref="ISettingsAdminService"/> that performs
-/// CRUD operations on settings metadata (levels, groups, definitions). Business rules (duplicate
+/// CRUD operations on settings metadata (groups, definitions; levels are read-only). Business rules (duplicate
 /// checks, delete guards) live here; data access goes through <see cref="ISettingsAdminRepository"/>.
 /// </summary>
 public sealed class SettingsAdminService : ISettingsAdminService
@@ -26,59 +27,11 @@ public sealed class SettingsAdminService : ISettingsAdminService
     #region Levels
 
     /// <inheritdoc />
-    public async Task<OperationResult<IReadOnlyList<SettingLevelDto>>> GetAllLevelsAsync(
+    public async Task<OperationResult<IReadOnlyList<ScopeLevelDto>>> GetAllLevelsAsync(
         CancellationToken cancellationToken = default)
     {
         var levels = await _repository.GetAllLevelsAsync(cancellationToken);
-        return OperationResult<IReadOnlyList<SettingLevelDto>>.Ok(levels);
-    }
-
-    /// <inheritdoc />
-    public async Task<OperationResult<SettingLevelDto>> CreateLevelAsync(
-        CreateSettingLevelDto dto,
-        CancellationToken cancellationToken = default)
-    {
-        if (await _repository.LevelNameExistsAsync(dto.Name, cancellationToken))
-        {
-            return OperationResult<SettingLevelDto>.BadRequest(
-                $"A setting level with name '{dto.Name}' already exists");
-        }
-
-        return await _repository.CreateLevelAsync(dto, cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public Task<OperationResult<SettingLevelDto>> UpdateLevelAsync(
-        Guid id,
-        UpdateSettingLevelDto dto,
-        CancellationToken cancellationToken = default)
-        => _repository.UpdateLevelAsync(id, dto, cancellationToken);
-
-    /// <inheritdoc />
-    public async Task<OperationResult> DeleteLevelAsync(
-        Guid id,
-        CancellationToken cancellationToken = default)
-    {
-        var level = await _repository.GetLevelByIdAsync(id, cancellationToken);
-
-        if (level is null)
-        {
-            return OperationResult.NotFound($"Setting level '{id}' not found");
-        }
-
-        if (await _repository.LevelHasChildrenAsync(id, cancellationToken))
-        {
-            return OperationResult.BadRequest(
-                $"Cannot delete level '{level.Name}' because it has child levels");
-        }
-
-        if (await _repository.LevelHasValuesAsync(id, cancellationToken))
-        {
-            return OperationResult.BadRequest(
-                $"Cannot delete level '{level.Name}' because it is referenced by setting values");
-        }
-
-        return await _repository.DeleteLevelAsync(id, cancellationToken);
+        return OperationResult<IReadOnlyList<ScopeLevelDto>>.Ok(levels);
     }
 
     #endregion
