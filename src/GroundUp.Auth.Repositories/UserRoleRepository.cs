@@ -6,6 +6,7 @@ using GroundUp.Auth.Repositories.Mappers;
 using GroundUp.Auth.Repositories.Scopes;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using GroundUp.Repositories;
 using Microsoft.EntityFrameworkCore;
 
@@ -316,6 +317,101 @@ public sealed class UserRoleRepository : TenantScopedRepository<UserRole, UserRo
         }
 
         return OperationResult<List<UserRoleDto>>.Ok(removed);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// SYSTEM BYPASS: one query with left joins (assignment → role → its policies → their permissions),
+    /// for assignments at the given scopes held through an Active membership at the same scope. The
+    /// role and policy owners are not checked: the grant rules allow only roles owned at the
+    /// assignment's scope or above (GU-105 tasks 7 and 9).
+    /// </remarks>
+    public async Task<OperationResult<List<ScopedGrantDto>>> GetScopedGrantsAsync(
+        Guid userId,
+        IReadOnlyCollection<Guid> scopeIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(scopeIds);
+        var ids = scopeIds.Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return OperationResult<List<ScopedGrantDto>>.Ok([]);
+        }
+
+        var rolePolicies =
+            from link in Context.Set<RolePolicy>()
+            join policy in Context.Set<Policy>() on link.PolicyId equals policy.Id
+            select new { link.RoleId, PolicyId = policy.Id, policy.Name };
+        var policyPermissions =
+            from link in Context.Set<PolicyPermission>()
+            join permission in Context.Set<Permission>() on link.PermissionId equals permission.Id
+            select new { link.PolicyId, permission.Key, link.Effect };
+
+        var rows = await (
+                from ur in ScopedQueries.HeldThroughActiveMembership(Context.Set<UserRole>().AsNoTracking(), Context.Set<Membership>())
+                where ur.UserId == userId && ids.Contains(ur.ScopeId)
+                join role in Context.Set<Role>() on ur.RoleId equals role.Id
+                join rp in rolePolicies on role.Id equals rp.RoleId into rps
+                from rp in rps.DefaultIfEmpty()
+                join pp in policyPermissions on rp.PolicyId equals pp.PolicyId into pps
+                from pp in pps.DefaultIfEmpty()
+                select new
+                {
+                    ur.LevelId,
+                    ur.ScopeId,
+                    RoleId = role.Id,
+                    RoleName = role.Name,
+                    role.IsBuiltIn,
+                    role.AssignableLevelId,
+                    PolicyId = (Guid?)rp.PolicyId,
+                    PolicyName = rp.Name,
+                    Key = pp.Key,
+                    Effect = (PermissionEffect?)pp.Effect
+                })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        return OperationResult<List<ScopedGrantDto>>.Ok(rows
+            .Select(r => new ScopedGrantDto(
+                r.LevelId, r.ScopeId, r.RoleId, r.RoleName, r.IsBuiltIn, r.AssignableLevelId, r.PolicyId, r.PolicyName, r.Key, r.Effect))
+            .ToList());
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// SYSTEM BYPASS: one query. The System level's built-in Admin (owned at System and assignable
+    /// there), assigned at the System scope through an Active System membership.
+    /// </remarks>
+    public async Task<bool> IsSystemAdminAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var systemLevelId = await Levels.SystemLevelIdAsync(cancellationToken);
+        var systemScope = ScopeIds.System;
+        return await ScopedQueries.HeldThroughActiveMembership(Context.Set<UserRole>().AsNoTracking(), Context.Set<Membership>())
+            .AnyAsync(ur => ur.UserId == userId
+                && ur.LevelId == systemLevelId
+                && ur.ScopeId == systemScope
+                && ur.Role.IsBuiltIn
+                && ur.Role.OwnerScopeId == systemScope
+                && ur.Role.AssignableLevelId == systemLevelId,
+                cancellationToken);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>SYSTEM BYPASS: targets <paramref name="scope"/> explicitly (GU-105 G9).</remarks>
+    public async Task<OperationResult<List<Guid>>> GetHolderIdsAtAsync(
+        Guid roleId,
+        ScopeRef scope,
+        CancellationToken cancellationToken = default)
+    {
+        var levelId = scope.LevelId;
+        var scopeId = scope.ScopeId;
+        var userIds = await ScopedQueries.HeldThroughActiveMembership(Context.Set<UserRole>().AsNoTracking(), Context.Set<Membership>())
+            .Where(ur => ur.RoleId == roleId && ur.LevelId == levelId && ur.ScopeId == scopeId)
+            .Select(ur => ur.UserId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        return OperationResult<List<Guid>>.Ok(userIds);
     }
 
     /// <summary>

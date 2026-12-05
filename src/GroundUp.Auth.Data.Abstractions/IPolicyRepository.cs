@@ -2,6 +2,7 @@ using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 
 namespace GroundUp.Auth.Data.Abstractions;
@@ -82,5 +83,28 @@ public interface IPolicyRepository : IBaseRepository<PolicyDto>
     Task<OperationResult<PolicyPermissionChangesDto>> ReplacePermissionsAsync(
         Guid policyId,
         IReadOnlyDictionary<Guid, PermissionEffect> permissions,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The policies visible at the chain's scope (GU-105): owned on the chain, with the owner and
+    /// whether each is inherited, paged. <c>roleCount</c> counts roles visible at the scope. Sort:
+    /// <c>name</c>, <c>roleCount</c>, <c>permissionCount</c>, <c>deniedCount</c>; filter:
+    /// <c>ownerLevel</c> (a level key); search: name and description. SYSTEM BYPASS: no current tenant.
+    /// </summary>
+    /// <param name="chain">The scope's chain (current scope first).</param>
+    /// <param name="filterParams">Paging, sorting, filters and search.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<OperationResult<PaginatedData<ScopedPolicyDto>>> ListAtAsync(
+        ScopeChain chain,
+        FilterParams filterParams,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>One policy as <see cref="ListAtAsync"/> shows it, or NotFound when it is not visible at the scope.</summary>
+    /// <param name="policyId">The policy.</param>
+    /// <param name="chain">The scope's chain (current scope first).</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<OperationResult<ScopedPolicyDto>> GetAtAsync(
+        Guid policyId,
+        ScopeChain chain,
         CancellationToken cancellationToken = default);
 }

@@ -111,6 +111,45 @@ public sealed class AuthSessionServiceTests
         Assert.Equal(403, result.StatusCode);
     }
 
+    // --- SetTenantAsync: Tenant-level memberships only (GU-105 G10) ---
+
+    [Fact]
+    public async Task SetTenantAsync_SystemAndOneTenantMembership_AutoSelectsTheTenant()
+    {
+        // Arrange: a System Admin's System membership is not a tenant to choose
+        SetupMemberships(new List<UserTenantDto>
+        {
+            new(Guid.NewGuid(), _userId, GroundUp.Core.Scopes.ScopeIds.System, "ext-1", MembershipStatus.Active),
+            new(Guid.NewGuid(), _userId, _tenantId1, "ext-1", MembershipStatus.Active)
+        });
+
+        // Act
+        var result = await _sut.SetTenantAsync(_userId, null);
+
+        // Assert
+        Assert.True(result.Success);
+        Assert.False(result.Data!.SelectionRequired);
+        await _tokenService.Received(1).GenerateTokenAsync(_userId, _tenantId1, Arg.Any<IEnumerable<System.Security.Claims.Claim>?>());
+    }
+
+    [Fact]
+    public async Task SetTenantAsync_OnlySystemMembership_ForbiddenAndSystemNotSelectable()
+    {
+        // Arrange
+        SetupMemberships(new List<UserTenantDto>
+        {
+            new(Guid.NewGuid(), _userId, GroundUp.Core.Scopes.ScopeIds.System, "ext-1", MembershipStatus.Active)
+        });
+
+        // Act
+        var auto = await _sut.SetTenantAsync(_userId, null);
+        var explicitSystem = await _sut.SetTenantAsync(_userId, GroundUp.Core.Scopes.ScopeIds.System);
+
+        // Assert
+        Assert.Equal(403, auto.StatusCode);
+        Assert.Equal(403, explicitSystem.StatusCode);
+    }
+
     // --- SetTenantAsync: Single tenant auto-select ---
 
     [Fact]

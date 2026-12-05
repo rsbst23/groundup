@@ -37,6 +37,11 @@ public sealed class AuthScopeLevels
     public Task<Guid> LevelIdForAsync(Guid scopeId, CancellationToken cancellationToken = default)
         => scopeId == ScopeIds.System ? SystemLevelIdAsync(cancellationToken) : TenantLevelIdAsync(cancellationToken);
 
+    /// <summary>The key of every registered level, by id.</summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    public async Task<IReadOnlyDictionary<Guid, string>> KeysAsync(CancellationToken cancellationToken = default)
+        => (await _levels.GetAllAsync(cancellationToken)).ToDictionary(l => l.Id, l => l.Key);
+
     private async Task<Guid> RequiredAsync(string key, CancellationToken cancellationToken)
     {
         var level = await _levels.GetAsync(key, cancellationToken);

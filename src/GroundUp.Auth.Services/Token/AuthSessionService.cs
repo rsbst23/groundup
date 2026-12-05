@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Data.Abstractions;
+using GroundUp.Auth.Services.Membership;
 using GroundUp.Auth.Services.Session;
 using GroundUp.Core;
 using GroundUp.Core.Abstractions;
@@ -118,7 +119,8 @@ public sealed class AuthSessionService : IAuthSessionService
             return OperationResult<SetTenantResponseDto>.Forbidden("User does not belong to any tenant");
         }
 
-        var memberships = membershipsResult.Data.Where(m => m.IsActive).ToList();
+        // Tenant-level memberships only (GU-105 G10): the System scope is not a tenant
+        var memberships = TenantMemberships.Of(membershipsResult.Data).Where(m => m.IsActive).ToList();
 
         // 2. If no active memberships → return Forbidden
         if (memberships.Count == 0)

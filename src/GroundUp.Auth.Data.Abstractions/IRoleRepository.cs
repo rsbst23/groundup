@@ -1,6 +1,7 @@
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 
 namespace GroundUp.Auth.Data.Abstractions;
@@ -94,6 +95,30 @@ public interface IRoleRepository : IBaseRepository<RoleDto>
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The roles visible at the chain's scope (GU-105): owned on the chain and assignable at the scope's
+    /// level or below, with the owner and whether each is inherited, paged. Counts are at the scope.
+    /// Sort: <c>name</c>, <c>roleType</c>, <c>policyCount</c>, <c>activeMemberCount</c>,
+    /// <c>pendingMemberCount</c>; filter: <c>roleType</c>, <c>isSystem</c>, <c>ownerLevel</c> and
+    /// <c>assignableLevel</c> (level keys); search: name and description. SYSTEM BYPASS: no current tenant.
+    /// </summary>
+    /// <param name="chain">The scope's chain (current scope first).</param>
+    /// <param name="filterParams">Paging, sorting, filters and search.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<OperationResult<PaginatedData<ScopedRoleDto>>> ListAtAsync(
+        ScopeChain chain,
+        FilterParams filterParams,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>One role as <see cref="ListAtAsync"/> shows it, or NotFound when it is not visible at the scope.</summary>
+    /// <param name="roleId">The role.</param>
+    /// <param name="chain">The scope's chain (current scope first).</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<OperationResult<ScopedRoleDto>> GetAtAsync(
+        Guid roleId,
+        ScopeChain chain,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Finds a role by name (case-insensitive) in <paramref name="tenantId"/>. System-level bypass:
     /// targets the tenant explicitly, for sign-in callbacks that run before a tenant is selected.
     /// </summary>
@@ -107,8 +132,8 @@ public interface IRoleRepository : IBaseRepository<RoleDto>
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// What uses a role of the current tenant (GU-95): its holders, pending invitations, active join
-    /// links, and whether it is the tenant's default role. Checked before a delete.
+    /// What uses a role of the current tenant (GU-95): its holders at every scope (GU-105 G8), pending
+    /// invitations, active join links, and whether it is any tenant's default role. Checked before a delete.
     /// </summary>
     /// <param name="roleId">The role.</param>
     /// <param name="cancellationToken">Cancellation token.</param>

@@ -186,21 +186,23 @@ public sealed class UserRepository : BaseRepository<User, UserDto>, IUserReposit
         var fromRoles = await Context.Set<UserRole>().Where(ur => ur.UserId == fromUserId).ToListAsync(cancellationToken);
         var toRoleKeys = (await Context.Set<UserRole>().AsNoTracking()
                 .Where(ur => ur.UserId == toUserId)
-                .Select(ur => new { ur.RoleId, ur.ScopeId, ur.Source })
+                .Select(ur => new { ur.RoleId, ur.LevelId, ur.ScopeId, ur.Source })
                 .ToListAsync(cancellationToken))
-            .Select(k => (k.RoleId, k.ScopeId, k.Source))
+            .Select(k => (k.RoleId, k.LevelId, k.ScopeId, k.Source))
             .ToHashSet();
 
         var affectedTenants = new List<Guid>();
         foreach (var membership in fromMemberships)
         {
-            var target = toMemberships.FirstOrDefault(m => m.ScopeId == membership.ScopeId);
-            var rolesInTenant = fromRoles.Where(r => r.ScopeId == membership.ScopeId).ToList();
+            var target = toMemberships.FirstOrDefault(m => m.LevelId == membership.LevelId && m.ScopeId == membership.ScopeId);
+            var rolesInTenant = fromRoles.Where(r => r.LevelId == membership.LevelId && r.ScopeId == membership.ScopeId).ToList();
 
             if (target is { Status: MembershipStatus.Active })
             {
-                // Already a member: the pending membership and its roles are dropped
+                // Already a member: the pending membership and its roles are dropped; memberships below
+                // it now hang off the kept one (GU-105 G6)
                 Context.Set<UserRole>().RemoveRange(rolesInTenant);
+                RepointChildren(fromMemberships, membership.Id, target.Id);
                 Context.Set<Membership>().Remove(membership);
                 continue;
             }
@@ -218,12 +220,13 @@ public sealed class UserRepository : BaseRepository<User, UserDto>, IUserReposit
                     target.Status = MembershipStatus.Pending;
                 }
 
+                RepointChildren(fromMemberships, membership.Id, target.Id);
                 Context.Set<Membership>().Remove(membership);
             }
 
             foreach (var role in rolesInTenant)
             {
-                if (toRoleKeys.Add((role.RoleId, role.ScopeId, role.Source)))
+                if (toRoleKeys.Add((role.RoleId, role.LevelId, role.ScopeId, role.Source)))
                 {
                     role.UserId = toUserId;
                 }
@@ -235,7 +238,7 @@ public sealed class UserRepository : BaseRepository<User, UserDto>, IUserReposit
         }
 
         // Roles without a membership row (should not exist) go with the user's record
-        foreach (var orphan in fromRoles.Where(r => fromMemberships.All(m => m.ScopeId != r.ScopeId)))
+        foreach (var orphan in fromRoles.Where(r => fromMemberships.All(m => m.LevelId != r.LevelId || m.ScopeId != r.ScopeId)))
         {
             Context.Set<UserRole>().Remove(orphan);
         }
@@ -255,5 +258,17 @@ public sealed class UserRepository : BaseRepository<User, UserDto>, IUserReposit
         }
 
         return OperationResult<List<Guid>>.Ok(affectedTenants);
+    }
+
+    /// <summary>
+    /// Points the memberships whose parent is <paramref name="fromParentId"/> at
+    /// <paramref name="toParentId"/>, before the parent is removed (GU-105 G6).
+    /// </summary>
+    private static void RepointChildren(IEnumerable<Membership> memberships, Guid fromParentId, Guid toParentId)
+    {
+        foreach (var child in memberships.Where(m => m.ParentMembershipId == fromParentId))
+        {
+            child.ParentMembershipId = toParentId;
+        }
     }
 }

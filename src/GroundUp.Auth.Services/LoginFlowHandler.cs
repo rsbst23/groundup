@@ -3,6 +3,7 @@ using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services.Identity;
+using GroundUp.Auth.Services.Membership;
 using GroundUp.Auth.Services.Roles;
 using GroundUp.Auth.Services.Session;
 using GroundUp.Core;
@@ -143,7 +144,8 @@ internal sealed class LoginFlowHandler : IFlowHandler
             return FlowResult.Error("MEMBERSHIP_QUERY_FAILED", "Failed to query user memberships.");
         }
 
-        var activeMemberships = membershipsResult.Data.Where(m => m.IsActive).ToList();
+        // Tenant-level memberships only (GU-105 G10): a System Admin's System membership is not a tenant
+        var activeMemberships = TenantMemberships.Of(membershipsResult.Data).Where(m => m.IsActive).ToList();
 
         // 7. Host-pinned scenarios
         if (context.HostResolvedTenant is not null)
