@@ -5,6 +5,7 @@ using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Core;
 using GroundUp.Core.Results;
 using GroundUp.Data.Abstractions;
+using GroundUp.Auth.Repositories.Scopes;
 using Microsoft.EntityFrameworkCore;
 
 namespace GroundUp.Auth.Repositories;
@@ -21,28 +22,31 @@ public sealed class IdentityBootstrapRepository : IIdentityBootstrapRepository
 {
     private readonly DbContext _context;
     private readonly IUniqueConstraintDetector _uniqueConstraintDetector;
+    private readonly AuthScopeLevels _levels;
 
     /// <summary>
     /// Initializes a new instance of <see cref="IdentityBootstrapRepository"/>.
     /// </summary>
     /// <param name="context">The auth database context.</param>
     /// <param name="uniqueConstraintDetector">Recognizes unique-constraint violations for the provider.</param>
-    public IdentityBootstrapRepository(DbContext context, IUniqueConstraintDetector uniqueConstraintDetector)
+    /// <param name="levels">The System and Tenant level ids (GU-105).</param>
+    public IdentityBootstrapRepository(DbContext context, IUniqueConstraintDetector uniqueConstraintDetector, AuthScopeLevels levels)
     {
         _context = context;
         _uniqueConstraintDetector = uniqueConstraintDetector;
+        _levels = levels;
     }
 
     /// <inheritdoc />
     public async Task<Guid?> FindRoleIdByNameAsync(string roleName, CancellationToken cancellationToken = default)
         => await _context.Set<Role>().AsNoTracking()
-            .Where(r => r.Name == roleName)
+            .Where(r => r.IsBuiltIn && r.Name == roleName)
             .Select(r => (Guid?)r.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
     /// <inheritdoc />
     public Task<bool> RoleExistsAsync(string roleName, CancellationToken cancellationToken = default)
-        => _context.Set<Role>().AsNoTracking().AnyAsync(r => r.Name == roleName, cancellationToken);
+        => _context.Set<Role>().AsNoTracking().AnyAsync(r => r.IsBuiltIn && r.Name == roleName, cancellationToken);
 
     /// <inheritdoc />
     public async Task<UserDto?> FindUserByEmailAsync(string email, CancellationToken cancellationToken = default)
@@ -57,12 +61,12 @@ public sealed class IdentityBootstrapRepository : IIdentityBootstrapRepository
 
     /// <inheritdoc />
     public Task<bool> AnyUserHasRoleAsync(string roleName, CancellationToken cancellationToken = default)
-        => _context.Set<UserRole>().AsNoTracking().AnyAsync(ur => ur.Role.Name == roleName, cancellationToken);
+        => _context.Set<UserRole>().AsNoTracking().AnyAsync(ur => ur.Role.IsBuiltIn && ur.Role.Name == roleName, cancellationToken);
 
     /// <inheritdoc />
     public async Task<Guid?> GetFirstUserIdWithRoleAsync(string roleName, CancellationToken cancellationToken = default)
         => await _context.Set<UserRole>().AsNoTracking()
-            .Where(ur => ur.Role.Name == roleName)
+            .Where(ur => ur.Role.IsBuiltIn && ur.Role.Name == roleName)
             .OrderBy(ur => ur.UserId)
             .Select(ur => (Guid?)ur.UserId)
             .FirstOrDefaultAsync(cancellationToken);
@@ -96,14 +100,16 @@ public sealed class IdentityBootstrapRepository : IIdentityBootstrapRepository
             }
 
             // Membership
-            var hasMembership = await _context.Set<UserTenant>()
-                .AnyAsync(ut => ut.UserId == userId && ut.TenantId == record.TenantId, cancellationToken);
+            var levelId = await _levels.LevelIdForAsync(record.TenantId, cancellationToken);
+            var hasMembership = await _context.Set<Membership>()
+                .AnyAsync(m => m.UserId == userId && m.LevelId == levelId && m.ScopeId == record.TenantId, cancellationToken);
             if (!hasMembership)
             {
-                _context.Set<UserTenant>().Add(new UserTenant
+                _context.Set<Membership>().Add(new Membership
                 {
                     UserId = userId.Value,
-                    TenantId = record.TenantId,
+                    LevelId = levelId,
+                    ScopeId = record.TenantId,
                     ExternalUserId = record.ExternalUserId,
                     Status = MembershipStatus.Active
                 });
@@ -119,7 +125,8 @@ public sealed class IdentityBootstrapRepository : IIdentityBootstrapRepository
                 {
                     UserId = userId.Value,
                     RoleId = record.RoleId,
-                    TenantId = record.TenantId,
+                    LevelId = levelId,
+                    ScopeId = record.TenantId,
                     Source = RoleAssignmentSource.Provisioning
                 });
                 await _context.SaveChangesAsync(cancellationToken);

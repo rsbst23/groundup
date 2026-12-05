@@ -254,7 +254,7 @@ internal sealed class MemberManagementService : IMemberManagementService
 
         foreach (var roleId in assignments.Data.Select(a => a.RoleId).Distinct())
         {
-            var role = await _roleRepository.FindByIdAnyTenantAsync(roleId, cancellationToken);
+            var role = await _roleRepository.FindByIdAnyTenantAsync(roleId, tenantId, cancellationToken);
             if (!role.Success || role.Data is null)
             {
                 continue;

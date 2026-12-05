@@ -10,10 +10,10 @@ namespace GroundUp.Auth.Data.Abstractions;
 /// </summary>
 public interface IIdentityBootstrapRepository
 {
-    /// <summary>The id of the role with this name, or null. Searches every tenant.</summary>
+    /// <summary>The id of the built-in role with this name, or null.</summary>
     Task<Guid?> FindRoleIdByNameAsync(string roleName, CancellationToken cancellationToken = default);
 
-    /// <summary>True when a role with this name exists in any tenant.</summary>
+    /// <summary>True when a built-in role with this name exists.</summary>
     Task<bool> RoleExistsAsync(string roleName, CancellationToken cancellationToken = default);
 
     /// <summary>The user with this email, or null.</summary>
@@ -22,10 +22,10 @@ public interface IIdentityBootstrapRepository
     /// <summary>True when the tenant exists (any tenant, no filter).</summary>
     Task<bool> TenantExistsAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
-    /// <summary>True when any user holds a role with this name.</summary>
+    /// <summary>True when any user holds the built-in role with this name.</summary>
     Task<bool> AnyUserHasRoleAsync(string roleName, CancellationToken cancellationToken = default);
 
-    /// <summary>The lowest user id holding a role with this name, or null.</summary>
+    /// <summary>The lowest user id holding the built-in role with this name, or null.</summary>
     Task<Guid?> GetFirstUserIdWithRoleAsync(string roleName, CancellationToken cancellationToken = default);
 
     /// <summary>

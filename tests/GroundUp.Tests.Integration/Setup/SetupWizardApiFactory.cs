@@ -213,7 +213,7 @@ internal sealed class FakeIdentityBootstrapService : IIdentityBootstrapService
     public Task<Guid?> GetSuperAdminUserIdAsync(CancellationToken cancellationToken = default)
         => Task.FromResult<Guid?>(null);
 
-    public Task<bool> HasSystemTenantAsync(CancellationToken cancellationToken = default)
+    public Task<bool> HasSystemLevelAsync(CancellationToken cancellationToken = default)
         => Task.FromResult(true);
 
     public Task<bool> HasSuperAdminRoleAsync(CancellationToken cancellationToken = default)

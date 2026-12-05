@@ -520,7 +520,7 @@ internal sealed class StatefulFakeIdentityBootstrapService : IIdentityBootstrapS
         }
     }
 
-    public Task<bool> HasSystemTenantAsync(CancellationToken cancellationToken = default)
+    public Task<bool> HasSystemLevelAsync(CancellationToken cancellationToken = default)
         => Task.FromResult(true);
 
     public Task<bool> HasSuperAdminRoleAsync(CancellationToken cancellationToken = default)

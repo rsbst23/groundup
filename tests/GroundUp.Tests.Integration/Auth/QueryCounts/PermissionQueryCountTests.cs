@@ -164,8 +164,8 @@ public sealed class PermissionQueryCountTests
         var counter = new CountingCommandInterceptor();
         var context = _fixture.CreateContext(counter);
         var tenantContext = new FixedTenantContext(currentTenant);
-        var userRoles = new UserRoleRepository(context, tenantContext);
-        var roles = new RoleRepository(context, tenantContext);
+        var userRoles = new UserRoleRepository(context, tenantContext, GroundUp.Tests.Integration.Scopes.TestLevels.Auth);
+        var roles = new RoleRepository(context, tenantContext, GroundUp.Tests.Integration.Scopes.TestLevels.Auth);
         var cache = new MemoryCache(new MemoryCacheOptions());
         var permissions = new PermissionService(
             userRoles, new TenantAncestryQuery(context), tenantContext, cache,
@@ -175,7 +175,7 @@ public sealed class PermissionQueryCountTests
 
         var sut = new MemberManagementService(
             currentUser, tenantContext,
-            new UserTenantRepository(context, tenantContext), userRoles, roles,
+            new UserTenantRepository(context, tenantContext, GroundUp.Tests.Integration.Scopes.TestLevels.Auth), userRoles, roles,
             new InvitationRepository(context),
             new RoleGrantPolicy(userRoles, roles, permissions, tenantContext, []),
             new LastAdminGuard(userRoles),
@@ -194,7 +194,7 @@ public sealed class PermissionQueryCountTests
         var tenantContext = new FixedTenantContext(currentTenant);
         var versions = new PermissionCacheVersions();
         var sut = new PermissionService(
-            new UserRoleRepository(context, tenantContext),
+            new UserRoleRepository(context, tenantContext, GroundUp.Tests.Integration.Scopes.TestLevels.Auth),
             new TenantAncestryQuery(context),
             tenantContext,
             new MemoryCache(new MemoryCacheOptions()),

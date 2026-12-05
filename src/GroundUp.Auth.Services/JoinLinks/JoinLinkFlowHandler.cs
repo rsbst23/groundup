@@ -138,7 +138,7 @@ internal sealed class JoinLinkFlowHandler : IFlowHandler
         }
 
         // 5. The creator must still be allowed to grant the role
-        var role = await _roleRepository.FindByIdAnyTenantAsync(link.RoleId);
+        var role = await _roleRepository.FindByIdAnyTenantAsync(link.RoleId, link.TenantId);
         var grantCheck = role.Success && role.Data is not null
             ? await _rolePolicy.CheckAsync(link.CreatedByUserId, user.Id, role.Data, RoleChange.Assign, RoleAssignmentSource.JoinLink)
             : OperationResult.NotFound();

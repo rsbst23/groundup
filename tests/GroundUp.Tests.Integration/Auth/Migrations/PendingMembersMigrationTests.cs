@@ -18,6 +18,12 @@ public sealed class PendingMembersMigrationTests : IClassFixture<PendingMembersM
 {
     private const string PreviousMigration = "20260623015515_AddPhase10cAuthDispatcherSchema";
 
+    /// <summary>
+    /// The last migration before GU-105's ScopedAccess, which refuses databases with data and changes
+    /// these tables. This class tests the migrations up to there.
+    /// </summary>
+    private const string LastBeforeScopedAccess = "20261128220800_AddPolicyPermissionEffect";
+
     private readonly string _connectionString;
 
     public PendingMembersMigrationTests(ContainerFixture fixture)
@@ -52,7 +58,7 @@ public sealed class PendingMembersMigrationTests : IClassFixture<PendingMembersM
     {
         var ids = await SeedOldShapeAsync();
 
-        await MigrateToAsync(null);
+        await MigrateToAsync(LastBeforeScopedAccess);
 
         (await ScalarAsync<int>($"SELECT \"Status\" FROM \"AuthUserTenants\" WHERE \"Id\" = '{ids.ActiveMembership}'"))
             .Should().Be(0, "an active membership becomes Active");
@@ -71,7 +77,7 @@ public sealed class PendingMembersMigrationTests : IClassFixture<PendingMembersM
     public async Task Up_AllowsPendingUsersAndOneRoleFromSeveralSources()
     {
         var ids = await SeedOldShapeAsync();
-        await MigrateToAsync(null);
+        await MigrateToAsync(LastBeforeScopedAccess);
 
         // Two pending users (no identity yet) can coexist; the unique index ignores nulls
         await ExecuteAsync(
@@ -98,7 +104,7 @@ public sealed class PendingMembersMigrationTests : IClassFixture<PendingMembersM
     public async Task Down_RestoresIsActiveAndDropsPendingData()
     {
         var ids = await SeedOldShapeAsync();
-        await MigrateToAsync(null);
+        await MigrateToAsync(LastBeforeScopedAccess);
 
         var pendingUserId = Guid.NewGuid();
         await ExecuteAsync(

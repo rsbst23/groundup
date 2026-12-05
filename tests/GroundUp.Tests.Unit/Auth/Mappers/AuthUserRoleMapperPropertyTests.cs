@@ -29,7 +29,7 @@ public sealed class AuthUserRoleMapperPropertyTests
             Id = id,
             UserId = userId,
             RoleId = roleId,
-            TenantId = tenantId
+            ScopeId = tenantId
         };
 
         var dto = AuthUserRoleMapper.ToDto(entity);
@@ -42,7 +42,7 @@ public sealed class AuthUserRoleMapperPropertyTests
             && roundTripped.Id == id
             && roundTripped.UserId == userId
             && roundTripped.RoleId == roleId
-            && roundTripped.TenantId == tenantId)
+            && roundTripped.ScopeId == tenantId)
             .ToProperty();
     }
 }

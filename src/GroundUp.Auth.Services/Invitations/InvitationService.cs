@@ -400,7 +400,7 @@ internal sealed class InvitationService : IInvitationService
     /// <summary>A role of the tenant that the caller may grant.</summary>
     private async Task<OperationResult<RoleDto>> GetGrantableRoleAsync(Guid roleId, Guid tenantId, CancellationToken cancellationToken)
     {
-        var role = await _roleRepository.FindByIdAnyTenantAsync(roleId, cancellationToken);
+        var role = await _roleRepository.FindByIdAnyTenantAsync(roleId, tenantId, cancellationToken);
         if (!role.Success || role.Data is null || role.Data.TenantId != tenantId)
         {
             return OperationResult<RoleDto>.NotFound("Role not found.");

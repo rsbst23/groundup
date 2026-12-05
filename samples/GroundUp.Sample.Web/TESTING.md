@@ -57,6 +57,20 @@ Parts 1 and 2 need a user who already exists (any user from the API guide); Part
    Save. Without these, Keycloak answers "Invalid parameter: redirect_uri".
 5. **Start the API and the web app.** In Kiro, pick **API + Web app** in the Run and Debug dropdown and press F5. The browser opens http://localhost:5173. If it opens before the API is ready, reload once.
 
+### Resetting the dev environment
+
+Some migrations do not carry data over. The first is GU-105's `ScopedAccess`, which moves memberships, roles and policies to scopes. When `dotnet ef database update` stops with "run scripts/dev-reset.ps1 first", start again from empty:
+
+1. Stop the app.
+2. From the repo root:
+   ```powershell
+   .\scripts\dev-reset.ps1
+   ```
+   It asks first, then deletes the Postgres and Keycloak volumes (every organization, user and setting, and the Keycloak users), starts fresh containers, waits for Postgres and applies both migrations. Add `-Force` to skip the question.
+3. Start the app. The seeders create the scope levels, the permissions and the built-in roles.
+4. Run the setup wizard again (Part 4). Keycloak is reset too, because the wizard's Keycloak step stores the admin client secret in the settings the reset deletes. The realm is imported again from `keycloak/realm.json`, so step 4 above is already done.
+5. Sign up the test users again (Part 3).
+
 ---
 
 ## Part 1: The Scaffold
@@ -401,6 +415,7 @@ Two browsers as in 6.6; Carol holds Member, and Member basics allows `auth.membe
 |---|---|
 | Keycloak's verification email bounces ("Address not found") for an address like `name+alice@yahoo.com` | Yahoo does not accept plus addresses. Use Gmail plus addresses (`name+alice@gmail.com`), or turn off **Verify email** in the realm (the API guide's 13.7) and use the `@example.com` test users; invitations go to the Mailbox either way. Delete the half-registered user in Keycloak before retrying |
 | Keycloak says "Invalid parameter: redirect_uri" | Add the three port 5173 URIs (Before You Start, step 4) |
+| `dotnet ef database update` fails with "GU-105 ScopedAccess: the auth tables have data" | The migration does not carry data over. Reset (Before You Start, "Resetting the dev environment") |
 | The browser opened before the API was ready, and the page says the API is not reachable | Reload once the API's console shows "Now listening on" |
 | `npm run dev` fails with "Port 5173 is in use" | Another dev server is running. Stop it; the port is fixed because Keycloak only accepts that address |
 | After signing in, the banner still says "Not signed in" | You signed in through Swagger on port 5000. Use Swagger on port 5173 (step 1.3.1) so the cookie is set for the web app |

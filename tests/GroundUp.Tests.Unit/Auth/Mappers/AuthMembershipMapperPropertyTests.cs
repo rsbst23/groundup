@@ -7,15 +7,15 @@ using GroundUp.Auth.Repositories.Mappers;
 namespace GroundUp.Tests.Unit.Auth.Mappers;
 
 /// <summary>
-/// Property-based tests for <see cref="AuthUserTenantMapper"/> round-trip correctness.
+/// Property-based tests for <see cref="AuthMembershipMapper"/> round-trip correctness.
 /// Validates: Requirements 13.6
 /// </summary>
-public sealed class AuthUserTenantMapperPropertyTests
+public sealed class AuthMembershipMapperPropertyTests
 {
     /// <summary>
     /// Property 1: Mapper round-trip preserves entity fields.
-    /// For any UserTenant with valid field values, ToDto(entity) produces a UserTenantDto with matching
-    /// Id, UserId, TenantId, ExternalUserId, Status. Then ToEntity(dto) produces a UserTenant
+    /// For any Membership with valid field values, ToDto(entity) produces a UserTenantDto with matching
+    /// Id, UserId, TenantId (the scope, GU-105), ExternalUserId, Status. Then ToEntity(dto) produces a Membership
     /// with matching fields.
     /// **Validates: Requirements 13.6**
     /// </summary>
@@ -29,17 +29,17 @@ public sealed class AuthUserTenantMapperPropertyTests
     {
         // Covers a non-default status as well as the default.
         var status = isActive ? MembershipStatus.Active : MembershipStatus.Pending;
-        var entity = new UserTenant
+        var entity = new Membership
         {
             Id = id,
             UserId = userId,
-            TenantId = tenantId,
+            ScopeId = tenantId,
             ExternalUserId = externalUserId.Get,
             Status = status
         };
 
-        var dto = AuthUserTenantMapper.ToDto(entity);
-        var roundTripped = AuthUserTenantMapper.ToEntity(dto);
+        var dto = AuthMembershipMapper.ToDto(entity);
+        var roundTripped = AuthMembershipMapper.ToEntity(dto);
 
         return (dto.Id == id
             && dto.UserId == userId
@@ -48,7 +48,7 @@ public sealed class AuthUserTenantMapperPropertyTests
             && dto.Status == status
             && roundTripped.Id == id
             && roundTripped.UserId == userId
-            && roundTripped.TenantId == tenantId
+            && roundTripped.ScopeId == tenantId
             && roundTripped.ExternalUserId == externalUserId.Get
             && roundTripped.Status == status)
             .ToProperty();

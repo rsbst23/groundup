@@ -29,7 +29,7 @@ public sealed class AuthPolicyMapperPropertyTests
             Id = id,
             Name = name.Get,
             Description = description,
-            TenantId = tenantId
+            OwnerScopeId = tenantId
         };
 
         var dto = AuthPolicyMapper.ToDto(entity);
@@ -42,7 +42,7 @@ public sealed class AuthPolicyMapperPropertyTests
             && roundTripped.Id == id
             && roundTripped.Name == name.Get
             && roundTripped.Description == description
-            && roundTripped.TenantId == tenantId)
+            && roundTripped.OwnerScopeId == tenantId)
             .ToProperty();
     }
 }

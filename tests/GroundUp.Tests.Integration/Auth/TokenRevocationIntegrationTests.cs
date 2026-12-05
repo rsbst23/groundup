@@ -98,7 +98,7 @@ public sealed class TokenRevocationIntegrationTests : AuthFlowTestBase
         // Rejoin (the login callback reactivates the same membership row)
         await using (var db = Fixture.CreateAuthDbContext())
         {
-            var membership = await db.Set<UserTenant>().SingleAsync(m => m.UserId == userId && m.TenantId == tenantId);
+            var membership = await db.Set<Membership>().SingleAsync(m => m.UserId == userId && m.ScopeId == tenantId);
             membership.Status = MembershipStatus.Active;
             await db.SaveChangesAsync();
         }

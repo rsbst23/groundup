@@ -3,10 +3,10 @@ using GroundUp.Core.Entities;
 namespace GroundUp.Auth.Core.Entities;
 
 /// <summary>
-/// Represents a policy that groups related permissions. Policies are
-/// assigned to roles via <see cref="RolePolicy"/> and are tenant-scoped.
+/// A policy that groups related permissions, owned at a scope (GU-105). Policies are attached to
+/// roles via <see cref="RolePolicy"/>. The level and scope ids have no foreign key.
 /// </summary>
-public sealed class Policy : BaseEntity, IAuditable, ITenantEntity
+public sealed class Policy : BaseEntity, IAuditable
 {
     /// <summary>
     /// The display name of the policy.
@@ -18,15 +18,11 @@ public sealed class Policy : BaseEntity, IAuditable, ITenantEntity
     /// </summary>
     public string? Description { get; set; }
 
-    /// <summary>
-    /// The tenant that owns this policy (foreign key).
-    /// </summary>
-    public Guid TenantId { get; set; }
+    /// <summary>The level of the owner scope.</summary>
+    public Guid OwnerLevelId { get; set; }
 
-    /// <summary>
-    /// Navigation property to the owning tenant.
-    /// </summary>
-    public Tenant Tenant { get; set; } = null!;
+    /// <summary>The scope that owns the policy.</summary>
+    public Guid OwnerScopeId { get; set; }
 
     /// <summary>
     /// The role assignments that include this policy.

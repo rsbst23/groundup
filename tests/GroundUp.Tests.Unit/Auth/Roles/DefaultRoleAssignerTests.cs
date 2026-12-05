@@ -27,7 +27,9 @@ public sealed class DefaultRoleAssignerTests
     public DefaultRoleAssignerTests()
     {
         _roles.FindByIdAnyTenantAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.NotFound());
+        _roles.FindByIdAnyTenantAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.NotFound());
         _roles.FindByIdAnyTenantAsync(Member.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(Member));
+        _roles.FindByIdAnyTenantAsync(Member.Id, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(Member));
         _writer.GrantAsync(default, default, default, default, default, default)
             .ReturnsForAnyArgs(OperationResult<RoleGrantResult>.Ok(
                 new RoleGrantResult(new UserRoleDto(Guid.NewGuid(), UserId, Member.Id, TenantId), Created: true)));
@@ -70,6 +72,7 @@ public sealed class DefaultRoleAssignerTests
     {
         var foreign = Member with { Id = Guid.NewGuid(), TenantId = Guid.NewGuid() };
         _roles.FindByIdAnyTenantAsync(foreign.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(foreign));
+        _roles.FindByIdAnyTenantAsync(foreign.Id, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(foreign));
         GivenDefault(foreign.Id);
 
         await _sut.AssignAsync(UserId, TenantId);

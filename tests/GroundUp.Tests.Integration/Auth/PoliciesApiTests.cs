@@ -159,7 +159,7 @@ public sealed class PoliciesApiTests : AdminApiTestBase
         errors.Should().Contain(e => e.Contains("nope.nope.nope"));
         errors.Should().Contain(e => e.Contains(PermissionKeysAuth.RolesAssignSystem));
         await using var context = Fixture.CreateAuthDbContext();
-        (await context.Policies.AnyAsync(p => p.TenantId == org.TenantId && p.Name == "Bad")).Should().BeFalse();
+        (await context.Policies.AnyAsync(p => p.OwnerScopeId == org.TenantId && p.Name == "Bad")).Should().BeFalse();
     }
 
     // ── Isolation and usage ───────────────────────────────────────

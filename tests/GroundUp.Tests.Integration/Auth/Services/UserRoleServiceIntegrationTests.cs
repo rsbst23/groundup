@@ -91,7 +91,7 @@ public sealed class UserRoleServiceIntegrationTests : AuthIntegrationTestBase
         await using var context = Fixture.CreateContext();
         var service = CreateService(context, adminId, tenantId);
         var adminRoleId = await context.Roles
-            .Where(r => r.TenantId == tenantId && r.Name == AuthRoleNames.TenantAdmin)
+            .Where(r => r.OwnerScopeId == tenantId && r.Name == AuthRoleNames.TenantAdmin)
             .Select(r => r.Id).SingleAsync();
 
         var result = await service.RemoveRoleAsync(adminId, adminRoleId);
@@ -109,7 +109,7 @@ public sealed class UserRoleServiceIntegrationTests : AuthIntegrationTestBase
 
         (await CreateService(context, adminId, tenantId).AssignRoleAsync(pendingId, roleId)).StatusCode.Should().Be(201);
 
-        var effective = await new UserRoleRepository(context, CreateTenantContext(tenantId)).GetByUserIdForTenantAsync(pendingId, tenantId);
+        var effective = await new UserRoleRepository(context, CreateTenantContext(tenantId), GroundUp.Tests.Integration.Scopes.TestLevels.Auth).GetByUserIdForTenantAsync(pendingId, tenantId);
         effective.Data.Should().BeEmpty();
     }
 
@@ -120,13 +120,19 @@ public sealed class UserRoleServiceIntegrationTests : AuthIntegrationTestBase
     {
         var tenantId = await SeedTenantAsync("Org", $"org-{Guid.NewGuid():N}");
         var roles = CreateRoleRepository(tenantId);
-        var adminRole = await roles.AddAsync(new RoleDto(Guid.Empty, AuthRoleNames.TenantAdmin, null, RoleType.Application, tenantId, true));
+
+        // A TenantAdmin row of this tenant, not the shared one owned at System: this collection's
+        // database is shared, and the shared role would appear in every other test's tenant (GU-105)
+        var adminRole = GroundUp.Tests.Integration.Scopes.TestLevels.Role(tenantId, AuthRoleNames.TenantAdmin);
+        adminRole.IsBuiltIn = true;
+        DbContext.Roles.Add(adminRole);
+        await DbContext.SaveChangesAsync();
         var editor = await roles.AddAsync(new RoleDto(Guid.Empty, "Editor", null, RoleType.Application, tenantId, false));
 
         var adminId = await SeedUserAsync($"ext-{Guid.NewGuid():N}", $"admin-{Guid.NewGuid():N}@test.com");
         await SeedMembershipAsync(adminId, tenantId);
         await CreateUserRoleRepository(tenantId).AddAsync(
-            new UserRoleDto(Guid.Empty, adminId, adminRole.Data!.Id, tenantId, Source: RoleAssignmentSource.Provisioning));
+            new UserRoleDto(Guid.Empty, adminId, adminRole.Id, tenantId, Source: RoleAssignmentSource.Provisioning));
 
         var targetId = await SeedUserAsync($"ext-{Guid.NewGuid():N}", $"member-{Guid.NewGuid():N}@test.com");
         await SeedMembershipAsync(targetId, tenantId);
@@ -140,16 +146,16 @@ public sealed class UserRoleServiceIntegrationTests : AuthIntegrationTestBase
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.UserId.Returns(callerId);
         var tenantContext = CreateTenantContext(tenantId);
-        var userRoles = new UserRoleRepository(context, tenantContext);
+        var userRoles = new UserRoleRepository(context, tenantContext, GroundUp.Tests.Integration.Scopes.TestLevels.Auth);
 
         return new UserRoleService(
             currentUser,
             tenantContext,
             userRoles,
-            new UserTenantRepository(context, tenantContext),
-            new RoleRepository(context, tenantContext),
+            new UserTenantRepository(context, tenantContext, GroundUp.Tests.Integration.Scopes.TestLevels.Auth),
+            new RoleRepository(context, tenantContext, GroundUp.Tests.Integration.Scopes.TestLevels.Auth),
             new UserRepository(context),
-            new RoleGrantPolicy(userRoles, new RoleRepository(context, tenantContext), Substitute.For<IPermissionService>(), tenantContext, []),
+            new RoleGrantPolicy(userRoles, new RoleRepository(context, tenantContext, GroundUp.Tests.Integration.Scopes.TestLevels.Auth), Substitute.For<IPermissionService>(), tenantContext, []),
             new LastAdminGuard(userRoles),
             new TenantAccessRevoker(
                 store ?? new InMemoryTokenRevocationStore(TimeProvider.System),

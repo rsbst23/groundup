@@ -50,7 +50,9 @@ public sealed class InvitationServiceTests
         _tenantContext.TenantId.Returns(TenantId);
         GivenTenant(realmName: null);
         _roles.FindByIdAnyTenantAsync(Editor.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(Editor));
+        _roles.FindByIdAnyTenantAsync(Editor.Id, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(Editor));
         _roles.FindByIdAnyTenantAsync(TenantAdmin.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(TenantAdmin));
+        _roles.FindByIdAnyTenantAsync(TenantAdmin.Id, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(TenantAdmin));
 
         // The caller holds auth.roles.assign (not an admin)
         _userRoles.GetSystemRolesForUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<List<UserRoleDto>>.Ok([]));
@@ -127,6 +129,7 @@ public sealed class InvitationServiceTests
     {
         var foreign = Editor with { Id = Guid.NewGuid(), TenantId = Guid.NewGuid() };
         _roles.FindByIdAnyTenantAsync(foreign.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(foreign));
+        _roles.FindByIdAnyTenantAsync(foreign.Id, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(foreign));
 
         (await _sut.CreateAsync(Request(foreign.Id))).StatusCode.Should().Be(404);
         await AssertNothingWrittenAsync();

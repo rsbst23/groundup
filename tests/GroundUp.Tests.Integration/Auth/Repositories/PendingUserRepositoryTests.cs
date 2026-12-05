@@ -44,7 +44,7 @@ public sealed class PendingUserRepositoryTests : AuthIntegrationTestBase
         result.Data!.ExternalUserId.Should().Be(sub);
         result.Data.DisplayName.Should().Be("Ana Real");
         await using var verify = Fixture.CreateContext();
-        (await verify.UserTenants.SingleAsync(ut => ut.UserId == pendingId)).ExternalUserId.Should().Be(sub);
+        (await verify.Memberships.SingleAsync(ut => ut.UserId == pendingId)).ExternalUserId.Should().Be(sub);
     }
 
     [Fact]
@@ -101,15 +101,15 @@ public sealed class PendingUserRepositoryTests : AuthIntegrationTestBase
         result.Data.Should().BeEquivalentTo(new[] { tenantNew, tenantFormer });
 
         await using var verify = Fixture.CreateContext();
-        var memberships = await verify.UserTenants.AsNoTracking().Where(ut => ut.UserId == userId).ToListAsync();
-        memberships.Single(m => m.TenantId == tenantNew).Status.Should().Be(MembershipStatus.Pending, "moved to the user");
-        memberships.Single(m => m.TenantId == tenantActive).Status.Should().Be(MembershipStatus.Active, "already a member: unchanged");
-        memberships.Single(m => m.TenantId == tenantFormer).Status.Should().Be(MembershipStatus.Pending, "takes the pending status");
+        var memberships = await verify.Memberships.AsNoTracking().Where(ut => ut.UserId == userId).ToListAsync();
+        memberships.Single(m => m.ScopeId == tenantNew).Status.Should().Be(MembershipStatus.Pending, "moved to the user");
+        memberships.Single(m => m.ScopeId == tenantActive).Status.Should().Be(MembershipStatus.Active, "already a member: unchanged");
+        memberships.Single(m => m.ScopeId == tenantFormer).Status.Should().Be(MembershipStatus.Pending, "takes the pending status");
 
-        var roles = await verify.UserRoles.AsNoTracking().Where(ur => ur.UserId == userId).Select(ur => ur.TenantId).ToListAsync();
+        var roles = await verify.UserRoles.AsNoTracking().Where(ur => ur.UserId == userId).Select(ur => ur.ScopeId).ToListAsync();
         roles.Should().BeEquivalentTo(new[] { tenantNew, tenantFormer }, "an active member's roles do not change");
 
-        (await verify.UserTenants.CountAsync(ut => ut.UserId == pendingId)).Should().Be(0);
+        (await verify.Memberships.CountAsync(ut => ut.UserId == pendingId)).Should().Be(0);
         (await verify.UserRoles.CountAsync(ur => ur.UserId == pendingId)).Should().Be(0);
         var pending = await verify.Users.AsNoTracking().SingleAsync(u => u.Id == pendingId);
         pending.MergedIntoUserId.Should().Be(userId, "the pending user is kept and marked as merged");

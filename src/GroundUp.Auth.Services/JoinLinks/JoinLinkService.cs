@@ -171,7 +171,7 @@ internal sealed class JoinLinkService : IJoinLinkService
 
     private async Task<OperationResult<RoleDto>> GetGrantableRoleAsync(Guid roleId, Guid tenantId, CancellationToken cancellationToken)
     {
-        var role = await _roleRepository.FindByIdAnyTenantAsync(roleId, cancellationToken);
+        var role = await _roleRepository.FindByIdAnyTenantAsync(roleId, tenantId, cancellationToken);
         if (!role.Success || role.Data is null || role.Data.TenantId != tenantId)
         {
             return OperationResult<RoleDto>.NotFound("Role not found.");

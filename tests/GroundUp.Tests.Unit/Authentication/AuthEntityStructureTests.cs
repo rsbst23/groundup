@@ -16,7 +16,7 @@ public sealed class AuthEntityStructureTests
     [
         typeof(User),
         typeof(Tenant),
-        typeof(UserTenant),
+        typeof(Membership),
         typeof(Role),
         typeof(Policy),
         typeof(Permission),
@@ -42,7 +42,7 @@ public sealed class AuthEntityStructureTests
     [Theory]
     [InlineData(typeof(User))]
     [InlineData(typeof(Tenant))]
-    [InlineData(typeof(UserTenant))]
+    [InlineData(typeof(Membership))]
     [InlineData(typeof(Role))]
     [InlineData(typeof(Policy))]
     [InlineData(typeof(RolePolicy))]
@@ -75,13 +75,7 @@ public sealed class AuthEntityStructureTests
     [InlineData(typeof(Role))]
     [InlineData(typeof(Policy))]
     [InlineData(typeof(UserRole))]
-    [InlineData(typeof(UserTenant))]
-    public void Entity_ImplementsITenantEntity(Type entityType)
-    {
-        entityType.Should().Implement<ITenantEntity>($"{entityType.Name} should implement ITenantEntity");
-    }
-
-    [Theory]
+    [InlineData(typeof(Membership))]
     [InlineData(typeof(User))]
     [InlineData(typeof(Tenant))]
     [InlineData(typeof(Permission))]
@@ -96,7 +90,7 @@ public sealed class AuthEntityStructureTests
     public void User_NavigationCollections_AreInitialized()
     {
         var user = new User();
-        user.UserTenants.Should().NotBeNull().And.BeEmpty();
+        user.Memberships.Should().NotBeNull().And.BeEmpty();
         user.UserRoles.Should().NotBeNull().And.BeEmpty();
     }
 
@@ -105,8 +99,6 @@ public sealed class AuthEntityStructureTests
     {
         var tenant = new Tenant();
         tenant.Children.Should().NotBeNull().And.BeEmpty();
-        tenant.UserTenants.Should().NotBeNull().And.BeEmpty();
-        tenant.Roles.Should().NotBeNull().And.BeEmpty();
     }
 
     [Fact]
@@ -147,10 +139,10 @@ public sealed class AuthEntityStructureTests
     }
 
     [Fact]
-    public void UserTenant_IsActive_DefaultsToTrue()
+    public void Membership_Status_DefaultsToActive()
     {
-        var userTenant = new UserTenant();
-        userTenant.Status.Should().Be(MembershipStatus.Active);
+        var membership = new Membership();
+        membership.Status.Should().Be(MembershipStatus.Active);
     }
 
     public static IEnumerable<object[]> AllEntities()

@@ -7,6 +7,7 @@ using GroundUp.Auth.Data.Postgres;
 using GroundUp.Auth.Data.Postgres.Seeders;
 using GroundUp.Auth.Services.Bootstrap;
 using Microsoft.EntityFrameworkCore;
+using GroundUp.Tests.Integration.Scopes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Testcontainers.PostgreSql;
 
@@ -31,23 +32,24 @@ public sealed class IdentityBootstrapServiceIntegrationTests
     /// <summary>Builds the service under test. The only part of this class allowed to change in GU-81.</summary>
     private IIdentityBootstrapService CreateService(AuthDbContext context)
         => new IdentityBootstrapService(
-            new GroundUp.Auth.Repositories.IdentityBootstrapRepository(context, new GroundUp.Data.Postgres.PostgresUniqueConstraintDetector()),
+            new GroundUp.Auth.Repositories.IdentityBootstrapRepository(context, new GroundUp.Data.Postgres.PostgresUniqueConstraintDetector(), TestLevels.Auth),
+            TestLevels.Registry,
             NullLogger<IdentityBootstrapService>.Instance);
 
     [Fact]
     public async Task FirstAdminProvisioning_FullLifecycle()
     {
-        // The database starts empty; the system role seeder creates the System tenant and SuperAdmin role
+        // The database starts empty; the built-in Admin seeder creates the SuperAdmin role (GU-105)
         await using (var context = _fixture.CreateContext())
         {
-            await new DefaultSystemRoleSeeder(context).SeedAsync();
+            await new LevelAdminSeeder(context, TestLevels.Registry, NullLogger<LevelAdminSeeder>.Instance).SeedAsync();
         }
 
         // ── Before provisioning ──
         await using (var context = _fixture.CreateContext())
         {
             var service = CreateService(context);
-            (await service.HasSystemTenantAsync()).Should().BeTrue();
+            (await service.HasSystemLevelAsync()).Should().BeTrue();
             (await service.HasSuperAdminRoleAsync()).Should().BeTrue();
             (await service.HasSuperAdminAsync()).Should().BeFalse();
             (await service.GetSuperAdminUserIdAsync()).Should().BeNull();
@@ -76,15 +78,15 @@ public sealed class IdentityBootstrapServiceIntegrationTests
             user.ExternalUserId.Should().Be(request.ExternalUserId);
             user.IsActive.Should().BeTrue();
 
-            var membership = await context.UserTenants.AsNoTracking()
-                .SingleAsync(ut => ut.UserId == userId && ut.TenantId == AuthRoleNames.SystemTenantId);
+            var membership = await context.Memberships.AsNoTracking()
+                .SingleAsync(ut => ut.UserId == userId && ut.ScopeId == AuthRoleNames.SystemTenantId);
             membership.Status.Should().Be(MembershipStatus.Active);
             membership.ExternalUserId.Should().Be(request.ExternalUserId);
 
             var role = await context.UserRoles.AsNoTracking().Include(ur => ur.Role)
                 .SingleAsync(ur => ur.UserId == userId);
             role.Role.Name.Should().Be(AuthRoleNames.SuperAdmin);
-            role.TenantId.Should().Be(AuthRoleNames.SystemTenantId);
+            role.ScopeId.Should().Be(AuthRoleNames.SystemTenantId);
         }
 
         // ── After provisioning ──
@@ -108,7 +110,7 @@ public sealed class IdentityBootstrapServiceIntegrationTests
         await using (var context = _fixture.CreateContext())
         {
             (await context.Users.CountAsync(u => u.Email == request.Email)).Should().Be(1);
-            (await context.UserTenants.CountAsync(ut => ut.UserId == userId)).Should().Be(1);
+            (await context.Memberships.CountAsync(ut => ut.UserId == userId)).Should().Be(1);
             (await context.UserRoles.CountAsync(ur => ur.UserId == userId)).Should().Be(1);
         }
 

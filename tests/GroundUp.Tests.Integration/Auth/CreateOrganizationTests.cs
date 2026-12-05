@@ -53,14 +53,14 @@ public sealed class CreateOrganizationTests : AuthFlowTestBase
         var memberships = await GetMembershipsForUserAsync(userId);
         memberships.Select(m => m.TenantId).Should().BeEquivalentTo(new[] { currentTenantId, newTenantId });
 
-        // A TenantAdmin system role exists in the new tenant and is assigned to the user
+        // The built-in TenantAdmin (one role, owned at System, GU-105) is assigned to the user in the new tenant
         var adminRole = await context.Roles.AsNoTracking()
-            .FirstOrDefaultAsync(r => r.TenantId == newTenantId && r.Name == AuthRoleNames.TenantAdmin);
+            .FirstOrDefaultAsync(r => r.IsBuiltIn && r.Name == AuthRoleNames.TenantAdmin);
         adminRole.Should().NotBeNull();
-        adminRole!.IsSystem.Should().BeTrue();
+        (await context.Roles.CountAsync(r => r.OwnerScopeId == newTenantId)).Should().Be(0, "a new organization owns no roles");
 
         var assignment = await context.UserRoles.AsNoTracking()
-            .FirstOrDefaultAsync(ur => ur.UserId == userId && ur.RoleId == adminRole.Id && ur.TenantId == newTenantId);
+            .FirstOrDefaultAsync(ur => ur.UserId == userId && ur.RoleId == adminRole.Id && ur.ScopeId == newTenantId);
         assignment.Should().NotBeNull("the creator must be the new organization's TenantAdmin");
         assignment!.Source.Should().Be(GroundUp.Auth.Core.Enums.RoleAssignmentSource.Provisioning,
             "organization creation grants TenantAdmin through the role service as a system grant");

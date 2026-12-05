@@ -15,7 +15,7 @@ public sealed class AuthRoleMapperPropertyTests
     /// <summary>
     /// Property 1: Mapper round-trip preserves entity fields.
     /// For any Role with valid field values, ToDto(entity) produces a RoleDto with matching
-    /// Id, Name, Description, RoleType, TenantId, IsSystem. Then ToEntity(dto) produces a Role
+    /// Id, Name, Description, RoleType, TenantId (the owner scope, GU-105) and IsSystem (the built-in flag). Then ToEntity(dto) produces a Role
     /// with matching fields.
     /// **Validates: Requirements 13.3**
     /// </summary>
@@ -34,8 +34,8 @@ public sealed class AuthRoleMapperPropertyTests
             Name = name.Get,
             Description = description,
             RoleType = roleType,
-            TenantId = tenantId,
-            IsSystem = isSystem
+            OwnerScopeId = tenantId,
+            IsBuiltIn = isSystem
         };
 
         var dto = AuthRoleMapper.ToDto(entity);
@@ -51,8 +51,8 @@ public sealed class AuthRoleMapperPropertyTests
             && roundTripped.Name == name.Get
             && roundTripped.Description == description
             && roundTripped.RoleType == roleType
-            && roundTripped.TenantId == tenantId
-            && roundTripped.IsSystem == isSystem)
+            && roundTripped.OwnerScopeId == tenantId
+            && roundTripped.IsBuiltIn == isSystem)
             .ToProperty();
     }
 }

@@ -274,7 +274,7 @@ public sealed class MemberPermissionsApiTests : AdminApiTestBase
     private async Task<Guid> SeedPolicyAsync(Guid tenantId, string name, params (string Key, PermissionEffect Effect)[] permissions)
     {
         await using var context = Fixture.CreateAuthDbContext();
-        var policy = new Policy { Name = $"{name} {Guid.NewGuid():N}", TenantId = tenantId };
+        var policy = new Policy { Name = $"{name} {Guid.NewGuid():N}", OwnerLevelId = GroundUp.Tests.Integration.Scopes.TestLevels.TenantId, OwnerScopeId = tenantId };
         context.Policies.Add(policy);
         foreach (var (key, effect) in permissions)
         {
@@ -292,7 +292,7 @@ public sealed class MemberPermissionsApiTests : AdminApiTestBase
         var roleId = await SeedRoleAsync(tenantId, $"{roleName}");
         await using (var context = Fixture.CreateAuthDbContext())
         {
-            var policy = new Policy { Name = policyName, TenantId = tenantId };
+            var policy = new Policy { Name = policyName, OwnerLevelId = GroundUp.Tests.Integration.Scopes.TestLevels.TenantId, OwnerScopeId = tenantId };
             context.Policies.Add(policy);
             foreach (var (key, effect) in permissions)
             {

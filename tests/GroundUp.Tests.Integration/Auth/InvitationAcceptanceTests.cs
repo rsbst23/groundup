@@ -209,7 +209,7 @@ public sealed class InvitationAcceptanceTests : AuthFlowTestBase
         (await StatusOfAsync(existingId, invite.Org.TenantId)).Should().Be(MembershipStatus.Active);
         await using var context = Fixture.CreateAuthDbContext();
         (await context.Users.AsNoTracking().SingleAsync(u => u.Id == invite.UserId)).MergedIntoUserId.Should().Be(existingId);
-        (await context.UserRoles.CountAsync(ur => ur.UserId == existingId && ur.TenantId == invite.Org.TenantId)).Should().Be(1);
+        (await context.UserRoles.CountAsync(ur => ur.UserId == existingId && ur.ScopeId == invite.Org.TenantId)).Should().Be(1);
     }
 
     [Fact]
@@ -221,7 +221,7 @@ public sealed class InvitationAcceptanceTests : AuthFlowTestBase
         await using (var context = Fixture.CreateAuthDbContext())
         {
             await context.Users.Where(u => u.Id == invite.UserId).ExecuteUpdateAsync(s => s.SetProperty(u => u.ExternalUserId, sub));
-            await context.UserTenants.Where(ut => ut.UserId == invite.UserId).ExecuteUpdateAsync(s => s.SetProperty(ut => ut.Status, MembershipStatus.Active));
+            await context.Memberships.Where(ut => ut.UserId == invite.UserId).ExecuteUpdateAsync(s => s.SetProperty(ut => ut.Status, MembershipStatus.Active));
             await context.UserRoles.Where(ur => ur.UserId == invite.UserId).ExecuteDeleteAsync();
         }
 
@@ -403,8 +403,8 @@ public sealed class InvitationAcceptanceTests : AuthFlowTestBase
     private async Task<MembershipStatus> StatusOfAsync(Guid userId, Guid tenantId)
     {
         await using var context = Fixture.CreateAuthDbContext();
-        return await context.UserTenants.AsNoTracking()
-            .Where(ut => ut.UserId == userId && ut.TenantId == tenantId)
+        return await context.Memberships.AsNoTracking()
+            .Where(ut => ut.UserId == userId && ut.ScopeId == tenantId)
             .Select(ut => ut.Status)
             .SingleAsync();
     }

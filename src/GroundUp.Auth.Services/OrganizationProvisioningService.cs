@@ -219,19 +219,13 @@ internal sealed class OrganizationProvisioningService : IOrganizationProvisionin
                 $"Failed to create membership for user '{request.UserId}' in tenant '{tenantId}': {membershipResult.Message}");
         }
 
-        var roleDto = new RoleDto(
-            Id: Guid.NewGuid(),
-            Name: AuthRoleNames.TenantAdmin,
-            Description: "Full access within this tenant",
-            RoleType: RoleType.Application,
-            TenantId: tenantId,
-            IsSystem: true);
-
-        var roleResult = await _roleRepository.AddAsync(roleDto, ct);
-        if (!roleResult.Success || roleResult.Data is null)
+        // The built-in TenantAdmin is one role owned at System and assigned per tenant (GU-105);
+        // a new tenant owns no roles, so the name can only match the built-in one
+        var roleResult = await _roleRepository.GetByNameAsync(tenantId, AuthRoleNames.TenantAdmin, ct);
+        if (!roleResult.Success || roleResult.Data is not { IsSystem: true })
         {
             throw new InvalidOperationException(
-                $"Failed to create TenantAdmin role for tenant '{tenantId}': {roleResult.Message}");
+                $"The built-in {AuthRoleNames.TenantAdmin} role was not found (the auth seeders create it on startup): {roleResult.Message}");
         }
 
         // A grant the system makes on the creator's behalf (source Provisioning), not one checked

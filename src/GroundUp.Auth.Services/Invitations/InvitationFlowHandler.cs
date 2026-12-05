@@ -163,7 +163,7 @@ internal sealed class InvitationFlowHandler : IFlowHandler
         }
 
         // 7. The creator must still be allowed to grant the role
-        var role = await _roleRepository.FindByIdAnyTenantAsync(invitation.RoleId);
+        var role = await _roleRepository.FindByIdAnyTenantAsync(invitation.RoleId, invitation.TenantId);
         var grantCheck = role.Success && role.Data is not null
             ? await _rolePolicy.CheckAsync(invitation.CreatedByUserId, user.Id, role.Data, RoleChange.Assign, RoleAssignmentSource.Invitation)
             : OperationResult.NotFound();

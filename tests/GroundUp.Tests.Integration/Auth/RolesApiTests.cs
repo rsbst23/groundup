@@ -162,7 +162,7 @@ public sealed class RolesApiTests : AuthFlowTestBase
         responses.Count(r => r.StatusCode == HttpStatusCode.Created).Should().Be(1);
         responses.Count(r => r.StatusCode == HttpStatusCode.Conflict).Should().Be(9);
         await using var context = Fixture.CreateAuthDbContext();
-        (await context.Roles.CountAsync(r => r.TenantId == org.TenantId && r.Name.ToLower() == "racer")).Should().Be(1);
+        (await context.Roles.CountAsync(r => r.OwnerScopeId == org.TenantId && r.Name.ToLower() == "racer")).Should().Be(1);
     }
 
     // ── Tenant isolation ──────────────────────────────────────────
@@ -204,18 +204,20 @@ public sealed class RolesApiTests : AuthFlowTestBase
     }
 
     [Fact]
-    public async Task TenantAdmin_DescriptionChange_Saved()
+    public async Task TenantAdmin_DescriptionChange_RoleIsBuiltIn_BecauseEveryOrganizationSharesIt()
     {
         var org = await SeedOrganizationAsync();
+        await using var before = Fixture.CreateAuthDbContext();
+        var description = await before.Roles.AsNoTracking().Where(r => r.Id == org.AdminRoleId).Select(r => r.Description).SingleAsync();
 
         var response = await SendAsync(HttpMethod.Put, $"/api/roles/{org.AdminRoleId}", org.AdminToken,
             new { name = AuthRoleNames.TenantAdmin, description = "Runs the organization" });
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ErrorCodeAsync(response)).Should().Be(AuthErrorCodes.RoleIsBuiltIn);
         await using var context = Fixture.CreateAuthDbContext();
         var row = await context.Roles.AsNoTracking().SingleAsync(r => r.Id == org.AdminRoleId);
-        row.Description.Should().Be("Runs the organization");
-        row.IsSystem.Should().BeTrue();
+        row.Description.Should().Be(description);
+        row.IsBuiltIn.Should().BeTrue();
     }
 
     [Fact]
@@ -427,7 +429,7 @@ public sealed class RolesApiTests : AuthFlowTestBase
         var roleId = await SeedRoleAsync(org.TenantId, $"Custom {Guid.NewGuid():N}");
         await using (var context = Fixture.CreateAuthDbContext())
         {
-            var policy = new Policy { Name = $"Policy {Guid.NewGuid():N}", TenantId = org.TenantId };
+            var policy = new Policy { Name = $"Policy {Guid.NewGuid():N}", OwnerLevelId = GroundUp.Tests.Integration.Scopes.TestLevels.TenantId, OwnerScopeId = org.TenantId };
             context.Policies.Add(policy);
             foreach (var key in keys)
             {
@@ -451,7 +453,7 @@ public sealed class RolesApiTests : AuthFlowTestBase
     private async Task<Guid> SeedPolicyAsync(Guid tenantId, Guid roleId)
     {
         await using var context = Fixture.CreateAuthDbContext();
-        var policy = new Policy { Name = $"Policy {Guid.NewGuid():N}", TenantId = tenantId };
+        var policy = new Policy { Name = $"Policy {Guid.NewGuid():N}", OwnerLevelId = GroundUp.Tests.Integration.Scopes.TestLevels.TenantId, OwnerScopeId = tenantId };
         context.Policies.Add(policy);
         context.Set<RolePolicy>().Add(new RolePolicy { RoleId = roleId, Policy = policy });
         await context.SaveChangesAsync();

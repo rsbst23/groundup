@@ -79,6 +79,21 @@ public interface IRoleRepository : IBaseRepository<RoleDto>
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// As <see cref="FindByIdAnyTenantAsync(Guid, CancellationToken)"/>, for code that works in a
+    /// known tenant without a current tenant (sign-in callbacks): a built-in level Admin, which is
+    /// owned at System and shared by every tenant, reports <paramref name="tenantId"/> as its tenant
+    /// (GU-105 bridge until task 6). Other roles report their own tenant, which the caller checks.
+    /// </summary>
+    /// <param name="roleId">The role identifier.</param>
+    /// <param name="tenantId">The tenant the caller works in.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The role, or NotFound.</returns>
+    Task<OperationResult<RoleDto>> FindByIdAnyTenantAsync(
+        Guid roleId,
+        Guid tenantId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Finds a role by name (case-insensitive) in <paramref name="tenantId"/>. System-level bypass:
     /// targets the tenant explicitly, for sign-in callbacks that run before a tenant is selected.
     /// </summary>

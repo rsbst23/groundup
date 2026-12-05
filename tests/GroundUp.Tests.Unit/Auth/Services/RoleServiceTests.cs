@@ -261,19 +261,14 @@ public sealed class RoleServiceTests
     }
 
     [Fact]
-    public async Task UpdateAsync_BuiltInRoleSameNameNewDescription_Updates()
+    public async Task UpdateAsync_BuiltInRoleNewDescription_ConflictBecauseEveryOrganizationSharesIt()
     {
-        _roles.UpdateAsync(TenantAdmin.Id, Arg.Any<RoleDto>(), Arg.Any<CancellationToken>())
-            .Returns(call => OperationResult<RoleDto>.Ok(call.Arg<RoleDto>()));
-
+        // GU-105: one built-in TenantAdmin, owned at System, for every tenant
         var result = await _sut.UpdateAsync(TenantAdmin.Id, new UpdateRoleDto($" {AuthRoleNames.TenantAdmin} ", "Runs the organization"));
 
-        result.Success.Should().BeTrue();
-        result.Data!.Description.Should().Be("Runs the organization");
-        await _roles.Received(1).UpdateAsync(
-            TenantAdmin.Id,
-            TenantAdmin with { Description = "Runs the organization" },
-            Arg.Any<CancellationToken>());
+        result.StatusCode.Should().Be(409);
+        result.ErrorCode.Should().Be(AuthErrorCodes.RoleIsBuiltIn);
+        await _roles.DidNotReceiveWithAnyArgs().UpdateAsync(default, default!, default);
     }
 
     [Fact]

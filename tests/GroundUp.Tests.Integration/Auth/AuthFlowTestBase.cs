@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
+using GroundUp.Auth.Core;
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Core.Entities;
 using GroundUp.Auth.Core.Enums;
@@ -500,33 +501,39 @@ public abstract class AuthFlowTestBase
     protected async Task<Guid> SeedMembershipAsync(Guid userId, Guid tenantId, bool isActive = true)
     {
         await using var context = Fixture.CreateAuthDbContext();
-        var membership = new GroundUp.Auth.Core.Entities.UserTenant
-        {
-            UserId = userId,
-            TenantId = tenantId,
-            Status = isActive ? MembershipStatus.Active : MembershipStatus.Inactive
-        };
-        context.Set<GroundUp.Auth.Core.Entities.UserTenant>().Add(membership);
+        var membership = GroundUp.Tests.Integration.Scopes.TestLevels.Membership(
+            userId, tenantId, isActive ? MembershipStatus.Active : MembershipStatus.Inactive);
+        context.Memberships.Add(membership);
         await context.SaveChangesAsync();
         return membership.Id;
     }
 
     /// <summary>
-    /// Seeds a role in a specific tenant.
+    /// Seeds a role in a specific tenant. For the built-in TenantAdmin (<paramref name="isSystem"/>
+    /// with that name) nothing is created: there is one, owned at System and shared by every tenant
+    /// (GU-105), seeded by the fixture; its id is returned.
     /// </summary>
     /// <param name="tenantId">The tenant to create the role in.</param>
     /// <param name="roleName">The role name.</param>
-    /// <param name="isSystem">Whether this is a system role (immutable). Default: false.</param>
-    /// <returns>The created role's ID.</returns>
+    /// <param name="isSystem">Whether this is the built-in TenantAdmin. Default: false.</param>
+    /// <returns>The role's ID.</returns>
     protected async Task<Guid> SeedRoleAsync(Guid tenantId, string roleName, bool isSystem = false)
     {
         await using var context = Fixture.CreateAuthDbContext();
-        var role = new GroundUp.Auth.Core.Entities.Role
+        if (isSystem)
         {
-            Name = roleName,
-            TenantId = tenantId,
-            IsSystem = isSystem
-        };
+            if (roleName != AuthRoleNames.TenantAdmin)
+            {
+                throw new ArgumentException("The only built-in tenant role is TenantAdmin.", nameof(roleName));
+            }
+
+            return await context.Roles
+                .Where(r => r.IsBuiltIn && r.Name == AuthRoleNames.TenantAdmin)
+                .Select(r => r.Id)
+                .SingleAsync();
+        }
+
+        var role = GroundUp.Tests.Integration.Scopes.TestLevels.Role(tenantId, roleName);
         context.Set<GroundUp.Auth.Core.Entities.Role>().Add(role);
         await context.SaveChangesAsync();
         return role.Id;
@@ -538,12 +545,7 @@ public abstract class AuthFlowTestBase
     protected async Task AssignRoleToUserAsync(Guid userId, Guid roleId, Guid tenantId)
     {
         await using var context = Fixture.CreateAuthDbContext();
-        var userRole = new GroundUp.Auth.Core.Entities.UserRole
-        {
-            UserId = userId,
-            RoleId = roleId,
-            TenantId = tenantId
-        };
+        var userRole = GroundUp.Tests.Integration.Scopes.TestLevels.Assignment(userId, roleId, tenantId);
         context.Set<GroundUp.Auth.Core.Entities.UserRole>().Add(userRole);
         await context.SaveChangesAsync();
     }
@@ -573,11 +575,12 @@ public abstract class AuthFlowTestBase
     /// <summary>
     /// Gets all active memberships for a user.
     /// </summary>
-    protected async Task<List<GroundUp.Auth.Core.Entities.UserTenant>> GetMembershipsForUserAsync(Guid userId)
+    protected async Task<List<UserTenantDto>> GetMembershipsForUserAsync(Guid userId)
     {
         await using var context = Fixture.CreateAuthDbContext();
-        return await context.Set<GroundUp.Auth.Core.Entities.UserTenant>()
-            .Where(ut => ut.UserId == userId && ut.Status == MembershipStatus.Active)
+        return await context.Memberships
+            .Where(m => m.UserId == userId && m.Status == MembershipStatus.Active)
+            .Select(m => new UserTenantDto(m.Id, m.UserId, m.ScopeId, m.ExternalUserId, m.Status))
             .ToListAsync();
     }
 

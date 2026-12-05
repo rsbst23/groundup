@@ -4,7 +4,10 @@ using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services.Bootstrap;
 using GroundUp.Core;
+using GroundUp.Core.Abstractions;
+using GroundUp.Core.Dtos.Scopes;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
@@ -18,6 +21,7 @@ namespace GroundUp.Tests.Unit.Auth.Services;
 public sealed class IdentityBootstrapServiceTests
 {
     private readonly IIdentityBootstrapRepository _repository = Substitute.For<IIdentityBootstrapRepository>();
+    private readonly IScopeLevelRegistry _levels = Substitute.For<IScopeLevelRegistry>();
     private readonly IdentityBootstrapService _sut;
     private readonly Guid _roleId = Guid.NewGuid();
 
@@ -26,7 +30,7 @@ public sealed class IdentityBootstrapServiceTests
 
     public IdentityBootstrapServiceTests()
     {
-        _sut = new IdentityBootstrapService(_repository, NullLogger<IdentityBootstrapService>.Instance);
+        _sut = new IdentityBootstrapService(_repository, _levels, NullLogger<IdentityBootstrapService>.Instance);
         _repository.FindRoleIdByNameAsync(AuthRoleNames.SuperAdmin, Arg.Any<CancellationToken>()).Returns(_roleId);
     }
 
@@ -67,7 +71,7 @@ public sealed class IdentityBootstrapServiceTests
     }
 
     [Fact]
-    public async Task Provision_NewUser_WritesUserMembershipAndRoleInSystemTenant()
+    public async Task Provision_NewUser_WritesUserMembershipAndRoleAtTheSystemScope()
     {
         var userId = Guid.NewGuid();
         _repository.EnsureSuperAdminAsync(Arg.Any<SuperAdminRecord>(), Arg.Any<CancellationToken>())
@@ -95,17 +99,24 @@ public sealed class IdentityBootstrapServiceTests
     }
 
     [Fact]
-    public async Task Queries_UseTheSuperAdminRoleAndSystemTenant()
+    public async Task Queries_UseTheSuperAdminRoleAndTheSystemLevel()
     {
         var firstId = Guid.NewGuid();
         _repository.AnyUserHasRoleAsync(AuthRoleNames.SuperAdmin, Arg.Any<CancellationToken>()).Returns(true);
         _repository.GetFirstUserIdWithRoleAsync(AuthRoleNames.SuperAdmin, Arg.Any<CancellationToken>()).Returns(firstId);
-        _repository.TenantExistsAsync(AuthRoleNames.SystemTenantId, Arg.Any<CancellationToken>()).Returns(true);
+        _levels.GetAsync(ScopeLevelKeys.System, Arg.Any<CancellationToken>())
+            .Returns(new ScopeLevelDto(Guid.NewGuid(), ScopeLevelKeys.System, "System", null, null, false, false, 0));
         _repository.RoleExistsAsync(AuthRoleNames.SuperAdmin, Arg.Any<CancellationToken>()).Returns(true);
 
         (await _sut.HasSuperAdminAsync()).Should().BeTrue();
         (await _sut.GetSuperAdminUserIdAsync()).Should().Be(firstId);
-        (await _sut.HasSystemTenantAsync()).Should().BeTrue();
+        (await _sut.HasSystemLevelAsync()).Should().BeTrue();
         (await _sut.HasSuperAdminRoleAsync()).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task HasSystemLevelAsync_LevelsNotSynced_IsFalse()
+    {
+        (await _sut.HasSystemLevelAsync()).Should().BeFalse();
     }
 }

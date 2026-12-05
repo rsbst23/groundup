@@ -4,30 +4,76 @@ using GroundUp.Auth.Core.Entities;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Repositories.Mappers;
+using GroundUp.Auth.Repositories.Scopes;
 using GroundUp.Core;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using GroundUp.Repositories;
 using Microsoft.EntityFrameworkCore;
 
 namespace GroundUp.Auth.Repositories;
 
 /// <summary>
-/// Repository implementation for Role entities. Extends BaseTenantRepository with
-/// automatic tenant isolation and provides junction management methods for
-/// assigning and removing policies via the RolePolicy junction table.
+/// Repository implementation for Role entities, limited to the current tenant's roles and provides
+/// junction management methods for assigning and removing policies via the RolePolicy junction table.
+/// <para>
+/// GU-105 bridge: a tenant's roles are those it owns plus the built-in Tenant Admin (owned at System),
+/// which is shown as a role of the current tenant.
+/// </para>
 /// </summary>
-public sealed class RoleRepository : BaseTenantRepository<Role, RoleDto>, IRoleRepository
+public sealed class RoleRepository : TenantScopedRepository<Role, RoleDto>, IRoleRepository
 {
+    private static readonly string[] KeptOnUpdate =
+        [nameof(Role.OwnerLevelId), nameof(Role.OwnerScopeId), nameof(Role.AssignableLevelId), nameof(Role.IsBuiltIn)];
+
     /// <summary>
     /// Initializes a new instance of <see cref="RoleRepository"/>.
     /// </summary>
     /// <param name="context">The EF Core database context.</param>
     /// <param name="tenantContext">Provides the current tenant identity for automatic filtering.</param>
-    public RoleRepository(DbContext context, ITenantContext tenantContext)
-        : base(context, tenantContext, AuthRoleMapper.ToDto, AuthRoleMapper.ToEntity)
+    /// <param name="levels">The System and Tenant level ids.</param>
+    public RoleRepository(DbContext context, ITenantContext tenantContext, AuthScopeLevels levels)
+        : base(context, tenantContext, levels, role => ToDto(role, tenantContext.TenantId), AuthRoleMapper.ToEntity)
     {
+    }
+
+    /// <inheritdoc />
+    protected override IReadOnlyList<string> ScopeProperties => KeptOnUpdate;
+
+    /// <inheritdoc />
+    protected override Expression<Func<Role, bool>> TenantFilter(Guid tenantId, Guid tenantLevelId)
+        => r => r.OwnerScopeId == tenantId
+            || (r.IsBuiltIn && r.OwnerScopeId == ScopeIds.System && r.AssignableLevelId == tenantLevelId);
+
+    /// <inheritdoc />
+    /// <remarks>Only roles the tenant owns; the built-in Tenant Admin is shared by every tenant.</remarks>
+    protected override Expression<Func<Role, bool>> WriteFilter(Guid tenantId, Guid tenantLevelId)
+        => r => r.OwnerScopeId == tenantId;
+
+    /// <inheritdoc />
+    protected override void StampScope(Role entity, Guid tenantId, Guid tenantLevelId)
+    {
+        entity.OwnerLevelId = tenantLevelId;
+        entity.OwnerScopeId = tenantId;
+        entity.AssignableLevelId = tenantLevelId;
+
+        // Built-in roles are seeded at System (LevelAdminSeeder); a tenant never creates one
+        entity.IsBuiltIn = false;
+    }
+
+    /// <summary>
+    /// The DTO of a role. A built-in level Admin (owned at System, assignable below it) reports
+    /// <paramref name="tenantId"/> (when set), so tenant code treats it as that tenant's role (GU-105
+    /// bridge until task 6).
+    /// </summary>
+    private static RoleDto ToDto(Role role, Guid tenantId)
+    {
+        var dto = AuthRoleMapper.ToDto(role);
+        return role.IsBuiltIn && role.OwnerLevelId != role.AssignableLevelId && tenantId != Guid.Empty
+            ? dto with { TenantId = tenantId }
+            : dto;
     }
 
     /// <inheritdoc />
@@ -36,9 +82,10 @@ public sealed class RoleRepository : BaseTenantRepository<Role, RoleDto>, IRoleR
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(filterParams);
+        var tenantId = TenantContext.TenantId;
         var tenants = Context.Set<Tenant>();
         var rolePolicies = Context.Set<RolePolicy>();
-        var userTenants = Context.Set<UserTenant>();
+        var memberships = Context.Set<Membership>();
         var userRoles = Context.Set<UserRole>();
         Expression<Func<Role, int>> policyCount = r => rolePolicies.Count(rp => rp.RoleId == r.Id);
         var options = new ListQueryOptions<Role>
@@ -47,15 +94,16 @@ public sealed class RoleRepository : BaseTenantRepository<Role, RoleDto>, IRoleR
                 .Sort("name", r => r.Name)
                 .SortAndFilter("roleType", r => r.RoleType)
                 .Sort("policyCount", policyCount)
-                .Sort("activeMemberCount", MemberCount(MembershipStatus.Active))
-                .Sort("pendingMemberCount", MemberCount(MembershipStatus.Pending))
-                .Filter("isSystem", r => r.IsSystem)
+                .Sort("activeMemberCount", MemberCount(MembershipStatus.Active, tenantId))
+                .Sort("pendingMemberCount", MemberCount(MembershipStatus.Pending, tenantId))
+                .Filter("isSystem", r => r.IsBuiltIn)
                 .Search(r => r.Name, r => r.Description),
             DefaultOrder = q => q.OrderBy(r => r.Name),
             TieBreaker = r => r.Id
         };
 
-        // The counts repeat MemberCount's expression: a projection cannot call another expression
+        // The counts repeat MemberCount's expression: a projection cannot call another expression.
+        // Every listed role is the current tenant's (owned there, or the built-in Tenant Admin).
         return await GetAllAsync(
             filterParams,
             queryShaper: null,
@@ -64,14 +112,14 @@ public sealed class RoleRepository : BaseTenantRepository<Role, RoleDto>, IRoleR
                 r.Name,
                 r.Description,
                 r.RoleType,
-                r.TenantId,
-                r.IsSystem,
-                tenants.Where(t => t.Id == r.TenantId).Select(t => t.DefaultRoleId).FirstOrDefault() == r.Id,
+                tenantId,
+                r.IsBuiltIn,
+                tenants.Where(t => t.Id == tenantId).Select(t => t.DefaultRoleId).FirstOrDefault() == r.Id,
                 rolePolicies.Count(rp => rp.RoleId == r.Id),
-                userTenants.Count(ut => ut.TenantId == r.TenantId && ut.Status == MembershipStatus.Active
-                    && userRoles.Any(ur => ur.UserId == ut.UserId && ur.TenantId == r.TenantId && ur.RoleId == r.Id)),
-                userTenants.Count(ut => ut.TenantId == r.TenantId && ut.Status == MembershipStatus.Pending
-                    && userRoles.Any(ur => ur.UserId == ut.UserId && ur.TenantId == r.TenantId && ur.RoleId == r.Id))),
+                memberships.Count(m => m.ScopeId == tenantId && m.Status == MembershipStatus.Active
+                    && userRoles.Any(ur => ur.UserId == m.UserId && ur.ScopeId == tenantId && ur.RoleId == r.Id)),
+                memberships.Count(m => m.ScopeId == tenantId && m.Status == MembershipStatus.Pending
+                    && userRoles.Any(ur => ur.UserId == m.UserId && ur.ScopeId == tenantId && ur.RoleId == r.Id))),
             options,
             cancellationToken);
     }
@@ -80,15 +128,17 @@ public sealed class RoleRepository : BaseTenantRepository<Role, RoleDto>, IRoleR
     public async Task<OperationResult<RoleCountsDto>> GetCountsAsync(Guid roleId, CancellationToken cancellationToken = default)
     {
         var tenantId = TenantContext.TenantId;
-        var counts = await DbSet.AsNoTracking()
-            .Where(r => r.Id == roleId && r.TenantId == tenantId)
+        var memberships = Context.Set<Membership>();
+        var userRoles = Context.Set<UserRole>();
+        var counts = await (await TenantRowsAsync(DbSet.AsNoTracking(), cancellationToken))
+            .Where(r => r.Id == roleId)
             .Select(r => new
             {
                 Policies = Context.Set<RolePolicy>().Count(rp => rp.RoleId == r.Id),
-                Active = Context.Set<UserTenant>().Count(ut => ut.TenantId == r.TenantId && ut.Status == MembershipStatus.Active
-                    && Context.Set<UserRole>().Any(ur => ur.UserId == ut.UserId && ur.TenantId == r.TenantId && ur.RoleId == r.Id)),
-                Pending = Context.Set<UserTenant>().Count(ut => ut.TenantId == r.TenantId && ut.Status == MembershipStatus.Pending
-                    && Context.Set<UserRole>().Any(ur => ur.UserId == ut.UserId && ur.TenantId == r.TenantId && ur.RoleId == r.Id))
+                Active = memberships.Count(m => m.ScopeId == tenantId && m.Status == MembershipStatus.Active
+                    && userRoles.Any(ur => ur.UserId == m.UserId && ur.ScopeId == tenantId && ur.RoleId == r.Id)),
+                Pending = memberships.Count(m => m.ScopeId == tenantId && m.Status == MembershipStatus.Pending
+                    && userRoles.Any(ur => ur.UserId == m.UserId && ur.ScopeId == tenantId && ur.RoleId == r.Id))
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -97,15 +147,15 @@ public sealed class RoleRepository : BaseTenantRepository<Role, RoleDto>, IRoleR
     }
 
     /// <summary>
-    /// The distinct people holding the role (any source) whose membership of its tenant has
-    /// <paramref name="status"/>. Memberships are unique per user and tenant, so each person counts once.
+    /// The distinct people holding the role (any source) whose membership of the tenant has
+    /// <paramref name="status"/>. Memberships are unique per user and scope, so each person counts once.
     /// </summary>
-    private Expression<Func<Role, int>> MemberCount(MembershipStatus status)
+    private Expression<Func<Role, int>> MemberCount(MembershipStatus status, Guid tenantId)
     {
-        var userTenants = Context.Set<UserTenant>();
+        var memberships = Context.Set<Membership>();
         var userRoles = Context.Set<UserRole>();
-        return r => userTenants.Count(ut => ut.TenantId == r.TenantId && ut.Status == status
-            && userRoles.Any(ur => ur.UserId == ut.UserId && ur.TenantId == r.TenantId && ur.RoleId == r.Id));
+        return r => memberships.Count(m => m.ScopeId == tenantId && m.Status == status
+            && userRoles.Any(ur => ur.UserId == m.UserId && ur.ScopeId == tenantId && ur.RoleId == r.Id));
     }
     /// <inheritdoc />
     public async Task<OperationResult<List<PolicyDto>>> GetPoliciesForRoleAsync(
@@ -142,7 +192,7 @@ public sealed class RoleRepository : BaseTenantRepository<Role, RoleDto>, IRoleR
         var roleTenantId = roleResult.Data!.TenantId;
         var policy = await Context.Set<Policy>()
             .AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == policyId && p.TenantId == roleTenantId, cancellationToken);
+            .FirstOrDefaultAsync(p => p.Id == policyId && p.OwnerScopeId == roleTenantId, cancellationToken);
 
         if (policy is null)
             return OperationResult<RolePolicyDto>.NotFound();
@@ -216,36 +266,58 @@ public sealed class RoleRepository : BaseTenantRepository<Role, RoleDto>, IRoleR
     /// <inheritdoc />
     /// <remarks>
     /// SYSTEM BYPASS: queries the DbContext directly, without the current tenant filter, so the
-    /// SuperAdmin role (System tenant) can be found. The caller checks the role's tenant.
+    /// SuperAdmin role (owned at System) can be found. The caller checks the role's tenant.
+    /// </remarks>
+    public Task<OperationResult<RoleDto>> FindByIdAnyTenantAsync(
+        Guid roleId,
+        CancellationToken cancellationToken = default)
+        => FindByIdAnyTenantAsync(roleId, TenantContext.TenantId, cancellationToken);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// SYSTEM BYPASS: as the overload without a tenant. Only the Tenant level's built-in Admin reports
+    /// <paramref name="tenantId"/>; the Admins of other levels (a workspace's, say) are not tenant roles.
     /// </remarks>
     public async Task<OperationResult<RoleDto>> FindByIdAnyTenantAsync(
         Guid roleId,
+        Guid tenantId,
         CancellationToken cancellationToken = default)
     {
         var role = await Context.Set<Role>()
             .AsNoTracking()
             .FirstOrDefaultAsync(r => r.Id == roleId, cancellationToken);
+        if (role is null)
+        {
+            return OperationResult<RoleDto>.NotFound("Role not found.");
+        }
 
-        return role is null
-            ? OperationResult<RoleDto>.NotFound("Role not found.")
-            : OperationResult<RoleDto>.Ok(AuthRoleMapper.ToDto(role));
+        var tenantLevelId = await Levels.TenantLevelIdAsync(cancellationToken);
+        return OperationResult<RoleDto>.Ok(ToDto(role, role.AssignableLevelId == tenantLevelId ? tenantId : Guid.Empty));
     }
 
     /// <inheritdoc />
-    /// <remarks>SYSTEM BYPASS: targets <paramref name="tenantId"/> explicitly.</remarks>
+    /// <remarks>
+    /// SYSTEM BYPASS: targets <paramref name="tenantId"/> explicitly. The built-in Tenant Admin counts
+    /// as one of the tenant's names, so no tenant role can take it.
+    /// </remarks>
     public async Task<OperationResult<RoleDto>> GetByNameAsync(
         Guid tenantId,
         string name,
         CancellationToken cancellationToken = default)
     {
         var normalized = name.Trim().ToLower();
+        var tenantLevelId = await Levels.TenantLevelIdAsync(cancellationToken);
         var role = await Context.Set<Role>()
             .AsNoTracking()
-            .FirstOrDefaultAsync(r => r.TenantId == tenantId && r.Name.ToLower() == normalized, cancellationToken);
+            .Where(TenantFilter(tenantId, tenantLevelId))
+            .FirstOrDefaultAsync(r => r.Name.ToLower() == normalized, cancellationToken);
 
-        return role is null
-            ? OperationResult<RoleDto>.NotFound("Role not found.")
-            : OperationResult<RoleDto>.Ok(AuthRoleMapper.ToDto(role));
+        if (role is null)
+        {
+            return OperationResult<RoleDto>.NotFound("Role not found.");
+        }
+
+        return OperationResult<RoleDto>.Ok(ToDto(role, tenantId));
     }
 
     /// <inheritdoc />
@@ -290,7 +362,7 @@ public sealed class RoleRepository : BaseTenantRepository<Role, RoleDto>, IRoleR
 
         var tenantId = role.Data.TenantId;
         var holders = await Context.Set<UserRole>()
-            .CountAsync(ur => ur.RoleId == roleId && ur.TenantId == tenantId, cancellationToken);
+            .CountAsync(ur => ur.RoleId == roleId && ur.ScopeId == tenantId, cancellationToken);
         var pendingInvitations = await Context.Set<Invitation>()
             .CountAsync(i => i.RoleId == roleId
                 && (i.Status == InvitationStatus.Pending || i.Status == InvitationStatus.Expired), cancellationToken);

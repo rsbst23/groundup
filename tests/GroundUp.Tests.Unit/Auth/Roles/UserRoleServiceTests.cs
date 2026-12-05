@@ -50,9 +50,12 @@ public sealed class UserRoleServiceTests
         foreach (var role in new[] { Editor, TenantAdmin, SuperAdmin })
         {
             _roles.FindByIdAnyTenantAsync(role.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(role));
+            _roles.FindByIdAnyTenantAsync(role.Id, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(role));
         }
 
         _roles.FindByIdAnyTenantAsync(Arg.Is<Guid>(id => id != Editor.Id && id != TenantAdmin.Id && id != SuperAdmin.Id), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<RoleDto>.NotFound());
+        _roles.FindByIdAnyTenantAsync(Arg.Is<Guid>(id => id != Editor.Id && id != TenantAdmin.Id && id != SuperAdmin.Id), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<RoleDto>.NotFound());
 
         // The caller is TenantAdmin of the tenant by default
@@ -95,6 +98,7 @@ public sealed class UserRoleServiceTests
     {
         var foreign = Editor with { Id = Guid.NewGuid(), TenantId = Guid.NewGuid() };
         _roles.FindByIdAnyTenantAsync(foreign.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(foreign));
+        _roles.FindByIdAnyTenantAsync(foreign.Id, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(foreign));
 
         (await _sut.AssignRoleAsync(TargetId, foreign.Id)).StatusCode.Should().Be(404);
     }
