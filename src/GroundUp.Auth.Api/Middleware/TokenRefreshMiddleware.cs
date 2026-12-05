@@ -1,6 +1,7 @@
 using GroundUp.Auth.Services;
 using GroundUp.Auth.Services.Configuration;
 using GroundUp.Auth.Services.Session;
+using GroundUp.Auth.Services.Token;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -130,7 +131,9 @@ public class TokenRefreshMiddleware
         var sessionService = context.RequestServices.GetRequiredService<IAuthSessionService>();
         var cookieWriter = context.RequestServices.GetRequiredService<IAuthCookieWriter>();
 
-        var result = await sessionService.RefreshTokenAsync(userId, tenantId, originalAuthTime);
+        // The scope below the tenant (scp, GU-105) is carried over when it still exists there
+        var scopeClaim = context.User.FindFirst(ScopeClaim.Type)?.Value;
+        var result = await sessionService.RefreshTokenAsync(userId, tenantId, originalAuthTime, scopeClaim);
 
         if (result.Success && !string.IsNullOrEmpty(result.Data))
         {

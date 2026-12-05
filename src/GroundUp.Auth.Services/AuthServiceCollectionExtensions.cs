@@ -19,6 +19,7 @@ using GroundUp.Auth.Services.Settings;
 using GroundUp.Auth.Services.Token;
 using GroundUp.Core.Abstractions;
 using GroundUp.Events;
+using GroundUp.Services.Scopes;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -122,6 +123,12 @@ public static class AuthServiceCollectionExtensions
         //   reading ITenantContext see the same instance. SDK-only consumers (no HTTP) can
         //   register JwtTenantContext or SystemTenantContext explicitly.
         services.AddScoped<ICurrentUser, JwtCurrentUser>();
+
+        // Scopes (GU-105): the levels and chains, and the current scope from the token's scp claim
+        // (replacing the tenant-or-System default, whatever the call order)
+        services.AddGroundUpScopes();
+        services.RemoveAll<ICurrentScope>();
+        services.AddScoped<ICurrentScope, JwtCurrentScope>();
 
         // Cache invalidation event handlers
         services.AddScoped<IEventHandler<EntityCreatedEvent<UserRoleDto>>, UserRoleChangedHandler>();

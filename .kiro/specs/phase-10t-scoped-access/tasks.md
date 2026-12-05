@@ -42,12 +42,12 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
   - [x] 3.7 Build, run all suites, commit, stop for review
   - _Requirements: 2, 3.1; design §3_
 
-- [ ] 4. Scope in the token
-  - [ ] 4.1 `scp` claim in `TokenService`; `JwtCurrentScope` (parse, fall back, log); `FixedCurrentScope` (G5)
-  - [ ] 4.2 `AuthSessionService.SetScopeAsync` and `POST /auth/set-scope`; set-tenant clears `scp`. Memberships are still per tenant at this point, so the interim check is an Active membership in the scope's owning tenant (or SuperAdmin); task 9 replaces it with the final rule (membership at the scope, System Admin, or a counted role)
-  - [ ] 4.3 `/auth/me` `scope` (chain with names; `null` rule G4); `GET /auth/me/scopes`
-  - [ ] 4.4 Unit tests (claim round trip, parse failures, set-scope refusals); integration tests (set-scope into a workspace, back to the tenant, unknown scope 404, foreign tenant's workspace 403)
-  - [ ] 4.5 Build, run all suites, commit, stop for review; PR 105a-2 info
+- [x] 4. Scope in the token
+  - [x] 4.1 `scp` claim (`ScopeClaim`, added by `AuthSessionService` through `TokenService`'s additional claims); `JwtCurrentScope` (parse, fall back, log), which `AddGroundUpAuth` registers in place of the default; `FixedCurrentScope` (G5) in `GroundUp.Services/Scopes`
+  - [x] 4.2 `AuthSessionService.SetScopeAsync` and `POST /auth/set-scope`; set-tenant clears `scp`; refresh (endpoint and middleware) keeps `scp` while the scope still exists under `tid`, else drops it. Memberships are still per tenant at this point, so the interim check is an Active membership in the scope's owning tenant (no SuperAdmin bypass); the System scope cannot be selected until 105b. Task 9 replaces it with the final rule (membership at the scope, System Admin, or a counted role)
+  - [x] 4.3 `/auth/me` `scope` (chain with names; interim G4: `null` for a tenantless session); `GET /auth/me/scopes` (levels below Tenant; parent at the level's parent level; interim: every child, for a member of the parent's owning tenant)
+  - [x] 4.4 Unit tests (claim round trip, parse failures, set-scope refusals, refresh, list, describe, controller); integration tests (set-scope into a workspace, back to the tenant, unknown scope 404, foreign tenant's workspace 403, System 400, refresh keeps and drops `scp`, picker list, tenantless `scope: null`)
+  - [x] 4.5 Build, run all suites, commit, stop for review; PR 105a-2 info
   - _Requirements: 3.2 to 3.6; design §6, G4, G5_
 
 ## 105b-1: Auth data model (new branch after 105a-2 merges)

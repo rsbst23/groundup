@@ -1,4 +1,5 @@
 using GroundUp.Auth.Core.Dtos;
+using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 
 namespace GroundUp.Auth.Services;
@@ -66,9 +67,58 @@ public interface IAuthSessionService
     /// <param name="userId">The authenticated user's identifier.</param>
     /// <param name="tenantId">The tenant to refresh the token for.</param>
     /// <param name="originalAuthTime">The original authentication time from the current token's auth_time claim.</param>
+    /// <param name="scopeClaim">
+    /// The current token's <c>scp</c> claim, if any (GU-105). It is kept when the scope still exists under
+    /// <paramref name="tenantId"/>; otherwise it is dropped and the new token's scope is the tenant.
+    /// </param>
     /// <returns>
     /// A successful result containing the new token string,
     /// or a forbidden result if the user no longer belongs to the tenant.
     /// </returns>
-    Task<OperationResult<string>> RefreshTokenAsync(Guid userId, Guid tenantId, DateTimeOffset originalAuthTime);
+    Task<OperationResult<string>> RefreshTokenAsync(Guid userId, Guid tenantId, DateTimeOffset originalAuthTime, string? scopeClaim = null);
+
+    /// <summary>
+    /// Selects the session's current scope (GU-105) and issues a token for it: <c>tid</c> is the scope's
+    /// owning tenant and <c>scp</c> the scope. A Tenant-level scope is the same as
+    /// <see cref="SetTenantAsync"/> (and clears <c>scp</c>).
+    /// <para>
+    /// Until memberships move to scopes (GU-105b), the rule is an Active membership in the owning tenant.
+    /// The System scope cannot be selected yet.
+    /// </para>
+    /// </summary>
+    /// <param name="userId">The authenticated user's identifier.</param>
+    /// <param name="levelKey">The scope's level key.</param>
+    /// <param name="scopeId">The scope.</param>
+    /// <param name="originalAuthTime">The current token's auth_time, preserved; null sets it to now.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>
+    /// The token; 404 for an unknown level or scope; 400 for the System scope or a scope with no owning
+    /// tenant; 403 without an Active membership there; 401 <c>REAUTH_REQUIRED</c> past the absolute lifetime.
+    /// </returns>
+    Task<OperationResult<string>> SetScopeAsync(
+        Guid userId, string levelKey, Guid scopeId, DateTimeOffset? originalAuthTime, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// A page of the scopes of <paramref name="levelKey"/> under a parent scope that the user can switch
+    /// to with <see cref="SetScopeAsync"/> (for a picker). The parent is at the level's parent level.
+    /// Until GU-105b: every child, when the user has an Active membership in the parent's owning tenant.
+    /// </summary>
+    /// <param name="userId">The authenticated user's identifier.</param>
+    /// <param name="levelKey">The level to list (below Tenant, for example "workspace").</param>
+    /// <param name="parentScopeId">The parent scope (for a workspace, its tenant).</param>
+    /// <param name="filter">Paging and search by name.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The page; 404 for an unknown level or parent; 400 for System or Tenant; 403 without a membership.</returns>
+    Task<OperationResult<PaginatedData<ScopeItemDto>>> ListSwitchableScopesAsync(
+        Guid userId, string levelKey, Guid parentScopeId, FilterParams filter, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The session's current scope for <c>GET /auth/me</c>: the <c>scp</c> claim's scope when present,
+    /// else the token's tenant. Null for a session without a tenant (it is not in any scope yet), and
+    /// when the scope cannot be found.
+    /// </summary>
+    /// <param name="tenantId">The token's tenant, if any.</param>
+    /// <param name="scopeClaim">The token's <c>scp</c> claim, if any.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<SessionScopeDto?> DescribeScopeAsync(Guid? tenantId, string? scopeClaim, CancellationToken cancellationToken = default);
 }
