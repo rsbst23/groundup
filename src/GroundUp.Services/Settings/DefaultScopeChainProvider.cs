@@ -5,29 +5,31 @@ using GroundUp.Core.Scopes;
 namespace GroundUp.Services.Settings;
 
 /// <summary>
-/// Default implementation of <see cref="IScopeChainProvider"/>. Builds the chain Tenant, then
-/// System (most specific first) from <see cref="ITenantContext"/>. The Tenant entry is included
-/// only when a tenant context is active and the Tenant level is registered; the System entry is
-/// always included when the level exists.
+/// Default implementation of <see cref="IScopeChainProvider"/>: the chain of the current scope
+/// (<see cref="ICurrentScope"/>) through the registered hierarchies, most specific first, for example
+/// Workspace → Tenant → parent tenants → System. Settings use the whole chain whatever the levels'
+/// <c>InheritsRoles</c> flags: values cascade down every level.
 /// <para>
-/// Consuming applications override this for complex hierarchies
-/// (e.g., User → Team → Tenant → System) by registering their own
-/// <see cref="IScopeChainProvider"/> implementation.
+/// When the chain cannot be built (an unknown or broken scope), the chain is the current scope and
+/// System, so a stale tenant id still reads the System values.
 /// </para>
 /// </summary>
 public sealed class DefaultScopeChainProvider : IScopeChainProvider
 {
-    private readonly ITenantContext _tenantContext;
+    private readonly ICurrentScope _currentScope;
+    private readonly IScopeChainService _chains;
     private readonly IScopeLevelRegistry _levels;
 
     /// <summary>
     /// Initializes a new instance of <see cref="DefaultScopeChainProvider"/>.
     /// </summary>
-    /// <param name="tenantContext">Provides the current tenant identity.</param>
-    /// <param name="levels">Looks up levels by key.</param>
-    public DefaultScopeChainProvider(ITenantContext tenantContext, IScopeLevelRegistry levels)
+    /// <param name="currentScope">The request's scope.</param>
+    /// <param name="chains">Walks a scope up to System.</param>
+    /// <param name="levels">Looks up the System level for the fallback.</param>
+    public DefaultScopeChainProvider(ICurrentScope currentScope, IScopeChainService chains, IScopeLevelRegistry levels)
     {
-        _tenantContext = tenantContext;
+        _currentScope = currentScope;
+        _chains = chains;
         _levels = levels;
     }
 
@@ -35,26 +37,25 @@ public sealed class DefaultScopeChainProvider : IScopeChainProvider
     public async Task<IReadOnlyList<SettingScopeEntry>> GetScopeChainAsync(
         CancellationToken cancellationToken = default)
     {
-        // The chain is ordered most specific first (see IScopeChainProvider): Tenant, then System.
-        var chain = new List<SettingScopeEntry>();
-
-        // Include the Tenant level only when a tenant context is active
-        if (_tenantContext.TenantId != Guid.Empty)
+        if (await _currentScope.GetAsync(cancellationToken) is not { } current)
         {
-            var tenantLevel = await _levels.GetAsync(ScopeLevelKeys.Tenant, cancellationToken);
-            if (tenantLevel is not null)
-            {
-                chain.Add(new SettingScopeEntry(tenantLevel.Id, _tenantContext.TenantId));
-            }
+            return [];
         }
 
-        // Always include the System level last, at its one scope
+        var chain = await _chains.GetChainAsync(current, cancellationToken);
+        if (chain is not null)
+        {
+            return chain.Nodes.Select(n => new SettingScopeEntry(n.Scope.LevelId, n.Scope.ScopeId)).ToList();
+        }
+
+        // Fallback: the scope itself, then System
+        var entries = new List<SettingScopeEntry> { new(current.LevelId, current.ScopeId) };
         var systemLevel = await _levels.GetAsync(ScopeLevelKeys.System, cancellationToken);
-        if (systemLevel is not null)
+        if (systemLevel is not null && systemLevel.Id != current.LevelId)
         {
-            chain.Add(new SettingScopeEntry(systemLevel.Id, ScopeIds.System));
+            entries.Add(new SettingScopeEntry(systemLevel.Id, ScopeIds.System));
         }
 
-        return chain;
+        return entries;
     }
 }

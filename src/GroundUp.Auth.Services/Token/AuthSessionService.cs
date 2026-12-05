@@ -3,7 +3,11 @@ using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services.Session;
 using GroundUp.Core;
+using GroundUp.Core.Abstractions;
+using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
+using GroundUp.Services.Scopes;
 
 namespace GroundUp.Auth.Services.Token;
 
@@ -19,6 +23,9 @@ public sealed class AuthSessionService : IAuthSessionService
     private readonly ITokenService _tokenService;
     private readonly ISessionPolicyProvider _sessionPolicyProvider;
     private readonly IUserRepository _userRepository;
+    private readonly IScopeLevelRegistry _levels;
+    private readonly IScopeChainService _chains;
+    private readonly IReadOnlyDictionary<string, IScopeHierarchy> _hierarchies;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AuthSessionService"/> class.
@@ -28,18 +35,27 @@ public sealed class AuthSessionService : IAuthSessionService
     /// <param name="tokenService">Service for generating JWT tokens.</param>
     /// <param name="sessionPolicyProvider">Resolves the effective absolute session lifetime.</param>
     /// <param name="userRepository">Resolves a GroundUp user from an identity-provider subject.</param>
+    /// <param name="levels">The scope levels (GU-105).</param>
+    /// <param name="chains">Resolves a scope's chain up to System.</param>
+    /// <param name="hierarchies">The registered scope hierarchies, used to list a parent's children.</param>
     public AuthSessionService(
         IUserTenantRepository userTenantRepository,
         ITenantRepository tenantRepository,
         ITokenService tokenService,
         ISessionPolicyProvider sessionPolicyProvider,
-        IUserRepository userRepository)
+        IUserRepository userRepository,
+        IScopeLevelRegistry levels,
+        IScopeChainService chains,
+        IEnumerable<IScopeHierarchy> hierarchies)
     {
         _userTenantRepository = userTenantRepository;
         _tenantRepository = tenantRepository;
         _tokenService = tokenService;
         _sessionPolicyProvider = sessionPolicyProvider;
         _userRepository = userRepository;
+        _levels = levels;
+        _chains = chains;
+        _hierarchies = ScopeChainService.SelectHierarchies(hierarchies);
     }
 
     /// <inheritdoc />
@@ -185,7 +201,8 @@ public sealed class AuthSessionService : IAuthSessionService
     }
 
     /// <inheritdoc />
-    public async Task<OperationResult<string>> RefreshTokenAsync(Guid userId, Guid tenantId, DateTimeOffset originalAuthTime)
+    public async Task<OperationResult<string>> RefreshTokenAsync(
+        Guid userId, Guid tenantId, DateTimeOffset originalAuthTime, string? scopeClaim = null)
     {
         // 0. A refresh must not extend a session past the tenant's absolute lifetime.
         if (HasReachedAbsoluteLifetime(originalAuthTime, await _sessionPolicyProvider.GetPolicyForTenantAsync(tenantId)))
@@ -207,15 +224,195 @@ public sealed class AuthSessionService : IAuthSessionService
             return OperationResult<string>.Forbidden("User no longer belongs to the specified tenant");
         }
 
-        // 2. Generate new token with fresh roles, preserving the original auth_time
-        var authTimeClaims = CreateAuthTimeClaims(originalAuthTime);
-        var token = await _tokenService.GenerateTokenAsync(userId, tenantId, authTimeClaims);
+        // 2. Generate new token with fresh roles, preserving the original auth_time. The scope below
+        //    the tenant is kept while it still exists under this tenant; otherwise the session is back
+        //    at the tenant.
+        var claims = CreateAuthTimeClaims(originalAuthTime).ToList();
+        var keptScope = await ResolveScopeUnderTenantAsync(scopeClaim, tenantId);
+        if (keptScope is not null)
+        {
+            claims.Add(new Claim(ScopeClaim.Type, ScopeClaim.Format(keptScope.Scope.LevelKey, keptScope.Scope.Scope.ScopeId)));
+        }
+
+        var token = await _tokenService.GenerateTokenAsync(userId, tenantId, claims);
         if (token is null)
         {
             return OperationResult<string>.NotFound("User not found");
         }
 
         return OperationResult<string>.Ok(token);
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<string>> SetScopeAsync(
+        Guid userId, string levelKey, Guid scopeId, DateTimeOffset? originalAuthTime, CancellationToken cancellationToken = default)
+    {
+        var level = string.IsNullOrWhiteSpace(levelKey) ? null : await _levels.GetAsync(levelKey, cancellationToken);
+        if (level is null)
+        {
+            return OperationResult<string>.NotFound("Scope level not found");
+        }
+
+        if (level.Key == ScopeLevelKeys.System)
+        {
+            return OperationResult<string>.BadRequest("The System scope cannot be selected.");
+        }
+
+        // A tenant is the tenant switch itself (and clears scp)
+        if (level.Key == ScopeLevelKeys.Tenant)
+        {
+            var tenantResult = await SetTenantAsync(userId, scopeId, originalAuthTime);
+            return tenantResult.Success && tenantResult.Data?.Token is { } tenantToken
+                ? OperationResult<string>.Ok(tenantToken)
+                : OperationResult<string>.Fail(tenantResult.Message, tenantResult.StatusCode, tenantResult.ErrorCode);
+        }
+
+        // 1. The scope and its chain; a stale or unknown id is 404
+        var chain = scopeId == Guid.Empty ? null : await _chains.GetChainAsync(new ScopeRef(level.Id, scopeId), cancellationToken);
+        if (chain is null)
+        {
+            return OperationResult<string>.NotFound("Scope not found");
+        }
+
+        if (chain.OwningTenant is not { } owningTenant)
+        {
+            return OperationResult<string>.BadRequest("The scope is not inside a tenant.");
+        }
+
+        var tenantId = owningTenant.Scope.ScopeId;
+
+        // 2. Interim rule until memberships move to scopes (GU-105b): an Active membership in the owning tenant
+        if (!await HasActiveMembershipAsync(userId, tenantId))
+        {
+            return OperationResult<string>.Forbidden("User does not belong to the scope's tenant");
+        }
+
+        // 3. The owning tenant's absolute lifetime, as set-tenant
+        if (originalAuthTime is not null
+            && HasReachedAbsoluteLifetime(originalAuthTime.Value, await _sessionPolicyProvider.GetPolicyForTenantAsync(tenantId)))
+        {
+            return ReauthRequired<string>();
+        }
+
+        // 4. tid is the owning tenant, scp the scope
+        var claims = CreateAuthTimeClaims(originalAuthTime ?? DateTimeOffset.UtcNow).ToList();
+        claims.Add(new Claim(ScopeClaim.Type, ScopeClaim.Format(level.Key, scopeId)));
+
+        var token = await _tokenService.GenerateTokenAsync(userId, tenantId, claims);
+        return token is null
+            ? OperationResult<string>.NotFound("User not found")
+            : OperationResult<string>.Ok(token);
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<PaginatedData<ScopeItemDto>>> ListSwitchableScopesAsync(
+        Guid userId, string levelKey, Guid parentScopeId, FilterParams filter, CancellationToken cancellationToken = default)
+    {
+        var level = string.IsNullOrWhiteSpace(levelKey) ? null : await _levels.GetAsync(levelKey, cancellationToken);
+        if (level is null)
+        {
+            return OperationResult<PaginatedData<ScopeItemDto>>.NotFound("Scope level not found");
+        }
+
+        if (level.Key is ScopeLevelKeys.System or ScopeLevelKeys.Tenant)
+        {
+            return OperationResult<PaginatedData<ScopeItemDto>>.BadRequest(
+                "Only levels below the tenant are listed here; use GET /auth/me/tenants for tenants.");
+        }
+
+        var parentLevel = level.ParentLevelId is { } parentLevelId ? await _levels.GetAsync(parentLevelId, cancellationToken) : null;
+        if (parentLevel is null || !_hierarchies.TryGetValue(level.Key, out var hierarchy))
+        {
+            return OperationResult<PaginatedData<ScopeItemDto>>.BadRequest("The level's scopes cannot be listed.");
+        }
+
+        var parentChain = parentScopeId == Guid.Empty
+            ? null
+            : await _chains.GetChainAsync(new ScopeRef(parentLevel.Id, parentScopeId), cancellationToken);
+        if (parentChain is null)
+        {
+            return OperationResult<PaginatedData<ScopeItemDto>>.NotFound("Parent scope not found");
+        }
+
+        if (parentChain.OwningTenant is not { } owningTenant)
+        {
+            return OperationResult<PaginatedData<ScopeItemDto>>.BadRequest("The parent scope is not inside a tenant.");
+        }
+
+        // Interim rule (GU-105b replaces it): every child, for a member of the parent's owning tenant
+        if (!await HasActiveMembershipAsync(userId, owningTenant.Scope.ScopeId))
+        {
+            return OperationResult<PaginatedData<ScopeItemDto>>.Forbidden("User does not belong to the scope's tenant");
+        }
+
+        var page = await hierarchy.GetChildrenAsync(parentLevel.Key, parentScopeId, filter, cancellationToken);
+        return OperationResult<PaginatedData<ScopeItemDto>>.Ok(new PaginatedData<ScopeItemDto>
+        {
+            Items = page.Items.Select(n => new ScopeItemDto(level.Key, n.ScopeId, n.Name)).ToList(),
+            PageNumber = page.PageNumber,
+            PageSize = page.PageSize,
+            TotalRecords = page.TotalRecords
+        });
+    }
+
+    /// <inheritdoc />
+    public async Task<SessionScopeDto?> DescribeScopeAsync(Guid? tenantId, string? scopeClaim, CancellationToken cancellationToken = default)
+    {
+        // A tenantless session is not in any scope yet (design G4, interim until GU-105b)
+        if (tenantId is not { } tid || tid == Guid.Empty)
+        {
+            return null;
+        }
+
+        var chain = await ResolveScopeUnderTenantAsync(scopeClaim, tid, cancellationToken);
+        if (chain is null)
+        {
+            var tenantLevel = await _levels.GetAsync(ScopeLevelKeys.Tenant, cancellationToken);
+            chain = tenantLevel is null ? null : await _chains.GetChainAsync(new ScopeRef(tenantLevel.Id, tid), cancellationToken);
+        }
+
+        if (chain is null)
+        {
+            return null;
+        }
+
+        var current = chain.Scope;
+        return new SessionScopeDto(
+            current.LevelKey,
+            current.Scope.ScopeId,
+            current.Name,
+            chain.Nodes.Skip(1).Select(n => new ScopeItemDto(n.LevelKey, n.Scope.ScopeId, n.Name)).ToList());
+    }
+
+    /// <summary>
+    /// The chain of an <c>scp</c> claim's scope when the claim is well formed, names a level below the
+    /// tenant, and the scope still exists with <paramref name="tenantId"/> as its owning tenant; else null.
+    /// </summary>
+    private async Task<ScopeChain?> ResolveScopeUnderTenantAsync(
+        string? scopeClaim, Guid tenantId, CancellationToken cancellationToken = default)
+    {
+        if (!ScopeClaim.TryParse(scopeClaim, out var levelKey, out var scopeId)
+            || levelKey is ScopeLevelKeys.System or ScopeLevelKeys.Tenant)
+        {
+            return null;
+        }
+
+        var level = await _levels.GetAsync(levelKey, cancellationToken);
+        if (level is null)
+        {
+            return null;
+        }
+
+        var chain = await _chains.GetChainAsync(new ScopeRef(level.Id, scopeId), cancellationToken);
+        return chain?.OwningTenant?.Scope.ScopeId == tenantId ? chain : null;
+    }
+
+    private async Task<bool> HasActiveMembershipAsync(Guid userId, Guid tenantId)
+    {
+        var memberships = await _userTenantRepository.GetAllMembershipsForUserAsync(userId);
+        return memberships.Success
+            && memberships.Data is not null
+            && memberships.Data.Any(m => m.TenantId == tenantId && m.IsActive);
     }
 
     private static bool HasReachedAbsoluteLifetime(DateTimeOffset authTime, SessionPolicy policy)

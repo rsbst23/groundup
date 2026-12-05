@@ -1,0 +1,89 @@
+using GroundUp.Core.Abstractions;
+using GroundUp.Core.Models;
+using GroundUp.Core.Scopes;
+using GroundUp.Sample.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace GroundUp.Sample.Scopes;
+
+/// <summary>
+/// The sample's Workspace level (GU-105): each <c>Project</c> is a workspace whose parent is its
+/// tenant. Workspaces do not nest. Shows how an application adds a level below Tenant:
+/// <code>
+/// services.AddGroundUpScopes(l => l.AddLevel(WorkspaceScopeHierarchy.Key, "Workspace", ScopeLevelKeys.Tenant, inheritsRoles: false));
+/// services.AddScopeHierarchy&lt;WorkspaceScopeHierarchy&gt;();
+/// </code>
+/// Reads go straight to the context (no tenant filter): the hierarchy answers structure, callers check access.
+/// </summary>
+public sealed class WorkspaceScopeHierarchy : IScopeHierarchy
+{
+    /// <summary>The Workspace level's key.</summary>
+    public const string Key = "workspace";
+
+    private readonly SampleDbContext _context;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="WorkspaceScopeHierarchy"/> class.
+    /// </summary>
+    /// <param name="context">The sample's context.</param>
+    public WorkspaceScopeHierarchy(SampleDbContext context)
+    {
+        _context = context;
+    }
+
+    /// <inheritdoc />
+    public string LevelKey => Key;
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ScopeNodeInfo>> GetAncestorsAsync(Guid scopeId, CancellationToken cancellationToken = default)
+        => await GetNodesAsync([scopeId], cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ScopeNodeInfo>> GetNodesAsync(IReadOnlyCollection<Guid> scopeIds, CancellationToken cancellationToken = default)
+    {
+        var ids = scopeIds.Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var projects = await _context.Projects
+            .AsNoTracking()
+            .Where(p => ids.Contains(p.Id))
+            .Select(p => new { p.Id, p.Name, p.TenantId })
+            .ToListAsync(cancellationToken);
+
+        return projects.Select(p => ToInfo(p.Id, p.Name, p.TenantId)).ToList();
+    }
+
+    /// <inheritdoc />
+    public async Task<PaginatedData<ScopeNodeInfo>> GetChildrenAsync(
+        string parentLevelKey, Guid parentScopeId, FilterParams filter, CancellationToken cancellationToken = default)
+    {
+        if (parentLevelKey != ScopeLevelKeys.Tenant)
+        {
+            return ScopeNodePages.Empty(filter);
+        }
+
+        var query = _context.Projects.AsNoTracking().Where(p => p.TenantId == parentScopeId);
+        if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
+        {
+            var term = filter.SearchTerm.Trim().ToLower();
+            query = query.Where(p => p.Name.ToLower().Contains(term));
+        }
+
+        var total = await query.CountAsync(cancellationToken);
+        var page = await query
+            .OrderBy(p => p.Name)
+            .ThenBy(p => p.Id)
+            .Skip((filter.PageNumber - 1) * filter.PageSize)
+            .Take(filter.PageSize)
+            .Select(p => new { p.Id, p.Name, p.TenantId })
+            .ToListAsync(cancellationToken);
+
+        return ScopeNodePages.From(page.Select(p => ToInfo(p.Id, p.Name, p.TenantId)).ToList(), total, filter);
+    }
+
+    private static ScopeNodeInfo ToInfo(Guid id, string name, Guid tenantId)
+        => new(id, name, ScopeLevelKeys.Tenant, tenantId);
+}

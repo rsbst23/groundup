@@ -3,7 +3,9 @@ using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Services;
 using GroundUp.Auth.Services.Configuration;
 using GroundUp.Auth.Services.Membership;
+using GroundUp.Auth.Services.Token;
 using GroundUp.Core;
+using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
@@ -264,6 +266,10 @@ public sealed class AuthController : ControllerBase
             ? await _permissionService.GetPermissionSummaryAsync(knownUserId, cancellationToken)
             : new PermissionSummaryDto(false, []);
 
+        // Where the session is (GU-105): the scp scope, else the tenant; null without a tenant
+        var scope = await _authSessionService.DescribeScopeAsync(
+            tenantId, HttpContext.User.FindFirst(ScopeClaim.Type)?.Value, cancellationToken);
+
         // The token's times, so a browser client can show the session without reading the HttpOnly cookie
         return Ok(new
         {
@@ -271,6 +277,7 @@ public sealed class AuthController : ControllerBase
             email,
             displayName,
             tenantId,
+            scope,
             roles,
             allPermissions = access.AllPermissions,
             permissions = access.Permissions,
@@ -434,7 +441,8 @@ public sealed class AuthController : ControllerBase
 
         var originalAuthTime = DateTimeOffset.FromUnixTimeSeconds(authTimeUnix);
 
-        var result = await _authSessionService.RefreshTokenAsync(userId, tenantId, originalAuthTime);
+        var result = await _authSessionService.RefreshTokenAsync(
+            userId, tenantId, originalAuthTime, HttpContext.User.FindFirst(ScopeClaim.Type)?.Value);
 
         if (!result.Success)
         {
@@ -455,6 +463,84 @@ public sealed class AuthController : ControllerBase
         }
 
         return Ok();
+    }
+
+    /// <summary>
+    /// Selects the session's current scope (GU-105), for example a workspace inside the current tenant,
+    /// and reissues the auth cookie the way set-tenant does: <c>tid</c> becomes the scope's owning tenant
+    /// and <c>scp</c> the scope. A tenant-level scope is the same as set-tenant. Requires a GroundUp token.
+    /// </summary>
+    /// <param name="request">The level key and scope id.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>
+    /// HTTP 200 on success; 400 for the System scope or a scope outside any tenant; 401 when not signed in
+    /// with a GroundUp token, or <c>REAUTH_REQUIRED</c>; 403 without a membership there; 404 for an
+    /// unknown level or scope.
+    /// </returns>
+    [HttpPost("set-scope")]
+    public async Task<IActionResult> SetScope(
+        [FromBody] SetScopeRequestDto request,
+        CancellationToken cancellationToken = default)
+    {
+        if (HttpContext.User.Identity?.IsAuthenticated != true || ResolveGroundUpUserId() is not { } userId)
+        {
+            return Unauthorized();
+        }
+
+        var result = await _authSessionService.SetScopeAsync(
+            userId, request.LevelKey, request.ScopeId, ReadUnixTimeClaim("auth_time"), cancellationToken);
+
+        if (!result.Success)
+        {
+            return StatusCode(result.StatusCode, new { error = result.Message, errorCode = result.ErrorCode });
+        }
+
+        await _authCookieWriter.WriteAuthCookieAsync(HttpContext, result.Data!);
+        return Ok();
+    }
+
+    /// <summary>
+    /// Lists the scopes of a level below the tenant that the user can switch to under a parent scope,
+    /// for a scope picker (GU-105). The parent is at the level's parent level (for a workspace, its tenant).
+    /// </summary>
+    /// <param name="level">The level to list, for example <c>workspace</c>.</param>
+    /// <param name="parent">The parent scope id.</param>
+    /// <param name="pageNumber">Page number, from 1.</param>
+    /// <param name="pageSize">Page size, at most 100.</param>
+    /// <param name="searchTerm">Optional search by name.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>
+    /// HTTP 200 with a page of <c>{ levelKey, scopeId, name }</c>; 400 for System, Tenant or a missing
+    /// level; 401 when not signed in with a GroundUp token; 403 without a membership; 404 for an
+    /// unknown level or parent.
+    /// </returns>
+    [HttpGet("me/scopes")]
+    public async Task<IActionResult> GetMyScopes(
+        [FromQuery] string? level,
+        [FromQuery] Guid parent,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 10,
+        [FromQuery] string? searchTerm = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (HttpContext.User.Identity?.IsAuthenticated != true || ResolveGroundUpUserId() is not { } userId)
+        {
+            return Unauthorized();
+        }
+
+        if (string.IsNullOrWhiteSpace(level))
+        {
+            return BadRequest(new { error = "The level query parameter is required." });
+        }
+
+        var filter = new FilterParams { PageNumber = pageNumber, PageSize = pageSize, SearchTerm = searchTerm };
+        var result = await _authSessionService.ListSwitchableScopesAsync(userId, level, parent, filter, cancellationToken);
+        if (!result.Success)
+        {
+            return StatusCode(result.StatusCode, new { error = result.Message, errorCode = result.ErrorCode });
+        }
+
+        return Ok(result.Data);
     }
 
     /// <summary>

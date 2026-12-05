@@ -1,0 +1,146 @@
+using GroundUp.Auth.Core;
+using GroundUp.Core.Abstractions;
+using GroundUp.Core.Models;
+using GroundUp.Core.Scopes;
+using Microsoft.EntityFrameworkCore;
+
+namespace GroundUp.Auth.Data.Postgres.Scopes;
+
+/// <summary>
+/// The Tenant level's hierarchy over <c>AuthTenants</c> (GU-105). A tenant's parent is its
+/// <c>ParentTenantId</c>, or System for a top-level tenant; System's tenant children are the top-level
+/// tenants and a tenant's are its child tenants.
+/// <list type="bullet">
+///   <item>A soft-deleted tenant is not a scope. Its children keep it in their chain, as the GU-103
+///   permission chain does.</item>
+///   <item>The seeded System tenant row (<see cref="AuthRoleNames.SystemTenantId"/>, the same id as
+///   <see cref="ScopeIds.System"/>) is never a tenant scope; it goes away in GU-105b.</item>
+/// </list>
+/// </summary>
+public sealed class TenantScopeHierarchy : IScopeHierarchy
+{
+    private readonly AuthDbContext _context;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TenantScopeHierarchy"/> class.
+    /// </summary>
+    /// <param name="context">The auth database context.</param>
+    public TenantScopeHierarchy(AuthDbContext context)
+    {
+        _context = context;
+    }
+
+    /// <inheritdoc />
+    public string LevelKey => ScopeLevelKeys.Tenant;
+
+    /// <inheritdoc />
+    /// <remarks>One recursive query, limited to <see cref="IScopeChainService.MaxDepth"/> tenants.</remarks>
+    public async Task<IReadOnlyList<ScopeNodeInfo>> GetAncestorsAsync(Guid scopeId, CancellationToken cancellationToken = default)
+    {
+        if (scopeId == AuthRoleNames.SystemTenantId)
+        {
+            return [];
+        }
+
+        const int lastDepth = IScopeChainService.MaxDepth;
+        var rows = await _context.Database
+            .SqlQuery<AncestorRow>($"""
+                WITH RECURSIVE chain AS (
+                    SELECT "Id", "Name", "ParentTenantId", "IsDeleted", 0 AS "Depth"
+                    FROM "AuthTenants"
+                    WHERE "Id" = {scopeId}
+                    UNION ALL
+                    SELECT t."Id", t."Name", t."ParentTenantId", t."IsDeleted", c."Depth" + 1
+                    FROM "AuthTenants" t
+                    JOIN chain c ON t."Id" = c."ParentTenantId"
+                    WHERE c."Depth" < {lastDepth}
+                )
+                SELECT "Id", "Name", "ParentTenantId", "IsDeleted", "Depth" FROM chain
+                """)
+            .ToListAsync(cancellationToken);
+
+        var ordered = rows.OrderBy(r => r.Depth).ToList();
+        if (ordered.Count == 0 || ordered[0].IsDeleted)
+        {
+            return [];
+        }
+
+        return ordered.Select(r => ToInfo(r.Id, r.Name, r.ParentTenantId)).ToList();
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ScopeNodeInfo>> GetNodesAsync(IReadOnlyCollection<Guid> scopeIds, CancellationToken cancellationToken = default)
+    {
+        var ids = scopeIds.Where(id => id != AuthRoleNames.SystemTenantId).Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var tenants = await _context.Tenants
+            .AsNoTracking()
+            .Where(t => ids.Contains(t.Id))
+            .Select(t => new { t.Id, t.Name, t.ParentTenantId })
+            .ToListAsync(cancellationToken);
+
+        return tenants.Select(t => ToInfo(t.Id, t.Name, t.ParentTenantId)).ToList();
+    }
+
+    /// <inheritdoc />
+    public async Task<PaginatedData<ScopeNodeInfo>> GetChildrenAsync(
+        string parentLevelKey, Guid parentScopeId, FilterParams filter, CancellationToken cancellationToken = default)
+    {
+        var query = _context.Tenants.AsNoTracking().Where(t => t.Id != AuthRoleNames.SystemTenantId);
+        if (parentLevelKey == ScopeLevelKeys.System && parentScopeId == ScopeIds.System)
+        {
+            query = query.Where(t => t.ParentTenantId == null);
+        }
+        else if (parentLevelKey == ScopeLevelKeys.Tenant)
+        {
+            query = query.Where(t => t.ParentTenantId == parentScopeId);
+        }
+        else
+        {
+            return ScopeNodePages.Empty(filter);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
+        {
+            var pattern = $"%{EscapeLike(filter.SearchTerm.Trim())}%";
+            query = query.Where(t => EF.Functions.ILike(t.Name, pattern, "\\"));
+        }
+
+        var total = await query.CountAsync(cancellationToken);
+        var page = await query
+            .OrderBy(t => t.Name)
+            .ThenBy(t => t.Id)
+            .Skip((filter.PageNumber - 1) * filter.PageSize)
+            .Take(filter.PageSize)
+            .Select(t => new { t.Id, t.Name, t.ParentTenantId })
+            .ToListAsync(cancellationToken);
+
+        return ScopeNodePages.From(page.Select(t => ToInfo(t.Id, t.Name, t.ParentTenantId)).ToList(), total, filter);
+    }
+
+    private static ScopeNodeInfo ToInfo(Guid id, string name, Guid? parentTenantId)
+        => parentTenantId is { } parent && parent != AuthRoleNames.SystemTenantId
+            ? new ScopeNodeInfo(id, name, ScopeLevelKeys.Tenant, parent)
+            : new ScopeNodeInfo(id, name, ScopeLevelKeys.System, ScopeIds.System);
+
+    private static string EscapeLike(string value)
+        => value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+
+    /// <summary>One row of the recursive query.</summary>
+    internal sealed class AncestorRow
+    {
+        public Guid Id { get; set; }
+
+        public string Name { get; set; } = string.Empty;
+
+        public Guid? ParentTenantId { get; set; }
+
+        public bool IsDeleted { get; set; }
+
+        public int Depth { get; set; }
+    }
+}

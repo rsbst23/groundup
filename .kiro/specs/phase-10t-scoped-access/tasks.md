@@ -32,22 +32,22 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
 
 ## 105a-2: Hierarchy, chain and current scope (new branch after 105a-1 merges)
 
-- [ ] 3. Scopes, hierarchies and the chain
-  - [ ] 3.1 Core: `ScopeRef`, `ScopeNode`, `ScopeChain`, `IScopeHierarchy`, `IScopeChainService`, `ICurrentScope`
-  - [ ] 3.2 Services: `SystemScopeHierarchy`, `FlatTenantHierarchy`, `ScopeChainService` (level rules, nesting, depth 32, cache `scope-chain:`, `Evict`, owning tenant), `DefaultCurrentScope`
-  - [ ] 3.3 Auth: `TenantScopeHierarchy` over `AuthDbContext` (uses `ITenantAncestryQuery`); registered by `AddGroundUpAuth`; `tenant-chain:` cache folded into `scope-chain:`
-  - [ ] 3.4 Sample: Workspace level (`InheritsRoles = false`) and `WorkspaceScopeHierarchy` over `Project`
-  - [ ] 3.5 `DefaultScopeChainProvider` built on `ICurrentScope` and the chain service (full chain)
-  - [ ] 3.6 Unit tests: chain rules (wrong parent level, nesting, depth, unknown scope), owning tenant, current scope defaults; integration tests: Tenant and Workspace hierarchies, children paging and search, chain query count (at most 2 cold, 0 warm)
-  - [ ] 3.7 Build, run all suites, commit, stop for review
+- [x] 3. Scopes, hierarchies and the chain
+  - [x] 3.1 Core: `ScopeRef`, `ScopeNodeInfo`, `ScopeNode`, `ScopeChain` (with `OwningTenant`), `ScopeNodePages`, `IScopeHierarchy` (with `GetAncestorsAsync`), `IScopeChainService`, `ICurrentScope`
+  - [x] 3.2 Services: `SystemScopeHierarchy`, `FlatTenantHierarchy`, `ScopeChainService` (level rules, nesting, depth 32, 15-minute cache, `Evict`, stand-in never wins), `DefaultCurrentScope`, `ScopeHierarchyStartupCheck`, `AddScopeHierarchy<T>()`
+  - [x] 3.3 Auth: `TenantScopeHierarchy` in `GroundUp.Auth.Data.Postgres` (one recursive query with names; deleted tenants and the System tenant row are not scopes), registered by `AddGroundUpAuthPostgres`. The `tenant-chain:` cache moves to the chain service in task 7
+  - [x] 3.4 Sample: Workspace level (`InheritsRoles = false`) and `WorkspaceScopeHierarchy` over `Project`
+  - [x] 3.5 `DefaultScopeChainProvider` built on `ICurrentScope` and the chain service (full chain; falls back to the scope and System)
+  - [x] 3.6 Unit tests: chain rules, cache, hierarchy selection, current scope, settings chain, startup check; integration tests: Tenant and Workspace hierarchies, children paging and search (995 sibling tenants, 10,000 workspaces), chain query counts (2 cold, 0 warm from a workspace; 1 from a tenant)
+  - [x] 3.7 Build, run all suites, commit, stop for review
   - _Requirements: 2, 3.1; design §3_
 
-- [ ] 4. Scope in the token
-  - [ ] 4.1 `scp` claim in `TokenService`; `JwtCurrentScope` (parse, fall back, log); `FixedCurrentScope` (G5)
-  - [ ] 4.2 `AuthSessionService.SetScopeAsync` and `POST /auth/set-scope`; set-tenant clears `scp`. Memberships are still per tenant at this point, so the interim check is an Active membership in the scope's owning tenant (or SuperAdmin); task 9 replaces it with the final rule (membership at the scope, System Admin, or a counted role)
-  - [ ] 4.3 `/auth/me` `scope` (chain with names; `null` rule G4); `GET /auth/me/scopes`
-  - [ ] 4.4 Unit tests (claim round trip, parse failures, set-scope refusals); integration tests (set-scope into a workspace, back to the tenant, unknown scope 404, foreign tenant's workspace 403)
-  - [ ] 4.5 Build, run all suites, commit, stop for review; PR 105a-2 info
+- [x] 4. Scope in the token
+  - [x] 4.1 `scp` claim (`ScopeClaim`, added by `AuthSessionService` through `TokenService`'s additional claims); `JwtCurrentScope` (parse, fall back, log), which `AddGroundUpAuth` registers in place of the default; `FixedCurrentScope` (G5) in `GroundUp.Services/Scopes`
+  - [x] 4.2 `AuthSessionService.SetScopeAsync` and `POST /auth/set-scope`; set-tenant clears `scp`; refresh (endpoint and middleware) keeps `scp` while the scope still exists under `tid`, else drops it. Memberships are still per tenant at this point, so the interim check is an Active membership in the scope's owning tenant (no SuperAdmin bypass); the System scope cannot be selected until 105b. Task 9 replaces it with the final rule (membership at the scope, System Admin, or a counted role)
+  - [x] 4.3 `/auth/me` `scope` (chain with names; interim G4: `null` for a tenantless session); `GET /auth/me/scopes` (levels below Tenant; parent at the level's parent level; interim: every child, for a member of the parent's owning tenant)
+  - [x] 4.4 Unit tests (claim round trip, parse failures, set-scope refusals, refresh, list, describe, controller); integration tests (set-scope into a workspace, back to the tenant, unknown scope 404, foreign tenant's workspace 403, System 400, refresh keeps and drops `scp`, picker list, tenantless `scope: null`)
+  - [x] 4.5 Build, run all suites, commit, stop for review; PR 105a-2 info
   - _Requirements: 3.2 to 3.6; design §6, G4, G5_
 
 ## 105b-1: Auth data model (new branch after 105a-2 merges)
@@ -75,7 +75,7 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
 - [ ] 7. Evaluator, service and cache
   - [ ] 7.1 Counted scopes (design §5.1); `PermissionEvaluator` on scopes and `IsBuiltIn` admins
   - [ ] 7.2 `PermissionService`: `HasPermissionAtScopeAsync`, `GetEffectivePermissionsAsync(scope)`, `HasPermissionAsync` at `ICurrentScope`, summary, `IsSystemAdminAsync` first (D18); `HasPermissionForTenantAsync` and the system-role methods removed; callers updated
-  - [ ] 7.3 Cache keys and versions by scope (full-chain versions, §5.5); event handlers bump by scope (G2)
+  - [ ] 7.3 Cache keys and versions by scope (full-chain versions, §5.5); event handlers bump by scope (G2); the permission check reads chains from `IScopeChainService` (the GU-103 `tenant-chain:` cache and `ITenantAncestryQuery` go)
   - [ ] 7.4 `[RequiresSystemAdmin]` replaces `[RequiresRole(SuperAdmin)]`; interceptor; rename SuperAdmin to System Admin in code and messages
   - [ ] 7.5 `settings.manage` key rename (catalogue, seeder, authorizer)
   - [ ] 7.6 Unit tests (counted scopes, evaluator rules per scope, System Admin everywhere including a workspace, cache invalidation from an owner at System); integration tests (parent tenant's role in a child tenant, not in a workspace; Deny at a child; set-scope with an inherited role); query counts (design §9)

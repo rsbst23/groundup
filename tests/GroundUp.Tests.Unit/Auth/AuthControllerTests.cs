@@ -1499,6 +1499,161 @@ public sealed class AuthControllerTests
 
     #endregion
 
+    #region Scopes (GU-105)
+
+    // The scope rules are tested in AuthSessionServiceScopeTests; these check the HTTP adapter.
+
+    private const string WorkspaceClaim = "workspace:0195a3c1-0000-7000-8000-000000000042";
+
+    [Fact]
+    public async Task Me_PassesTenantAndScopeClaim_AndReturnsTheScope()
+    {
+        // Arrange
+        SetAuthenticatedUser(new[]
+        {
+            new Claim("sub", TestUserId.ToString()),
+            new Claim("tid", TestTenantId.ToString()),
+            new Claim("scp", WorkspaceClaim)
+        });
+        var scope = new SessionScopeDto("workspace", Guid.NewGuid(), "Case 1", [new ScopeItemDto("tenant", TestTenantId, "Acme")]);
+        _authSessionService.DescribeScopeAsync(TestTenantId, WorkspaceClaim, Arg.Any<CancellationToken>()).Returns(scope);
+
+        // Act
+        var result = await _sut.Me();
+
+        // Assert
+        var body = GetAnonymousObjectProperties(result.Should().BeOfType<OkObjectResult>().Subject.Value!);
+        body["scope"].Should().Be(scope);
+    }
+
+    [Fact]
+    public async Task Refresh_PassesTheScopeClaim()
+    {
+        // Arrange
+        var authTime = DateTimeOffset.UtcNow.AddMinutes(-10);
+        SetAuthenticatedUser(new[]
+        {
+            new Claim("sub", TestUserId.ToString()),
+            new Claim("tid", TestTenantId.ToString()),
+            new Claim("auth_time", authTime.ToUnixTimeSeconds().ToString()),
+            new Claim("scp", WorkspaceClaim)
+        });
+        _authSessionService.RefreshTokenAsync(TestUserId, TestTenantId, Arg.Any<DateTimeOffset>(), WorkspaceClaim)
+            .Returns(OperationResult<string>.Ok(TestToken));
+
+        // Act
+        var result = await _sut.Refresh();
+
+        // Assert
+        result.Should().BeOfType<OkResult>();
+        _authCookieWriter.Received(1).WriteAuthCookieAsync(Arg.Any<HttpContext>(), TestToken);
+    }
+
+    [Fact]
+    public async Task SetScope_Success_WritesTheCookieAndPassesAuthTime()
+    {
+        // Arrange
+        var authTime = DateTimeOffset.UtcNow.AddMinutes(-20);
+        var scopeId = Guid.NewGuid();
+        SetAuthenticatedUser(new[]
+        {
+            new Claim("sub", TestUserId.ToString()),
+            new Claim("tid", TestTenantId.ToString()),
+            new Claim("auth_time", authTime.ToUnixTimeSeconds().ToString())
+        });
+        _authSessionService.SetScopeAsync(TestUserId, "workspace", scopeId, Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<string>.Ok(TestToken));
+
+        // Act
+        var result = await _sut.SetScope(new SetScopeRequestDto("workspace", scopeId));
+
+        // Assert
+        result.Should().BeOfType<OkResult>();
+        await _authSessionService.Received(1).SetScopeAsync(
+            TestUserId,
+            "workspace",
+            scopeId,
+            Arg.Is<DateTimeOffset?>(d => d.HasValue && d.Value.ToUnixTimeSeconds() == authTime.ToUnixTimeSeconds()),
+            Arg.Any<CancellationToken>());
+        _authCookieWriter.Received(1).WriteAuthCookieAsync(Arg.Any<HttpContext>(), TestToken);
+    }
+
+    [Fact]
+    public async Task SetScope_Refused_ReturnsTheStatusAndErrorCodeAndWritesNoCookie()
+    {
+        // Arrange
+        SetAuthenticatedUser(new[] { new Claim("sub", TestUserId.ToString()), new Claim("tid", TestTenantId.ToString()) });
+        _authSessionService.SetScopeAsync(TestUserId, "workspace", Arg.Any<Guid>(), Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<string>.Fail("Session has reached its maximum lifetime.", 401, GroundUp.Core.ErrorCodes.ReauthRequired));
+
+        // Act
+        var result = await _sut.SetScope(new SetScopeRequestDto("workspace", Guid.NewGuid()));
+
+        // Assert
+        var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+        objectResult.StatusCode.Should().Be(401);
+        GetAnonymousObjectProperties(objectResult.Value!)["errorCode"].Should().Be(GroundUp.Core.ErrorCodes.ReauthRequired);
+        _authCookieWriter.DidNotReceive().WriteAuthCookieAsync(Arg.Any<HttpContext>(), Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task SetScope_IdentityProviderPrincipal_Returns401()
+    {
+        // Arrange
+        SetAuthenticatedExternalIdpUser(new[] { new Claim("sub", TestUserId.ToString()) });
+
+        // Act
+        var result = await _sut.SetScope(new SetScopeRequestDto("workspace", Guid.NewGuid()));
+
+        // Assert
+        result.Should().BeOfType<UnauthorizedResult>();
+        await _authSessionService.DidNotReceiveWithAnyArgs().SetScopeAsync(default, default!, default, default, default);
+    }
+
+    [Fact]
+    public async Task GetMyScopes_ReturnsThePageWithThePagingAndSearch()
+    {
+        // Arrange
+        SetAuthenticatedUser(new[] { new Claim("sub", TestUserId.ToString()), new Claim("tid", TestTenantId.ToString()) });
+        var page = new GroundUp.Core.Models.PaginatedData<ScopeItemDto>
+        {
+            Items = [new ScopeItemDto("workspace", Guid.NewGuid(), "Case 1")],
+            PageNumber = 2,
+            PageSize = 5,
+            TotalRecords = 6
+        };
+        _authSessionService.ListSwitchableScopesAsync(
+                TestUserId, "workspace", TestTenantId, Arg.Any<GroundUp.Core.Models.FilterParams>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<GroundUp.Core.Models.PaginatedData<ScopeItemDto>>.Ok(page));
+
+        // Act
+        var result = await _sut.GetMyScopes("workspace", TestTenantId, pageNumber: 2, pageSize: 5, searchTerm: "case");
+
+        // Assert
+        result.Should().BeOfType<OkObjectResult>().Which.Value.Should().Be(page);
+        await _authSessionService.Received(1).ListSwitchableScopesAsync(
+            TestUserId,
+            "workspace",
+            TestTenantId,
+            Arg.Is<GroundUp.Core.Models.FilterParams>(f => f.PageNumber == 2 && f.PageSize == 5 && f.SearchTerm == "case"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GetMyScopes_NoLevel_Returns400()
+    {
+        // Arrange
+        SetAuthenticatedUser(new[] { new Claim("sub", TestUserId.ToString()) });
+
+        // Act
+        var result = await _sut.GetMyScopes(null, TestTenantId);
+
+        // Assert
+        result.Should().BeOfType<BadRequestObjectResult>();
+    }
+
+    #endregion
+
     #region Helper Methods
 
     private AuthController CreateController()

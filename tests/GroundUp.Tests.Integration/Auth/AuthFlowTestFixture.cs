@@ -142,6 +142,16 @@ public class AuthFlowTestFixture : WebApplicationFactory<Program>, IAsyncLifetim
 
         // Force host build — now the DataSeederRunner will find the tables
         _ = Services;
+
+        // Hosted services (and so the data seeders) are removed above; sync the app's scope levels
+        // (System, Tenant, the sample's Workspace) with its own seeder, as startup would (GU-105)
+        using (var scope = Services.CreateScope())
+        {
+            var levelSeeder = scope.ServiceProvider.GetServices<IDataSeeder>()
+                .OfType<GroundUp.Services.Scopes.ScopeLevelSeeder>()
+                .Single();
+            await levelSeeder.SeedAsync();
+        }
     }
 
     /// <summary>

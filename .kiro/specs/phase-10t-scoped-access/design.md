@@ -103,13 +103,19 @@ public sealed record ScopeChain(IReadOnlyList<ScopeNode> Nodes, bool IsComplete)
 public interface IScopeHierarchy
 {
     string LevelKey { get; }
-    Task<IReadOnlyList<ScopeNode>> GetNodesAsync(IReadOnlyCollection<Guid> scopeIds, CancellationToken ct = default);
-    Task<PaginatedData<ScopeNode>> GetChildrenAsync(ScopeRef parent, FilterParams filter, CancellationToken ct = default);
+    Task<IReadOnlyList<ScopeNodeInfo>> GetAncestorsAsync(Guid scopeId, CancellationToken ct = default);
+    Task<IReadOnlyList<ScopeNodeInfo>> GetNodesAsync(IReadOnlyCollection<Guid> scopeIds, CancellationToken ct = default);
+    Task<PaginatedData<ScopeNodeInfo>> GetChildrenAsync(string parentLevelKey, Guid parentScopeId, FilterParams filter, CancellationToken ct = default);
 }
+
+public sealed record ScopeNodeInfo(Guid ScopeId, string Name, string? ParentLevelKey, Guid? ParentScopeId);
 ```
 
+- Hierarchies work with level keys, not ids (`ScopeNodeInfo`); the chain service maps keys to ids.
+- `GetAncestorsAsync` returns the scope and its ancestors at the same level in one read (a tenant and its parent tenants: one recursive query); for a level that does not nest, the scope alone.
 - `GetNodesAsync` returns the nodes that exist (name and parent), one query for many ids.
-- `GetChildrenAsync` returns this level's scopes whose parent is `parent` (search by name, sort by name, paging). The children endpoint asks each child level's hierarchy.
+- `GetChildrenAsync` returns this level's scopes whose parent is the given scope (search by name, sort by name, paging). The children endpoint asks each child level's hierarchy.
+- Registered with `services.AddScopeHierarchy<T>()` (scoped). The stand-in `FlatTenantHierarchy` never wins over another Tenant hierarchy; otherwise the last registration for a key wins. `ScopeHierarchyStartupCheck` stops the application when a registered level has no hierarchy.
 - Implementations:
   - `SystemScopeHierarchy` (Services): one node, `ScopeIds.System`, name "System", no parent; children: none of its own level.
   - `TenantScopeHierarchy` (Auth.Repositories over `AuthDbContext`): parent is `ParentTenantId` or System; soft-deleted tenants do not exist. Children of System are top-level tenants; children of a tenant are its child tenants.
@@ -128,7 +134,7 @@ public interface IScopeChainService
 
 - Walks up level by level. Each step asks the hierarchy of the current node's parent level for one node; Tenant steps use `ITenantAncestryQuery` (one recursive CTE for the whole tenant part), so a chain Workspace → Tenant → Tenant → System costs **two queries** (project, tenant ancestry).
 - Each parent must be of the registered parent level, or of the same level when `AllowsNesting`. Otherwise, or past depth 32, or for an unknown scope, the result is `null` and a warning is logged (Requirement 2.3). Callers treat `null` as "no permission" / "not found".
-- Cached in `IMemoryCache` under `scope-chain:{scopeId}` for 6 hours (as `tenant-chain:` today, which it replaces). Writes that change a parent (tenant reparenting, project delete) call `IScopeChainService.Evict(scopeId)`; deleting a scope also evicts. A stale chain after a reparent on another instance lasts at most the TTL, as documented for GU-103 (Redis later).
+- Cached in `IMemoryCache` under `scope-chain:{levelId}:{scopeId}` for 15 minutes (not 6 hours: chains carry the names users see, so a rename should show soon). Unknown or broken chains are not cached. Writes that change a parent (tenant reparenting, project delete) call `IScopeChainService.Evict(scope)`; deleting a scope also evicts. Chains of scopes below expire with the TTL, as does a stale chain on another instance (Redis later). The GU-103 `tenant-chain:` cache used by the permission check moves onto this service in task 7.
 
 ### 3.4 Current scope
 
@@ -280,6 +286,8 @@ Flows that grant roles add the membership first (Requirement 6.3a): organization
 - `POST /auth/set-tenant` clears `scp`. It also accepts a tenant where the caller holds an inherited role but no membership, using the same check (so a parent's Admin can enter a child tenant).
 - `GET /auth/me` adds `scope: { levelKey, scopeId, name, chain: [{ levelKey, scopeId, name }] }`.
 - `GET /auth/me/scopes?level=&parent=` lists the scopes a user can switch to under a parent, for the picker (memberships at that level, or every child when an inherited role or System Admin covers the parent).
+- Refresh (endpoint and sliding middleware) keeps `scp` while the scope still exists with `tid` as its owning tenant; otherwise the new token's scope is the tenant.
+- **Interim in 105a (task 4), replaced in task 9:** set-scope and the picker require an Active membership in the scope's owning tenant (no System Admin bypass yet); the System scope cannot be selected until the System tenant goes away in 105b; `/auth/me` `scope` is `null` for a tenantless session.
 
 ## 7. First admin and scope lifecycle (105b)
 
@@ -362,7 +370,7 @@ Because of the renames (`UserTenant` in 62 files, `TenantAdmin` in 106, `SuperAd
 | G2 | `UserRoleChangedHandler`, `RolePolicyChangedHandler`, `PolicyPermissionChangedHandler` evict by `TenantId` from event metadata | They bump scope versions: role and policy events carry the owner scope; assignment and membership events bump the user (§5.5). |
 | G3 | About 20 `TENANT_REQUIRED` checks in the role, policy, member, user-role services | Removed there: these work at any scope, including System for System Admins. Invitations and join links keep them. |
 | G4 | A tenantless session's current scope is System, where the user is not a member | `/auth/me` returns `scope: null` when the user has no membership and no counted role at the current scope (and is not a System Admin); the console keeps showing "No current tenant". |
-| G5 | `SystemTenantContext` / `SystemCurrentUser` exist for SDK and background jobs; no scope equivalent | `FixedCurrentScope(ScopeRef)` in Auth.Services/Identity. |
+| G5 | `SystemTenantContext` / `SystemCurrentUser` exist for SDK and background jobs; no scope equivalent | `FixedCurrentScope(ScopeRef)` in GroundUp.Services/Scopes (no auth dependency, so an app without the auth module can use it). |
 | G6 | `UserRepository.MergePendingUserAsync` moves memberships and roles of an invited placeholder user | Moves scoped memberships with their `ParentMembershipId` links and assignments; when both users have a membership at the same scope, the Active one is kept and the other's children are re-pointed to it. |
 | G7 | Invitations create Pending tenant memberships | The parent rule needs an Active parent, never Pending. Accepting activates the tenant membership. Child memberships are never reactivated automatically when a parent becomes Active again. |
 | G8 | `RoleRepository.GetUsageAsync` counts holders in the role's tenant only | Counts assignments at every scope, plus invitations, join links and default-role use. |

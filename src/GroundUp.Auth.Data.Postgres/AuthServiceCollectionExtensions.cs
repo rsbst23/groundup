@@ -1,4 +1,5 @@
 using GroundUp.Auth.Data.Abstractions;
+using GroundUp.Auth.Data.Postgres.Scopes;
 using GroundUp.Auth.Data.Postgres.Seeders;
 using GroundUp.Auth.Repositories;
 using GroundUp.Core.Abstractions;
@@ -89,6 +90,10 @@ public static class AuthServiceCollectionExtensions
         // A tenant's chain of parents in one recursive query (GU-103), for the hierarchy permission check
         services.AddScoped<ITenantAncestryQuery>(sp =>
             new TenantAncestryQuery(sp.GetRequiredService<AuthDbContext>()));
+
+        // The Tenant level's scope hierarchy (GU-105); takes precedence over the settings module's stand-in
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IScopeHierarchy, TenantScopeHierarchy>(sp =>
+            new TenantScopeHierarchy(sp.GetRequiredService<AuthDbContext>())));
 
         // Unit of Work for transactional operations (e.g., NewOrganizationFlowHandler)
         services.AddScoped<IUnitOfWork, AuthDbContextUnitOfWork>();
