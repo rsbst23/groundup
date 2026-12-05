@@ -3,6 +3,7 @@ using GroundUp.Auth.Core.Entities;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Repositories.Mappers;
+using GroundUp.Auth.Repositories.Scopes;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Results;
 using GroundUp.Repositories;
@@ -11,9 +12,10 @@ using Microsoft.EntityFrameworkCore;
 namespace GroundUp.Auth.Repositories;
 
 /// <summary>
-/// Repository implementation for UserRole junction entities. Extends BaseTenantRepository
-/// with automatic tenant isolation and provides a method for querying all role
-/// assignments for a user within the current tenant.
+/// Repository implementation for UserRole rows (assignments at a scope, GU-105), limited to the
+/// current tenant's assignments, and provides a method for querying all role assignments for a
+/// user within the current tenant. Until GU-105 task 6, <see cref="UserRoleDto.TenantId"/> is the
+/// assignment's scope: a tenant, or <c>ScopeIds.System</c> for the SuperAdmin.
 /// <para>
 /// The lookups below feed permission checks and token claims, so they return only roles held
 /// through an <see cref="MembershipStatus.Active"/> membership: a pending member's roles are
@@ -21,16 +23,33 @@ namespace GroundUp.Auth.Repositories;
 /// the lookups return each role once.
 /// </para>
 /// </summary>
-public sealed class UserRoleRepository : BaseTenantRepository<UserRole, UserRoleDto>, IUserRoleRepository
+public sealed class UserRoleRepository : TenantScopedRepository<UserRole, UserRoleDto>, IUserRoleRepository
 {
+    private static readonly string[] KeptOnUpdate = [nameof(UserRole.LevelId), nameof(UserRole.ScopeId)];
+
     /// <summary>
     /// Initializes a new instance of <see cref="UserRoleRepository"/>.
     /// </summary>
     /// <param name="context">The EF Core database context.</param>
     /// <param name="tenantContext">Provides the current tenant identity for automatic filtering.</param>
-    public UserRoleRepository(DbContext context, ITenantContext tenantContext)
-        : base(context, tenantContext, AuthUserRoleMapper.ToDto, AuthUserRoleMapper.ToEntity)
+    /// <param name="levels">The System and Tenant level ids.</param>
+    public UserRoleRepository(DbContext context, ITenantContext tenantContext, AuthScopeLevels levels)
+        : base(context, tenantContext, levels, AuthUserRoleMapper.ToDto, AuthUserRoleMapper.ToEntity)
     {
+    }
+
+    /// <inheritdoc />
+    protected override IReadOnlyList<string> ScopeProperties => KeptOnUpdate;
+
+    /// <inheritdoc />
+    protected override System.Linq.Expressions.Expression<Func<UserRole, bool>> TenantFilter(Guid tenantId, Guid tenantLevelId)
+        => ur => ur.ScopeId == tenantId;
+
+    /// <inheritdoc />
+    protected override void StampScope(UserRole entity, Guid tenantId, Guid tenantLevelId)
+    {
+        entity.LevelId = tenantLevelId;
+        entity.ScopeId = tenantId;
     }
 
     /// <inheritdoc />
@@ -41,7 +60,7 @@ public sealed class UserRoleRepository : BaseTenantRepository<UserRole, UserRole
         var tenantId = TenantContext.TenantId;
 
         var entities = await HeldThroughActiveMembership(DbSet.AsNoTracking())
-            .Where(ur => ur.UserId == userId && ur.TenantId == tenantId)
+            .Where(ur => ur.UserId == userId && ur.ScopeId == tenantId)
             .ToListAsync(cancellationToken);
 
         var dtos = entities.Select(AuthUserRoleMapper.ToDto).DistinctBy(r => r.RoleId).ToList();
@@ -60,8 +79,8 @@ public sealed class UserRoleRepository : BaseTenantRepository<UserRole, UserRole
         CancellationToken cancellationToken = default)
     {
         var dtos = await HeldThroughActiveMembership(Context.Set<UserRole>().AsNoTracking())
-            .Where(ur => ur.UserId == userId && ur.TenantId == tenantId)
-            .Select(ur => new UserRoleDto(ur.Id, ur.UserId, ur.RoleId, ur.TenantId, ur.Role.Name, ur.Source))
+            .Where(ur => ur.UserId == userId && ur.ScopeId == tenantId)
+            .Select(ur => new UserRoleDto(ur.Id, ur.UserId, ur.RoleId, ur.ScopeId, ur.Role.Name, ur.Source))
             .ToListAsync(cancellationToken);
 
         return OperationResult<List<UserRoleDto>>.Ok(dtos.DistinctBy(r => r.RoleId).ToList());
@@ -72,7 +91,7 @@ public sealed class UserRoleRepository : BaseTenantRepository<UserRole, UserRole
     /// SYSTEM BYPASS: This method intentionally queries the DbContext directly,
     /// bypassing the tenant-filtered DbSet. This is required for resolving system-level
     /// roles that transcend tenant boundaries. Includes the Role navigation property
-    /// to populate RoleName in the DTO projection. System roles live in the System tenant,
+    /// to populate RoleName in the DTO projection. System roles are assigned at the System scope,
     /// where the SuperAdmin bootstrap creates an Active membership.
     /// </remarks>
     public async Task<OperationResult<List<UserRoleDto>>> GetSystemRolesForUserAsync(
@@ -81,7 +100,7 @@ public sealed class UserRoleRepository : BaseTenantRepository<UserRole, UserRole
     {
         var dtos = await HeldThroughActiveMembership(Context.Set<UserRole>().AsNoTracking())
             .Where(ur => ur.UserId == userId && ur.Role.RoleType == RoleType.System)
-            .Select(ur => new UserRoleDto(ur.Id, ur.UserId, ur.RoleId, ur.TenantId, ur.Role.Name, ur.Source))
+            .Select(ur => new UserRoleDto(ur.Id, ur.UserId, ur.RoleId, ur.ScopeId, ur.Role.Name, ur.Source))
             .ToListAsync(cancellationToken);
 
         return OperationResult<List<UserRoleDto>>.Ok(dtos.DistinctBy(r => r.RoleId).ToList());
@@ -109,7 +128,7 @@ public sealed class UserRoleRepository : BaseTenantRepository<UserRole, UserRole
         var rolePolicies =
             from link in Context.Set<RolePolicy>()
             join policy in Context.Set<Policy>() on link.PolicyId equals policy.Id
-            select new { link.RoleId, policy.TenantId, PolicyId = policy.Id, policy.Name };
+            select new { link.RoleId, ScopeId = policy.OwnerScopeId, PolicyId = policy.Id, policy.Name };
         var policyPermissions =
             from link in Context.Set<PolicyPermission>()
             join permission in Context.Set<Permission>() on link.PermissionId equals permission.Id
@@ -118,18 +137,19 @@ public sealed class UserRoleRepository : BaseTenantRepository<UserRole, UserRole
         var rows = await (
                 from ur in HeldThroughActiveMembership(Context.Set<UserRole>().AsNoTracking())
                 where ur.UserId == userId
-                    && ids.Contains(ur.TenantId)
-                    && tenants.Any(t => t.Id == ur.TenantId)
+                    && ids.Contains(ur.ScopeId)
+                    && tenants.Any(t => t.Id == ur.ScopeId)
                 join role in Context.Set<Role>() on ur.RoleId equals role.Id
-                where role.TenantId == ur.TenantId
+                // The role is owned at the assignment's tenant, or is a built-in Admin (owned at System)
+                where role.OwnerScopeId == ur.ScopeId || role.IsBuiltIn
                 join rp in rolePolicies
-                    on new { RoleId = role.Id, ur.TenantId } equals new { rp.RoleId, rp.TenantId } into rps
+                    on new { RoleId = role.Id, ur.ScopeId } equals new { rp.RoleId, rp.ScopeId } into rps
                 from rp in rps.DefaultIfEmpty()
                 join pp in policyPermissions on rp.PolicyId equals pp.PolicyId into pps
                 from pp in pps.DefaultIfEmpty()
                 select new
                 {
-                    ur.TenantId,
+                    ur.ScopeId,
                     RoleId = role.Id,
                     RoleName = role.Name,
                     PolicyId = (Guid?)rp.PolicyId,
@@ -141,7 +161,7 @@ public sealed class UserRoleRepository : BaseTenantRepository<UserRole, UserRole
             .ToListAsync(cancellationToken);
 
         return OperationResult<List<PermissionGrantDto>>.Ok(rows
-            .Select(r => new PermissionGrantDto(r.TenantId, r.RoleId, r.RoleName, r.PolicyId, r.PolicyName, r.Key, r.Effect))
+            .Select(r => new PermissionGrantDto(r.ScopeId, r.RoleId, r.RoleName, r.PolicyId, r.PolicyName, r.Key, r.Effect))
             .ToList());
     }
 
@@ -157,9 +177,9 @@ public sealed class UserRoleRepository : BaseTenantRepository<UserRole, UserRole
         CancellationToken cancellationToken = default)
     {
         var dtos = await HeldThroughActiveMembership(Context.Set<UserRole>().AsNoTracking())
-            .Where(ur => ur.TenantId == tenantId
+            .Where(ur => ur.ScopeId == tenantId
                 && ur.Role.Name == Auth.Core.AuthRoleNames.TenantAdmin)
-            .Select(ur => new UserRoleDto(ur.Id, ur.UserId, ur.RoleId, ur.TenantId, ur.Role.Name, ur.Source))
+            .Select(ur => new UserRoleDto(ur.Id, ur.UserId, ur.RoleId, ur.ScopeId, ur.Role.Name, ur.Source))
             .ToListAsync(cancellationToken);
 
         return OperationResult<List<UserRoleDto>>.Ok(dtos.DistinctBy(r => r.UserId).ToList());
@@ -190,8 +210,8 @@ public sealed class UserRoleRepository : BaseTenantRepository<UserRole, UserRole
     {
         var dtos = await Context.Set<UserRole>()
             .AsNoTracking()
-            .Where(ur => ur.UserId == userId && ur.RoleId == roleId && ur.TenantId == tenantId)
-            .Select(ur => new UserRoleDto(ur.Id, ur.UserId, ur.RoleId, ur.TenantId, ur.Role.Name, ur.Source))
+            .Where(ur => ur.UserId == userId && ur.RoleId == roleId && ur.ScopeId == tenantId)
+            .Select(ur => new UserRoleDto(ur.Id, ur.UserId, ur.RoleId, ur.ScopeId, ur.Role.Name, ur.Source))
             .ToListAsync(cancellationToken);
 
         return OperationResult<List<UserRoleDto>>.Ok(dtos);
@@ -206,8 +226,8 @@ public sealed class UserRoleRepository : BaseTenantRepository<UserRole, UserRole
     {
         var dtos = await Context.Set<UserRole>()
             .AsNoTracking()
-            .Where(ur => ur.UserId == userId && ur.TenantId == tenantId)
-            .Select(ur => new UserRoleDto(ur.Id, ur.UserId, ur.RoleId, ur.TenantId, ur.Role.Name, ur.Source))
+            .Where(ur => ur.UserId == userId && ur.ScopeId == tenantId)
+            .Select(ur => new UserRoleDto(ur.Id, ur.UserId, ur.RoleId, ur.ScopeId, ur.Role.Name, ur.Source))
             .ToListAsync(cancellationToken);
 
         return OperationResult<List<UserRoleDto>>.Ok(dtos);
@@ -223,7 +243,8 @@ public sealed class UserRoleRepository : BaseTenantRepository<UserRole, UserRole
         {
             UserId = assignment.UserId,
             RoleId = assignment.RoleId,
-            TenantId = assignment.TenantId,
+            LevelId = await Levels.LevelIdForAsync(assignment.TenantId, cancellationToken),
+            ScopeId = assignment.TenantId,
             Source = assignment.Source
         };
         Context.Set<UserRole>().Add(entity);
@@ -242,7 +263,7 @@ public sealed class UserRoleRepository : BaseTenantRepository<UserRole, UserRole
         }
 
         return OperationResult<UserRoleDto>.Ok(
-            new UserRoleDto(entity.Id, entity.UserId, entity.RoleId, entity.TenantId, assignment.RoleName, entity.Source),
+            new UserRoleDto(entity.Id, entity.UserId, entity.RoleId, entity.ScopeId, assignment.RoleName, entity.Source),
             statusCode: 201);
     }
 
@@ -257,7 +278,7 @@ public sealed class UserRoleRepository : BaseTenantRepository<UserRole, UserRole
     {
         var query = Context.Set<UserRole>()
             .Include(ur => ur.Role)
-            .Where(ur => ur.UserId == userId && ur.TenantId == tenantId);
+            .Where(ur => ur.UserId == userId && ur.ScopeId == tenantId);
         if (roleId is not null)
         {
             query = query.Where(ur => ur.RoleId == roleId.Value);
@@ -275,7 +296,7 @@ public sealed class UserRoleRepository : BaseTenantRepository<UserRole, UserRole
         }
 
         var removed = entities
-            .Select(ur => new UserRoleDto(ur.Id, ur.UserId, ur.RoleId, ur.TenantId, ur.Role.Name, ur.Source))
+            .Select(ur => new UserRoleDto(ur.Id, ur.UserId, ur.RoleId, ur.ScopeId, ur.Role.Name, ur.Source))
             .ToList();
         Context.Set<UserRole>().RemoveRange(entities);
 
@@ -301,8 +322,8 @@ public sealed class UserRoleRepository : BaseTenantRepository<UserRole, UserRole
     /// Keeps only assignments whose user has an Active membership in the assignment's tenant.
     /// </summary>
     private IQueryable<UserRole> HeldThroughActiveMembership(IQueryable<UserRole> query) =>
-        query.Where(ur => Context.Set<UserTenant>().Any(ut =>
+        query.Where(ur => Context.Set<Membership>().Any(ut =>
             ut.UserId == ur.UserId
-            && ut.TenantId == ur.TenantId
+            && ut.ScopeId == ur.ScopeId
             && ut.Status == MembershipStatus.Active));
 }

@@ -51,6 +51,7 @@ public sealed class InvitationFlowHandlerTests
         _userTenants.GetAllMembershipsForUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<UserTenantDto>>.Ok([]));
         _roles.FindByIdAnyTenantAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.NotFound());
+        _roles.FindByIdAnyTenantAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.NotFound());
 
         var tenantContext = new TenantContext();
         _sut = new InvitationFlowHandler(

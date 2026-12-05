@@ -30,8 +30,8 @@ public class AuthDbContext : GroundUpDbContext
     /// <summary>Gets the Tenants DbSet.</summary>
     public DbSet<Tenant> Tenants => Set<Tenant>();
 
-    /// <summary>Gets the UserTenants DbSet.</summary>
-    public DbSet<UserTenant> UserTenants => Set<UserTenant>();
+    /// <summary>Gets the Memberships DbSet (GU-105; was UserTenants).</summary>
+    public DbSet<Membership> Memberships => Set<Membership>();
 
     /// <summary>Gets the Roles DbSet.</summary>
     public DbSet<Role> Roles => Set<Role>();

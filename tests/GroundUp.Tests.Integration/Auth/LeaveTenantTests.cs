@@ -354,11 +354,11 @@ public sealed class LeaveTenantTests : AuthFlowTestBase
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
         await using var context = Fixture.CreateAuthDbContext();
-        (await context.UserRoles.AsNoTracking().CountAsync(ur => ur.UserId == admin1 && ur.TenantId == tenantA))
+        (await context.UserRoles.AsNoTracking().CountAsync(ur => ur.UserId == admin1 && ur.ScopeId == tenantA))
             .Should().Be(0, "leaving removes the leaver's roles in the tenant they left");
-        (await context.UserRoles.AsNoTracking().CountAsync(ur => ur.UserId == admin1 && ur.TenantId == tenantB))
+        (await context.UserRoles.AsNoTracking().CountAsync(ur => ur.UserId == admin1 && ur.ScopeId == tenantB))
             .Should().Be(1, "roles in other tenants are untouched");
-        (await context.UserRoles.AsNoTracking().CountAsync(ur => ur.UserId == admin2 && ur.TenantId == tenantA))
+        (await context.UserRoles.AsNoTracking().CountAsync(ur => ur.UserId == admin2 && ur.ScopeId == tenantA))
             .Should().Be(1, "other members' roles are untouched");
     }
 
@@ -423,11 +423,12 @@ public sealed class LeaveTenantTests : AuthFlowTestBase
     // Helper: gets ALL memberships (active and inactive) for assertion
     // ────────────────────────────────────────────────────────────────────────
 
-    private async Task<List<GroundUp.Auth.Core.Entities.UserTenant>> GetAllMembershipsForUserAsync(Guid userId)
+    private async Task<List<GroundUp.Auth.Core.Dtos.UserTenantDto>> GetAllMembershipsForUserAsync(Guid userId)
     {
         await using var context = Fixture.CreateAuthDbContext();
-        return await context.Set<GroundUp.Auth.Core.Entities.UserTenant>()
+        return await context.Set<GroundUp.Auth.Core.Entities.Membership>()
             .Where(ut => ut.UserId == userId)
+            .Select(m => new GroundUp.Auth.Core.Dtos.UserTenantDto(m.Id, m.UserId, m.ScopeId, m.ExternalUserId, m.Status))
             .ToListAsync();
     }
 }

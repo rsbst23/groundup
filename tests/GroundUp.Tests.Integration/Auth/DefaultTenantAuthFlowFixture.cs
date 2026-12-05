@@ -44,7 +44,7 @@ public sealed class DefaultTenantAuthFlowFixture : AuthFlowTestFixture
             await context.SaveChangesAsync();
             DefaultTenantId = tenant.Id;
 
-            var role = new Role { Name = DefaultRoleName, RoleType = RoleType.Application, TenantId = tenant.Id };
+            var role = new Role { Name = DefaultRoleName, RoleType = RoleType.Application, OwnerLevelId = GroundUp.Tests.Integration.Scopes.TestLevels.TenantId, OwnerScopeId = tenant.Id, AssignableLevelId = GroundUp.Tests.Integration.Scopes.TestLevels.TenantId };
             context.Roles.Add(role);
             await context.SaveChangesAsync();
             DefaultRoleId = role.Id;

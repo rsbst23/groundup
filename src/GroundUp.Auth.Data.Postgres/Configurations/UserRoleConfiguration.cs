@@ -19,7 +19,7 @@ public class UserRoleConfiguration : IEntityTypeConfiguration<UserRole>
         builder.Property(e => e.Source)
             .HasConversion<int>();
 
-        builder.HasIndex(e => new { e.UserId, e.RoleId, e.TenantId, e.Source })
+        builder.HasIndex(e => new { e.UserId, e.RoleId, e.LevelId, e.ScopeId, e.Source })
             .IsUnique();
 
         builder.HasOne(ur => ur.User)
@@ -34,15 +34,9 @@ public class UserRoleConfiguration : IEntityTypeConfiguration<UserRole>
             // a delete runs makes the delete fail instead of being deleted with the role
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasOne(ur => ur.Tenant)
-            .WithMany()
-            .HasForeignKey(ur => ur.TenantId)
-            .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasIndex(e => e.UserId);
+        // A user's assignments at the scopes of a chain (the permission check)
+        builder.HasIndex(e => new { e.UserId, e.ScopeId });
 
         builder.HasIndex(e => e.RoleId);
-
-        builder.HasIndex(e => e.TenantId);
     }
 }

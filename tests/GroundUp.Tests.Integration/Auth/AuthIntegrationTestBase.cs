@@ -41,25 +41,25 @@ public abstract class AuthIntegrationTestBase
     /// Creates a RoleRepository scoped to the specified tenant.
     /// </summary>
     protected RoleRepository CreateRoleRepository(Guid tenantId) =>
-        new(DbContext, CreateTenantContext(tenantId));
+        new(DbContext, CreateTenantContext(tenantId), GroundUp.Tests.Integration.Scopes.TestLevels.Auth);
 
     /// <summary>
     /// Creates a PolicyRepository scoped to the specified tenant.
     /// </summary>
     protected PolicyRepository CreatePolicyRepository(Guid tenantId) =>
-        new(DbContext, CreateTenantContext(tenantId));
+        new(DbContext, CreateTenantContext(tenantId), GroundUp.Tests.Integration.Scopes.TestLevels.Auth);
 
     /// <summary>
     /// Creates a UserTenantRepository scoped to the specified tenant.
     /// </summary>
     protected UserTenantRepository CreateUserTenantRepository(Guid tenantId) =>
-        new(DbContext, CreateTenantContext(tenantId));
+        new(DbContext, CreateTenantContext(tenantId), GroundUp.Tests.Integration.Scopes.TestLevels.Auth);
 
     /// <summary>
     /// Creates a UserRoleRepository scoped to the specified tenant.
     /// </summary>
     protected UserRoleRepository CreateUserRoleRepository(Guid tenantId) =>
-        new(DbContext, CreateTenantContext(tenantId));
+        new(DbContext, CreateTenantContext(tenantId), GroundUp.Tests.Integration.Scopes.TestLevels.Auth);
 
     /// <summary>
     /// Creates a TenantRepository scoped to the specified tenant.
@@ -132,8 +132,8 @@ public abstract class AuthIntegrationTestBase
         MembershipStatus status = MembershipStatus.Active)
     {
         // One membership per user and tenant: reuse an existing one (tests call this before each role)
-        var existingId = await DbContext.UserTenants
-            .Where(ut => ut.UserId == userId && ut.TenantId == tenantId)
+        var existingId = await DbContext.Memberships
+            .Where(ut => ut.UserId == userId && ut.ScopeId == tenantId)
             .Select(ut => (Guid?)ut.Id)
             .FirstOrDefaultAsync();
         if (existingId is not null)
@@ -141,14 +141,9 @@ public abstract class AuthIntegrationTestBase
             return existingId.Value;
         }
 
-        var membership = new GroundUp.Auth.Core.Entities.UserTenant
-        {
-            UserId = userId,
-            TenantId = tenantId,
-            ExternalUserId = status == MembershipStatus.Pending ? null : $"ext-{Guid.NewGuid():N}",
-            Status = status
-        };
-        DbContext.UserTenants.Add(membership);
+        var membership = GroundUp.Tests.Integration.Scopes.TestLevels.Membership(
+            userId, tenantId, status, status == MembershipStatus.Pending ? null : $"ext-{Guid.NewGuid():N}");
+        DbContext.Memberships.Add(membership);
         await DbContext.SaveChangesAsync();
         return membership.Id;
     }

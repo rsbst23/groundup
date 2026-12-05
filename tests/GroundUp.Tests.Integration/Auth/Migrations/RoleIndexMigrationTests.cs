@@ -17,6 +17,12 @@ public sealed class RoleIndexMigrationTests : IClassFixture<RoleIndexMigrationTe
 {
     private const string PreviousMigration = "20261127141021_AddJoinLinks";
 
+    /// <summary>
+    /// The last migration before GU-105's ScopedAccess, which refuses databases with data and changes
+    /// these tables. This class tests the migrations up to there.
+    /// </summary>
+    private const string LastBeforeScopedAccess = "20261128220800_AddPolicyPermissionEffect";
+
     private readonly string _connectionString;
 
     public RoleIndexMigrationTests(ContainerFixture fixture)
@@ -53,7 +59,7 @@ public sealed class RoleIndexMigrationTests : IClassFixture<RoleIndexMigrationTe
         await SeedRoleAsync(tenant, "Member");
         await SeedRoleAsync(tenant, "member");
 
-        var migrate = () => MigrateToAsync(null);
+        var migrate = () => MigrateToAsync(LastBeforeScopedAccess);
 
         var error = (await migrate.Should().ThrowAsync<PostgresException>()).Which;
         error.MessageText.Should().Contain("Duplicate role name \"member\"").And.Contain(tenant.ToString());
@@ -66,7 +72,7 @@ public sealed class RoleIndexMigrationTests : IClassFixture<RoleIndexMigrationTe
         await SeedRoleAsync(await SeedTenantAsync("acme"), "Member");
         await SeedRoleAsync(await SeedTenantAsync("globex"), "Member");
 
-        await MigrateToAsync(null);
+        await MigrateToAsync(LastBeforeScopedAccess);
 
         (await ScalarAsync<long>("SELECT count(*) FROM \"AuthRoles\" WHERE \"Name\" = 'Member'")).Should().Be(2);
     }
@@ -74,7 +80,7 @@ public sealed class RoleIndexMigrationTests : IClassFixture<RoleIndexMigrationTe
     [Fact]
     public async Task After_ACaseOnlyDuplicateIsRefusedByTheIndex()
     {
-        await MigrateToAsync(null);
+        await MigrateToAsync(LastBeforeScopedAccess);
         var tenant = await SeedTenantAsync("acme");
         await SeedRoleAsync(tenant, "Member");
 
@@ -86,7 +92,7 @@ public sealed class RoleIndexMigrationTests : IClassFixture<RoleIndexMigrationTe
     [Fact]
     public async Task After_AHeldRoleCannotBeDeleted()
     {
-        await MigrateToAsync(null);
+        await MigrateToAsync(LastBeforeScopedAccess);
         var tenant = await SeedTenantAsync("acme");
         var role = await SeedRoleAsync(tenant, "Member");
         var user = Guid.NewGuid();
@@ -105,7 +111,7 @@ public sealed class RoleIndexMigrationTests : IClassFixture<RoleIndexMigrationTe
     [Fact]
     public async Task After_TheDefaultRoleCannotBeDeleted()
     {
-        await MigrateToAsync(null);
+        await MigrateToAsync(LastBeforeScopedAccess);
         var tenant = await SeedTenantAsync("acme");
         var role = await SeedRoleAsync(tenant, "Member");
         await ExecuteAsync($"UPDATE \"AuthTenants\" SET \"DefaultRoleId\" = '{role}' WHERE \"Id\" = '{tenant}'");
@@ -118,7 +124,7 @@ public sealed class RoleIndexMigrationTests : IClassFixture<RoleIndexMigrationTe
     [Fact]
     public async Task Down_RemovesTheIndexAndTheColumn()
     {
-        await MigrateToAsync(null);
+        await MigrateToAsync(LastBeforeScopedAccess);
 
         await MigrateToAsync(PreviousMigration);
 

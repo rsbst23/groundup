@@ -38,8 +38,8 @@ public sealed class AdminListsApiTests : AdminApiTestBase
         await SeedMembershipAsync(erin, org.TenantId, isActive: false);
 
         await using var context = Fixture.CreateAuthDbContext();
-        await context.Set<UserTenant>()
-            .Where(ut => ut.UserId == dave && ut.TenantId == org.TenantId)
+        await context.Set<Membership>()
+            .Where(ut => ut.UserId == dave && ut.ScopeId == org.TenantId)
             .ExecuteUpdateAsync(u => u.SetProperty(ut => ut.Status, MembershipStatus.Pending));
         return new MemberOrg(org, carol, dave);
     }
@@ -460,6 +460,6 @@ public sealed class AdminListsApiTests : AdminApiTestBase
     private async Task<Guid> RoleIdAsync(Organization org, string name)
     {
         await using var context = Fixture.CreateAuthDbContext();
-        return await context.Roles.Where(r => r.TenantId == org.TenantId && r.Name == name).Select(r => r.Id).SingleAsync();
+        return await context.Roles.Where(r => r.OwnerScopeId == org.TenantId && r.Name == name).Select(r => r.Id).SingleAsync();
     }
 }

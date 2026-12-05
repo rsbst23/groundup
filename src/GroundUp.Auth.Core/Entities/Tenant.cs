@@ -55,16 +55,6 @@ public sealed class Tenant : BaseEntity, IAuditable, ISoftDeletable
     public bool IsActive { get; set; } = true;
 
     /// <summary>
-    /// The user memberships for this tenant.
-    /// </summary>
-    public ICollection<UserTenant> UserTenants { get; set; } = new List<UserTenant>();
-
-    /// <summary>
-    /// The roles owned by this tenant.
-    /// </summary>
-    public ICollection<Role> Roles { get; set; } = new List<Role>();
-
-    /// <summary>
     /// The role given to people who join this tenant through the default-tenant sign-in or
     /// sign-up (GU-95). Stored by id, so renaming the role does not affect it. Null for none.
     /// Never a built-in role.

@@ -127,7 +127,7 @@ public sealed class UserRepository : BaseRepository<User, UserDto>, IUserReposit
                     "The user is already linked to an identity.", 409, GroundUp.Core.ErrorCodes.Conflict);
             }
 
-            await Context.Set<UserTenant>()
+            await Context.Set<Membership>()
                 .Where(ut => ut.UserId == userId && ut.ExternalUserId == null)
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(ut => ut.ExternalUserId, externalUserId)
@@ -181,31 +181,31 @@ public sealed class UserRepository : BaseRepository<User, UserDto>, IUserReposit
                 "Only a pending user that was never linked or merged can be merged.", 409, GroundUp.Core.ErrorCodes.Conflict);
         }
 
-        var fromMemberships = await Context.Set<UserTenant>().Where(ut => ut.UserId == fromUserId).ToListAsync(cancellationToken);
-        var toMemberships = await Context.Set<UserTenant>().Where(ut => ut.UserId == toUserId).ToListAsync(cancellationToken);
+        var fromMemberships = await Context.Set<Membership>().Where(ut => ut.UserId == fromUserId).ToListAsync(cancellationToken);
+        var toMemberships = await Context.Set<Membership>().Where(ut => ut.UserId == toUserId).ToListAsync(cancellationToken);
         var fromRoles = await Context.Set<UserRole>().Where(ur => ur.UserId == fromUserId).ToListAsync(cancellationToken);
         var toRoleKeys = (await Context.Set<UserRole>().AsNoTracking()
                 .Where(ur => ur.UserId == toUserId)
-                .Select(ur => new { ur.RoleId, ur.TenantId, ur.Source })
+                .Select(ur => new { ur.RoleId, ur.ScopeId, ur.Source })
                 .ToListAsync(cancellationToken))
-            .Select(k => (k.RoleId, k.TenantId, k.Source))
+            .Select(k => (k.RoleId, k.ScopeId, k.Source))
             .ToHashSet();
 
         var affectedTenants = new List<Guid>();
         foreach (var membership in fromMemberships)
         {
-            var target = toMemberships.FirstOrDefault(m => m.TenantId == membership.TenantId);
-            var rolesInTenant = fromRoles.Where(r => r.TenantId == membership.TenantId).ToList();
+            var target = toMemberships.FirstOrDefault(m => m.ScopeId == membership.ScopeId);
+            var rolesInTenant = fromRoles.Where(r => r.ScopeId == membership.ScopeId).ToList();
 
             if (target is { Status: MembershipStatus.Active })
             {
                 // Already a member: the pending membership and its roles are dropped
                 Context.Set<UserRole>().RemoveRange(rolesInTenant);
-                Context.Set<UserTenant>().Remove(membership);
+                Context.Set<Membership>().Remove(membership);
                 continue;
             }
 
-            affectedTenants.Add(membership.TenantId);
+            affectedTenants.Add(membership.ScopeId);
             if (target is null)
             {
                 membership.UserId = toUserId;
@@ -218,12 +218,12 @@ public sealed class UserRepository : BaseRepository<User, UserDto>, IUserReposit
                     target.Status = MembershipStatus.Pending;
                 }
 
-                Context.Set<UserTenant>().Remove(membership);
+                Context.Set<Membership>().Remove(membership);
             }
 
             foreach (var role in rolesInTenant)
             {
-                if (toRoleKeys.Add((role.RoleId, role.TenantId, role.Source)))
+                if (toRoleKeys.Add((role.RoleId, role.ScopeId, role.Source)))
                 {
                     role.UserId = toUserId;
                 }
@@ -235,7 +235,7 @@ public sealed class UserRepository : BaseRepository<User, UserDto>, IUserReposit
         }
 
         // Roles without a membership row (should not exist) go with the user's record
-        foreach (var orphan in fromRoles.Where(r => fromMemberships.All(m => m.TenantId != r.TenantId)))
+        foreach (var orphan in fromRoles.Where(r => fromMemberships.All(m => m.ScopeId != r.ScopeId)))
         {
             Context.Set<UserRole>().Remove(orphan);
         }

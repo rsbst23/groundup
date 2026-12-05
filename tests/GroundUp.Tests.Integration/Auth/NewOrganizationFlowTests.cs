@@ -80,16 +80,15 @@ public sealed class NewOrganizationFlowTests : AuthFlowTestBase
         var memberships = await GetMembershipsForUserAsync(user.Id);
         memberships.Should().ContainSingle(m => m.TenantId == tenant.Id);
 
-        // Assert — TenantAdmin role exists in new tenant (IsSystem=true)
+        // Assert — the built-in TenantAdmin (one role, owned at System, GU-105) is assigned in the new tenant
         await using var context = Fixture.CreateAuthDbContext();
         var tenantAdminRole = await context.Roles
-            .FirstOrDefaultAsync(r => r.TenantId == tenant.Id && r.Name == AuthRoleNames.TenantAdmin);
+            .FirstOrDefaultAsync(r => r.IsBuiltIn && r.Name == AuthRoleNames.TenantAdmin);
         tenantAdminRole.Should().NotBeNull();
-        tenantAdminRole!.IsSystem.Should().BeTrue();
 
         // Assert — User has TenantAdmin role assigned
         var userRole = await context.UserRoles
-            .FirstOrDefaultAsync(ur => ur.UserId == user.Id && ur.RoleId == tenantAdminRole.Id && ur.TenantId == tenant.Id);
+            .FirstOrDefaultAsync(ur => ur.UserId == user.Id && ur.RoleId == tenantAdminRole.Id && ur.ScopeId == tenant.Id);
         userRole.Should().NotBeNull();
 
         // Assert — Auth cookie is set in the response

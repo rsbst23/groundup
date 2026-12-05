@@ -11,7 +11,6 @@ using GroundUp.Auth.Services.Settings;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Entities.Scopes;
-using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Scopes;
@@ -426,18 +425,15 @@ public sealed class SettingsAuthorizationIntegrationTests : AuthFlowTestBase, IA
         var userId = await SeedUserAsync($"sub-{slug}", $"{slug}@example.com");
         await SeedMembershipAsync(userId, tenantId);
 
+        // The built-in SuperAdmin (owned at System), held at the System scope through a System membership (GU-105)
         await using (var context = Fixture.CreateAuthDbContext())
         {
-            var role = new Role
-            {
-                Name = AuthRoleNames.SuperAdmin,
-                RoleType = RoleType.System,
-                TenantId = tenantId,
-                IsSystem = true
-            };
-            context.Set<Role>().Add(role);
-            await context.SaveChangesAsync();
-            context.Set<UserRole>().Add(new UserRole { UserId = userId, RoleId = role.Id, TenantId = tenantId });
+            var superAdminId = await context.Set<Role>()
+                .Where(r => r.IsBuiltIn && r.Name == AuthRoleNames.SuperAdmin)
+                .Select(r => r.Id)
+                .SingleAsync();
+            context.Memberships.Add(GroundUp.Tests.Integration.Scopes.TestLevels.Membership(userId, ScopeIds.System));
+            context.Set<UserRole>().Add(GroundUp.Tests.Integration.Scopes.TestLevels.Assignment(userId, superAdminId, ScopeIds.System));
             await context.SaveChangesAsync();
         }
 

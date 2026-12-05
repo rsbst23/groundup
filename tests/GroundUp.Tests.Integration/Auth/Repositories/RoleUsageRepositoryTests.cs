@@ -111,7 +111,7 @@ public sealed class RoleUsageRepositoryTests : AuthIntegrationTestBase
 
     private async Task GrantAsync(Guid userId, Guid roleId, Guid tenantId)
     {
-        DbContext.UserRoles.Add(new UserRole { UserId = userId, RoleId = roleId, TenantId = tenantId, Source = RoleAssignmentSource.Manual });
+        DbContext.UserRoles.Add(new UserRole { UserId = userId, RoleId = roleId, LevelId = GroundUp.Tests.Integration.Scopes.TestLevels.LevelOf(tenantId), ScopeId = tenantId, Source = RoleAssignmentSource.Manual });
         await DbContext.SaveChangesAsync();
     }
 

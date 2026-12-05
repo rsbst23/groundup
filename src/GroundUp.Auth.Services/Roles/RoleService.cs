@@ -177,11 +177,12 @@ internal sealed class RoleService : IRoleService
         }
 
         var existing = role.Data!;
-        // Ordinal on purpose: code finds TenantAdmin by name, so not even the case may change
-        if (existing.IsSystem && !string.Equals(existing.Name, request.Name, StringComparison.Ordinal))
+        // A built-in Admin is one role shared by every scope of its level (GU-105), so a tenant cannot
+        // change it: not its name (code finds it by name until GU-105 task 7) and not its description
+        if (existing.IsSystem)
         {
             return OperationResult<TenantRoleDto>.Fail(
-                $"The built-in role '{existing.Name}' cannot be renamed. Its description can be changed.",
+                $"The built-in role '{existing.Name}' is shared by every organization and cannot be changed.",
                 409, AuthErrorCodes.RoleIsBuiltIn);
         }
 

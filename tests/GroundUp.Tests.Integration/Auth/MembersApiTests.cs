@@ -104,7 +104,7 @@ public sealed class MembersApiTests : AuthFlowTestBase
         (await StatusOfAsync(org.MemberId, org.TenantId)).Should().Be(MembershipStatus.Inactive);
         await using (var context = Fixture.CreateAuthDbContext())
         {
-            (await context.UserRoles.CountAsync(ur => ur.UserId == org.MemberId && ur.TenantId == org.TenantId)).Should().Be(0);
+            (await context.UserRoles.CountAsync(ur => ur.UserId == org.MemberId && ur.ScopeId == org.TenantId)).Should().Be(0);
         }
 
         (await Client.SendAsync(CreateBearerRequest(HttpMethod.Get, "/auth/me", org.MemberToken)))
@@ -152,13 +152,7 @@ public sealed class MembersApiTests : AuthFlowTestBase
         await using var context = Fixture.CreateAuthDbContext();
         var user = new GroundUp.Auth.Core.Entities.User { ExternalUserId = null, Email = email, DisplayName = email, IsActive = true };
         context.Users.Add(user);
-        context.UserTenants.Add(new GroundUp.Auth.Core.Entities.UserTenant
-        {
-            UserId = user.Id,
-            TenantId = tenantId,
-            ExternalUserId = null,
-            Status = MembershipStatus.Pending
-        });
+        context.Memberships.Add(GroundUp.Tests.Integration.Scopes.TestLevels.Membership(user.Id, tenantId, MembershipStatus.Pending));
         await context.SaveChangesAsync();
         return user.Id;
     }
@@ -166,8 +160,8 @@ public sealed class MembersApiTests : AuthFlowTestBase
     private async Task<MembershipStatus> StatusOfAsync(Guid userId, Guid tenantId)
     {
         await using var context = Fixture.CreateAuthDbContext();
-        return await context.UserTenants.AsNoTracking()
-            .Where(ut => ut.UserId == userId && ut.TenantId == tenantId)
+        return await context.Memberships.AsNoTracking()
+            .Where(ut => ut.UserId == userId && ut.ScopeId == tenantId)
             .Select(ut => ut.Status)
             .SingleAsync();
     }

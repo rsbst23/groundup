@@ -143,14 +143,14 @@ public class AuthFlowTestFixture : WebApplicationFactory<Program>, IAsyncLifetim
         // Force host build — now the DataSeederRunner will find the tables
         _ = Services;
 
-        // Hosted services (and so the data seeders) are removed above; sync the app's scope levels
-        // (System, Tenant, the sample's Workspace) with its own seeder, as startup would (GU-105)
+        // Hosted services (and so the data seeders) are removed above. Run the app's own scope level
+        // seeder (System and Tenant keep the test ids; the sample's Workspace is added) and the
+        // built-in Admin roles' seeder, as startup would (GU-105)
         using (var scope = Services.CreateScope())
         {
-            var levelSeeder = scope.ServiceProvider.GetServices<IDataSeeder>()
-                .OfType<GroundUp.Services.Scopes.ScopeLevelSeeder>()
-                .Single();
-            await levelSeeder.SeedAsync();
+            var seeders = scope.ServiceProvider.GetServices<IDataSeeder>().ToList();
+            await seeders.OfType<GroundUp.Services.Scopes.ScopeLevelSeeder>().Single().SeedAsync();
+            await seeders.OfType<GroundUp.Auth.Data.Postgres.Seeders.LevelAdminSeeder>().Single().SeedAsync();
         }
     }
 
@@ -416,23 +416,10 @@ public class AuthFlowTestFixture : WebApplicationFactory<Program>, IAsyncLifetim
 
         await using var dbContext = new SampleDbContext(options);
 
-        // Ensure a System level exists
+        // The System and Tenant levels, with the ids the tests use (GU-105)
+        await GroundUp.Tests.Integration.Scopes.TestLevels.EnsureAsync(dbContext);
         var systemLevel = await dbContext.Set<GroundUp.Core.Entities.Scopes.ScopeLevel>()
-            .FirstOrDefaultAsync(l => l.Key == ScopeLevelKeys.System);
-
-        if (systemLevel is null)
-        {
-            systemLevel = new GroundUp.Core.Entities.Scopes.ScopeLevel
-            {
-                Key = ScopeLevelKeys.System,
-                Name = "System",
-                ParentLevelId = null,
-                DisplayOrder = 0,
-                CreatedAt = DateTime.UtcNow
-            };
-            dbContext.Set<GroundUp.Core.Entities.Scopes.ScopeLevel>().Add(systemLevel);
-            await dbContext.SaveChangesAsync();
-        }
+            .SingleAsync(l => l.Key == ScopeLevelKeys.System);
 
         // Ensure the definition exists
         var definition = await dbContext.Set<GroundUp.Core.Entities.Settings.SettingDefinition>()

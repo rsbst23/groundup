@@ -3,7 +3,9 @@ using GroundUp.Auth.Core.Abstractions;
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Core;
+using GroundUp.Core.Abstractions;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using Microsoft.Extensions.Logging;
 
 namespace GroundUp.Auth.Services.Bootstrap;
@@ -17,18 +19,22 @@ namespace GroundUp.Auth.Services.Bootstrap;
 public sealed class IdentityBootstrapService : IIdentityBootstrapService
 {
     private readonly IIdentityBootstrapRepository _repository;
+    private readonly IScopeLevelRegistry _levels;
     private readonly ILogger<IdentityBootstrapService> _logger;
 
     /// <summary>
     /// Initializes a new instance of <see cref="IdentityBootstrapService"/>.
     /// </summary>
     /// <param name="repository">System-level data access for first-run setup.</param>
+    /// <param name="levels">The scope levels (the System level must exist).</param>
     /// <param name="logger">Logger for diagnostic output.</param>
     public IdentityBootstrapService(
         IIdentityBootstrapRepository repository,
+        IScopeLevelRegistry levels,
         ILogger<IdentityBootstrapService> logger)
     {
         _repository = repository;
+        _levels = levels;
         _logger = logger;
     }
 
@@ -102,8 +108,8 @@ public sealed class IdentityBootstrapService : IIdentityBootstrapService
         => _repository.GetFirstUserIdWithRoleAsync(AuthRoleNames.SuperAdmin, cancellationToken);
 
     /// <inheritdoc />
-    public Task<bool> HasSystemTenantAsync(CancellationToken cancellationToken = default)
-        => _repository.TenantExistsAsync(AuthRoleNames.SystemTenantId, cancellationToken);
+    public async Task<bool> HasSystemLevelAsync(CancellationToken cancellationToken = default)
+        => await _levels.GetAsync(ScopeLevelKeys.System, cancellationToken) is not null;
 
     /// <inheritdoc />
     public Task<bool> HasSuperAdminRoleAsync(CancellationToken cancellationToken = default)

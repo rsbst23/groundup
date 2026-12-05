@@ -234,7 +234,7 @@ public sealed class JoinLinkTests : AuthFlowTestBase
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         await using var context = Fixture.CreateAuthDbContext();
-        (await context.UserTenants.CountAsync(ut => ut.UserId == formerId && ut.TenantId == org.TenantId)).Should().Be(1);
+        (await context.Memberships.CountAsync(ut => ut.UserId == formerId && ut.ScopeId == org.TenantId)).Should().Be(1);
         (await StatusOfAsync(formerId, org.TenantId)).Should().Be(MembershipStatus.Active);
     }
 
@@ -319,7 +319,7 @@ public sealed class JoinLinkTests : AuthFlowTestBase
         await using var verify = Fixture.CreateAuthDbContext();
         (await verify.JoinLinks.AsNoTracking().SingleAsync(l => l.Id == link.Id)).UseCount.Should().Be(0);
         var user = await verify.Users.AsNoTracking().SingleAsync(u => u.ExternalUserId == sub);
-        (await verify.UserTenants.CountAsync(ut => ut.UserId == user.Id && ut.TenantId == org.TenantId)).Should().Be(0);
+        (await verify.Memberships.CountAsync(ut => ut.UserId == user.Id && ut.ScopeId == org.TenantId)).Should().Be(0);
     }
 
     [Fact]
@@ -348,7 +348,7 @@ public sealed class JoinLinkTests : AuthFlowTestBase
         responses.Where(r => r.StatusCode != HttpStatusCode.OK).Should().OnlyContain(r => r.StatusCode == HttpStatusCode.Gone);
         await using var context = Fixture.CreateAuthDbContext();
         (await context.JoinLinks.AsNoTracking().SingleAsync(l => l.Id == link.Id)).UseCount.Should().Be(1);
-        (await context.UserTenants.CountAsync(ut => ut.TenantId == org.TenantId && ut.Status == MembershipStatus.Active))
+        (await context.Memberships.CountAsync(ut => ut.ScopeId == org.TenantId && ut.Status == MembershipStatus.Active))
             .Should().Be(3, "the admin, the member and exactly one newcomer");
     }
 
@@ -419,8 +419,8 @@ public sealed class JoinLinkTests : AuthFlowTestBase
     private async Task<MembershipStatus> StatusOfAsync(Guid userId, Guid tenantId)
     {
         await using var context = Fixture.CreateAuthDbContext();
-        return await context.UserTenants.AsNoTracking()
-            .Where(ut => ut.UserId == userId && ut.TenantId == tenantId)
+        return await context.Memberships.AsNoTracking()
+            .Where(ut => ut.UserId == userId && ut.ScopeId == tenantId)
             .Select(ut => ut.Status)
             .SingleAsync();
     }

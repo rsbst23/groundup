@@ -44,7 +44,9 @@ public sealed class MemberManagementServiceTests
         _currentUser.UserId.Returns(CallerId);
         _tenantContext.TenantId.Returns(TenantId);
         _roles.FindByIdAnyTenantAsync(Editor.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(Editor));
+        _roles.FindByIdAnyTenantAsync(Editor.Id, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(Editor));
         _roles.FindByIdAnyTenantAsync(TenantAdmin.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(TenantAdmin));
+        _roles.FindByIdAnyTenantAsync(TenantAdmin.Id, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(TenantAdmin));
 
         // The caller holds auth.roles.assign but is not an admin
         _userRoles.GetSystemRolesForUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<List<UserRoleDto>>.Ok([]));

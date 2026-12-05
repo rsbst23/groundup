@@ -17,6 +17,12 @@ public sealed class PolicyIndexMigrationTests : IClassFixture<PolicyIndexMigrati
 {
     private const string PreviousMigration = "20261127230735_AddRoleNameIndexAndTenantDefaultRole";
 
+    /// <summary>
+    /// The last migration before GU-105's ScopedAccess, which refuses databases with data and changes
+    /// these tables. This class tests the migrations up to there.
+    /// </summary>
+    private const string LastBeforeScopedAccess = "20261128220800_AddPolicyPermissionEffect";
+
     private readonly string _connectionString;
 
     public PolicyIndexMigrationTests(ContainerFixture fixture)
@@ -53,7 +59,7 @@ public sealed class PolicyIndexMigrationTests : IClassFixture<PolicyIndexMigrati
         await SeedPolicyAsync(tenant, "Editors");
         await SeedPolicyAsync(tenant, "editors");
 
-        var migrate = () => MigrateToAsync(null);
+        var migrate = () => MigrateToAsync(LastBeforeScopedAccess);
 
         var error = (await migrate.Should().ThrowAsync<PostgresException>()).Which;
         error.MessageText.Should().Contain("Duplicate policy name \"editors\"").And.Contain(tenant.ToString());
@@ -66,7 +72,7 @@ public sealed class PolicyIndexMigrationTests : IClassFixture<PolicyIndexMigrati
         await SeedPolicyAsync(await SeedTenantAsync("acme"), "Editors");
         await SeedPolicyAsync(await SeedTenantAsync("globex"), "Editors");
 
-        await MigrateToAsync(null);
+        await MigrateToAsync(LastBeforeScopedAccess);
 
         (await ScalarAsync<long>("SELECT count(*) FROM \"AuthPolicies\" WHERE \"Name\" = 'Editors'")).Should().Be(2);
     }
@@ -74,7 +80,7 @@ public sealed class PolicyIndexMigrationTests : IClassFixture<PolicyIndexMigrati
     [Fact]
     public async Task After_ACaseOnlyDuplicateIsRefusedByTheIndex()
     {
-        await MigrateToAsync(null);
+        await MigrateToAsync(LastBeforeScopedAccess);
         var tenant = await SeedTenantAsync("acme");
         await SeedPolicyAsync(tenant, "Editors");
 
@@ -86,7 +92,7 @@ public sealed class PolicyIndexMigrationTests : IClassFixture<PolicyIndexMigrati
     [Fact]
     public async Task After_APolicyUsedByARoleCannotBeDeleted_ButAnUnusedOneTakesItsPermissionLinks()
     {
-        await MigrateToAsync(null);
+        await MigrateToAsync(LastBeforeScopedAccess);
         var tenant = await SeedTenantAsync("acme");
         var used = await SeedPolicyAsync(tenant, "Used");
         var unused = await SeedPolicyAsync(tenant, "Unused");
@@ -115,7 +121,7 @@ public sealed class PolicyIndexMigrationTests : IClassFixture<PolicyIndexMigrati
     [Fact]
     public async Task After_DeletingARoleStillRemovesItsPolicyLinks()
     {
-        await MigrateToAsync(null);
+        await MigrateToAsync(LastBeforeScopedAccess);
         var tenant = await SeedTenantAsync("acme");
         var policy = await SeedPolicyAsync(tenant, "Editors");
         var role = Guid.NewGuid();
@@ -134,7 +140,7 @@ public sealed class PolicyIndexMigrationTests : IClassFixture<PolicyIndexMigrati
     [Fact]
     public async Task Down_RemovesTheIndexAndRestoresTheCascade()
     {
-        await MigrateToAsync(null);
+        await MigrateToAsync(LastBeforeScopedAccess);
 
         await MigrateToAsync(PreviousMigration);
 

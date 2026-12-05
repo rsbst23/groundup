@@ -4,10 +4,10 @@ using GroundUp.Core.Entities;
 namespace GroundUp.Auth.Core.Entities;
 
 /// <summary>
-/// Junction entity assigning a <see cref="Role"/> to a <see cref="User"/>
-/// within a specific <see cref="Tenant"/> context.
+/// Assigns a <see cref="Role"/> to a <see cref="User"/> at a scope (GU-105). The level and scope ids
+/// have no foreign key.
 /// </summary>
-public sealed class UserRole : BaseEntity, IAuditable, ITenantEntity
+public sealed class UserRole : BaseEntity, IAuditable
 {
     /// <summary>
     /// The user identifier (foreign key).
@@ -29,15 +29,11 @@ public sealed class UserRole : BaseEntity, IAuditable, ITenantEntity
     /// </summary>
     public Role Role { get; set; } = null!;
 
-    /// <summary>
-    /// The tenant identifier scoping this role assignment (foreign key).
-    /// </summary>
-    public Guid TenantId { get; set; }
+    /// <summary>The level of <see cref="ScopeId"/>.</summary>
+    public Guid LevelId { get; set; }
 
-    /// <summary>
-    /// Navigation property to the tenant scoping this assignment.
-    /// </summary>
-    public Tenant Tenant { get; set; } = null!;
+    /// <summary>The scope the role is assigned at.</summary>
+    public Guid ScopeId { get; set; }
 
     /// <summary>
     /// Why this assignment exists. Defaults to <see cref="RoleAssignmentSource.Manual"/>.

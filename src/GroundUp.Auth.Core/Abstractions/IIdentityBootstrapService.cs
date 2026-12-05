@@ -33,10 +33,11 @@ public interface IIdentityBootstrapService
     Task<Guid?> GetSuperAdminUserIdAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Returns true if the system tenant exists in the auth database.
+    /// Returns true if the System scope level is in the database (GU-105: the first admin's
+    /// membership and SuperAdmin assignment are at the System scope; there is no System tenant).
     /// Used by the setup wizard to validate preconditions before first-admin creation.
     /// </summary>
-    Task<bool> HasSystemTenantAsync(CancellationToken cancellationToken = default);
+    Task<bool> HasSystemLevelAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Returns true if the SuperAdmin role exists in the auth database.

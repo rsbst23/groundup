@@ -44,8 +44,8 @@ public sealed class InvitationsApiTests : AuthFlowTestBase
         user.ExternalUserId.Should().BeNull("the invitee has not signed in yet");
         user.Email.Should().Be(email);
 
-        var membership = await context.UserTenants.AsNoTracking().SingleAsync(ut => ut.UserId == user.Id);
-        membership.TenantId.Should().Be(org.TenantId);
+        var membership = await context.Memberships.AsNoTracking().SingleAsync(ut => ut.UserId == user.Id);
+        membership.ScopeId.Should().Be(org.TenantId);
         membership.Status.Should().Be(MembershipStatus.Pending);
 
         var role = await context.UserRoles.AsNoTracking().SingleAsync(ur => ur.UserId == user.Id);
@@ -127,7 +127,7 @@ public sealed class InvitationsApiTests : AuthFlowTestBase
             .Should().OnlyContain(r => r.StatusCode == HttpStatusCode.Conflict);
         await using var context = Fixture.CreateAuthDbContext();
         (await context.Invitations.CountAsync(i => i.TenantId == org.TenantId)).Should().Be(1);
-        (await context.UserTenants.CountAsync(ut => ut.TenantId == org.TenantId && ut.Status == MembershipStatus.Pending)).Should().Be(1);
+        (await context.Memberships.CountAsync(ut => ut.ScopeId == org.TenantId && ut.Status == MembershipStatus.Pending)).Should().Be(1);
     }
 
     [Fact]
@@ -286,8 +286,8 @@ public sealed class InvitationsApiTests : AuthFlowTestBase
     private async Task<MembershipStatus> StatusOfAsync(Guid userId, Guid tenantId)
     {
         await using var context = Fixture.CreateAuthDbContext();
-        return await context.UserTenants.AsNoTracking()
-            .Where(ut => ut.UserId == userId && ut.TenantId == tenantId)
+        return await context.Memberships.AsNoTracking()
+            .Where(ut => ut.UserId == userId && ut.ScopeId == tenantId)
             .Select(ut => ut.Status)
             .SingleAsync();
     }

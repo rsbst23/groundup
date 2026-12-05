@@ -282,6 +282,55 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
                     b.ToTable("AuthJoinLinks", (string)null);
                 });
 
+            modelBuilder.Entity("GroundUp.Auth.Core.Entities.Membership", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ExternalUserId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("LevelId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ParentMembershipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentMembershipId");
+
+                    b.HasIndex("ScopeId", "Status");
+
+                    b.HasIndex("UserId", "LevelId", "ScopeId")
+                        .IsUnique();
+
+                    b.ToTable("AuthMemberships", (string)null);
+                });
+
             modelBuilder.Entity("GroundUp.Auth.Core.Entities.Permission", b =>
                 {
                     b.Property<Guid>("Id")
@@ -336,7 +385,10 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
-                    b.Property<Guid>("TenantId")
+                    b.Property<Guid>("OwnerLevelId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OwnerScopeId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -347,7 +399,7 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId");
+                    b.HasIndex("OwnerScopeId");
 
                     b.ToTable("AuthPolicies", (string)null);
                 });
@@ -397,6 +449,9 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid>("AssignableLevelId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -407,7 +462,7 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
-                    b.Property<bool>("IsSystem")
+                    b.Property<bool>("IsBuiltIn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
@@ -417,11 +472,14 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<Guid>("OwnerLevelId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OwnerScopeId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("RoleType")
                         .HasColumnType("integer");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -431,7 +489,7 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId");
+                    b.HasIndex("OwnerScopeId");
 
                     b.ToTable("AuthRoles", (string)null);
                 });
@@ -603,14 +661,17 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
                     b.Property<string>("CreatedBy")
                         .HasColumnType("text");
 
+                    b.Property<Guid>("LevelId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ScopeId")
                         .HasColumnType("uuid");
 
                     b.Property<int>("Source")
                         .HasColumnType("integer");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -625,57 +686,12 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
 
                     b.HasIndex("RoleId");
 
-                    b.HasIndex("TenantId");
+                    b.HasIndex("UserId", "ScopeId");
 
-                    b.HasIndex("UserId");
-
-                    b.HasIndex("UserId", "RoleId", "TenantId", "Source")
+                    b.HasIndex("UserId", "RoleId", "LevelId", "ScopeId", "Source")
                         .IsUnique();
 
                     b.ToTable("AuthUserRoles", (string)null);
-                });
-
-            modelBuilder.Entity("GroundUp.Auth.Core.Entities.UserTenant", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("CreatedBy")
-                        .HasColumnType("text");
-
-                    b.Property<string>("ExternalUserId")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<int>("Status")
-                        .HasColumnType("integer");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("UpdatedBy")
-                        .HasColumnType("text");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TenantId");
-
-                    b.HasIndex("UserId");
-
-                    b.HasIndex("UserId", "TenantId")
-                        .IsUnique();
-
-                    b.ToTable("AuthUserTenants", (string)null);
                 });
 
             modelBuilder.Entity("GroundUp.Core.Entities.BootstrapState", b =>
@@ -795,15 +811,22 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("GroundUp.Auth.Core.Entities.Policy", b =>
+            modelBuilder.Entity("GroundUp.Auth.Core.Entities.Membership", b =>
                 {
-                    b.HasOne("GroundUp.Auth.Core.Entities.Tenant", "Tenant")
+                    b.HasOne("GroundUp.Auth.Core.Entities.Membership", "ParentMembership")
                         .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasForeignKey("ParentMembershipId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GroundUp.Auth.Core.Entities.User", "User")
+                        .WithMany("Memberships")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("Tenant");
+                    b.Navigation("ParentMembership");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("GroundUp.Auth.Core.Entities.PolicyPermission", b =>
@@ -823,17 +846,6 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
                     b.Navigation("Permission");
 
                     b.Navigation("Policy");
-                });
-
-            modelBuilder.Entity("GroundUp.Auth.Core.Entities.Role", b =>
-                {
-                    b.HasOne("GroundUp.Auth.Core.Entities.Tenant", "Tenant")
-                        .WithMany("Roles")
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Tenant");
                 });
 
             modelBuilder.Entity("GroundUp.Auth.Core.Entities.RolePolicy", b =>
@@ -880,12 +892,6 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("GroundUp.Auth.Core.Entities.Tenant", "Tenant")
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.HasOne("GroundUp.Auth.Core.Entities.User", "User")
                         .WithMany("UserRoles")
                         .HasForeignKey("UserId")
@@ -893,27 +899,6 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
                         .IsRequired();
 
                     b.Navigation("Role");
-
-                    b.Navigation("Tenant");
-
-                    b.Navigation("User");
-                });
-
-            modelBuilder.Entity("GroundUp.Auth.Core.Entities.UserTenant", b =>
-                {
-                    b.HasOne("GroundUp.Auth.Core.Entities.Tenant", "Tenant")
-                        .WithMany("UserTenants")
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("GroundUp.Auth.Core.Entities.User", "User")
-                        .WithMany("UserTenants")
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Tenant");
 
                     b.Navigation("User");
                 });
@@ -940,17 +925,13 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
             modelBuilder.Entity("GroundUp.Auth.Core.Entities.Tenant", b =>
                 {
                     b.Navigation("Children");
-
-                    b.Navigation("Roles");
-
-                    b.Navigation("UserTenants");
                 });
 
             modelBuilder.Entity("GroundUp.Auth.Core.Entities.User", b =>
                 {
-                    b.Navigation("UserRoles");
+                    b.Navigation("Memberships");
 
-                    b.Navigation("UserTenants");
+                    b.Navigation("UserRoles");
                 });
 #pragma warning restore 612, 618
         }

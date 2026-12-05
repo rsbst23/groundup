@@ -42,8 +42,8 @@ public sealed class RolePolicyListsApiTests : AdminApiTestBase
         await context.Tenants.Where(t => t.Id == org.TenantId)
             .ExecuteUpdateAsync(u => u.SetProperty(t => t.DefaultRoleId, alpha));
 
-        var reader = new Policy { Name = $"Reader {org.Suffix}", Description = "reads things", TenantId = org.TenantId };
-        var writer = new Policy { Name = $"Writer {org.Suffix}", TenantId = org.TenantId };
+        var reader = new Policy { Name = $"Reader {org.Suffix}", Description = "reads things", OwnerLevelId = GroundUp.Tests.Integration.Scopes.TestLevels.TenantId, OwnerScopeId = org.TenantId };
+        var writer = new Policy { Name = $"Writer {org.Suffix}", OwnerLevelId = GroundUp.Tests.Integration.Scopes.TestLevels.TenantId, OwnerScopeId = org.TenantId };
         context.Policies.AddRange(reader, writer);
         context.Set<PolicyPermission>().AddRange(
             new PolicyPermission { Policy = reader, PermissionId = membersRead },
@@ -102,7 +102,8 @@ public sealed class RolePolicyListsApiTests : AdminApiTestBase
         var s = await SeedAsync();
 
         (await RoleNamesAsync(s.Org, "filters[roleType]=Workspace")).Should().Equal("Beta");
-        (await RoleNamesAsync(s.Org, "filters[roleType]=1")).Should().Equal("Alpha");
+        // The built-in TenantAdmin is an Application role, as organization provisioning created it before GU-105
+        (await RoleNamesAsync(s.Org, "filters[roleType]=1")).Should().Equal("Alpha", AuthRoleNames.TenantAdmin);
         (await RoleNamesAsync(s.Org, "filters[isSystem]=true")).Should().Equal(AuthRoleNames.TenantAdmin);
         (await RoleNamesAsync(s.Org, "filters[isSystem]=false")).Should().Equal("Alpha", "Beta");
     }

@@ -35,14 +35,14 @@ public sealed class RoleMembersApiTests : AdminApiTestBase
         await SeedMembershipAsync(erin, org.TenantId, isActive: false);
 
         await using var context = Fixture.CreateAuthDbContext();
-        await context.Set<UserTenant>()
-            .Where(ut => ut.UserId == dave && ut.TenantId == org.TenantId)
+        await context.Set<Membership>()
+            .Where(ut => ut.UserId == dave && ut.ScopeId == org.TenantId)
             .ExecuteUpdateAsync(u => u.SetProperty(ut => ut.Status, MembershipStatus.Pending));
         context.Set<UserRole>().AddRange(
-            new UserRole { UserId = org.MemberId, RoleId = alpha, TenantId = org.TenantId, Source = RoleAssignmentSource.Manual },
-            new UserRole { UserId = org.MemberId, RoleId = alpha, TenantId = org.TenantId, Source = RoleAssignmentSource.Invitation },
-            new UserRole { UserId = dave, RoleId = alpha, TenantId = org.TenantId, Source = RoleAssignmentSource.Invitation },
-            new UserRole { UserId = erin, RoleId = alpha, TenantId = org.TenantId, Source = RoleAssignmentSource.Manual });
+            new UserRole { UserId = org.MemberId, RoleId = alpha, LevelId = GroundUp.Tests.Integration.Scopes.TestLevels.LevelOf(org.TenantId), ScopeId = org.TenantId, Source = RoleAssignmentSource.Manual },
+            new UserRole { UserId = org.MemberId, RoleId = alpha, LevelId = GroundUp.Tests.Integration.Scopes.TestLevels.LevelOf(org.TenantId), ScopeId = org.TenantId, Source = RoleAssignmentSource.Invitation },
+            new UserRole { UserId = dave, RoleId = alpha, LevelId = GroundUp.Tests.Integration.Scopes.TestLevels.LevelOf(org.TenantId), ScopeId = org.TenantId, Source = RoleAssignmentSource.Invitation },
+            new UserRole { UserId = erin, RoleId = alpha, LevelId = GroundUp.Tests.Integration.Scopes.TestLevels.LevelOf(org.TenantId), ScopeId = org.TenantId, Source = RoleAssignmentSource.Manual });
         await context.SaveChangesAsync();
         return new Seeded(org, alpha, dave, erin);
     }

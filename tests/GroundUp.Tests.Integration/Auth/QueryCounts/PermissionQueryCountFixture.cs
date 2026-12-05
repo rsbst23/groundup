@@ -2,9 +2,11 @@ using GroundUp.Auth.Core;
 using GroundUp.Auth.Core.Entities;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Postgres;
+using GroundUp.Tests.Integration.Scopes;
 using Microsoft.EntityFrameworkCore;
 using Testcontainers.PostgreSql;
 
+using GroundUp.Tests.Integration.Scopes;
 namespace GroundUp.Tests.Integration.Auth.QueryCounts;
 
 /// <summary>
@@ -94,22 +96,25 @@ public sealed class PermissionQueryCountFixture : IAsyncLifetime
         context.Users.AddRange(deep, shallow);
         await context.SaveChangesAsync();
 
-        void Member(User user, Tenant tenant) => context.UserTenants.Add(new UserTenant
-        {
-            UserId = user.Id, TenantId = tenant.Id, ExternalUserId = user.ExternalUserId, Status = MembershipStatus.Active
-        });
+        var tenantAdmin = TestLevels.BuiltInAdmins().TenantAdmin;
+
+        void Member(User user, Tenant tenant) => context.Memberships.Add(
+            TestLevels.Membership(user.Id, tenant.Id, MembershipStatus.Active, user.ExternalUserId));
 
         void RoleWith(User user, Tenant tenant, string roleName, PermissionEffect? effect, params string[] roleKeys)
         {
-            var role = new Role { Name = roleName, RoleType = RoleType.Application, TenantId = tenant.Id, IsSystem = roleName == AuthRoleNames.TenantAdmin };
+            // The built-in TenantAdmin is one role shared by every tenant (GU-105)
+            var role = roleName == AuthRoleNames.TenantAdmin ? tenantAdmin : TestLevels.Role(tenant.Id, roleName);
             context.Roles.Add(role);
-            context.UserRoles.Add(new UserRole { UserId = user.Id, Role = role, TenantId = tenant.Id });
+            var assignment = TestLevels.Assignment(user.Id, Guid.Empty, tenant.Id);
+            assignment.Role = role;
+            context.UserRoles.Add(assignment);
             if (effect is null)
             {
                 return;
             }
 
-            var policy = new Policy { Name = $"{roleName} policy", TenantId = tenant.Id };
+            var policy = TestLevels.Policy(tenant.Id, $"{roleName} policy");
             context.Policies.Add(policy);
             context.RolePolicies.Add(new RolePolicy { Role = role, Policy = policy });
             foreach (var key in roleKeys)

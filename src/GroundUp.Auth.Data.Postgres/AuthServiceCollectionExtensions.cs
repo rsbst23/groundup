@@ -2,6 +2,7 @@ using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Data.Postgres.Scopes;
 using GroundUp.Auth.Data.Postgres.Seeders;
 using GroundUp.Auth.Repositories;
+using GroundUp.Auth.Repositories.Scopes;
 using GroundUp.Core.Abstractions;
 using GroundUp.Data.Abstractions;
 using GroundUp.Data.Postgres;
@@ -42,6 +43,9 @@ public static class AuthServiceCollectionExtensions
                 sp.GetRequiredService<SoftDeleteInterceptor>());
         });
 
+        // The System and Tenant level ids the scoped auth rows are written with (GU-105)
+        services.TryAddScoped<AuthScopeLevels>();
+
         // Register all repository implementations as scoped using factory pattern.
         // Repositories take DbContext as their constructor parameter, so we resolve
         // AuthDbContext specifically and pass it to avoid conflicts with other DbContexts.
@@ -56,12 +60,14 @@ public static class AuthServiceCollectionExtensions
         services.AddScoped<IRoleRepository>(sp =>
             new RoleRepository(
                 sp.GetRequiredService<AuthDbContext>(),
-                sp.GetRequiredService<ITenantContext>()));
+                sp.GetRequiredService<ITenantContext>(),
+                sp.GetRequiredService<AuthScopeLevels>()));
 
         services.AddScoped<IPolicyRepository>(sp =>
             new PolicyRepository(
                 sp.GetRequiredService<AuthDbContext>(),
-                sp.GetRequiredService<ITenantContext>()));
+                sp.GetRequiredService<ITenantContext>(),
+                sp.GetRequiredService<AuthScopeLevels>()));
 
         services.AddScoped<IPermissionRepository>(sp =>
             new PermissionRepository(sp.GetRequiredService<AuthDbContext>()));
@@ -69,12 +75,14 @@ public static class AuthServiceCollectionExtensions
         services.AddScoped<IUserTenantRepository>(sp =>
             new UserTenantRepository(
                 sp.GetRequiredService<AuthDbContext>(),
-                sp.GetRequiredService<ITenantContext>()));
+                sp.GetRequiredService<ITenantContext>(),
+                sp.GetRequiredService<AuthScopeLevels>()));
 
         services.AddScoped<IUserRoleRepository>(sp =>
             new UserRoleRepository(
                 sp.GetRequiredService<AuthDbContext>(),
-                sp.GetRequiredService<ITenantContext>()));
+                sp.GetRequiredService<ITenantContext>(),
+                sp.GetRequiredService<AuthScopeLevels>()));
 
         // Invitations (GU-68): explicit tenant on every call, looked up by token before a tenant is selected
         services.AddScoped<IInvitationRepository>(sp =>
@@ -105,11 +113,12 @@ public static class AuthServiceCollectionExtensions
         services.AddScoped<IIdentityBootstrapRepository>(sp =>
             new IdentityBootstrapRepository(
                 sp.GetRequiredService<AuthDbContext>(),
-                sp.GetRequiredService<IUniqueConstraintDetector>()));
+                sp.GetRequiredService<IUniqueConstraintDetector>(),
+                sp.GetRequiredService<AuthScopeLevels>()));
 
         // Auth data seeders — discovered and run by DataSeederRunner on startup
         services.AddScoped<IDataSeeder, DefaultPermissionSeeder>();
-        services.AddScoped<IDataSeeder, DefaultSystemRoleSeeder>();
+        services.AddScoped<IDataSeeder, LevelAdminSeeder>();
         services.AddScoped<IDataSeeder, DefaultAuthSettingsSeeder>();
 
         return services;

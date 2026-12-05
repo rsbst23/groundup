@@ -320,10 +320,10 @@ internal sealed class SetupWizardService : ISetupWizardService
         if (kcError is not null)
             return OperationResult<FirstAdminResultDto>.Fail(kcError, 412, "precondition_step_missing");
 
-        // System tenant and SuperAdmin role must exist
-        if (!await _identityBootstrapService.HasSystemTenantAsync(ct))
+        // The System level and the SuperAdmin role must exist
+        if (!await _identityBootstrapService.HasSystemLevelAsync(ct))
             return OperationResult<FirstAdminResultDto>.Fail(
-                "System tenant is missing — verify the framework startup seeders have run successfully.", 500);
+                "The System scope level is missing — verify the framework startup seeders have run successfully.", 500);
 
         if (!await _identityBootstrapService.HasSuperAdminRoleAsync(ct))
             return OperationResult<FirstAdminResultDto>.Fail(

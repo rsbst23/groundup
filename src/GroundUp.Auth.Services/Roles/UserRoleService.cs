@@ -170,7 +170,7 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
         bool deferEvents = false,
         CancellationToken cancellationToken = default)
     {
-        var roleResult = await _roleRepository.FindByIdAnyTenantAsync(roleId, cancellationToken);
+        var roleResult = await _roleRepository.FindByIdAnyTenantAsync(roleId, tenantId, cancellationToken);
         if (!roleResult.Success || roleResult.Data is null)
         {
             return OperationResult<RoleGrantResult>.NotFound("Role not found.");

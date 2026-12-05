@@ -3,6 +3,7 @@ using GroundUp.Auth.Core.Entities;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Repositories.Mappers;
+using GroundUp.Auth.Repositories.Scopes;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
@@ -12,20 +13,39 @@ using Microsoft.EntityFrameworkCore;
 namespace GroundUp.Auth.Repositories;
 
 /// <summary>
-/// Repository implementation for UserTenant junction entities. Extends BaseTenantRepository
-/// with automatic tenant isolation and provides methods for querying user memberships
-/// within the current tenant and across all tenants (system bypass).
+/// Repository for <see cref="Membership"/> rows, limited to the current tenant's memberships, with
+/// methods for querying a user's memberships across all scopes (system bypass). Until GU-105 task 6
+/// it serves Tenant-level memberships (and the System membership of a SuperAdmin) through
+/// <see cref="UserTenantDto"/>, whose <c>TenantId</c> is the membership's scope.
 /// </summary>
-public sealed class UserTenantRepository : BaseTenantRepository<UserTenant, UserTenantDto>, IUserTenantRepository
+public sealed class UserTenantRepository : TenantScopedRepository<Membership, UserTenantDto>, IUserTenantRepository
 {
+    private static readonly string[] KeptOnUpdate =
+        [nameof(Membership.LevelId), nameof(Membership.ScopeId), nameof(Membership.ParentMembershipId)];
+
     /// <summary>
     /// Initializes a new instance of <see cref="UserTenantRepository"/>.
     /// </summary>
     /// <param name="context">The EF Core database context.</param>
     /// <param name="tenantContext">Provides the current tenant identity for automatic filtering.</param>
-    public UserTenantRepository(DbContext context, ITenantContext tenantContext)
-        : base(context, tenantContext, AuthUserTenantMapper.ToDto, AuthUserTenantMapper.ToEntity)
+    /// <param name="levels">The System and Tenant level ids.</param>
+    public UserTenantRepository(DbContext context, ITenantContext tenantContext, AuthScopeLevels levels)
+        : base(context, tenantContext, levels, AuthMembershipMapper.ToDto, AuthMembershipMapper.ToEntity)
     {
+    }
+
+    /// <inheritdoc />
+    protected override IReadOnlyList<string> ScopeProperties => KeptOnUpdate;
+
+    /// <inheritdoc />
+    protected override System.Linq.Expressions.Expression<Func<Membership, bool>> TenantFilter(Guid tenantId, Guid tenantLevelId)
+        => m => m.ScopeId == tenantId;
+
+    /// <inheritdoc />
+    protected override void StampScope(Membership entity, Guid tenantId, Guid tenantLevelId)
+    {
+        entity.LevelId = tenantLevelId;
+        entity.ScopeId = tenantId;
     }
 
     /// <inheritdoc />
@@ -36,7 +56,7 @@ public sealed class UserTenantRepository : BaseTenantRepository<UserTenant, User
         var tenantId = TenantContext.TenantId;
 
         var entity = await DbSet.AsNoTracking()
-            .FirstOrDefaultAsync(ut => ut.UserId == userId && ut.TenantId == tenantId, cancellationToken);
+            .FirstOrDefaultAsync(m => m.UserId == userId && m.ScopeId == tenantId, cancellationToken);
 
         if (entity is null)
             return OperationResult<UserTenantDto>.NotFound();
@@ -55,12 +75,12 @@ public sealed class UserTenantRepository : BaseTenantRepository<UserTenant, User
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var entities = await Context.Set<UserTenant>()
+        var entities = await Context.Set<Membership>()
             .AsNoTracking()
             .Where(ut => ut.UserId == userId)
             .ToListAsync(cancellationToken);
 
-        var dtos = entities.Select(AuthUserTenantMapper.ToDto).ToList();
+        var dtos = entities.Select(AuthMembershipMapper.ToDto).ToList();
         return OperationResult<List<UserTenantDto>>.Ok(dtos);
     }
 
@@ -113,14 +133,15 @@ public sealed class UserTenantRepository : BaseTenantRepository<UserTenant, User
         UserTenantDto membership,
         CancellationToken cancellationToken = default)
     {
-        var entity = new UserTenant
+        var entity = new Membership
         {
             UserId = membership.UserId,
-            TenantId = membership.TenantId,
+            LevelId = await Levels.LevelIdForAsync(membership.TenantId, cancellationToken),
+            ScopeId = membership.TenantId,
             ExternalUserId = membership.ExternalUserId,
             Status = membership.Status
         };
-        Context.Set<UserTenant>().Add(entity);
+        Context.Set<Membership>().Add(entity);
 
         try
         {
@@ -134,7 +155,7 @@ public sealed class UserTenantRepository : BaseTenantRepository<UserTenant, User
                 "The membership already exists.", 409, GroundUp.Core.ErrorCodes.Conflict);
         }
 
-        return OperationResult<UserTenantDto>.Ok(AuthUserTenantMapper.ToDto(entity), statusCode: 201);
+        return OperationResult<UserTenantDto>.Ok(AuthMembershipMapper.ToDto(entity), statusCode: 201);
     }
 
     /// <inheritdoc />
@@ -180,9 +201,9 @@ public sealed class UserTenantRepository : BaseTenantRepository<UserTenant, User
         CancellationToken cancellationToken,
         Guid? userId = null)
     {
-        var options = new ListQueryOptions<UserTenant>
+        var options = new ListQueryOptions<Membership>
         {
-            Fields = new ListFieldMap<UserTenant>()
+            Fields = new ListFieldMap<Membership>()
                 .Sort("email", ut => ut.User.Email)
                 .Sort("displayName", ut => ut.User.DisplayName)
                 .SortAndFilter("status", ut => ut.Status)
@@ -191,9 +212,9 @@ public sealed class UserTenantRepository : BaseTenantRepository<UserTenant, User
             TieBreaker = ut => ut.UserId
         };
 
-        var members = Context.Set<UserTenant>()
+        var members = Context.Set<Membership>()
             .AsNoTracking()
-            .Where(ut => ut.TenantId == tenantId
+            .Where(ut => ut.ScopeId == tenantId
                 && (ut.Status == MembershipStatus.Active || ut.Status == MembershipStatus.Pending));
         if (userId is { } onlyUser)
         {
@@ -203,7 +224,7 @@ public sealed class UserTenantRepository : BaseTenantRepository<UserTenant, User
         if (roleId is { } role)
         {
             var userRoles = Context.Set<UserRole>();
-            members = members.Where(ut => userRoles.Any(ur => ur.UserId == ut.UserId && ur.TenantId == tenantId && ur.RoleId == role));
+            members = members.Where(ut => userRoles.Any(ur => ur.UserId == ut.UserId && ur.ScopeId == tenantId && ur.RoleId == role));
         }
 
         var paged = await members
@@ -217,7 +238,7 @@ public sealed class UserTenantRepository : BaseTenantRepository<UserTenant, User
         var userIds = page.Select(m => m.UserId).ToList();
         var assignments = await Context.Set<UserRole>()
             .AsNoTracking()
-            .Where(ur => ur.TenantId == tenantId && userIds.Contains(ur.UserId))
+            .Where(ur => ur.ScopeId == tenantId && userIds.Contains(ur.UserId))
             .Select(ur => new { ur.UserId, ur.RoleId, RoleName = ur.Role.Name, ur.Source })
             .ToListAsync(cancellationToken);
 
@@ -252,8 +273,8 @@ public sealed class UserTenantRepository : BaseTenantRepository<UserTenant, User
         string conflictMessage,
         CancellationToken cancellationToken)
     {
-        var entity = await Context.Set<UserTenant>()
-            .FirstOrDefaultAsync(ut => ut.UserId == userId && ut.TenantId == tenantId, cancellationToken);
+        var entity = await Context.Set<Membership>()
+            .FirstOrDefaultAsync(ut => ut.UserId == userId && ut.ScopeId == tenantId, cancellationToken);
 
         if (entity is null)
             return OperationResult<List<UserRoleDto>>.NotFound();
@@ -289,13 +310,13 @@ public sealed class UserTenantRepository : BaseTenantRepository<UserTenant, User
         {
             removedRoles = await Context.Set<UserRole>()
                 .Include(ur => ur.Role)
-                .Where(ur => ur.UserId == userId && ur.TenantId == tenantId)
+                .Where(ur => ur.UserId == userId && ur.ScopeId == tenantId)
                 .ToListAsync(cancellationToken);
             Context.Set<UserRole>().RemoveRange(removedRoles);
         }
 
         var removed = removedRoles
-            .Select(ur => new UserRoleDto(ur.Id, ur.UserId, ur.RoleId, ur.TenantId, ur.Role.Name, ur.Source))
+            .Select(ur => new UserRoleDto(ur.Id, ur.UserId, ur.RoleId, ur.ScopeId, ur.Role.Name, ur.Source))
             .ToList();
 
         try

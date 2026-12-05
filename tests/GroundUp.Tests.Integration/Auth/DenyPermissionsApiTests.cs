@@ -161,7 +161,7 @@ public sealed class DenyPermissionsApiTests : AdminApiTestBase
         var roleId = await SeedRoleAsync(tenantId, $"{effect} {Guid.NewGuid():N}");
         await using (var context = Fixture.CreateAuthDbContext())
         {
-            var policy = new Policy { Name = $"{effect} {Guid.NewGuid():N}", TenantId = tenantId };
+            var policy = new Policy { Name = $"{effect} {Guid.NewGuid():N}", OwnerLevelId = GroundUp.Tests.Integration.Scopes.TestLevels.TenantId, OwnerScopeId = tenantId };
             context.Policies.Add(policy);
             foreach (var key in keys)
             {

@@ -190,6 +190,19 @@ public interface ICurrentScope
 - The sample's settings migrations carry rows over, because the change is mechanical: `ScopeLevels` renames `SettingLevels` (ids kept, keys from names, Tenant flags), and a second migration in task 2 makes `SettingValues.ScopeId` non-null with null System scopes set to `ScopeIds.System`. The new auth migration (`ScopedAccess`, 105b-1) assumes empty tables (D11) and starts with a guard that fails with "run scripts/dev-reset.ps1 first" when the affected tables have rows, so nobody migrates real data by accident.
 - `scripts/dev-reset.ps1`: `docker compose down -v` (Postgres and Keycloak volumes), `docker compose up -d`, wait for health, then `dotnet ef database update` for `AuthDbContext` (until GU-104 migrates it at startup). The sample migrates its own context and runs the seeders on start; the setup wizard runs again from the beginning. Keycloak is reset too because the wizard's Keycloak step writes the admin client secret into settings, which the reset deletes. TESTING.md gets a "Resetting the dev environment" section.
 
+### 4.5 The tenant bridge (task 5, agreed with Rob; removed by tasks 6 to 9)
+
+Task 5 changes the tables but keeps every API and service unchanged, so all suites keep passing while the behaviour moves over in tasks 6 to 9:
+
+- The DTOs keep their shapes. `TenantId` on `RoleDto`, `PolicyDto`, `UserRoleDto`, `UserTenantDto` and `PermissionGrantDto` carries the owner scope or the scope (Mapperly maps it); `RoleDto.IsSystem` carries `IsBuiltIn`. `ScopeIds.System` equals the old `SystemTenantId`, so System-level rows read as before.
+- `TenantScopedRepository<TEntity, TDto>` (Auth.Repositories) replaces `BaseTenantRepository` for the four entities: the current tenant's rows through a filter on the scope columns, stamping on add, scope columns kept on update. `AuthScopeLevels` supplies the System and Tenant level ids (a scope id is `ScopeIds.System` or a tenant).
+- A tenant's roles are the ones it owns plus the built-in Tenant Admin, which reports the current tenant as its `TenantId`. Callbacks without a current tenant use `IRoleRepository.FindByIdAnyTenantAsync(roleId, tenantId)`. A tenant cannot update or delete the built-in role (write filter), and `RoleService` refuses any change to a built-in role, including its description, with `ROLE_IS_BUILT_IN`, because every tenant shares it.
+- The grant query accepts a role owned at the assignment's tenant or a built-in one; the evaluator still finds TenantAdmin by name (task 7 moves it to the flag).
+- The built-in Admins keep the names `SuperAdmin` and `TenantAdmin` until task 7.4 renames them (and every check moves to `IsBuiltIn` and the assignable level); `LevelAdminSeeder` renames the rows when the names change. Other levels get `{Name} Admin`.
+- `Role.RoleType` stays until the web console moves to assignable levels (105c): the create dialog still offers Application or Workspace.
+- `ParentMembershipId` stays null until task 9.
+- The setup wizard checks the System level (`HasSystemLevelAsync`) instead of the System tenant.
+
 ## 5. Permissions (105b)
 
 ### 5.1 Counted scopes
@@ -348,7 +361,8 @@ Because of the renames (`UserTenant` in 62 files, `TenantAdmin` in 106, `SuperAd
 |---|---|
 | **105a-1** | `ScopeLevel` and registration, sync seeder, registry, `SettingLevel` replaced, key lookups, `SettingScopeEntry` non-null System id, sample migration, reset script |
 | **105a-2** | `ScopeRef`, hierarchies (System, Tenant, Flat, sample Workspace), chain service, `ICurrentScope`, `scp` claim, set-scope, `/auth/me` scope |
-| **105b-1** | Auth migration: memberships, scoped roles, policies and assignments, built-in Admin roles, System tenant removed; repositories |
+| **105b-1a** | Task 5: auth migration: memberships, scoped roles, policies and assignments, built-in Admin roles, System tenant removed, reset script; the tenant bridge (§4.5) |
+| **105b-1b** | Task 6: scoped repositories |
 | **105b-2** | Permission service at a scope, evaluator, cache, interceptor, System Admin rename, key rename |
 | **105b-3** | Granting, last admin, membership service, lifecycle, flows updated (provisioning, invitations, join links, default role, setup wizard) |
 | **105c-1** | API changes (§8.1) and docs (ARCHITECTURE.md, API guide, BUILD_PHASES.md) |

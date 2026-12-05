@@ -4,6 +4,7 @@ using GroundUp.Auth.Core.Entities;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Repositories.Mappers;
+using GroundUp.Auth.Repositories.Scopes;
 using GroundUp.Core;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
@@ -14,20 +15,37 @@ using Microsoft.EntityFrameworkCore;
 namespace GroundUp.Auth.Repositories;
 
 /// <summary>
-/// Repository implementation for Policy entities. Extends BaseTenantRepository with
-/// automatic tenant isolation and provides junction management methods for
-/// assigning and removing permissions via the PolicyPermission junction table.
+/// Repository implementation for Policy entities, limited to the policies the current tenant owns,
+/// and provides junction management methods for assigning and removing permissions via the
+/// PolicyPermission junction table.
 /// </summary>
-public sealed class PolicyRepository : BaseTenantRepository<Policy, PolicyDto>, IPolicyRepository
+public sealed class PolicyRepository : TenantScopedRepository<Policy, PolicyDto>, IPolicyRepository
 {
+    private static readonly string[] KeptOnUpdate = [nameof(Policy.OwnerLevelId), nameof(Policy.OwnerScopeId)];
+
     /// <summary>
     /// Initializes a new instance of <see cref="PolicyRepository"/>.
     /// </summary>
     /// <param name="context">The EF Core database context.</param>
     /// <param name="tenantContext">Provides the current tenant identity for automatic filtering.</param>
-    public PolicyRepository(DbContext context, ITenantContext tenantContext)
-        : base(context, tenantContext, AuthPolicyMapper.ToDto, AuthPolicyMapper.ToEntity)
+    /// <param name="levels">The System and Tenant level ids.</param>
+    public PolicyRepository(DbContext context, ITenantContext tenantContext, AuthScopeLevels levels)
+        : base(context, tenantContext, levels, AuthPolicyMapper.ToDto, AuthPolicyMapper.ToEntity)
     {
+    }
+
+    /// <inheritdoc />
+    protected override IReadOnlyList<string> ScopeProperties => KeptOnUpdate;
+
+    /// <inheritdoc />
+    protected override Expression<Func<Policy, bool>> TenantFilter(Guid tenantId, Guid tenantLevelId)
+        => p => p.OwnerScopeId == tenantId;
+
+    /// <inheritdoc />
+    protected override void StampScope(Policy entity, Guid tenantId, Guid tenantLevelId)
+    {
+        entity.OwnerLevelId = tenantLevelId;
+        entity.OwnerScopeId = tenantId;
     }
 
     /// <inheritdoc />
@@ -148,7 +166,7 @@ public sealed class PolicyRepository : BaseTenantRepository<Policy, PolicyDto>, 
         }
 
         // Only the tenant's own roles count (links to another tenant's role exist only in hand-edited data)
-        Expression<Func<Policy, int>> roleCount = p => p.RolePolicies.Count(rp => rp.Role.TenantId == tenantId);
+        Expression<Func<Policy, int>> roleCount = p => p.RolePolicies.Count(rp => rp.Role.OwnerScopeId == tenantId);
         var options = new ListQueryOptions<Policy>
         {
             Fields = new ListFieldMap<Policy>()
@@ -162,7 +180,7 @@ public sealed class PolicyRepository : BaseTenantRepository<Policy, PolicyDto>, 
         };
 
         var page = await DbSet.AsNoTracking()
-            .Where(p => p.TenantId == tenantId)
+            .Where(p => p.OwnerScopeId == tenantId)
             .ToPagedListAsync(
                 filterParams,
                 p => new
@@ -172,7 +190,7 @@ public sealed class PolicyRepository : BaseTenantRepository<Policy, PolicyDto>, 
                     p.Description,
                     Keys = p.PolicyPermissions.Where(pp => pp.Effect == PermissionEffect.Allow).Select(pp => pp.Permission.Key).OrderBy(k => k).ToList(),
                     DeniedKeys = p.PolicyPermissions.Where(pp => pp.Effect == PermissionEffect.Deny).Select(pp => pp.Permission.Key).OrderBy(k => k).ToList(),
-                    RoleCount = p.RolePolicies.Count(rp => rp.Role.TenantId == tenantId)
+                    RoleCount = p.RolePolicies.Count(rp => rp.Role.OwnerScopeId == tenantId)
                 },
                 options,
                 cancellationToken);
@@ -198,7 +216,7 @@ public sealed class PolicyRepository : BaseTenantRepository<Policy, PolicyDto>, 
         }
 
         var policy = await DbSet.AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == policyId && p.TenantId == tenantId, cancellationToken);
+            .FirstOrDefaultAsync(p => p.Id == policyId && p.OwnerScopeId == tenantId, cancellationToken);
         if (policy is null)
         {
             return OperationResult<PolicyDetailDto>.NotFound("Policy not found.");
@@ -212,7 +230,7 @@ public sealed class PolicyRepository : BaseTenantRepository<Policy, PolicyDto>, 
             .ToListAsync(cancellationToken);
 
         var roles = await Context.Set<RolePolicy>().AsNoTracking()
-            .Where(rp => rp.PolicyId == policyId && rp.Role.TenantId == tenantId)
+            .Where(rp => rp.PolicyId == policyId && rp.Role.OwnerScopeId == tenantId)
             .Select(rp => new { rp.Role.Id, rp.Role.Name })
             .OrderBy(r => r.Name)
             .ToListAsync(cancellationToken);

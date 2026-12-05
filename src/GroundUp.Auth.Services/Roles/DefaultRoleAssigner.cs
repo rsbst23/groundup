@@ -55,7 +55,7 @@ internal sealed class DefaultRoleAssigner
         }
 
         // System-level read: the callback runs before a tenant is selected, so the role's tenant is checked here
-        var role = await _roleRepository.FindByIdAnyTenantAsync(roleId.Value, cancellationToken);
+        var role = await _roleRepository.FindByIdAnyTenantAsync(roleId.Value, tenantId, cancellationToken);
         if (!role.Success || role.Data is null || role.Data.TenantId != tenantId)
         {
             _logger.LogWarning(

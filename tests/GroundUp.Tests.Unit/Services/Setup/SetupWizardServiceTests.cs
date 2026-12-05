@@ -509,10 +509,10 @@ public sealed class SetupWizardServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateFirstAdminAsync_SystemTenantMissing_Returns500()
+    public async Task CreateFirstAdminAsync_SystemLevelMissing_Returns500()
     {
         SetupAllPreconditionsCompleted();
-        _identityBootstrapService.HasSystemTenantAsync(Arg.Any<CancellationToken>())
+        _identityBootstrapService.HasSystemLevelAsync(Arg.Any<CancellationToken>())
             .Returns(false);
         _identityBootstrapService.HasSuperAdminRoleAsync(Arg.Any<CancellationToken>())
             .Returns(true);
@@ -523,14 +523,14 @@ public sealed class SetupWizardServiceTests : IDisposable
 
         result.Success.Should().BeFalse();
         result.StatusCode.Should().Be(500);
-        result.Message.Should().Contain("System tenant is missing");
+        result.Message.Should().Contain("System scope level is missing");
     }
 
     [Fact]
     public async Task CreateFirstAdminAsync_SuperAdminRoleMissing_Returns500()
     {
         SetupAllPreconditionsCompleted();
-        _identityBootstrapService.HasSystemTenantAsync(Arg.Any<CancellationToken>())
+        _identityBootstrapService.HasSystemLevelAsync(Arg.Any<CancellationToken>())
             .Returns(true);
         _identityBootstrapService.HasSuperAdminRoleAsync(Arg.Any<CancellationToken>())
             .Returns(false);
@@ -1055,7 +1055,7 @@ public sealed class SetupWizardServiceTests : IDisposable
 
     private void SetupSystemInfrastructureExists()
     {
-        _identityBootstrapService.HasSystemTenantAsync(Arg.Any<CancellationToken>())
+        _identityBootstrapService.HasSystemLevelAsync(Arg.Any<CancellationToken>())
             .Returns(true);
         _identityBootstrapService.HasSuperAdminRoleAsync(Arg.Any<CancellationToken>())
             .Returns(true);

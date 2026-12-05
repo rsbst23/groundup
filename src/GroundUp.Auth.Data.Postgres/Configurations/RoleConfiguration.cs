@@ -24,18 +24,14 @@ public class RoleConfiguration : IEntityTypeConfiguration<Role>
         builder.Property(e => e.RoleType)
             .HasConversion<int>();
 
-        builder.Property(e => e.IsSystem)
+        builder.Property(e => e.IsBuiltIn)
             .HasDefaultValue(false);
 
-        builder.HasOne(r => r.Tenant)
-            .WithMany(t => t.Roles)
-            .HasForeignKey(r => r.TenantId)
-            .OnDelete(DeleteBehavior.Restrict);
+        // Roles visible at a scope are those owned on its chain (GU-105)
+        builder.HasIndex(e => e.OwnerScopeId);
 
-        builder.HasIndex(e => e.TenantId);
-
-        // Names are unique per tenant ignoring case: the unique expression index
-        // IX_AuthRoles_TenantId_LowerName on ("TenantId", lower("Name")) is created with SQL in the
-        // AddRoleNameIndexAndTenantDefaultRole migration (EF cannot express lower(...) in HasIndex).
+        // Names are unique per owner scope ignoring case: the unique expression index
+        // IX_AuthRoles_Owner_LowerName on ("OwnerLevelId", "OwnerScopeId", lower("Name")) is created
+        // with SQL in the ScopedAccess migration (EF cannot express lower(...) in HasIndex).
     }
 }

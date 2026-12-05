@@ -49,7 +49,7 @@ public abstract class AdminApiTestBase : AuthFlowTestBase
         Guid policyId;
         await using (var context = Fixture.CreateAuthDbContext())
         {
-            var policy = new Policy { Name = $"Seeded {Guid.NewGuid():N}", TenantId = org.TenantId };
+            var policy = new Policy { Name = $"Seeded {Guid.NewGuid():N}", OwnerLevelId = GroundUp.Tests.Integration.Scopes.TestLevels.TenantId, OwnerScopeId = org.TenantId };
             context.Policies.Add(policy);
             foreach (var key in keys)
             {

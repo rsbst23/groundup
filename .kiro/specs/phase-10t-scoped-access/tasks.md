@@ -50,15 +50,18 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
   - [x] 4.5 Build, run all suites, commit, stop for review; PR 105a-2 info
   - _Requirements: 3.2 to 3.6; design §6, G4, G5_
 
-## 105b-1: Auth data model (new branch after 105a-2 merges)
+## 105b-1a: Auth data model (new branch after 105a-2 merges; task 5 alone, agreed with Rob)
 
-- [ ] 5. Scoped auth tables
-  - [ ] 5.1 Entities: `Membership` (was `UserTenant`, with `LevelId`, `ScopeId`, `ParentMembershipId`); `Role` (owner scope, assignable level, `IsBuiltIn`; `RoleType` and `TenantId` removed); `Policy` (owner scope); `UserRole` (scope); DTOs and mappers
-  - [ ] 5.2 Configurations, indexes and unique keys (design §4.1); auth migration `ScopedAccess` with the empty-table guard; `scripts/dev-reset.ps1` and TESTING.md "Resetting the dev environment" (moved here from 105a-1)
-  - [ ] 5.3 Seeders: System tenant, `FullAccess` policy and SuperAdmin row removed; `LevelAdminSeeder` (one built-in Admin per level, owned at System); `AuthRoleNames.SystemAdmin`, `AdminOf`
-  - [ ] 5.4 Compile-level updates across the auth projects so the solution builds (behaviour changes follow in tasks 6 to 8)
-  - [ ] 5.5 Integration tests: migration, unique keys, seeders idempotent
-  - [ ] 5.6 Build, run all suites, commit, stop for review
+- [x] 5. Scoped auth tables
+  - [x] 5.1 Entities: `Membership` (was `UserTenant`, with `LevelId`, `ScopeId`, `ParentMembershipId`); `Role` (owner scope, assignable level, `IsBuiltIn`; `TenantId` removed; `RoleType` kept until 105c, design §4.5); `Policy` (owner scope); `UserRole` (scope); mappers. DTOs keep their shapes (the bridge, design §4.5)
+  - [x] 5.2 Configurations, indexes and unique keys (design §4.1); auth migration `ScopedAccess` with the empty-table guard; `scripts/dev-reset.ps1` and TESTING.md "Resetting the dev environment" (moved here from 105a-1)
+  - [x] 5.3 Seeders: System tenant, `FullAccess` policy and SuperAdmin row removed; `LevelAdminSeeder` (one built-in Admin per level, owned at System); `AuthRoleNames.AdminOf`. The names stay SuperAdmin and TenantAdmin until 7.4 (design §4.5)
+  - [x] 5.4 The tenant bridge so the solution builds and behaves as before (design §4.5): `TenantScopedRepository`, `AuthScopeLevels`, the shared Tenant Admin in tenant role lists, provisioning grants it instead of creating a role, built-in roles cannot be changed, `HasSystemLevelAsync`
+  - [x] 5.5 Integration tests: migration (tables, guard), unique keys, parent link restrict, seeders idempotent; earlier migration tests pinned to the last migration before this one
+  - [x] 5.6 Build, run all suites, commit, stop for review; PR 105b-1a info
+
+## 105b-1b: Scoped repositories (new branch after 105b-1a merges)
+
   - _Requirements: 4.1, 4.2, 4.4, 4.7, 5.1, 6.1, 7.5, 10.1; design §4.1, §4.2_
 
 - [ ] 6. Scoped repositories
@@ -67,7 +70,7 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
   - [ ] 6.3 `UserRoleRepository.GetGrantsAsync(userId, scopes)`, `IsSystemAdminAsync`; holders at a scope (G9); `PermissionGrantDto` with scope
   - [ ] 6.4 `MergePendingUserAsync` for scoped memberships (G6); `/auth/me/tenants` and set-tenant auto-select on Tenant-level memberships (G10)
   - [ ] 6.5 Integration tests for each repository method (Active-membership gate, Pending ignored, subtree, lock, merge cases)
-  - [ ] 6.6 Build, run all suites, commit, stop for review; PR 105b-1 info
+  - [ ] 6.6 Build, run all suites, commit, stop for review; PR 105b-1b info
   - _Requirements: 4.5, 5.1, 6; design §4.3, G6, G8 to G11_
 
 ## 105b-2: Permission check at a scope (new branch after 105b-1 merges)

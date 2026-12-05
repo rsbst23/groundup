@@ -36,9 +36,9 @@ public sealed class User : BaseEntity, IAuditable
     public Guid? MergedIntoUserId { get; set; }
 
     /// <summary>
-    /// The tenant memberships for this user.
+    /// The user's memberships, at every scope.
     /// </summary>
-    public ICollection<UserTenant> UserTenants { get; set; } = new List<UserTenant>();
+    public ICollection<Membership> Memberships { get; set; } = new List<Membership>();
 
     /// <summary>
     /// The role assignments for this user.

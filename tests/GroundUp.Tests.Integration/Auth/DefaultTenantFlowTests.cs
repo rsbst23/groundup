@@ -208,7 +208,7 @@ public sealed class DefaultTenantFlowTests : AuthFlowTestBase
 
         await using var context = Fixture.CreateAuthDbContext();
         var roles = await context.UserRoles.AsNoTracking()
-            .Where(ur => ur.UserId == userId && ur.TenantId == DefaultTenantId)
+            .Where(ur => ur.UserId == userId && ur.ScopeId == DefaultTenantId)
             .ToListAsync();
         roles.Should().NotContain(ur => ur.RoleId == adminRoleId, "rejoining must not silently restore the roles the user had before leaving");
         roles.Should().ContainSingle("a rejoining member gets the default role again")
@@ -230,7 +230,7 @@ public sealed class DefaultTenantFlowTests : AuthFlowTestBase
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var user = await GetUserByExternalIdAsync(sub);
         await using var context = Fixture.CreateAuthDbContext();
-        var role = await context.UserRoles.AsNoTracking().SingleAsync(ur => ur.UserId == user!.Id && ur.TenantId == DefaultTenantId);
+        var role = await context.UserRoles.AsNoTracking().SingleAsync(ur => ur.UserId == user!.Id && ur.ScopeId == DefaultTenantId);
         role.RoleId.Should().Be(_defaultTenantFixture.DefaultRoleId);
         role.Source.Should().Be(RoleAssignmentSource.DefaultRole);
     }
@@ -284,10 +284,7 @@ public sealed class DefaultTenantFlowTests : AuthFlowTestBase
         Guid invitationId;
         await using (var context = Fixture.CreateAuthDbContext())
         {
-            context.UserTenants.Add(new GroundUp.Auth.Core.Entities.UserTenant
-            {
-                UserId = pendingId, TenantId = DefaultTenantId, Status = MembershipStatus.Pending
-            });
+            context.Memberships.Add(GroundUp.Tests.Integration.Scopes.TestLevels.Membership(pendingId, DefaultTenantId, MembershipStatus.Pending));
             var invitation = new GroundUp.Auth.Core.Entities.Invitation
             {
                 TenantId = DefaultTenantId,
@@ -313,7 +310,7 @@ public sealed class DefaultTenantFlowTests : AuthFlowTestBase
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         await using var verify = Fixture.CreateAuthDbContext();
-        (await verify.UserTenants.AsNoTracking().SingleAsync(ut => ut.UserId == pendingId && ut.TenantId == DefaultTenantId))
+        (await verify.Memberships.AsNoTracking().SingleAsync(ut => ut.UserId == pendingId && ut.ScopeId == DefaultTenantId))
             .Status.Should().Be(MembershipStatus.Active);
         var closed = await verify.Invitations.AsNoTracking().SingleAsync(i => i.Id == invitationId);
         closed.Status.Should().Be(InvitationStatus.Accepted, "the link must not work once the membership is active");
@@ -339,12 +336,13 @@ public sealed class DefaultTenantFlowTests : AuthFlowTestBase
     }
 
     /// <summary>All membership rows (active or not) for a user in a tenant.</summary>
-    private async Task<List<GroundUp.Auth.Core.Entities.UserTenant>> GetAllMembershipRowsAsync(Guid userId, Guid tenantId)
+    private async Task<List<UserTenantDto>> GetAllMembershipRowsAsync(Guid userId, Guid tenantId)
     {
         await using var context = Fixture.CreateAuthDbContext();
-        return await context.Set<GroundUp.Auth.Core.Entities.UserTenant>()
+        return await context.Set<GroundUp.Auth.Core.Entities.Membership>()
             .AsNoTracking()
-            .Where(ut => ut.UserId == userId && ut.TenantId == tenantId)
+            .Where(ut => ut.UserId == userId && ut.ScopeId == tenantId)
+            .Select(m => new UserTenantDto(m.Id, m.UserId, m.ScopeId, m.ExternalUserId, m.Status))
             .ToListAsync();
     }
 
