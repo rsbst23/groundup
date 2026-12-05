@@ -4,6 +4,7 @@ using GroundUp.Auth.Data.Postgres;
 using GroundUp.Auth.Services;
 using GroundUp.Auth.Services.Authorization;
 using GroundUp.Core.Abstractions;
+using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using GroundUp.Data.Postgres;
 using GroundUp.Events;
@@ -11,8 +12,10 @@ using GroundUp.Sample.Data;
 using GroundUp.Sample.Dev;
 using GroundUp.Sample.Dtos;
 using GroundUp.Sample.Repositories;
+using GroundUp.Sample.Scopes;
 using GroundUp.Sample.Services;
 using GroundUp.Services;
+using GroundUp.Services.Scopes;
 using GroundUp.Services.Settings;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -25,6 +28,12 @@ builder.Services.AddGroundUpPostgres<SampleDbContext>(connectionString);
 builder.Services.AddGroundUpEvents();
 builder.Services.AddGroundUpServices(typeof(Program).Assembly);
 builder.Services.AddGroundUpApi();
+// Levels (GU-105): System and Tenant from GroundUp, plus the sample's Workspace (a project). Roles held
+// in the tenant do not count inside a workspace; access there is explicit.
+builder.Services.AddGroundUpScopes(levels => levels.AddLevel(
+    WorkspaceScopeHierarchy.Key, "Workspace", ScopeLevelKeys.Tenant, inheritsRoles: false,
+    description: "A project; access is granted per workspace."));
+builder.Services.AddScopeHierarchy<WorkspaceScopeHierarchy>();
 builder.Services.AddGroundUpSettings();
 builder.Services.AddGroundUpBootstrap(builder.Configuration);
 builder.Services.AddGroundUpSetup(builder.Configuration);

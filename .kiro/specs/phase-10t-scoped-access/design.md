@@ -103,13 +103,19 @@ public sealed record ScopeChain(IReadOnlyList<ScopeNode> Nodes, bool IsComplete)
 public interface IScopeHierarchy
 {
     string LevelKey { get; }
-    Task<IReadOnlyList<ScopeNode>> GetNodesAsync(IReadOnlyCollection<Guid> scopeIds, CancellationToken ct = default);
-    Task<PaginatedData<ScopeNode>> GetChildrenAsync(ScopeRef parent, FilterParams filter, CancellationToken ct = default);
+    Task<IReadOnlyList<ScopeNodeInfo>> GetAncestorsAsync(Guid scopeId, CancellationToken ct = default);
+    Task<IReadOnlyList<ScopeNodeInfo>> GetNodesAsync(IReadOnlyCollection<Guid> scopeIds, CancellationToken ct = default);
+    Task<PaginatedData<ScopeNodeInfo>> GetChildrenAsync(string parentLevelKey, Guid parentScopeId, FilterParams filter, CancellationToken ct = default);
 }
+
+public sealed record ScopeNodeInfo(Guid ScopeId, string Name, string? ParentLevelKey, Guid? ParentScopeId);
 ```
 
+- Hierarchies work with level keys, not ids (`ScopeNodeInfo`); the chain service maps keys to ids.
+- `GetAncestorsAsync` returns the scope and its ancestors at the same level in one read (a tenant and its parent tenants: one recursive query); for a level that does not nest, the scope alone.
 - `GetNodesAsync` returns the nodes that exist (name and parent), one query for many ids.
-- `GetChildrenAsync` returns this level's scopes whose parent is `parent` (search by name, sort by name, paging). The children endpoint asks each child level's hierarchy.
+- `GetChildrenAsync` returns this level's scopes whose parent is the given scope (search by name, sort by name, paging). The children endpoint asks each child level's hierarchy.
+- Registered with `services.AddScopeHierarchy<T>()` (scoped). The stand-in `FlatTenantHierarchy` never wins over another Tenant hierarchy; otherwise the last registration for a key wins. `ScopeHierarchyStartupCheck` stops the application when a registered level has no hierarchy.
 - Implementations:
   - `SystemScopeHierarchy` (Services): one node, `ScopeIds.System`, name "System", no parent; children: none of its own level.
   - `TenantScopeHierarchy` (Auth.Repositories over `AuthDbContext`): parent is `ParentTenantId` or System; soft-deleted tenants do not exist. Children of System are top-level tenants; children of a tenant are its child tenants.
@@ -128,7 +134,7 @@ public interface IScopeChainService
 
 - Walks up level by level. Each step asks the hierarchy of the current node's parent level for one node; Tenant steps use `ITenantAncestryQuery` (one recursive CTE for the whole tenant part), so a chain Workspace → Tenant → Tenant → System costs **two queries** (project, tenant ancestry).
 - Each parent must be of the registered parent level, or of the same level when `AllowsNesting`. Otherwise, or past depth 32, or for an unknown scope, the result is `null` and a warning is logged (Requirement 2.3). Callers treat `null` as "no permission" / "not found".
-- Cached in `IMemoryCache` under `scope-chain:{scopeId}` for 6 hours (as `tenant-chain:` today, which it replaces). Writes that change a parent (tenant reparenting, project delete) call `IScopeChainService.Evict(scopeId)`; deleting a scope also evicts. A stale chain after a reparent on another instance lasts at most the TTL, as documented for GU-103 (Redis later).
+- Cached in `IMemoryCache` under `scope-chain:{levelId}:{scopeId}` for 15 minutes (not 6 hours: chains carry the names users see, so a rename should show soon). Unknown or broken chains are not cached. Writes that change a parent (tenant reparenting, project delete) call `IScopeChainService.Evict(scope)`; deleting a scope also evicts. Chains of scopes below expire with the TTL, as does a stale chain on another instance (Redis later). The GU-103 `tenant-chain:` cache used by the permission check moves onto this service in task 7.
 
 ### 3.4 Current scope
 
