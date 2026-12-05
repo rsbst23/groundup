@@ -233,7 +233,7 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 
 ## Part 4: Setup Wizard (GU-88)
 
-Not written yet. The setup wizard's pages come with GU-88, which runs from a reset database; until then use the API guide's Part 1. Parts are numbered by story, so Part 5 comes before Part 4 exists.
+The browser pages are not written yet (GU-88). Until then, run the wizard through the API: Part 1 of the API guide, `.kiro/specs/phase-10c-auth-dispatcher/MANUAL_TESTING.md`, steps 1.1 to 1.4. After a reset (Before You Start, "Resetting the dev environment"), do only step 5 of its 1.2: create the `groundup-admin` client again. The realm import covers the rest of 1.2. Parts are numbered by story, so Part 5 comes before Part 4 exists.
 
 ---
 
