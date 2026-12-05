@@ -67,8 +67,8 @@ Some migrations do not carry data over. The first is GU-105's `ScopedAccess`, wh
    .\scripts\dev-reset.ps1
    ```
    It asks first, then deletes the Postgres and Keycloak volumes (every organization, user and setting, and the Keycloak users), starts fresh containers, waits for Postgres and applies both migrations. Add `-Force` to skip the question.
-3. Start the app. The seeders create the scope levels, the permissions and the built-in roles.
-4. Run the setup wizard again (Part 4). Keycloak is reset too, because the wizard's Keycloak step stores the admin client secret in the settings the reset deletes. The realm is imported again from `keycloak/realm.json`, so step 4 above is already done.
+3. Start the app. The seeders create the scope levels, the permissions and the built-in roles. The console reports Keycloak validation errors until the wizard has run; that is expected.
+4. Run the setup wizard again: Part 1 of the API guide (`.kiro/specs/phase-10c-auth-dispatcher/MANUAL_TESTING.md`), steps 1.1 to 1.4 (Part 4 here is not written yet). Keycloak was reset too, and its realm was imported again from `keycloak/realm.json`. That covers the redirect URIs (including step 4 above), user registration and the session limits. The import does not create the admin client, so in step 1.2 do only **step 5**: create `groundup-admin`, copy its new secret, and give it `realm-admin`. The wizard's `keycloak-bootstrap` call needs that secret.
 5. Sign up the test users again (Part 3).
 
 ---
