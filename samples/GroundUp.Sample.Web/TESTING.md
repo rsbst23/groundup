@@ -14,7 +14,7 @@ The same people as the API guide.
 
 | Name | Email | Password | Role in this script |
 |---|---|---|---|
-| **Sam** | `admin@example.com` | `Admin123!` | The system administrator (SuperAdmin), created by the setup wizard's first-admin step. |
+| **Sam** | `admin@example.com` | `Admin123!Admin` | The system administrator (SuperAdmin), created by the setup wizard's first-admin step. |
 | **Alice** | `testuser@example.com` | `Test123!` | Founds `My Test Org`; its TenantAdmin. |
 | **Bob** | `member@example.com` | `Test123!` | A regular member. |
 | **Carol** | `invitee@example.com` | `Test123!` | Has no account until Alice invites her. |
@@ -39,37 +39,27 @@ Parts 1 and 2 need a user who already exists (any user from the API guide); Part
 
 ## Before You Start
 
-1. **Docker** (Postgres and Keycloak), from the repo root:
-   ```powershell
-   docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d
-   ```
-2. **Migrations**, the first time and after pulling new ones (stop the app first):
-   ```powershell
-   dotnet ef database update --project src/GroundUp.Data.Postgres --startup-project samples/GroundUp.Sample --context SampleDbContext
-   dotnet ef database update --project src/GroundUp.Auth.Data.Postgres --startup-project samples/GroundUp.Sample --context AuthDbContext
-   ```
-3. **Setup.** If the setup wizard has never run, do Part 1 of the API guide first (GU-88 moves it here).
-4. **Keycloak must allow port 5173.** A realm newly imported from `keycloak/realm.json` already does. For an existing realm: http://localhost:8080 (admin / admin) → **groundup** realm → **Clients → groundup-app → Settings**, then add:
-   - **Valid redirect URIs:** `http://localhost:5173/auth/callback`
-   - **Valid post logout redirect URIs:** `http://localhost:5173/`
-   - **Web origins:** `http://localhost:5173`
+Keycloak and Mailpit need no manual setup: the realm, both clients, the redirect URIs and the email settings come from `keycloak/realm.json`. See `keycloak/keycloak.md`.
 
-   Save. Without these, Keycloak answers "Invalid parameter: redirect_uri".
-5. **Start the API and the web app.** In Kiro, pick **API + Web app** in the Run and Debug dropdown and press F5. The browser opens http://localhost:5173. If it opens before the API is ready, reload once.
-
-### Resetting the dev environment
-
-Some migrations do not carry data over. The first is GU-105's `ScopedAccess`, which moves memberships, roles and policies to scopes. When `dotnet ef database update` stops with "run scripts/dev-reset.ps1 first", start again from empty:
-
-1. Stop the app.
-2. From the repo root:
+1. **A fresh environment** (the first time, or to start again from empty), from the repo root with the app stopped:
    ```powershell
    .\scripts\dev-reset.ps1
    ```
-   It asks first, then deletes the Postgres and Keycloak volumes (every organization, user and setting, and the Keycloak users), starts fresh containers, waits for Postgres and applies both migrations. Add `-Force` to skip the question.
-3. Start the app. The seeders create the scope levels, the permissions and the built-in roles. The console reports Keycloak validation errors until the wizard has run; that is expected.
-4. Run the setup wizard again: Part 1 of the API guide (`.kiro/specs/phase-10c-auth-dispatcher/MANUAL_TESTING.md`), steps 1.1 to 1.4 (Part 4 here is not written yet). Keycloak was reset too, and its realm was imported again from `keycloak/realm.json`. That covers the redirect URIs (including step 4 above), user registration and the session limits. The import does not create the admin client, so in step 1.2 do only **step 5**: create `groundup-admin`, copy its new secret, and give it `realm-admin`. The wizard's `keycloak-bootstrap` call needs that secret.
-5. Sign up the test users again (Part 3).
+   It asks first, then deletes the Postgres and Keycloak volumes (every organization, user and setting, and the Keycloak users), starts fresh containers (Postgres, Keycloak, Mailpit), waits for Postgres and applies both migrations. Add `-Force` to skip the question.
+2. **Start the API and the web app.** In Kiro, pick **API + Web app** in the Run and Debug dropdown and press F5. The browser opens http://localhost:5173. If it opens before the API is ready, reload once. After a reset, the console reports Keycloak validation errors until step 3 has run; that is expected.
+3. **Setup**, after a reset:
+   ```powershell
+   .\scripts\dev-setup.ps1
+   ```
+   It runs the setup wizard (Part 4) and creates the first admin, `admin@example.com` / `Admin123!Admin`. Then restart the app (Shift+F5, F5).
+4. **Sign up the test users** (Part 3) after a reset.
+
+**Keeping your data instead:** start the containers with `docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d`, and after pulling new migrations (app stopped) apply them:
+```powershell
+dotnet ef database update --project samples/GroundUp.Sample --startup-project samples/GroundUp.Sample --context SampleDbContext
+dotnet ef database update --project src/GroundUp.Auth.Data.Postgres --startup-project samples/GroundUp.Sample --context AuthDbContext
+```
+Some migrations do not carry data over. The first is GU-105's `ScopedAccess`, which moves memberships, roles and policies to scopes. When `dotnet ef database update` stops with "run scripts/dev-reset.ps1 first", start from step 1.
 
 ---
 
@@ -233,7 +223,7 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 
 ## Part 4: Setup Wizard (GU-88)
 
-The browser pages are not written yet (GU-88). Until then, run the wizard through the API: Part 1 of the API guide, `.kiro/specs/phase-10c-auth-dispatcher/MANUAL_TESTING.md`, steps 1.1 to 1.4. After a reset (Before You Start, "Resetting the dev environment"), do only step 5 of its 1.2: create the `groundup-admin` client again. The realm import covers the rest of 1.2. Parts are numbered by story, so Part 5 comes before Part 4 exists.
+The browser pages are not written yet (GU-88). Until then, `.\scripts\dev-setup.ps1` runs the wizard through the API (Before You Start, step 3); the API guide's Part 1 shows the same calls by hand. Parts are numbered by story, so Part 5 comes before Part 4 exists.
 
 ---
 
@@ -415,7 +405,7 @@ Two browsers as in 6.6; Carol holds Member, and Member basics allows `auth.membe
 |---|---|
 | Keycloak's verification email bounces ("Address not found") for an address like `name+alice@yahoo.com` | Yahoo does not accept plus addresses. Use Gmail plus addresses (`name+alice@gmail.com`), or turn off **Verify email** in the realm (the API guide's 13.7) and use the `@example.com` test users; invitations go to the Mailbox either way. Delete the half-registered user in Keycloak before retrying |
 | Keycloak says "Invalid parameter: redirect_uri" | Add the three port 5173 URIs (Before You Start, step 4) |
-| `dotnet ef database update` fails with "GU-105 ScopedAccess: the auth tables have data" | The migration does not carry data over. Reset (Before You Start, "Resetting the dev environment") |
+| `dotnet ef database update` fails with "GU-105 ScopedAccess: the auth tables have data" | The migration does not carry data over. Reset (Before You Start, step 1) |
 | The browser opened before the API was ready, and the page says the API is not reachable | Reload once the API's console shows "Now listening on" |
 | `npm run dev` fails with "Port 5173 is in use" | Another dev server is running. Stop it; the port is fixed because Keycloak only accepts that address |
 | After signing in, the banner still says "Not signed in" | You signed in through Swagger on port 5000. Use Swagger on port 5173 (step 1.3.1) so the cookie is set for the web app |

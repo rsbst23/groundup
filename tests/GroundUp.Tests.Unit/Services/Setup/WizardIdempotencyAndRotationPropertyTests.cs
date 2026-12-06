@@ -103,7 +103,7 @@ public sealed class WizardIdempotencyAndRotationPropertyTests
             var request = new SetIdentityProviderRequest(
                 "https://keycloak.example.com",
                 "http://keycloak-internal:8080",
-                "groundup-realm");
+                "groundup-realm", "groundup-app");
 
             // First call
             var result1 = sut.SetIdentityProviderAsync(request).GetAwaiter().GetResult();

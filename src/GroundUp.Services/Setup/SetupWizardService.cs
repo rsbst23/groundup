@@ -123,6 +123,7 @@ internal sealed class SetupWizardService : ISetupWizardService
         var publicBaseUrl = request.PublicBaseUrl?.Trim() ?? string.Empty;
         var internalBaseUrl = request.InternalBaseUrl?.Trim() ?? string.Empty;
         var sharedRealmName = request.SharedRealmName?.Trim() ?? string.Empty;
+        var appClientId = request.AppClientId?.Trim() ?? string.Empty;
 
         // 3. Validate publicBaseUrl
         if (string.IsNullOrEmpty(publicBaseUrl))
@@ -143,6 +144,13 @@ internal sealed class SetupWizardService : ISetupWizardService
 
         if (sharedRealmName.Length > 128)
             return OperationResult<StepResultDto>.BadRequest("Shared realm name must not exceed 128 characters.");
+
+        // 5b. Validate appClientId (Keycloak limits clientId to 255 characters)
+        if (string.IsNullOrEmpty(appClientId))
+            return OperationResult<StepResultDto>.BadRequest("App client ID is required.");
+
+        if (appClientId.Length > 255)
+            return OperationResult<StepResultDto>.BadRequest("App client ID must not exceed 255 characters.");
 
         // 6. Default internalBaseUrl to publicBaseUrl when empty (per Req 10.6)
         if (string.IsNullOrEmpty(internalBaseUrl))
@@ -169,9 +177,14 @@ internal sealed class SetupWizardService : ISetupWizardService
         if (!realmResult.Success)
             return OperationResult<StepResultDto>.Fail(realmResult.Message, realmResult.StatusCode);
 
+        var appClientResult = await _settingsService.SetAsync(
+            "auth.keycloak.app-client-id", appClientId, systemLevelId, null, ct);
+        if (!appClientResult.Success)
+            return OperationResult<StepResultDto>.Fail(appClientResult.Message, appClientResult.StatusCode);
+
         _logger.LogInformation(
-            "Identity provider step completed: publicUrl={PublicBaseUrl}, internalUrl={InternalBaseUrl}, realm={SharedRealmName}",
-            publicBaseUrl, internalBaseUrl, sharedRealmName);
+            "Identity provider step completed: publicUrl={PublicBaseUrl}, internalUrl={InternalBaseUrl}, realm={SharedRealmName}, appClient={AppClientId}",
+            publicBaseUrl, internalBaseUrl, sharedRealmName, appClientId);
 
         return OperationResult<StepResultDto>.Ok(new StepResultDto("identity-provider", true));
     }
@@ -787,6 +800,20 @@ internal sealed class SetupWizardService : ISetupWizardService
             DefaultValue: "groundup",
             DisplayName: "Shared Realm Name",
             Description: "The Keycloak realm name shared across tenants.",
+            Category: null,
+            GroupKey: "groundup.setup",
+            GroupDisplayName: "Setup",
+            AllowedLevelKeys: new[] { "system" },
+            IsRequired: true,
+            IsSecret: false,
+            IsEncrypted: false), ct);
+
+        await _settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
+            Key: "auth.keycloak.app-client-id",
+            DataType: SettingDataType.String,
+            DefaultValue: null!,
+            DisplayName: "Keycloak App Client ID",
+            Description: "The clientId of the public client the app signs users in with.",
             Category: null,
             GroupKey: "groundup.setup",
             GroupDisplayName: "Setup",

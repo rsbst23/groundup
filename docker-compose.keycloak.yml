@@ -1,10 +1,15 @@
-# Keycloak identity provider for the GroundUp auth module.
-# Usage: docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up
+# Keycloak identity provider for the GroundUp auth module, plus Mailpit for its emails.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d
+#
+# The groundup realm is imported from keycloak/realm.json on first start (a new Keycloak volume):
+# the app's client, redirect URIs, sessions, email. The values below fill its ${...} placeholders;
+# override them in a .env file next to this one (see .env.example). The app's admin client is
+# created by the setup wizard (scripts/dev-setup.ps1) with the admin / admin login below. See
+# keycloak/keycloak.md.
 services:
   postgres:
     volumes:
       - ./keycloak/postgres-init.sql:/docker-entrypoint-initdb.d/01-create-keycloak-db.sql
-
   keycloak:
     image: quay.io/keycloak/keycloak:26.3
     command: start-dev --import-realm
@@ -15,6 +20,15 @@ services:
       KC_DB_PASSWORD: groundup_dev
       KEYCLOAK_ADMIN: admin
       KEYCLOAK_ADMIN_PASSWORD: admin
+      # Email: Mailpit by default (http://localhost:8025); Gmail or another server through .env
+      KC_SMTP_HOST: ${KC_SMTP_HOST:-mailpit}
+      KC_SMTP_PORT: ${KC_SMTP_PORT:-1025}
+      KC_SMTP_FROM: ${KC_SMTP_FROM:-noreply@groundup.local}
+      KC_SMTP_AUTH: ${KC_SMTP_AUTH:-false}
+      KC_SMTP_USER: ${KC_SMTP_USER:-}
+      KC_SMTP_PASSWORD: ${KC_SMTP_PASSWORD:-}
+      KC_SMTP_STARTTLS: ${KC_SMTP_STARTTLS:-false}
+      KC_VERIFY_EMAIL: ${KC_VERIFY_EMAIL:-false}
     ports:
       - "8080:8080"
     volumes:
@@ -23,6 +37,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-
+      mailpit:
+        condition: service_started
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+      - "1025:1025"
 volumes:
   kcdata:

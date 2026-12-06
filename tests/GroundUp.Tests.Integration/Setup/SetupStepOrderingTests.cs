@@ -50,7 +50,7 @@ public sealed class SetupStepOrderingTests : IAsyncLifetime
         var request = new SetIdentityProviderRequest(
             "https://keycloak.example.com",
             "http://keycloak-internal:8080",
-            "test-realm");
+            "test-realm", "groundup-app");
 
         // Act
         var response = await _client.PostAsJsonAsync("/setup/identity-provider", request);
@@ -140,7 +140,7 @@ public sealed class SetupStepOrderingTests : IAsyncLifetime
         var request = new SetIdentityProviderRequest(
             "https://keycloak.repeat.test",
             "http://keycloak-repeat:8080",
-            "repeat-realm");
+            "repeat-realm", "groundup-app");
 
         // Act — call twice with the same data
         var response1 = await _client.PostAsJsonAsync("/setup/identity-provider", request);

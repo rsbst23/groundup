@@ -15,6 +15,7 @@ public static class SettingsSetupAllowlist
         "auth.keycloak.public-base-url",
         "auth.keycloak.internal-base-url",
         "auth.keycloak.shared-realm-name",
+        "auth.keycloak.app-client-id",
         "auth.keycloak.admin-client-id",
         "auth.keycloak.admin-client-secret"
     ];

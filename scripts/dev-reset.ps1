@@ -1,9 +1,10 @@
 # Resets the local development environment (GU-105): deletes the Postgres and Keycloak data, starts
-# fresh containers and applies the migrations. Afterwards, start the app: its seeders create the scope
-# levels, permissions and built-in roles, and the setup wizard starts from the beginning.
+# fresh containers and applies the migrations. Afterwards, start the app (its seeders create the scope
+# levels, permissions and built-in roles) and run scripts/dev-setup.ps1 (the setup wizard).
 #
-# Keycloak is reset too: the wizard's Keycloak step writes the admin client secret into settings,
-# which this script deletes, and the realm is imported again from keycloak/realm.json.
+# Keycloak is reset too, and imports everything it needs from keycloak/realm.json: the clients
+# and their redirect URIs, sessions and email (Mailpit, or what
+# .env says). See keycloak/keycloak.md.
 #
 # Usage, from anywhere (stop the app first):
 #   .\scripts\dev-reset.ps1          # asks before deleting
@@ -52,8 +53,11 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'The AuthDbContext migrations failed.' }
 
     Write-Host ''
-    Write-Host 'Done. Start the app (the seeders run on startup), then run the setup wizard again.' -ForegroundColor Green
-    Write-Host 'Keycloak (http://localhost:8080, admin / admin) needs a minute to import the realm.'
+    Write-Host 'Done. Next:' -ForegroundColor Green
+    Write-Host '  1. Start the app (F5). The seeders run on startup.'
+    Write-Host '  2. Run .\scripts\dev-setup.ps1 (the setup wizard), then restart the app.'
+    Write-Host 'Keycloak (http://localhost:8080, admin / admin) imports the realm, clients and email settings'
+    Write-Host 'from keycloak/realm.json; Mailpit shows its emails at http://localhost:8025.'
 }
 finally {
     Pop-Location
