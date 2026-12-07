@@ -50,6 +50,19 @@ function Set-KeycloakAdminEmail {
              else { 'admin@groundup.local' }
 
     Write-Host "=== Keycloak console admin email ($email) ===" -ForegroundColor Cyan
+
+    # Keycloak takes a while to start after dev-reset.ps1; wait for it.
+    $kcDeadline = (Get-Date).AddSeconds($WaitSeconds)
+    $kcReady = $false
+    do {
+        try { Invoke-RestMethod -Uri "$KeycloakUrl/realms/master" -TimeoutSec 5 | Out-Null; $kcReady = $true }
+        catch { Start-Sleep -Seconds 3 }
+    } until ($kcReady -or (Get-Date) -gt $kcDeadline)
+    if (-not $kcReady) {
+        Write-Warning "Keycloak did not answer at $KeycloakUrl within $WaitSeconds seconds; the console admin's email was not set. Run this script again once Keycloak is up."
+        return
+    }
+
     try {
         $token = (Invoke-RestMethod -Method Post -Uri "$KeycloakUrl/realms/master/protocol/openid-connect/token" -Body @{
             grant_type = 'password'; client_id = 'admin-cli'; username = $KeycloakAdminUsername; password = $KeycloakAdminPassword
