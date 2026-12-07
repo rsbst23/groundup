@@ -38,4 +38,18 @@ internal static class RoleKinds
 
         return role.RoleType == RoleType.System ? RoleKind.SystemAdmin : RoleKind.LevelAdmin;
     }
+
+    /// <summary>
+    /// As <see cref="Classify(RoleDto)"/>, from the scoped form (design §5.3): a built-in role
+    /// assignable at System is the System Admin, any other built-in role a level Admin.
+    /// </summary>
+    public static RoleKind Classify(ScopedRoleDto role)
+    {
+        if (!role.IsBuiltIn)
+        {
+            return RoleKind.Other;
+        }
+
+        return role.AssignableLevelKey == GroundUp.Core.Scopes.ScopeLevelKeys.System ? RoleKind.SystemAdmin : RoleKind.LevelAdmin;
+    }
 }

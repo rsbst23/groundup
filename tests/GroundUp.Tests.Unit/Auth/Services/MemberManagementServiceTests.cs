@@ -12,6 +12,7 @@ using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
+using GroundUp.Tests.Unit.Auth.TestHelpers;
 using NSubstitute;
 
 namespace GroundUp.Tests.Unit.Auth.Services;
@@ -51,6 +52,7 @@ public sealed class MemberManagementServiceTests
         // The caller holds auth.roles.assign but is not an admin
         _userRoles.GetByUserIdForTenantAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<List<UserRoleDto>>.Ok([]));
         _permissions.HasPermissionAsync(CallerId, PermissionKeysAuth.RolesAssign, Arg.Any<CancellationToken>()).Returns(true);
+        GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.GivenAssignRight(_permissions, CallerId);
 
         _userRoles.GetTenantAdminHoldersAsync(TenantId, Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<UserRoleDto>>.Ok([Row(Guid.NewGuid(), TenantAdmin), Row(Guid.NewGuid(), TenantAdmin)]));
@@ -64,7 +66,7 @@ public sealed class MemberManagementServiceTests
 
         _sut = new MemberManagementService(
             _currentUser, _tenantContext, _userTenants, _userRoles, _roles, _invitations,
-            new RoleGrantPolicy(_userRoles, GroundUp.Tests.Unit.Auth.TestHelpers.RoleRepositoryStubs.WithoutGrants(_roles), _permissions, _tenantContext, []),
+            new RoleGrantPolicy(_userRoles, GroundUp.Tests.Unit.Auth.TestHelpers.RoleRepositoryStubs.WithoutGrants(_roles).WithScopedRoles(Editor, TenantAdmin), _permissions, GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Chains(), GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Registry(), []),
             new LastAdminGuard(_userRoles),
             new TenantAccessRevoker(_store, new MemoryCache(new MemoryCacheOptions()), NullLogger<TenantAccessRevoker>.Instance),
             NullLogger<MemberManagementService>.Instance);

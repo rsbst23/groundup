@@ -63,7 +63,7 @@ public sealed class InvitationFlowHandlerTests
             _roles,
             _userTenants,
             FlowHandlerTestDoubles.UserResolver(_users),
-            new RoleGrantPolicy(Substitute.For<IUserRoleRepository>(), GroundUp.Tests.Unit.Auth.TestHelpers.RoleRepositoryStubs.WithoutGrants(_roles), Substitute.For<IPermissionService>(), tenantContext, []),
+            new RoleGrantPolicy(Substitute.For<IUserRoleRepository>(), GroundUp.Tests.Unit.Auth.TestHelpers.RoleRepositoryStubs.WithoutGrants(_roles).WithScopedRoles(), Substitute.For<IPermissionService>(), GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Chains(), GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Registry(), []),
             Substitute.For<IUnitOfWork>(),
             _settings,
             Substitute.For<ITokenService>(),

@@ -100,17 +100,56 @@ public sealed class UserRoleServiceIntegrationTests : AuthIntegrationTestBase
     }
 
     [Fact]
-    public async Task AssignRoleAsync_PendingMember_RoleStoredButNotEffective()
+    public async Task AssignRoleAsync_PendingMember_NotAMember_SystemPathStillGrants()
     {
+        // GU-105: a manual grant needs an Active membership; the system path (an invitation) accepts
+        // Pending, and the role counts only once the membership is Active
         var (tenantId, adminId, roleId, _) = await SeedTenantWithAdminAndMemberAsync();
         var pendingId = await SeedPendingUserAsync($"p-{Guid.NewGuid():N}@test.com");
         await SeedMembershipAsync(pendingId, tenantId, MembershipStatus.Pending);
         await using var context = Fixture.CreateContext();
+        var sut = CreateService(context, adminId, tenantId);
 
-        (await CreateService(context, adminId, tenantId).AssignRoleAsync(pendingId, roleId)).StatusCode.Should().Be(201);
+        var manual = await sut.AssignRoleAsync(pendingId, roleId);
+        var invited = await ((IRoleGrantWriter)sut).GrantAsync(pendingId, roleId, tenantId, RoleAssignmentSource.Invitation);
 
+        manual.StatusCode.Should().Be(409);
+        manual.ErrorCode.Should().Be(AuthErrorCodes.NotAMember);
+        invited.Data!.Created.Should().BeTrue();
         var effective = await new UserRoleRepository(context, CreateTenantContext(tenantId), GroundUp.Tests.Integration.Scopes.TestLevels.Auth).GetByUserIdForTenantAsync(pendingId, tenantId);
         effective.Data.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AssignRoleAsync_NoMembership_NotAMemberAndNoMembershipCreated()
+    {
+        var (tenantId, adminId, roleId, _) = await SeedTenantWithAdminAndMemberAsync();
+        var outsiderId = await SeedUserAsync($"ext-{Guid.NewGuid():N}", $"o-{Guid.NewGuid():N}@test.com");
+        await using var context = Fixture.CreateContext();
+
+        var result = await CreateService(context, adminId, tenantId).AssignRoleAsync(outsiderId, roleId);
+
+        result.ErrorCode.Should().Be(AuthErrorCodes.NotAMember);
+        (await context.Memberships.AnyAsync(m => m.UserId == outsiderId)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AssignRoleAsync_ParentTenantAdmin_GrantsInAChildTenant_ChildMemberNotAtTheParent()
+    {
+        // GU-105 design §5.3: an Admin anywhere in the chain may grant below it
+        var (parentId, parentAdminId, parentRoleId, parentMemberId) = await SeedTenantWithAdminAndMemberAsync();
+        var childId = await SeedTenantAsync("Child", $"child-{Guid.NewGuid():N}", parentId);
+        var childRole = await CreateRoleRepository(childId).AddAsync(new RoleDto(Guid.Empty, "Child editor", null, RoleType.Application, childId, false));
+        var childMemberId = await SeedUserAsync($"ext-{Guid.NewGuid():N}", $"c-{Guid.NewGuid():N}@test.com");
+        await SeedMembershipAsync(childMemberId, childId);
+        await SeedMembershipAsync(parentAdminId, childId);
+        await using var context = Fixture.CreateContext();
+
+        var inChild = await CreateService(context, parentAdminId, childId).AssignRoleAsync(childMemberId, childRole.Data!.Id);
+        var atParent = await CreateService(context, childMemberId, parentId).AssignRoleAsync(parentMemberId, parentRoleId);
+
+        inChild.StatusCode.Should().Be(201);
+        atParent.StatusCode.Should().Be(403);
     }
 
     // ── Helpers ───────────────────────────────────────────────────
@@ -148,15 +187,17 @@ public sealed class UserRoleServiceIntegrationTests : AuthIntegrationTestBase
         var tenantContext = CreateTenantContext(tenantId);
         var userRoles = new UserRoleRepository(context, tenantContext, GroundUp.Tests.Integration.Scopes.TestLevels.Auth);
 
+        var chains = TestPermissionServices.Chains(context, new MemoryCache(new MemoryCacheOptions()));
+        var levels = GroundUp.Tests.Integration.Scopes.TestLevels.Registry;
         return new UserRoleService(
             currentUser,
-            tenantContext,
+            new GroundUp.Services.Scopes.FixedCurrentScope(TestPermissionServices.Scope(tenantId)),
+            levels,
             userRoles,
-            new UserTenantRepository(context, tenantContext, GroundUp.Tests.Integration.Scopes.TestLevels.Auth),
+            new MembershipRepository(context, new GroundUp.Auth.Data.Postgres.MembershipTreeQuery(context)),
             new RoleRepository(context, tenantContext, GroundUp.Tests.Integration.Scopes.TestLevels.Auth),
-            new UserRepository(context),
-            new RoleGrantPolicy(userRoles, new RoleRepository(context, tenantContext, GroundUp.Tests.Integration.Scopes.TestLevels.Auth), Substitute.For<IPermissionService>(), tenantContext, []),
-            new LastAdminGuard(userRoles),
+            new RoleGrantPolicy(userRoles, new RoleRepository(context, tenantContext, GroundUp.Tests.Integration.Scopes.TestLevels.Auth), TestPermissionServices.Create(context, userRoles, tenantId), chains, levels, []),
+            new LastAdminGuard(userRoles, chains, levels),
             new TenantAccessRevoker(
                 store ?? new InMemoryTokenRevocationStore(TimeProvider.System),
                 new MemoryCache(new MemoryCacheOptions()),

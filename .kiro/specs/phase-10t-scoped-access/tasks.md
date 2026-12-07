@@ -88,8 +88,8 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
 ## 105b-3: Granting, membership and lifecycle (new branch after 105b-2 merges)
 
 - [ ] 8. Granting and last admin
-  - [ ] 8.1 `RoleKinds`; `RoleGrantPolicy` (assignable level, `NOT_A_MEMBER`, upward search, hold check at A, rules with scope); `UserRoleService` without `EnsureMembershipAsync`, with the scope
-  - [ ] 8.2 `LastAdminGuard` (System and top-level scopes)
+  - [x] 8.1 `RoleKinds`; `RoleGrantPolicy` (assignable level, `NOT_A_MEMBER`, upward search, hold check at A, rules with scope); `UserRoleService` without `EnsureMembershipAsync`, with the scope
+  - [x] 8.2 `LastAdminGuard` (System and top-level scopes)
   - [ ] 8.3 Role and policy services at any scope: `TENANT_REQUIRED` checks removed (G3), owner checks, attach policies owned above, `SystemOnly` rule (§5.6)
   - [ ] 8.4 Unit and integration tests (every rule in §5.3; attaching an owned-above policy; System-only policy refused on a tenant role)
   - [ ] 8.5 Build, run all suites, commit, stop for review

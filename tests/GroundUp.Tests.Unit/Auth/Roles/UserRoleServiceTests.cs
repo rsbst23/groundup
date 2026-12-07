@@ -9,16 +9,19 @@ using GroundUp.Auth.Services.Membership;
 using GroundUp.Auth.Services.Roles;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using GroundUp.Events;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
+using GroundUp.Tests.Unit.Auth.TestHelpers;
 using NSubstitute;
 
 namespace GroundUp.Tests.Unit.Auth.Roles;
 
 /// <summary>
-/// GU-68 Requirements 3 and 4: the single role writer. Uses the real grant policy, guard and access
-/// revoker over substituted repositories.
+/// GU-68 Requirements 3 and 4, GU-105 task 8: the single role writer. Uses the real grant policy,
+/// guard and access revoker over substituted repositories. The current scope is the tenant unless a
+/// test moves it to System.
 /// </summary>
 public sealed class UserRoleServiceTests
 {
@@ -31,11 +34,10 @@ public sealed class UserRoleServiceTests
     private static readonly RoleDto SuperAdmin = new(Guid.NewGuid(), AuthRoleNames.SystemAdmin, null, RoleType.System, AuthRoleNames.SystemTenantId, true);
 
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly ITenantContext _tenantContext = Substitute.For<ITenantContext>();
+    private readonly ICurrentScope _currentScope = Substitute.For<ICurrentScope>();
     private readonly IUserRoleRepository _userRoles = Substitute.For<IUserRoleRepository>();
-    private readonly IUserTenantRepository _userTenants = Substitute.For<IUserTenantRepository>();
+    private readonly IMembershipRepository _memberships = Substitute.For<IMembershipRepository>();
     private readonly IRoleRepository _roles = Substitute.For<IRoleRepository>();
-    private readonly IUserRepository _users = Substitute.For<IUserRepository>();
     private readonly IPermissionService _permissions = Substitute.For<IPermissionService>();
     private readonly ITokenRevocationStore _store = Substitute.For<ITokenRevocationStore>();
     private readonly IMemoryCache _cache = new MemoryCache(new MemoryCacheOptions());
@@ -45,7 +47,7 @@ public sealed class UserRoleServiceTests
     public UserRoleServiceTests()
     {
         _currentUser.UserId.Returns(CallerId);
-        _tenantContext.TenantId.Returns(TenantId);
+        GivenCurrentScope(PermissionServiceKit.Tenant(TenantId));
 
         foreach (var role in new[] { Editor, TenantAdmin, SuperAdmin })
         {
@@ -58,9 +60,8 @@ public sealed class UserRoleServiceTests
         _roles.FindByIdAnyTenantAsync(Arg.Is<Guid>(id => id != Editor.Id && id != TenantAdmin.Id && id != SuperAdmin.Id), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<RoleDto>.NotFound());
 
-        // The caller is Tenant Admin of the tenant by default (the built-in role's holders)
-        _userRoles.GetByUserIdForTenantAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok([]));
+        // The caller is Tenant Admin of the tenant by default
+        ScopeStubs.GivenAdminAt(_userRoles, CallerId, TenantId);
         _userRoles.GetTenantAdminHoldersAsync(TenantId, Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<UserRoleDto>>.Ok([Row(CallerId, TenantAdmin)]));
 
@@ -70,8 +71,8 @@ public sealed class UserRoleServiceTests
             .Returns(ci => OperationResult<UserRoleDto>.Ok(ci.ArgAt<UserRoleDto>(0) with { Id = Guid.NewGuid() }, statusCode: 201));
 
         _sut = new UserRoleService(
-            _currentUser, _tenantContext, _userRoles, _userTenants, _roles, _users,
-            new RoleGrantPolicy(_userRoles, GroundUp.Tests.Unit.Auth.TestHelpers.RoleRepositoryStubs.WithoutGrants(_roles), _permissions, _tenantContext, []),
+            _currentUser, _currentScope, ScopeStubs.Registry(), _userRoles, _memberships, _roles,
+            new RoleGrantPolicy(_userRoles, RoleRepositoryStubs.WithoutGrants(_roles).WithScopedRoles(Editor, TenantAdmin, SuperAdmin), _permissions, ScopeStubs.Chains(), ScopeStubs.Registry(), []),
             new LastAdminGuard(_userRoles),
             new TenantAccessRevoker(_store, _cache, NullLogger<TenantAccessRevoker>.Instance, _eventBus),
             NullLogger<UserRoleService>.Instance);
@@ -102,39 +103,55 @@ public sealed class UserRoleServiceTests
     }
 
     [Fact]
-    public async Task AssignRoleAsync_NoTenantSelected_TenantRequired()
+    public async Task AssignRoleAsync_NoCurrentScope_NotFound()
     {
-        _tenantContext.TenantId.Returns(Guid.Empty);
+        GivenCurrentScope(null);
 
-        var result = await _sut.AssignRoleAsync(TargetId, Editor.Id);
+        (await _sut.AssignRoleAsync(TargetId, Editor.Id)).StatusCode.Should().Be(404);
+    }
 
-        result.StatusCode.Should().Be(403);
-        result.ErrorCode.Should().Be(GroundUp.Core.ErrorCodes.TenantRequired);
+    [Fact]
+    public async Task AssignRoleAsync_TenantRoleAtSystem_NotAssignableHere()
+    {
+        // Tenantless session: the current scope is System, where a tenant role cannot be assigned
+        GivenCurrentScope(PermissionServiceKit.SystemScope);
+        GivenSuperAdminCaller();
+        var systemOwned = Editor with { Id = Guid.NewGuid(), TenantId = ScopeIds.System };
+        _roles.FindByIdAnyTenantAsync(systemOwned.Id, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(systemOwned));
+        _roles.WithScopedRoles(Editor, TenantAdmin, SuperAdmin, systemOwned);
+
+        var result = await _sut.AssignRoleAsync(TargetId, systemOwned.Id);
+
+        result.StatusCode.Should().Be(400);
+        result.ErrorCode.Should().Be(AuthErrorCodes.RoleNotAssignableHere);
     }
 
     [Theory]
     [InlineData(MembershipStatus.Inactive)]
+    [InlineData(MembershipStatus.Pending)]
     [InlineData(null)]
-    public async Task AssignRoleAsync_TargetNotAMember_NotFound(MembershipStatus? status)
+    public async Task AssignRoleAsync_TargetNotAnActiveMember_NotAMemberAndNothingSaved(MembershipStatus? status)
     {
         if (status is null)
         {
-            GivenNoMemberships(TargetId);
+            GivenNoMembership(TargetId);
         }
         else
         {
             GivenMembership(TargetId, TenantId, status.Value);
         }
 
-        (await _sut.AssignRoleAsync(TargetId, Editor.Id)).StatusCode.Should().Be(404);
+        var result = await _sut.AssignRoleAsync(TargetId, Editor.Id);
+
+        result.StatusCode.Should().Be(409);
+        result.ErrorCode.Should().Be(AuthErrorCodes.NotAMember);
         await _userRoles.DidNotReceiveWithAnyArgs().AddForTenantAsync(default!, default);
+        await _memberships.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
     }
 
     [Fact]
-    public async Task AssignRoleAsync_PendingMember_GrantsTheRole()
+    public async Task AssignRoleAsync_ActiveMember_GrantsTheRoleAtTheScope()
     {
-        GivenMembership(TargetId, TenantId, MembershipStatus.Pending);
-
         var result = await _sut.AssignRoleAsync(TargetId, Editor.Id);
 
         result.StatusCode.Should().Be(201);
@@ -147,8 +164,8 @@ public sealed class UserRoleServiceTests
     public async Task AssignRoleAsync_RulesRefuse_ForbiddenAndNothingSaved()
     {
         // The caller is a plain member: no admin role, no auth.roles.assign
-        _userRoles.GetTenantAdminHoldersAsync(TenantId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok([]));
+        _userRoles.GetScopedGrantsAsync(CallerId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<List<ScopedGrantDto>>.Ok([]));
 
         var result = await _sut.AssignRoleAsync(TargetId, Editor.Id);
 
@@ -210,32 +227,51 @@ public sealed class UserRoleServiceTests
     }
 
     [Fact]
-    public async Task AssignRoleAsync_SuperAdminByASuperAdmin_CreatesTheSystemTenantMembership()
+    public async Task AssignRoleAsync_SystemAdminAtSystemToASystemMember_Granted()
     {
+        GivenCurrentScope(PermissionServiceKit.SystemScope);
         GivenSuperAdminCaller();
-        GivenNoMemberships(TargetId);
+        GivenMembership(TargetId, ScopeIds.System, MembershipStatus.Active);
         GivenAssignments(TargetId, SuperAdmin);
-        _users.GetByIdAsync(TargetId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<UserDto>.Ok(new UserDto(TargetId, "ext-target", "t@test.com", "T", true)));
-        _userTenants.AddForTenantAsync(Arg.Any<UserTenantDto>(), Arg.Any<CancellationToken>())
-            .Returns(ci => OperationResult<UserTenantDto>.Ok(ci.ArgAt<UserTenantDto>(0)));
 
         var result = await _sut.AssignRoleAsync(TargetId, SuperAdmin.Id);
 
         result.StatusCode.Should().Be(201);
-        await _userTenants.Received(1).AddForTenantAsync(
-            Arg.Is<UserTenantDto>(m => m.UserId == TargetId && m.TenantId == AuthRoleNames.SystemTenantId
-                && m.Status == MembershipStatus.Active && m.ExternalUserId == "ext-target"),
-            Arg.Any<CancellationToken>());
+        await _userRoles.Received(1).AddForTenantAsync(
+            Arg.Is<UserRoleDto>(r => r.RoleId == SuperAdmin.Id && r.TenantId == ScopeIds.System), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task AssignRoleAsync_SuperAdminByATenantAdmin_Forbidden()
+    public async Task AssignRoleAsync_SystemAdminToSomeoneWithoutASystemMembership_NotAMemberAndNoMembershipCreated()
     {
+        // GU-105 D16: the System membership is granted explicitly, never by giving the role
+        GivenCurrentScope(PermissionServiceKit.SystemScope);
+        GivenSuperAdminCaller();
+        GivenNoMembership(TargetId);
+
+        var result = await _sut.AssignRoleAsync(TargetId, SuperAdmin.Id);
+
+        result.ErrorCode.Should().Be(AuthErrorCodes.NotAMember);
+        await _memberships.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task AssignRoleAsync_SystemAdminRoleAtATenant_NotFound()
+    {
+        // The System Admin role is assignable at System only, so a tenant does not see it
+        var result = await _sut.AssignRoleAsync(TargetId, SuperAdmin.Id);
+
+        result.StatusCode.Should().Be(404);
+    }
+
+    [Fact]
+    public async Task AssignRoleAsync_SystemAdminRoleByATenantAdminAtSystem_Forbidden()
+    {
+        GivenCurrentScope(PermissionServiceKit.SystemScope);
+
         var result = await _sut.AssignRoleAsync(TargetId, SuperAdmin.Id);
 
         result.StatusCode.Should().Be(403);
-        await _userTenants.DidNotReceiveWithAnyArgs().AddForTenantAsync(default!, default);
     }
 
     // ── Remove ────────────────────────────────────────────────────
@@ -292,6 +328,7 @@ public sealed class UserRoleServiceTests
     [Fact]
     public async Task RemoveRoleAsync_LastSuperAdminRemovingThemself_Conflict()
     {
+        GivenCurrentScope(PermissionServiceKit.SystemScope);
         GivenSuperAdminCaller();
         _userRoles.GetActiveHolderIdsAsync(SuperAdmin.Id, Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<Guid>>.Ok([CallerId]));
@@ -305,7 +342,9 @@ public sealed class UserRoleServiceTests
     [Fact]
     public async Task RemoveRoleAsync_RulesRefuse_Forbidden()
     {
-        // A TenantAdmin cannot remove SuperAdmin
+        // A Tenant Admin cannot remove System Admin (at System, where it is assigned)
+        GivenCurrentScope(PermissionServiceKit.SystemScope);
+
         var result = await _sut.RemoveRoleAsync(TargetId, SuperAdmin.Id);
 
         result.StatusCode.Should().Be(403);
@@ -325,6 +364,38 @@ public sealed class UserRoleServiceTests
         result.Data!.Created.Should().BeTrue();
         result.Data.Assignment.Source.Should().Be(RoleAssignmentSource.JoinLink);
         await _eventBus.Received(1).PublishAsync(Arg.Any<EntityCreatedEvent<UserRoleDto>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GrantAsync_PendingMember_GrantsTheRole()
+    {
+        // An invitation gives its role when it is sent; it counts once the invitation is accepted
+        GivenMembership(TargetId, TenantId, MembershipStatus.Pending);
+
+        var result = await ((IRoleGrantWriter)_sut).GrantAsync(TargetId, Editor.Id, TenantId, RoleAssignmentSource.Invitation);
+
+        result.StatusCode.Should().Be(200);
+        result.Data!.Created.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(MembershipStatus.Inactive)]
+    [InlineData(null)]
+    public async Task GrantAsync_NoActiveOrPendingMembership_NotAMemberAndNoMembershipCreated(MembershipStatus? status)
+    {
+        if (status is null)
+        {
+            GivenNoMembership(TargetId);
+        }
+        else
+        {
+            GivenMembership(TargetId, TenantId, status.Value);
+        }
+
+        var result = await ((IRoleGrantWriter)_sut).GrantAsync(TargetId, Editor.Id, TenantId, RoleAssignmentSource.DefaultRole);
+
+        result.ErrorCode.Should().Be(AuthErrorCodes.NotAMember);
+        await _memberships.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
     }
 
     [Fact]
@@ -375,13 +446,15 @@ public sealed class UserRoleServiceTests
     private static UserRoleDto Row(Guid userId, RoleDto role, RoleAssignmentSource source = RoleAssignmentSource.Manual)
         => new(Guid.NewGuid(), userId, role.Id, role.TenantId, role.Name, source);
 
-    private void GivenMembership(Guid userId, Guid tenantId, MembershipStatus status)
-        => _userTenants.GetAllMembershipsForUserAsync(userId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserTenantDto>>.Ok([new UserTenantDto(Guid.NewGuid(), userId, tenantId, "ext", status)]));
+    private void GivenCurrentScope(ScopeRef? scope) => _currentScope.GetAsync(Arg.Any<CancellationToken>()).Returns(scope);
 
-    private void GivenNoMemberships(Guid userId)
-        => _userTenants.GetAllMembershipsForUserAsync(userId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserTenantDto>>.Ok([]));
+    private void GivenMembership(Guid userId, Guid scopeId, MembershipStatus status)
+        => _memberships.GetAsync(userId, Arg.Is<ScopeRef>(s => s.ScopeId == scopeId), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<MembershipDto>.Ok(new MembershipDto(Guid.NewGuid(), userId, Guid.NewGuid(), scopeId, null, "ext", status)));
+
+    private void GivenNoMembership(Guid userId)
+        => _memberships.GetAsync(userId, Arg.Any<ScopeRef>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<MembershipDto>.NotFound());
 
     private void GivenAssignments(Guid userId, RoleDto role, params UserRoleDto[] rows)
         => _userRoles.GetAssignmentsAsync(userId, role.Id, role.TenantId, Arg.Any<CancellationToken>())

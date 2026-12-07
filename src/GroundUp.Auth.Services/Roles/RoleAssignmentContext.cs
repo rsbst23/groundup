@@ -1,25 +1,25 @@
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Core.Enums;
+using GroundUp.Core.Scopes;
 
 namespace GroundUp.Auth.Services.Roles;
 
 /// <summary>
-/// What an <see cref="IRoleAssignmentRule"/> is asked to judge.
+/// What an <see cref="IRoleAssignmentRule"/> is asked to judge: who grants or removes which role, for
+/// whom, at which scope, and how.
 /// </summary>
-/// <param name="CallerUserId">The user making the change (for invitations and join links: their creator).</param>
-/// <param name="TargetUserId">
-/// The user receiving or losing the role. <see cref="Guid.Empty"/> when the change is checked in
-/// advance without a target (<see cref="IUserRoleService.CanGrantRoleAsync"/>, creating an invitation
-/// or join link before the invitee is known).
-/// </param>
-/// <param name="Role">The role being granted or removed.</param>
-/// <param name="TenantId">The tenant the role belongs to.</param>
+/// <param name="CallerUserId">Who is making the change.</param>
+/// <param name="TargetUserId">Who receives or loses the role (<see cref="Guid.Empty"/> when not known yet, for example when an invitation is created).</param>
+/// <param name="Role">The role.</param>
+/// <param name="TenantId">The scope id, kept for rules written before GU-105 (a tenant id, or the System scope id).</param>
 /// <param name="Change">Assign or remove.</param>
-/// <param name="Source">How the role is being granted (Manual for an admin change).</param>
+/// <param name="Source">How the role is being granted.</param>
+/// <param name="Scope">The scope the role is assigned at (GU-105).</param>
 public sealed record RoleAssignmentContext(
     Guid CallerUserId,
     Guid TargetUserId,
     RoleDto Role,
     Guid TenantId,
     RoleChange Change,
-    RoleAssignmentSource Source);
+    RoleAssignmentSource Source,
+    ScopeRef Scope);

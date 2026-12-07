@@ -14,6 +14,7 @@ using GroundUp.Core.Results;
 using GroundUp.Data.Abstractions;
 using GroundUp.Events;
 using Microsoft.Extensions.Logging.Abstractions;
+using GroundUp.Tests.Unit.Auth.TestHelpers;
 using NSubstitute;
 using CoreErrorCodes = GroundUp.Core.ErrorCodes;
 
@@ -63,6 +64,7 @@ public sealed class RoleServiceTests
         // The caller holds auth.roles.assign but is not an admin
         _userRoles.GetByUserIdForTenantAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<List<UserRoleDto>>.Ok([]));
         _permissions.HasPermissionAsync(CallerId, PermissionKeysAuth.RolesAssign, Arg.Any<CancellationToken>()).Returns(true);
+        GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.GivenAssignRight(_permissions, CallerId);
 
         _sut = CreateSut(withEventBus: true);
     }
@@ -417,6 +419,7 @@ public sealed class RoleServiceTests
     public async Task SetDefaultAsync_CallerMayNotGrantTheRole_PolicyRefusal()
     {
         _permissions.HasPermissionAsync(CallerId, PermissionKeysAuth.RolesAssign, Arg.Any<CancellationToken>()).Returns(false);
+        _permissions.HasPermissionAtScopeAsync(CallerId, PermissionKeysAuth.RolesAssign, Arg.Any<GroundUp.Core.Scopes.ScopeRef>(), Arg.Any<CancellationToken>()).Returns(false);
 
         var result = await _sut.SetDefaultAsync(Editor.Id);
 
@@ -809,7 +812,7 @@ public sealed class RoleServiceTests
     private RoleService CreateSut(IReadOnlyList<IRoleAssignmentRule>? rules = null, bool withEventBus = true)
         => new(
             _currentUser, _tenantContext, _roles, _tenants,
-            new RoleGrantPolicy(_userRoles, GroundUp.Tests.Unit.Auth.TestHelpers.RoleRepositoryStubs.WithoutGrants(_roles), _permissions, _tenantContext, rules ?? []),
+            new RoleGrantPolicy(_userRoles, GroundUp.Tests.Unit.Auth.TestHelpers.RoleRepositoryStubs.WithoutGrants(_roles).WithScopedRoles(Editor, TenantAdmin), _permissions, GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Chains(), GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Registry(), rules ?? []),
             _unitOfWork, new CreateRoleDtoValidator(), new UpdateRoleDtoValidator(),
             _policies, _permissionCatalogue, new PermissionHoldGuard(_permissions), _cacheVersions,
             NullLogger<RoleService>.Instance, withEventBus ? _eventBus : null);

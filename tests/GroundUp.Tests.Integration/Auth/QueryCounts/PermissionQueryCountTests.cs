@@ -178,7 +178,7 @@ public sealed class PermissionQueryCountTests
             currentUser, tenantContext,
             new UserTenantRepository(context, tenantContext, GroundUp.Tests.Integration.Scopes.TestLevels.Auth), userRoles, roles,
             new InvitationRepository(context),
-            new RoleGrantPolicy(userRoles, roles, permissions, tenantContext, []),
+            new RoleGrantPolicy(userRoles, roles, permissions, TestPermissionServices.Chains(context, cache), GroundUp.Tests.Integration.Scopes.TestLevels.Registry, []),
             new LastAdminGuard(userRoles),
             new TenantAccessRevoker(Substitute.For<ITokenRevocationStore>(), cache, NullLogger<TenantAccessRevoker>.Instance),
             NullLogger<MemberManagementService>.Instance,

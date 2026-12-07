@@ -1,26 +1,52 @@
 using GroundUp.Auth.Core;
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Data.Abstractions;
+using GroundUp.Core.Abstractions;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 
 namespace GroundUp.Auth.Services;
 
 /// <summary>
-/// Guards against removing the last active Tenant Admin from a tenant, and the last active System Admin.
-/// Before a Tenant Admin role assignment is removed, this guard checks how many
-/// active users hold Tenant Admin in the tenant. If exactly one remains, removal is rejected.
+/// Guards against removing the last active System Admin, and the last active Tenant Admin of a
+/// top-level tenant (GU-105 design §5.3, Requirement 7.3). A tenant with a parent tenant has no guard:
+/// an Admin above it can always assign a new one. Before a Tenant Admin role assignment of a
+/// top-level tenant is removed, this guard checks how many active users hold Tenant Admin there. If
+/// exactly one remains, removal is rejected.
 /// </summary>
 public sealed class LastAdminGuard
 {
     private readonly IUserRoleRepository _userRoleRepository;
+    private readonly IScopeChainService? _chains;
+    private readonly IScopeLevelRegistry? _levels;
 
     /// <summary>
     /// Initializes a new instance of <see cref="LastAdminGuard"/>.
     /// </summary>
     /// <param name="userRoleRepository">Repository for querying role assignments.</param>
-    public LastAdminGuard(IUserRoleRepository userRoleRepository)
+    /// <param name="chains">Finds a tenant's parent. Optional: without it every tenant is treated as top-level (the stricter choice).</param>
+    /// <param name="levels">The registered levels, used with <paramref name="chains"/>.</param>
+    public LastAdminGuard(IUserRoleRepository userRoleRepository, IScopeChainService? chains = null, IScopeLevelRegistry? levels = null)
     {
         _userRoleRepository = userRoleRepository;
+        _chains = chains;
+        _levels = levels;
+    }
+
+    /// <summary>
+    /// Whether the tenant sits directly under System. An unknown tenant or a broken chain counts as
+    /// top-level, so the guard still applies.
+    /// </summary>
+    private async Task<bool> IsTopLevelAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        if (_chains is null || _levels is null)
+        {
+            return true;
+        }
+
+        var scope = await AuthScopeRefs.ForTenantAsync(_levels, tenantId, cancellationToken);
+        var chain = scope is { } s ? await _chains.GetChainAsync(s, cancellationToken) : null;
+        return chain is null || chain.Nodes.Count < 2 || chain.Nodes[1].LevelKey == ScopeLevelKeys.System;
     }
 
     /// <summary>
@@ -39,6 +65,11 @@ public sealed class LastAdminGuard
         Guid tenantId,
         CancellationToken cancellationToken = default)
     {
+        if (!await IsTopLevelAsync(tenantId, cancellationToken))
+        {
+            return OperationResult<bool>.Ok(true);
+        }
+
         var activeAdminsResult = await _userRoleRepository
             .GetTenantAdminHoldersAsync(tenantId, cancellationToken);
 
@@ -123,6 +154,11 @@ public sealed class LastAdminGuard
         Guid tenantId,
         CancellationToken cancellationToken = default)
     {
+        if (!await IsTopLevelAsync(tenantId, cancellationToken))
+        {
+            return OperationResult<bool>.Ok(true);
+        }
+
         var activeAdminsResult = await _userRoleRepository
             .GetTenantAdminHoldersAsync(tenantId, cancellationToken);
 

@@ -4,59 +4,91 @@ using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 
 namespace GroundUp.Auth.Services.Roles;
 
 /// <summary>
-/// Decides whether a user may grant or remove a role (GU-68 Requirement 3.2).
-/// <para>
-/// The System Admin and Tenant Admin rules read the caller's built-in Admin roles directly, by flag,
-/// not through a permission: a Tenant Admin passes every permission check in their tenant, so a
-/// permission-based rule could not keep System Admin away from Tenant Admins.
-/// </para>
-/// <para>
-/// A holder of <c>auth.roles.assign</c> can only grant a role whose permissions they all hold
-/// (GU-96, <see cref="PermissionHoldGuard"/>); otherwise 403 <c>PERMISSION_NOT_HELD</c>.
-/// </para>
+/// Decides whether a user may grant or remove a role at a scope (GU-68 Requirement 3.2, GU-105 design
+/// §5.3):
+/// <list type="number">
+///   <item>The role must be visible at the scope S (owned at S or above) and assignable at S's level:
+///   404 when it is not visible, 400 <c>ROLE_NOT_ASSIGNABLE_HERE</c> for another level.</item>
+///   <item>Who may: the System Admin role only a System Admin; a level's built-in Admin role a System
+///   Admin or a holder of a built-in Admin role anywhere in S's chain; any other role also a holder of
+///   <c>auth.roles.assign</c> at some scope A in S's chain (S first, then upward).</item>
+///   <item>A holder of <c>auth.roles.assign</c> must hold the role's Allow keys at A (and, on removal,
+///   be able to lift its Denies there), GU-96 and GU-103; otherwise 403 <c>PERMISSION_NOT_HELD</c>.
+///   Admins pass.</item>
+///   <item>Then every registered <see cref="IRoleAssignmentRule"/>.</item>
+/// </list>
+/// The Admin rules read the caller's built-in Admin roles directly, by flag, not through a permission:
+/// a Tenant Admin passes every permission check in their tenant, so a permission-based rule could not
+/// keep System Admin away from Tenant Admins. Membership of the person receiving the role is checked
+/// by the caller (<see cref="UserRoleService"/>), not here.
 /// </summary>
 internal sealed class RoleGrantPolicy
 {
     private readonly IUserRoleRepository _userRoleRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly IPermissionService _permissionService;
+    private readonly IScopeChainService _chains;
+    private readonly IScopeLevelRegistry _levels;
     private readonly PermissionHoldGuard _holdGuard;
-    private readonly ITenantContext _tenantContext;
     private readonly IEnumerable<IRoleAssignmentRule> _rules;
 
     public RoleGrantPolicy(
         IUserRoleRepository userRoleRepository,
         IRoleRepository roleRepository,
         IPermissionService permissionService,
-        ITenantContext tenantContext,
+        IScopeChainService chains,
+        IScopeLevelRegistry levels,
         IEnumerable<IRoleAssignmentRule> rules)
     {
         _userRoleRepository = userRoleRepository;
         _roleRepository = roleRepository;
         _permissionService = permissionService;
+        _chains = chains;
+        _levels = levels;
         _holdGuard = new PermissionHoldGuard(permissionService);
-        _tenantContext = tenantContext;
         _rules = rules;
     }
 
     /// <summary>
-    /// Checks the built-in rules, then every registered <see cref="IRoleAssignmentRule"/>.
+    /// As <see cref="CheckAsync(Guid, Guid, RoleDto, ScopeRef, RoleChange, RoleAssignmentSource, CancellationToken)"/>
+    /// at the role's tenant (the bridge's <see cref="RoleDto.TenantId"/>: the tenant the role is used in,
+    /// or the System scope for System Admin). For callers that still work with tenant ids.
     /// </summary>
-    /// <param name="callerUserId">Who is making the change.</param>
-    /// <param name="targetUserId">Who receives or loses the role (<see cref="Guid.Empty"/> when not known yet).</param>
-    /// <param name="role">The role.</param>
-    /// <param name="change">Assign or remove.</param>
-    /// <param name="source">How the role is being granted.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Success, or 403 <c>FORBIDDEN</c> with the reason.</returns>
     public async Task<OperationResult> CheckAsync(
         Guid callerUserId,
         Guid targetUserId,
         RoleDto role,
+        RoleChange change,
+        RoleAssignmentSource source,
+        CancellationToken cancellationToken = default)
+    {
+        var scope = await AuthScopeRefs.ForTenantAsync(_levels, role.TenantId, cancellationToken);
+        return scope is { } s
+            ? await CheckAsync(callerUserId, targetUserId, role, s, change, source, cancellationToken)
+            : OperationResult.Forbidden("You do not have permission to grant or remove this role.");
+    }
+
+    /// <summary>
+    /// Checks the built-in rules at <paramref name="scope"/>, then every registered <see cref="IRoleAssignmentRule"/>.
+    /// </summary>
+    /// <param name="callerUserId">Who is making the change.</param>
+    /// <param name="targetUserId">Who receives or loses the role (<see cref="Guid.Empty"/> when not known yet).</param>
+    /// <param name="role">The role.</param>
+    /// <param name="scope">The scope the role is assigned at.</param>
+    /// <param name="change">Assign or remove.</param>
+    /// <param name="source">How the role is being granted.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Success; 404 or 400 for a role that cannot be assigned at the scope; or 403 with the reason.</returns>
+    public async Task<OperationResult> CheckAsync(
+        Guid callerUserId,
+        Guid targetUserId,
+        RoleDto role,
+        ScopeRef scope,
         RoleChange change,
         RoleAssignmentSource source,
         CancellationToken cancellationToken = default)
@@ -66,27 +98,48 @@ internal sealed class RoleGrantPolicy
             return OperationResult.Forbidden("Only a signed-in user can change roles.");
         }
 
-        var kind = RoleKinds.Classify(role);
-        var isSystemAdmin = await IsSystemAdminAsync(callerUserId, cancellationToken);
+        // 1. The role is visible at the scope and assignable at its level
+        var chain = await _chains.GetChainAsync(scope, cancellationToken);
+        if (chain is null)
+        {
+            return OperationResult.NotFound("Scope not found.");
+        }
 
+        var scoped = await _roleRepository.GetAtAsync(role.Id, chain, cancellationToken);
+        if (!scoped.Success || scoped.Data is null)
+        {
+            return OperationResult.NotFound("Role not found.");
+        }
+
+        if (scoped.Data.AssignableLevelKey != chain.Scope.LevelKey)
+        {
+            return OperationResult.Fail(
+                $"The role '{role.Name}' is assigned at the {scoped.Data.AssignableLevelKey} level, not here.",
+                400, AuthErrorCodes.RoleNotAssignableHere);
+        }
+
+        // 2. Who may
+        var kind = RoleKinds.Classify(scoped.Data);
+        var isSystemAdmin = await _permissionService.IsSystemAdminAsync(callerUserId, cancellationToken);
+        ScopeRef? assignRightAt = null;
         bool allowed;
-        var throughAssignPermission = false;
         switch (kind)
         {
             case RoleKind.SystemAdmin:
                 allowed = isSystemAdmin;
                 break;
             case RoleKind.LevelAdmin:
-                allowed = isSystemAdmin || await IsTenantAdminAsync(callerUserId, role.TenantId, cancellationToken);
+                allowed = isSystemAdmin || await IsAdminInChainAsync(callerUserId, chain, cancellationToken);
                 break;
             default:
-                if (isSystemAdmin || await IsTenantAdminAsync(callerUserId, role.TenantId, cancellationToken))
+                if (isSystemAdmin || await IsAdminInChainAsync(callerUserId, chain, cancellationToken))
                 {
                     allowed = true;
                 }
                 else
                 {
-                    allowed = throughAssignPermission = await HasAssignPermissionAsync(callerUserId, role.TenantId, cancellationToken);
+                    assignRightAt = await FindAssignRightAsync(callerUserId, chain, cancellationToken);
+                    allowed = assignRightAt is not null;
                 }
 
                 break;
@@ -97,26 +150,27 @@ internal sealed class RoleGrantPolicy
             return OperationResult.Forbidden(kind switch
             {
                 RoleKind.SystemAdmin => $"Only a {AuthRoleNames.SystemAdmin} can grant or remove the {AuthRoleNames.SystemAdmin} role.",
-                RoleKind.LevelAdmin => $"Only a {AuthRoleNames.TenantAdmin} of this organization or a {AuthRoleNames.SystemAdmin} can grant or remove the {role.Name} role.",
+                RoleKind.LevelAdmin => $"Only a {role.Name} of this organization or one above it, or a {AuthRoleNames.SystemAdmin}, can grant or remove the {role.Name} role.",
                 _ => "You do not have permission to grant or remove this role."
             });
         }
 
-        // GU-96: a holder of auth.roles.assign can only grant a role whose allowed permissions they all
-        // hold. GU-103: removing a role lifts its Denies, so they must hold the denied keys too.
-        // Admins hold everything.
-        if (throughAssignPermission)
+        // 3. GU-96: a holder of auth.roles.assign can only grant a role whose allowed permissions they all
+        // hold. GU-103: removing a role lifts its Denies, so they must hold the denied keys too. Measured
+        // where the right was found. Admins hold everything.
+        if (assignRightAt is { } at)
         {
             var held = change == RoleChange.Assign
-                ? await CheckCallerHoldsRolePermissionsAsync(callerUserId, role, cancellationToken)
-                : await CheckCallerCanLiftRoleDeniesAsync(callerUserId, role, cancellationToken);
+                ? await CheckCallerHoldsRolePermissionsAsync(callerUserId, role, at, cancellationToken)
+                : await CheckCallerCanLiftRoleDeniesAsync(callerUserId, role, at, cancellationToken);
             if (!held.Success)
             {
                 return held;
             }
         }
 
-        var context = new RoleAssignmentContext(callerUserId, targetUserId, role, role.TenantId, change, source);
+        // 4. Application rules
+        var context = new RoleAssignmentContext(callerUserId, targetUserId, role, scope.ScopeId, change, source, scope);
         foreach (var rule in _rules)
         {
             var ruleResult = await rule.EvaluateAsync(context, cancellationToken);
@@ -130,11 +184,38 @@ internal sealed class RoleGrantPolicy
     }
 
     /// <summary>
-    /// The current tenant is the role's tenant here (<see cref="HasAssignPermissionAsync"/> requires it),
-    /// so the caller's permissions are measured where the role applies. If the role's permissions
-    /// cannot be read the grant is refused.
+    /// The caller holds a built-in Admin role at a scope of the chain: S or any ancestor, whatever the
+    /// levels' inherit flags (an Admin above can always manage below). One query.
     /// </summary>
-    private async Task<OperationResult> CheckCallerHoldsRolePermissionsAsync(Guid callerUserId, RoleDto role, CancellationToken cancellationToken)
+    private async Task<bool> IsAdminInChainAsync(Guid userId, ScopeChain chain, CancellationToken cancellationToken)
+    {
+        var grants = await _userRoleRepository.GetScopedGrantsAsync(
+            userId, chain.Nodes.Select(n => n.Scope.ScopeId).ToList(), cancellationToken);
+        return grants is { Success: true, Data: not null } && grants.Data.Any(g => g.IsBuiltIn);
+    }
+
+    /// <summary>
+    /// The first scope of the chain, from S upward, where the caller holds <c>auth.roles.assign</c>
+    /// (D6), or null. At most one cached check per scope; chains are short.
+    /// </summary>
+    private async Task<ScopeRef?> FindAssignRightAsync(Guid userId, ScopeChain chain, CancellationToken cancellationToken)
+    {
+        foreach (var node in chain.Nodes)
+        {
+            if (await _permissionService.HasPermissionAtScopeAsync(userId, PermissionKeysAuth.RolesAssign, node.Scope, cancellationToken))
+            {
+                return node.Scope;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The caller holds the role's Allow keys at <paramref name="at"/>. If the role's permissions cannot
+    /// be read the grant is refused.
+    /// </summary>
+    private async Task<OperationResult> CheckCallerHoldsRolePermissionsAsync(Guid callerUserId, RoleDto role, ScopeRef at, CancellationToken cancellationToken)
     {
         var grants = await _roleRepository.GetPermissionGrantsAsync(role.Id, cancellationToken);
         if (grants is not { Success: true, Data: not null })
@@ -142,8 +223,8 @@ internal sealed class RoleGrantPolicy
             return OperationResult.Forbidden($"The permissions of the role '{role.Name}' could not be checked.");
         }
 
-        var held = await _holdGuard.CheckHoldsAsync(
-            callerUserId, grants.Data.Where(g => g.Effect == PermissionEffect.Allow).Select(g => g.PermissionKey), cancellationToken);
+        var held = await _holdGuard.CheckHoldsAtAsync(
+            callerUserId, grants.Data.Where(g => g.Effect == PermissionEffect.Allow).Select(g => g.PermissionKey), at, cancellationToken);
         return held.Success
             ? held
             : OperationResult.Fail(
@@ -153,9 +234,10 @@ internal sealed class RoleGrantPolicy
 
     /// <summary>
     /// GU-103: removing the role lifts the Denies of its policies for that member, so the caller must
-    /// hold the denied keys. If the role's permissions cannot be read the removal is refused.
+    /// hold the denied keys at <paramref name="at"/>. If the role's permissions cannot be read the
+    /// removal is refused.
     /// </summary>
-    private async Task<OperationResult> CheckCallerCanLiftRoleDeniesAsync(Guid callerUserId, RoleDto role, CancellationToken cancellationToken)
+    private async Task<OperationResult> CheckCallerCanLiftRoleDeniesAsync(Guid callerUserId, RoleDto role, ScopeRef at, CancellationToken cancellationToken)
     {
         var grants = await _roleRepository.GetPermissionGrantsAsync(role.Id, cancellationToken);
         if (grants is not { Success: true, Data: not null })
@@ -163,34 +245,12 @@ internal sealed class RoleGrantPolicy
             return OperationResult.Forbidden($"The permissions of the role '{role.Name}' could not be checked.");
         }
 
-        var held = await _holdGuard.CheckCanLiftDeniesAsync(
-            callerUserId, grants.Data.Where(g => g.Effect == PermissionEffect.Deny).Select(g => g.PermissionKey), cancellationToken);
+        var held = await _holdGuard.CheckCanLiftDeniesAtAsync(
+            callerUserId, grants.Data.Where(g => g.Effect == PermissionEffect.Deny).Select(g => g.PermissionKey), at, cancellationToken);
         return held.Success
             ? held
             : OperationResult.Fail(
                 $"You cannot remove the role '{role.Name}' because it denies permissions you do not hold.",
                 held.StatusCode, held.ErrorCode, held.Errors);
     }
-
-    private Task<bool> IsSystemAdminAsync(Guid userId, CancellationToken cancellationToken)
-        => _permissionService.IsSystemAdminAsync(userId, cancellationToken);
-
-    /// <summary>
-    /// The built-in Tenant Admin assigned in the tenant, found by flag and level (a tenant's own role
-    /// with the same name does not count). Task 8 widens this to an Admin anywhere in the chain.
-    /// </summary>
-    private async Task<bool> IsTenantAdminAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken)
-    {
-        var holders = await _userRoleRepository.GetTenantAdminHoldersAsync(tenantId, cancellationToken);
-        return holders is { Success: true, Data: not null } && holders.Data.Any(h => h.UserId == userId);
-    }
-
-    /// <summary>
-    /// The permission service resolves permissions in the current tenant context, so the permission
-    /// only counts when that context is the role's tenant. Callers acting for another tenant (sign-in
-    /// callbacks) point the context at it first.
-    /// </summary>
-    private async Task<bool> HasAssignPermissionAsync(Guid userId, Guid roleTenantId, CancellationToken cancellationToken)
-        => _tenantContext.TenantId == roleTenantId
-           && await _permissionService.HasPermissionAsync(userId, PermissionKeysAuth.RolesAssign, cancellationToken);
 }
