@@ -4,7 +4,7 @@ Keycloak needs no manual setup in the dev environment. Everything is code:
 
 | What | Where |
 |---|---|
-| The `groundup` realm, user registration, login with email, session limits (idle 30 minutes, max 8 hours) | `keycloak/realm.json` |
+| The `groundup` realm, user registration, "Forgot password", login with email, session limits (idle 30 minutes, max 8 hours) | `keycloak/realm.json` |
 | `groundup-app` (the public client the app signs in with): redirect URIs, post-logout URIs and web origins for ports 5000, 5001, 5117, 7295, 5173, and for the subdomain tests (`my-test-org.groundup.test`, `second-org.groundup.test` on 5000 and 5173) | `keycloak/realm.json` |
 | `groundup-admin-client` (the app's admin client): created in the `groundup` realm by the wizard's Keycloak step, which signs in with the master login (admin / admin) and stores the generated secret encrypted | `scripts/dev-setup.ps1` |
 | Email (verification, password reset): Mailpit by default, any SMTP server through `.env` | `keycloak/realm.json` placeholders, values in `docker-compose.keycloak.yml` |

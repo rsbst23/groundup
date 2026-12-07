@@ -2,6 +2,7 @@
   "realm": "groundup",
   "enabled": true,
   "registrationAllowed": true,
+  "resetPasswordAllowed": true,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "verifyEmail": "${KC_VERIFY_EMAIL}",
