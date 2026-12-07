@@ -9,7 +9,7 @@ using static GroundUp.Tests.Unit.Auth.TestHelpers.PermissionServiceKit;
 namespace GroundUp.Tests.Unit.Auth.Services;
 
 /// <summary>
-/// GU-96 and GU-103: cached permissions carry the tenant's and the user's versions, so a bump makes
+/// GU-96, GU-103 and GU-105: cached permissions carry the chain scopes' and the user's versions, so a bump makes
 /// the entry reload; and the permission summary used by <c>/auth/me</c> and the escalation guard.
 /// </summary>
 public sealed class PermissionServiceVersionTests
@@ -67,7 +67,7 @@ public sealed class PermissionServiceVersionTests
     }
 
     [Fact]
-    public async Task GetUserPermissionsAsync_AnotherTenantOrUserBumped_UsesTheCache()
+    public async Task GetUserPermissionsAsync_AnotherScopeOrUserBumped_UsesTheCache()
     {
         await _sut.GetUserPermissionsAsync(UserId);
 
@@ -83,8 +83,8 @@ public sealed class PermissionServiceVersionTests
     {
         // A change saved while the first load runs: the version is read before loading, so the set
         // stored by that load must not be trusted afterwards
-        var grants = OperationResult<List<PermissionGrantDto>>.Ok([Allow(TenantId, "docs.read")]);
-        _kit.UserRoles.GetGrantsAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        var grants = OperationResult<List<ScopedGrantDto>>.Ok([Allow(TenantId, "docs.read")]);
+        _kit.UserRoles.GetScopedGrantsAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
                 _kit.Versions.Bump(TenantId);
@@ -99,7 +99,7 @@ public sealed class PermissionServiceVersionTests
     }
 
     [Fact]
-    public void Versions_StartAtZeroAndIncrementPerTenantAndPerUser()
+    public void Versions_StartAtZeroAndIncrementPerScopeAndPerUser()
     {
         var other = Guid.NewGuid();
 
@@ -111,7 +111,7 @@ public sealed class PermissionServiceVersionTests
         _kit.Versions.CurrentUser(UserId).Should().Be(0);
         _kit.Versions.BumpUser(UserId).Should().Be(1);
         _kit.Versions.CurrentUser(other).Should().Be(0);
-        _kit.Versions.Current(UserId).Should().Be(0, "tenant and user versions are kept apart");
+        _kit.Versions.Current(UserId).Should().Be(0, "scope and user versions are kept apart");
     }
 
     // ── Summary ───────────────────────────────────────────────────
@@ -153,22 +153,32 @@ public sealed class PermissionServiceVersionTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task GetPermissionSummaryAsync_SuperAdmin_AllPermissionsWithOrWithoutATenant(bool hasTenant)
+    public async Task GetPermissionSummaryAsync_SystemAdmin_AllPermissionsWithOrWithoutATenant(bool hasTenant)
     {
         if (!hasTenant)
         {
-            _kit.TenantContext.TenantId.Returns(Guid.Empty);
+            _kit.GivenCurrentScope(SystemScope);
         }
 
-        _kit.GivenSuperAdmin(UserId);
+        _kit.GivenSystemAdmin(UserId);
 
         (await _sut.GetPermissionSummaryAsync(UserId)).AllPermissions.Should().BeTrue();
     }
 
     [Fact]
-    public async Task GetPermissionSummaryAsync_NoTenant_Nothing()
+    public async Task GetPermissionSummaryAsync_Tenantless_OnlySystemGrants()
     {
-        _kit.TenantContext.TenantId.Returns(Guid.Empty);
+        _kit.GivenCurrentScope(SystemScope);
+
+        var summary = await _sut.GetPermissionSummaryAsync(UserId);
+
+        summary.Should().BeEquivalentTo(new PermissionSummaryDto(false, []), "the tenant's grants do not count at System");
+    }
+
+    [Fact]
+    public async Task GetPermissionSummaryAsync_NoCurrentScope_NothingWithoutReading()
+    {
+        _kit.GivenCurrentScope(null);
 
         var summary = await _sut.GetPermissionSummaryAsync(UserId);
 
@@ -184,9 +194,9 @@ public sealed class PermissionServiceVersionTests
         summary.AllPermissions.Should().BeFalse();
         summary.Permissions.Should().BeEmpty();
         summary.DeniedPermissions.Should().BeEmpty();
-        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetSystemRolesForUserAsync(default, default);
+        await _kit.UserRoles.DidNotReceiveWithAnyArgs().IsSystemAdminAsync(default, default);
     }
 
     private Task ReceivedGrantReads(int count)
-        => _kit.UserRoles.Received(count).GetGrantsAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+        => _kit.UserRoles.Received(count).GetScopedGrantsAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
 }

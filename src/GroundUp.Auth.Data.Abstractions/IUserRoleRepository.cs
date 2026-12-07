@@ -51,21 +51,6 @@ public interface IUserRoleRepository : IBaseRepository<UserRoleDto>
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// The user's grants in the given tenants, in one query (GU-103): every role held through an
-    /// Active membership in a tenant that is not deleted, each with its policies' permissions and
-    /// effects (see <see cref="PermissionGrantDto"/>). Policies of another tenant than the role's
-    /// (hand-edited data only) are ignored. Each distinct row once.
-    /// System-level bypass: targets the tenants explicitly.
-    /// </summary>
-    /// <param name="userId">The user identifier.</param>
-    /// <param name="tenantIds">The tenants to read; empty gives no rows.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    Task<OperationResult<List<PermissionGrantDto>>> GetGrantsAsync(
-        Guid userId,
-        IReadOnlyCollection<Guid> tenantIds,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
     /// Retrieves all users who hold the TenantAdmin role in the specified tenant and still have
     /// an active membership in it (an admin who left the tenant is not counted).
     /// Used by the last-admin guard to determine whether a TenantAdmin removal is safe.
@@ -149,8 +134,8 @@ public interface IUserRoleRepository : IBaseRepository<UserRoleDto>
 
     /// <summary>
     /// The rows behind a permission check at a set of scopes (GU-105 design §4.3): the user's
-    /// assignments at those scopes, held through an Active membership at the same scope, with each
-    /// role's policy permissions. One query. SYSTEM BYPASS.
+    /// assignments at those scopes, held through an Active membership at the same scope and not at a
+    /// deleted tenant, with each role's policy permissions. One query. SYSTEM BYPASS.
     /// </summary>
     /// <param name="userId">The user.</param>
     /// <param name="scopeIds">The counted scopes (design §5.1).</param>

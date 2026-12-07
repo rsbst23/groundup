@@ -109,65 +109,6 @@ public sealed class UserRoleRepository : TenantScopedRepository<UserRole, UserRo
 
     /// <inheritdoc />
     /// <remarks>
-    /// SYSTEM BYPASS: queries the DbContext directly for the given tenants. One query with left
-    /// joins (role → its policies in the same tenant → their permissions). The tenant check goes
-    /// through the soft-delete filter on <see cref="Tenant"/>, so a deleted tenant's grants are left out.
-    /// </remarks>
-    public async Task<OperationResult<List<PermissionGrantDto>>> GetGrantsAsync(
-        Guid userId,
-        IReadOnlyCollection<Guid> tenantIds,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(tenantIds);
-        var ids = tenantIds.Distinct().ToList();
-        if (ids.Count == 0)
-        {
-            return OperationResult<List<PermissionGrantDto>>.Ok([]);
-        }
-
-        var tenants = Context.Set<Tenant>();
-        var rolePolicies =
-            from link in Context.Set<RolePolicy>()
-            join policy in Context.Set<Policy>() on link.PolicyId equals policy.Id
-            select new { link.RoleId, ScopeId = policy.OwnerScopeId, PolicyId = policy.Id, policy.Name };
-        var policyPermissions =
-            from link in Context.Set<PolicyPermission>()
-            join permission in Context.Set<Permission>() on link.PermissionId equals permission.Id
-            select new { link.PolicyId, permission.Key, link.Effect };
-
-        var rows = await (
-                from ur in HeldThroughActiveMembership(Context.Set<UserRole>().AsNoTracking())
-                where ur.UserId == userId
-                    && ids.Contains(ur.ScopeId)
-                    && tenants.Any(t => t.Id == ur.ScopeId)
-                join role in Context.Set<Role>() on ur.RoleId equals role.Id
-                // The role is owned at the assignment's tenant, or is a built-in Admin (owned at System)
-                where role.OwnerScopeId == ur.ScopeId || role.IsBuiltIn
-                join rp in rolePolicies
-                    on new { RoleId = role.Id, ur.ScopeId } equals new { rp.RoleId, rp.ScopeId } into rps
-                from rp in rps.DefaultIfEmpty()
-                join pp in policyPermissions on rp.PolicyId equals pp.PolicyId into pps
-                from pp in pps.DefaultIfEmpty()
-                select new
-                {
-                    ur.ScopeId,
-                    RoleId = role.Id,
-                    RoleName = role.Name,
-                    PolicyId = (Guid?)rp.PolicyId,
-                    PolicyName = rp.Name,
-                    Key = pp.Key,
-                    Effect = (PermissionEffect?)pp.Effect
-                })
-            .Distinct()
-            .ToListAsync(cancellationToken);
-
-        return OperationResult<List<PermissionGrantDto>>.Ok(rows
-            .Select(r => new PermissionGrantDto(r.ScopeId, r.RoleId, r.RoleName, r.PolicyId, r.PolicyName, r.Key, r.Effect))
-            .ToList());
-    }
-
-    /// <inheritdoc />
-    /// <remarks>
     /// SYSTEM BYPASS: Queries the DbContext directly with an explicit tenant filter,
     /// bypassing the tenant-scoped DbSet. Returns the users who hold the TenantAdmin
     /// role in the specified tenant AND have an Active membership there, used by
@@ -350,6 +291,8 @@ public sealed class UserRoleRepository : TenantScopedRepository<UserRole, UserRo
         var rows = await (
                 from ur in ScopedQueries.HeldThroughActiveMembership(Context.Set<UserRole>().AsNoTracking(), Context.Set<Membership>())
                 where ur.UserId == userId && ids.Contains(ur.ScopeId)
+                    // A deleted tenant stays in its children's chains, but its assignments no longer count
+                    && !Context.Set<Tenant>().IgnoreQueryFilters().Any(t => t.Id == ur.ScopeId && t.IsDeleted)
                 join role in Context.Set<Role>() on ur.RoleId equals role.Id
                 join rp in rolePolicies on role.Id equals rp.RoleId into rps
                 from rp in rps.DefaultIfEmpty()

@@ -103,9 +103,6 @@ public static class AuthServiceCollectionExtensions
                 sp.GetRequiredService<AuthDbContext>(),
                 sp.GetRequiredService<IMembershipTreeQuery>()));
 
-        // A tenant's chain of parents in one recursive query (GU-103), for the hierarchy permission check
-        services.AddScoped<ITenantAncestryQuery>(sp =>
-            new TenantAncestryQuery(sp.GetRequiredService<AuthDbContext>()));
 
         // The Tenant level's scope hierarchy (GU-105); takes precedence over the settings module's stand-in
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IScopeHierarchy, TenantScopeHierarchy>(sp =>

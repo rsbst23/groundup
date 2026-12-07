@@ -1,6 +1,7 @@
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Services;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using GroundUp.Tests.Unit.Auth.TestHelpers;
 using Microsoft.Extensions.Caching.Memory;
 using NSubstitute;
@@ -9,7 +10,7 @@ using static GroundUp.Tests.Unit.Auth.TestHelpers.PermissionServiceKit;
 namespace GroundUp.Tests.Unit.Auth.Services;
 
 /// <summary>
-/// <see cref="PermissionService"/> in the current tenant: resolution from grants (one query), the
+/// <see cref="PermissionService"/> at the current scope: resolution from grants (one query), the
 /// cache, Allow and Deny (GU-103), system roles.
 /// </summary>
 public sealed class PermissionServiceTests
@@ -26,7 +27,7 @@ public sealed class PermissionServiceTests
     }
 
     [Fact]
-    public async Task GetUserPermissionsAsync_FirstCall_ReadsGrantsOfTheCurrentTenantOnce()
+    public async Task GetUserPermissionsAsync_FirstCall_ReadsGrantsOfTheCurrentTenantAndSystemOnce()
     {
         _kit.GivenGrants(_userId, Allow(_tenantId, "settings.read"), Allow(_tenantId, "settings.write"));
 
@@ -34,8 +35,8 @@ public sealed class PermissionServiceTests
 
         Assert.Contains("settings.read", result);
         Assert.Contains("settings.write", result);
-        await _kit.UserRoles.Received(1).GetGrantsAsync(
-            _userId, Arg.Is<IReadOnlyCollection<Guid>>(t => t.SequenceEqual(new[] { _tenantId })), Arg.Any<CancellationToken>());
+        await _kit.UserRoles.Received(1).GetScopedGrantsAsync(
+            _userId, Arg.Is<IReadOnlyCollection<Guid>>(t => t.SequenceEqual(new[] { _tenantId, ScopeIds.System })), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -48,7 +49,7 @@ public sealed class PermissionServiceTests
         var result = await _sut.GetUserPermissionsAsync(_userId);
 
         Assert.Contains("settings.read", result);
-        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetGrantsAsync(default, default!, default);
+        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetScopedGrantsAsync(default, default!, default);
     }
 
     [Fact]
@@ -79,12 +80,22 @@ public sealed class PermissionServiceTests
     }
 
     [Fact]
-    public async Task GetUserPermissionsAsync_NoTenant_ReturnsEmptyWithoutReading()
+    public async Task GetUserPermissionsAsync_NoCurrentScope_ReturnsEmptyWithoutReading()
     {
-        _kit.TenantContext.TenantId.Returns(Guid.Empty);
+        _kit.GivenCurrentScope(null);
 
         Assert.Empty(await _sut.GetUserPermissionsAsync(_userId));
-        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetGrantsAsync(default, default!, default);
+        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetScopedGrantsAsync(default, default!, default);
+    }
+
+    [Fact]
+    public async Task HasPermissionAsync_Tenantless_ChecksAtSystem()
+    {
+        _kit.GivenCurrentScope(SystemScope);
+        _kit.GivenGrants(_userId, Allow(_tenantId, "docs.read"), Allow(ScopeIds.System, "docs.write"));
+
+        Assert.False(await _sut.HasPermissionAsync(_userId, "docs.read"));
+        Assert.True(await _sut.HasPermissionAsync(_userId, "docs.write"));
     }
 
     [Fact]
@@ -162,13 +173,13 @@ public sealed class PermissionServiceTests
     }
 
     [Fact]
-    public async Task HasPermissionAsync_SuperAdminWithDeny_ReturnsTrueWithoutReadingGrants()
+    public async Task HasPermissionAsync_SystemAdminWithDeny_ReturnsTrueWithoutReadingGrants()
     {
-        _kit.GivenSuperAdmin(_userId);
+        _kit.GivenSystemAdmin(_userId);
         _kit.GivenGrants(_userId, Deny(_tenantId, "docs.write"));
 
         Assert.True(await _sut.HasPermissionAsync(_userId, "docs.write"));
-        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetGrantsAsync(default, default!, default);
+        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetScopedGrantsAsync(default, default!, default);
     }
 
     [Fact]
@@ -241,10 +252,10 @@ public sealed class PermissionServiceTests
     [Fact]
     public async Task GetUserPermissionsAsync_GrantsReadFails_ReturnsEmptyAndDoesNotCache()
     {
-        _kit.UserRoles.GetGrantsAsync(_userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _kit.UserRoles.GetScopedGrantsAsync(_userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(
-                OperationResult<List<PermissionGrantDto>>.Fail("DB error", 500),
-                OperationResult<List<PermissionGrantDto>>.Ok([Allow(_tenantId, "docs.read")]));
+                OperationResult<List<ScopedGrantDto>>.Fail("DB error", 500),
+                OperationResult<List<ScopedGrantDto>>.Ok([Allow(_tenantId, "docs.read")]));
 
         Assert.Empty(await _sut.GetUserPermissionsAsync(_userId));
         Assert.Contains("docs.read", await _sut.GetUserPermissionsAsync(_userId));

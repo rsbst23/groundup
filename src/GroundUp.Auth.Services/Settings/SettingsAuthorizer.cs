@@ -103,7 +103,7 @@ public sealed class SettingsAuthorizer : ISettingsAuthorizer
         if (ownerTenantId is { } owner
             && owner != Guid.Empty
             && owner == _tenantContext.TenantId
-            && await _permissionService.HasPermissionAsync(userId, PermissionKeysAuth.SettingsManageTenant, cancellationToken))
+            && await HasManagePermissionAsync(userId, levelId, levelKey, scopeId, cancellationToken))
         {
             return SettingsAuthorizationResult.Allowed;
         }
@@ -114,6 +114,17 @@ public sealed class SettingsAuthorizer : ISettingsAuthorizer
 
         return SettingsAuthorizationResult.Forbidden;
     }
+
+    /// <summary>
+    /// The manage key, checked at the tenant itself for a Tenant-level value (not at the session's
+    /// scope, which may be a workspace below it where tenant roles do not count). For a level below
+    /// Tenant, at the current scope until GU-91 moves this onto the hierarchy.
+    /// </summary>
+    private Task<bool> HasManagePermissionAsync(
+        Guid userId, Guid levelId, string? levelKey, Guid scopeId, CancellationToken cancellationToken)
+        => levelKey == ScopeLevelKeys.Tenant
+            ? _permissionService.HasPermissionAtScopeAsync(userId, PermissionKeysAuth.SettingsManageTenant, new ScopeRef(levelId, scopeId), cancellationToken)
+            : _permissionService.HasPermissionAsync(userId, PermissionKeysAuth.SettingsManageTenant, cancellationToken);
 
     private async Task<Guid?> GetOwnerTenantIdAsync(
         Guid levelId, string? levelKey, Guid scopeId, CancellationToken cancellationToken)

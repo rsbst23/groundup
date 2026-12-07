@@ -184,6 +184,6 @@ public sealed class DenyPermissionsApiTests : AdminApiTestBase
     {
         using var scope = Fixture.Services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<IPermissionService>()
-            .HasPermissionForTenantAsync(userId, key, tenantId);
+            .HasPermissionAtScopeAsync(userId, key, new GroundUp.Core.Scopes.ScopeRef(GroundUp.Tests.Integration.Scopes.TestLevels.TenantId, tenantId));
     }
 }

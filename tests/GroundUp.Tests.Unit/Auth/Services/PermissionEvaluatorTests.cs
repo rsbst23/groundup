@@ -5,7 +5,7 @@ using static GroundUp.Tests.Unit.Auth.TestHelpers.PermissionServiceKit;
 namespace GroundUp.Tests.Unit.Auth.Services;
 
 /// <summary>
-/// GU-103: <see cref="PermissionEvaluator"/>, the one rule behind checks and explanations
+/// GU-103 and GU-105: <see cref="PermissionEvaluator"/>, the one rule behind checks and explanations
 /// (design section 3). Acme is the parent of Acme West.
 /// </summary>
 public sealed class PermissionEvaluatorTests
@@ -71,8 +71,16 @@ public sealed class PermissionEvaluatorTests
         var result = PermissionEvaluator.Evaluate([TenantAdmin(Acme)]);
 
         result.AllowAll.Should().BeTrue();
-        result.AdminTenantIds.Should().BeEquivalentTo([Acme]);
+        result.AdminScopeIds.Should().BeEquivalentTo([Acme]);
         result.Holds("anything.at.all").Should().BeTrue();
+    }
+
+    [Fact]
+    public void Evaluate_AdminIsFoundByTheBuiltInFlag_NotByName()
+    {
+        // GU-105: a tenant's own role that happens to be called "TenantAdmin" is an ordinary role
+        PermissionEvaluator.Evaluate([Role(Acme, "TenantAdmin")]).AllowAll.Should().BeFalse();
+        PermissionEvaluator.Evaluate([TenantAdmin(Acme) with { RoleName = "Workspace Admin" }]).AllowAll.Should().BeTrue();
     }
 
     [Fact]

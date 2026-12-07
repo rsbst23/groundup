@@ -106,19 +106,13 @@ public sealed class PermissionServiceTenantAdminPropertyTests
     public Property TenantAdmin_NeverAppearsInSystemRoles(SystemRoleExclusionScenario scenario)
     {
         // Arrange — simulate whatever system roles the user has (never TenantAdmin)
-        var userRoleRepository = Substitute.For<IUserRoleRepository>();
+        var kit = new PermissionServiceKit(scenario.TenantId);
 
         // Setup system roles as generated — these represent what the repository returns
-        userRoleRepository.GetSystemRolesForUserAsync(scenario.UserId, Arg.Any<CancellationToken>())
+        kit.UserRoles.GetSystemRolesForUserAsync(scenario.UserId, Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<UserRoleDto>>.Ok(scenario.SystemRoles));
 
-        var tenantContext = Substitute.For<ITenantContext>();
-        tenantContext.TenantId.Returns(scenario.TenantId);
-
-        var sut = new PermissionService(
-            userRoleRepository, Substitute.For<ITenantAncestryQuery>(), tenantContext,
-            new MemoryCache(new MemoryCacheOptions()),
-            Options.Create(new AuthOptions { PermissionCacheTtlMinutes = 15 }));
+        var sut = kit.Create();
 
         // Act — check if the user has TenantAdmin as a system role
         var hasTenantAdminSystemRole = sut.HasSystemRoleAsync(scenario.UserId, AuthRoleNames.TenantAdmin)

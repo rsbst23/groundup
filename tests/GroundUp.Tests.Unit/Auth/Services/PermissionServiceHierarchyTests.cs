@@ -1,7 +1,6 @@
 using FluentAssertions;
-using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Services;
-using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using GroundUp.Tests.Unit.Auth.TestHelpers;
 using NSubstitute;
 using static GroundUp.Tests.Unit.Auth.TestHelpers.PermissionServiceKit;
@@ -9,9 +8,10 @@ using static GroundUp.Tests.Unit.Auth.TestHelpers.PermissionServiceKit;
 namespace GroundUp.Tests.Unit.Auth.Services;
 
 /// <summary>
-/// GU-103 Requirement 4: <see cref="PermissionService.HasPermissionForTenantAsync"/> over a tenant
-/// and its parents, its caches and versions, and the explanation read.
-/// Acme is the parent of Acme West, which is the parent of Case Tenant.
+/// GU-103 Requirement 4 and GU-105 Requirement 5: <see cref="PermissionService.HasPermissionAtScopeAsync"/>
+/// over a scope's counted scopes, its cache and versions, and the explanation read.
+/// Acme is the parent of Acme West, which is the parent of Case Tenant; Case 1042 is a workspace in
+/// Acme West (Workspace does not inherit roles).
 /// </summary>
 public sealed class PermissionServiceHierarchyTests
 {
@@ -19,6 +19,7 @@ public sealed class PermissionServiceHierarchyTests
     private static readonly Guid Acme = Guid.NewGuid();
     private static readonly Guid AcmeWest = Guid.NewGuid();
     private static readonly Guid CaseTenant = Guid.NewGuid();
+    private static readonly Guid Case1042 = Guid.NewGuid();
     private const string Key = "settings.manage.tenant";
 
     private readonly PermissionServiceKit _kit = new(Acme);
@@ -29,6 +30,7 @@ public sealed class PermissionServiceHierarchyTests
         _kit.GivenChain(CaseTenant, AcmeWest, Acme);
         _kit.GivenChain(AcmeWest, Acme);
         _kit.GivenChain(Acme);
+        _kit.GivenWorkspace(Case1042, AcmeWest, Acme);
         _sut = _kit.Create();
     }
 
@@ -38,6 +40,14 @@ public sealed class PermissionServiceHierarchyTests
         _kit.GivenGrants(UserId, Allow(Acme, Key));
 
         (await Check(CaseTenant)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task SystemAllow_CountsInEveryTenant()
+    {
+        _kit.GivenGrants(UserId, Allow(ScopeIds.System, Key));
+
+        (await Check(CaseTenant)).Should().BeTrue("Tenant inherits roles, and so does the walk up to System");
     }
 
     [Fact]
@@ -76,68 +86,74 @@ public sealed class PermissionServiceHierarchyTests
     }
 
     [Fact]
-    public async Task SuperAdmin_AllowedWithoutReadingTheChain()
+    public async Task TenantAdmin_DoesNotCountInAWorkspace()
     {
-        _kit.GivenSuperAdmin(UserId);
-        _kit.GivenGrants(UserId, Deny(Acme, Key));
+        _kit.GivenGrants(UserId, TenantAdmin(AcmeWest), Allow(Acme, Key));
 
-        (await Check(CaseTenant)).Should().BeTrue();
-        await _kit.Ancestry.DidNotReceiveWithAnyArgs().GetChainAsync(default, default);
+        (await _sut.HasPermissionAtScopeAsync(UserId, Key, Workspace(Case1042))).Should().BeFalse(
+            "Workspace does not inherit roles: only roles assigned at the workspace count there");
     }
 
     [Fact]
-    public async Task UnknownTenant_Refused()
+    public async Task WorkspaceAssignment_CountsInTheWorkspaceOnly()
+    {
+        _kit.GivenGrants(UserId, Allow(Case1042, Key));
+
+        (await _sut.HasPermissionAtScopeAsync(UserId, Key, Workspace(Case1042))).Should().BeTrue();
+        (await Check(AcmeWest)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task SystemAdmin_AllowedEverywhere_WithoutReadingGrants()
+    {
+        _kit.GivenSystemAdmin(UserId);
+        _kit.GivenGrants(UserId, Deny(Acme, Key));
+
+        (await Check(CaseTenant)).Should().BeTrue();
+        (await _sut.HasPermissionAtScopeAsync(UserId, Key, Workspace(Case1042))).Should().BeTrue("D18: every scope, every level");
+        await _kit.Chains.DidNotReceiveWithAnyArgs().GetChainAsync(default, default);
+        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetScopedGrantsAsync(default, default!, default);
+    }
+
+    [Fact]
+    public async Task UnknownScopeOrBrokenChain_Refused()
     {
         var unknown = Guid.NewGuid();
-        _kit.Ancestry.GetChainAsync(unknown, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<TenantChainDto>.Ok(new TenantChainDto([], true)));
+        _kit.GivenNoChain(unknown);
         _kit.GivenGrants(UserId, TenantAdmin(unknown));
 
         (await Check(unknown)).Should().BeFalse();
     }
 
     [Fact]
-    public async Task BrokenChain_Refused()
+    public async Task NoUser_Refused()
     {
-        var looped = Guid.NewGuid();
-        _kit.Ancestry.GetChainAsync(looped, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<TenantChainDto>.Ok(new TenantChainDto([looped, Acme], IsComplete: false)));
-        _kit.GivenGrants(UserId, TenantAdmin(looped));
-
-        (await Check(looped)).Should().BeFalse();
+        (await _sut.HasPermissionAtScopeAsync(Guid.Empty, Key, Tenant(Acme))).Should().BeFalse();
     }
 
     [Fact]
-    public async Task NoUserOrNoTenant_Refused()
-    {
-        (await _sut.HasPermissionForTenantAsync(Guid.Empty, Key, Acme)).Should().BeFalse();
-        (await _sut.HasPermissionForTenantAsync(UserId, Key, Guid.Empty)).Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task ReadsTheChainAndTheGrantsOnce_ThenUsesTheCache()
+    public async Task ReadsTheCountedScopesGrantsOnce_ThenUsesTheCache()
     {
         _kit.GivenGrants(UserId, Allow(Acme, Key));
 
         await Check(CaseTenant);
         await Check(CaseTenant);
 
-        await _kit.Ancestry.Received(1).GetChainAsync(CaseTenant, Arg.Any<CancellationToken>());
-        await _kit.UserRoles.Received(1).GetGrantsAsync(
+        await _kit.UserRoles.Received(1).GetScopedGrantsAsync(
             UserId,
-            Arg.Is<IReadOnlyCollection<Guid>>(t => t.SequenceEqual(new[] { CaseTenant, AcmeWest, Acme })),
+            Arg.Is<IReadOnlyCollection<Guid>>(t => t.SequenceEqual(new[] { CaseTenant, AcmeWest, Acme, ScopeIds.System })),
             Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task ChainIsSharedBetweenUsers()
+    public async Task Workspace_ReadsTheWorkspaceGrantsOnly()
     {
-        var otherUser = Guid.NewGuid();
+        await _sut.HasPermissionAtScopeAsync(UserId, Key, Workspace(Case1042));
 
-        await Check(CaseTenant);
-        await _sut.HasPermissionForTenantAsync(otherUser, Key, CaseTenant);
-
-        await _kit.Ancestry.Received(1).GetChainAsync(CaseTenant, Arg.Any<CancellationToken>());
+        await _kit.UserRoles.Received(1).GetScopedGrantsAsync(
+            UserId,
+            Arg.Is<IReadOnlyCollection<Guid>>(t => t.SequenceEqual(new[] { Case1042 })),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -153,6 +169,20 @@ public sealed class PermissionServiceHierarchyTests
     }
 
     [Fact]
+    public async Task OwnerAtSystemBumped_ReloadsAWorkspaceEntry()
+    {
+        // A role owned at System and assigned at the workspace: the workspace's counted scopes stop at
+        // the workspace, but the entry stores every version of the full chain (design §5.5)
+        _kit.GivenGrants(UserId, Allow(Case1042, Key));
+        (await _sut.HasPermissionAtScopeAsync(UserId, Key, Workspace(Case1042))).Should().BeTrue();
+
+        _kit.GivenGrants(UserId, Deny(Case1042, Key));
+        _kit.Versions.Bump(ScopeIds.System);
+
+        (await _sut.HasPermissionAtScopeAsync(UserId, Key, Workspace(Case1042))).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task UserBumped_Reloads()
     {
         _kit.GivenGrants(UserId, TenantAdmin(Acme));
@@ -165,13 +195,13 @@ public sealed class PermissionServiceHierarchyTests
     }
 
     [Fact]
-    public async Task UnrelatedTenantBumped_UsesTheCache()
+    public async Task UnrelatedScopeBumped_UsesTheCache()
     {
         await Check(CaseTenant);
         _kit.Versions.Bump(Guid.NewGuid());
         await Check(CaseTenant);
 
-        await _kit.UserRoles.Received(1).GetGrantsAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+        await _kit.UserRoles.Received(1).GetScopedGrantsAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -179,28 +209,42 @@ public sealed class PermissionServiceHierarchyTests
     {
         _kit.GivenGrants(UserId, TenantAdmin(Acme), Deny(AcmeWest, Key, role: "Member"));
 
-        var first = await _sut.GetEffectivePermissionsAsync(UserId, AcmeWest);
-        await _sut.GetEffectivePermissionsAsync(UserId, AcmeWest);
+        var first = await _sut.GetEffectivePermissionsAsync(UserId, Tenant(AcmeWest));
+        await _sut.GetEffectivePermissionsAsync(UserId, Tenant(AcmeWest));
 
-        first.IsSuperAdmin.Should().BeFalse();
-        first.Chain.TenantIds.Should().Equal(AcmeWest, Acme);
+        first.IsSystemAdmin.Should().BeFalse();
+        first.Chain!.Nodes.Select(n => n.Scope.ScopeId).Should().Equal(AcmeWest, Acme, ScopeIds.System);
+        first.CountedScopes.Select(s => s.ScopeId).Should().Equal(AcmeWest, Acme, ScopeIds.System);
         first.Permissions.AllowAll.Should().BeTrue();
         first.Permissions.Denied.Should().BeEquivalentTo(Key);
         first.Permissions.Grants.Should().HaveCount(2);
-        await _kit.UserRoles.Received(2).GetGrantsAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+        await _kit.UserRoles.Received(2).GetScopedGrantsAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task GetEffectivePermissionsAsync_SuperAdmin_NoGrantsRead()
+    public async Task GetEffectivePermissionsAsync_SystemAdmin_NoGrantsRead()
     {
-        _kit.GivenSuperAdmin(UserId);
+        _kit.GivenSystemAdmin(UserId);
 
-        var report = await _sut.GetEffectivePermissionsAsync(UserId, AcmeWest);
+        var report = await _sut.GetEffectivePermissionsAsync(UserId, Tenant(AcmeWest));
 
-        report.IsSuperAdmin.Should().BeTrue();
-        report.Chain.TenantIds.Should().Equal(AcmeWest, Acme);
-        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetGrantsAsync(default, default!, default);
+        report.IsSystemAdmin.Should().BeTrue();
+        report.Chain!.Nodes.Select(n => n.Scope.ScopeId).Should().Equal(AcmeWest, Acme, ScopeIds.System);
+        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetScopedGrantsAsync(default, default!, default);
     }
 
-    private Task<bool> Check(Guid tenantId) => _sut.HasPermissionForTenantAsync(UserId, Key, tenantId);
+    [Fact]
+    public async Task GetEffectivePermissionsAsync_UnknownScope_NoChain()
+    {
+        var unknown = Guid.NewGuid();
+        _kit.GivenNoChain(unknown);
+
+        var report = await _sut.GetEffectivePermissionsAsync(UserId, Tenant(unknown));
+
+        report.Chain.Should().BeNull();
+        report.CountedScopes.Should().BeEmpty();
+        report.Permissions.Should().BeSameAs(EffectivePermissions.None);
+    }
+
+    private Task<bool> Check(Guid tenantId) => _sut.HasPermissionAtScopeAsync(UserId, Key, Tenant(tenantId));
 }

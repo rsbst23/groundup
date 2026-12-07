@@ -8,6 +8,7 @@ using GroundUp.Core;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using Microsoft.Extensions.Logging;
 
 namespace GroundUp.Auth.Services.Membership;
@@ -30,11 +31,11 @@ internal sealed class MemberManagementService : IMemberManagementService
     private readonly ILogger<MemberManagementService> _logger;
     private readonly IPermissionService? _permissionService;
     private readonly IPermissionRepository? _permissionRepository;
-    private readonly ITenantRepository? _tenantRepository;
+    private readonly IScopeLevelRegistry? _levels;
 
     /// <summary>
     /// Initializes a new instance of <see cref="MemberManagementService"/>. The permission service and
-    /// the permission and tenant repositories are used by the explanation (GU-103) only; registered by
+    /// the permission repository and the level registry are used by the explanation (GU-103) only; registered by
     /// <c>AddGroundUpAuth</c>.
     /// </summary>
     public MemberManagementService(
@@ -50,11 +51,11 @@ internal sealed class MemberManagementService : IMemberManagementService
         ILogger<MemberManagementService> logger,
         IPermissionService? permissionService = null,
         IPermissionRepository? permissionRepository = null,
-        ITenantRepository? tenantRepository = null)
+        IScopeLevelRegistry? levels = null)
     {
         _permissionService = permissionService;
         _permissionRepository = permissionRepository;
-        _tenantRepository = tenantRepository;
+        _levels = levels;
         _currentUser = currentUser;
         _tenantContext = tenantContext;
         _userTenantRepository = userTenantRepository;
@@ -185,7 +186,7 @@ internal sealed class MemberManagementService : IMemberManagementService
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(filterParams);
-        if (_permissionService is null || _permissionRepository is null || _tenantRepository is null)
+        if (_permissionService is null || _permissionRepository is null || _levels is null)
         {
             throw new InvalidOperationException("The permission explanation needs the services registered by AddGroundUpAuth.");
         }
@@ -204,8 +205,15 @@ internal sealed class MemberManagementService : IMemberManagementService
         }
 
         // The target is the current tenant or one of its descendants: its chain must reach the current tenant
-        var report = await _permissionService.GetEffectivePermissionsAsync(userId, tenantId ?? currentTenantId, cancellationToken);
-        if (!report.Chain.TenantIds.Contains(currentTenantId))
+        var tenantLevel = await _levels.GetAsync(ScopeLevelKeys.Tenant, cancellationToken);
+        if (tenantLevel is null)
+        {
+            return OperationResult<PaginatedData<EffectivePermissionDto>>.NotFound("Tenant not found.");
+        }
+
+        var report = await _permissionService.GetEffectivePermissionsAsync(
+            userId, new ScopeRef(tenantLevel.Id, tenantId ?? currentTenantId), cancellationToken);
+        if (report.Chain is null || !report.Chain.Nodes.Any(n => n.Scope.ScopeId == currentTenantId))
         {
             return OperationResult<PaginatedData<EffectivePermissionDto>>.NotFound("Tenant not found.");
         }
@@ -216,13 +224,12 @@ internal sealed class MemberManagementService : IMemberManagementService
             return OperationResult<PaginatedData<EffectivePermissionDto>>.Fail(catalogue.Message, catalogue.StatusCode, catalogue.ErrorCode);
         }
 
-        var tenants = await _tenantRepository.GetByIdsBypassFilterAsync(report.Chain.TenantIds, cancellationToken);
-        var tenantNames = (tenants.Data ?? []).ToDictionary(t => t.Id, t => t.Name);
+        var scopeNames = report.Chain.Nodes.ToDictionary(n => n.Scope.ScopeId, n => n.Name);
 
         var rows = EffectivePermissionRows.Build(
             report,
             catalogue.Data.Where(p => !PermissionKeysAuth.SystemOnly.Contains(p.Key)),
-            tenantNames);
+            scopeNames);
         return OperationResult<PaginatedData<EffectivePermissionDto>>.Ok(EffectivePermissionRows.Page(rows, filterParams));
     }
 

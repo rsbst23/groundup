@@ -1,30 +1,30 @@
 using FluentAssertions;
 using GroundUp.Auth.Core.Abstractions;
-using GroundUp.Auth.Data.Postgres;
 using GroundUp.Auth.Repositories;
 using GroundUp.Auth.Services;
-using GroundUp.Auth.Services.Configuration;
 using GroundUp.Auth.Services.Membership;
 using GroundUp.Auth.Services.Roles;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
+using GroundUp.Core.Scopes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using NSubstitute;
 
 namespace GroundUp.Tests.Integration.Auth.QueryCounts;
 
 /// <summary>
-/// GU-103 Requirement 7.3 (D13): a permission check costs a fixed number of database commands that
-/// depends on neither the number of tenants nor the depth of the chain. Counted, not timed.
-/// Every path makes the SuperAdmin check (one query, not cached, as before GU-103).
+/// GU-103 Requirement 7.3 (D13) and GU-105 design §9: a permission check costs a fixed number of
+/// database commands that depends on neither the number of tenants nor the depth of the chain.
+/// Counted, not timed. Cold: the System Admin check, the chain (one query for a tenant and all its
+/// parents) and the grants. Warm: the System Admin check only (one query, not cached, as before).
 /// </summary>
 [Collection("PermissionQueryCounts")]
 public sealed class PermissionQueryCountTests
 {
-    private const int SuperAdminCheck = 1;
+    private const int SystemAdminCheck = 1;
+    private const int Cold = SystemAdminCheck + 2;
 
     private readonly PermissionQueryCountFixture _fixture;
 
@@ -33,20 +33,20 @@ public sealed class PermissionQueryCountTests
         _fixture = fixture;
     }
 
-    // ── Current tenant ────────────────────────────────────────────
+    // ── Current scope ─────────────────────────────────────────────
 
     [Fact]
-    public async Task CurrentTenant_Miss_SuperAdminCheckPlusOneGrantsQuery()
+    public async Task CurrentTenant_Miss_SystemAdminCheckPlusChainPlusGrants()
     {
         var (sut, counter, _) = Create(currentTenant: _fixture.Leaf);
 
         (await sut.HasPermissionAsync(_fixture.DeepUser, "qc.docs.write")).Should().BeTrue();
 
-        counter.Count.Should().Be(SuperAdminCheck + 1);
+        counter.Count.Should().Be(Cold);
     }
 
     [Fact]
-    public async Task CurrentTenant_Hit_OnlyTheSuperAdminCheck()
+    public async Task CurrentTenant_Hit_OnlyTheSystemAdminCheck()
     {
         var (sut, counter, _) = Create(currentTenant: _fixture.Leaf);
         await sut.HasPermissionAsync(_fixture.DeepUser, "qc.docs.write");
@@ -55,7 +55,7 @@ public sealed class PermissionQueryCountTests
         await sut.HasPermissionAsync(_fixture.DeepUser, "qc.docs.read");
         await sut.HasAnyPermissionAsync(_fixture.DeepUser, ["qc.docs.read", "qc.settings.manage"]);
 
-        counter.Count.Should().Be(2 * SuperAdminCheck);
+        counter.Count.Should().Be(2 * SystemAdminCheck);
     }
 
     [Fact]
@@ -65,68 +65,69 @@ public sealed class PermissionQueryCountTests
 
         (await sut.HasPermissionAsync(_fixture.DeepUser, "anything")).Should().BeTrue("TenantAdmin of Top");
 
-        counter.Count.Should().Be(SuperAdminCheck + 1);
+        counter.Count.Should().Be(Cold);
     }
 
-    // ── Hierarchy ─────────────────────────────────────────────────
+    // ── At a given scope ──────────────────────────────────────────
 
     [Fact]
-    public async Task Hierarchy_MissAtDepth5_SuperAdminCheckPlusChainPlusGrants()
+    public async Task AtScope_MissAtDepth5_SystemAdminCheckPlusChainPlusGrants()
     {
         var (sut, counter, _) = Create(currentTenant: _fixture.Top);
 
-        (await sut.HasPermissionForTenantAsync(_fixture.DeepUser, "qc.docs.read", _fixture.Leaf)).Should().BeTrue();
-        (await sut.HasPermissionForTenantAsync(_fixture.DeepUser, "qc.settings.manage", _fixture.Leaf))
+        (await sut.HasPermissionAtScopeAsync(_fixture.DeepUser, "qc.docs.read", Tenant(_fixture.Leaf))).Should().BeTrue();
+        (await sut.HasPermissionAtScopeAsync(_fixture.DeepUser, "qc.settings.manage", Tenant(_fixture.Leaf)))
             .Should().BeFalse("the Deny in Level2 is in Leaf's chain");
 
-        // The second call reuses the cached chain and entry: only its SuperAdmin check
-        counter.Count.Should().Be(SuperAdminCheck + 2 + SuperAdminCheck);
+        // The second call reuses the cached chain and entry: only its System Admin check
+        counter.Count.Should().Be(Cold + SystemAdminCheck);
     }
 
     [Fact]
-    public async Task Hierarchy_MissAtDepth1_SameCountAsDepth5()
+    public async Task AtScope_MissAtDepth1_SameCountAsDepth5()
     {
         var (sut, counter, _) = Create(currentTenant: _fixture.Top);
 
-        (await sut.HasPermissionForTenantAsync(_fixture.ShallowUser, "qc.docs.read", _fixture.Top)).Should().BeTrue();
+        (await sut.HasPermissionAtScopeAsync(_fixture.ShallowUser, "qc.docs.read", Tenant(_fixture.Top))).Should().BeTrue();
 
-        counter.Count.Should().Be(SuperAdminCheck + 2);
+        counter.Count.Should().Be(Cold);
     }
 
     [Fact]
-    public async Task Hierarchy_ChainCachedByAnotherUser_SuperAdminCheckPlusGrants()
+    public async Task AtScope_ChainCachedByAnotherUser_SystemAdminCheckPlusGrants()
     {
         var (sut, counter, _) = Create(currentTenant: _fixture.Top);
-        await sut.HasPermissionForTenantAsync(_fixture.DeepUser, "qc.docs.read", _fixture.Leaf);
+        await sut.HasPermissionAtScopeAsync(_fixture.DeepUser, "qc.docs.read", Tenant(_fixture.Leaf));
         counter.Reset();
 
-        await sut.HasPermissionForTenantAsync(_fixture.ShallowUser, "qc.docs.read", _fixture.Leaf);
+        await sut.HasPermissionAtScopeAsync(_fixture.ShallowUser, "qc.docs.read", Tenant(_fixture.Leaf));
 
-        counter.Count.Should().Be(SuperAdminCheck + 1);
+        counter.Count.Should().Be(SystemAdminCheck + 1);
     }
 
     [Fact]
-    public async Task Hierarchy_ParentVersionBumped_ReloadsGrantsButNotTheChain()
+    public async Task AtScope_ParentVersionBumped_ReloadsGrantsButNotTheChain()
     {
         var (sut, counter, versions) = Create(currentTenant: _fixture.Top);
-        await sut.HasPermissionForTenantAsync(_fixture.DeepUser, "qc.docs.read", _fixture.Leaf);
+        await sut.HasPermissionAtScopeAsync(_fixture.DeepUser, "qc.docs.read", Tenant(_fixture.Leaf));
         counter.Reset();
 
         versions.Bump(_fixture.Top);
-        await sut.HasPermissionForTenantAsync(_fixture.DeepUser, "qc.docs.read", _fixture.Leaf);
+        await sut.HasPermissionAtScopeAsync(_fixture.DeepUser, "qc.docs.read", Tenant(_fixture.Leaf));
 
-        counter.Count.Should().Be(SuperAdminCheck + 1);
+        counter.Count.Should().Be(SystemAdminCheck + 1);
     }
 
     [Fact]
-    public async Task Hierarchy_ChainReadsTheWholeChainInOneQuery()
+    public async Task Chain_ReadsTheWholeTenantChainInOneQuery()
     {
-        await using var context = _fixture.CreateContext();
+        var counter = new CountingCommandInterceptor();
+        await using var context = _fixture.CreateContext(counter);
 
-        var chain = await new TenantAncestryQuery(context).GetChainAsync(_fixture.Leaf);
+        var chain = await TestPermissionServices.Chains(context, new MemoryCache(new MemoryCacheOptions())).GetChainAsync(Tenant(_fixture.Leaf));
 
-        chain.Data!.TenantIds.Should().Equal(_fixture.LeafChain);
-        chain.Data.IsComplete.Should().BeTrue();
+        chain!.Nodes.Select(n => n.Scope.ScopeId).Should().Equal([.. _fixture.LeafChain, ScopeIds.System]);
+        counter.Count.Should().Be(1);
     }
 
     // ── Explanation ───────────────────────────────────────────────
@@ -146,9 +147,11 @@ public sealed class PermissionQueryCountTests
         small.Success.Should().BeTrue(small.Message);
         large.Data!.TotalRecords.Should().BeGreaterThanOrEqualTo(500);
         counter.Count.Should().Be(smallCount);
-        // Member row (count, page, roles), SuperAdmin, chain, grants, catalogue, tenant names
-        smallCount.Should().Be(8);
+        // Member row (count, page, roles), System Admin, chain (with the names), grants, catalogue
+        smallCount.Should().Be(7);
     }
+
+    private static ScopeRef Tenant(Guid tenantId) => TestPermissionServices.Scope(tenantId);
 
     private async Task EnsureCatalogueSizeAsync(int size)
     {
@@ -167,9 +170,7 @@ public sealed class PermissionQueryCountTests
         var userRoles = new UserRoleRepository(context, tenantContext, GroundUp.Tests.Integration.Scopes.TestLevels.Auth);
         var roles = new RoleRepository(context, tenantContext, GroundUp.Tests.Integration.Scopes.TestLevels.Auth);
         var cache = new MemoryCache(new MemoryCacheOptions());
-        var permissions = new PermissionService(
-            userRoles, new TenantAncestryQuery(context), tenantContext, cache,
-            Options.Create(new AuthOptions { PermissionCacheTtlMinutes = 15 }));
+        var permissions = TestPermissionServices.Create(context, userRoles, currentTenant, cache);
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.UserId.Returns(_fixture.DeepUser);
 
@@ -183,7 +184,7 @@ public sealed class PermissionQueryCountTests
             NullLogger<MemberManagementService>.Instance,
             permissions,
             new PermissionRepository(context),
-            new TenantRepository(context, tenantContext));
+            GroundUp.Tests.Integration.Scopes.TestLevels.Registry);
         return (sut, counter);
     }
 
@@ -193,13 +194,11 @@ public sealed class PermissionQueryCountTests
         var context = _fixture.CreateContext(counter);
         var tenantContext = new FixedTenantContext(currentTenant);
         var versions = new PermissionCacheVersions();
-        var sut = new PermissionService(
+        var sut = TestPermissionServices.Create(
+            context,
             new UserRoleRepository(context, tenantContext, GroundUp.Tests.Integration.Scopes.TestLevels.Auth),
-            new TenantAncestryQuery(context),
-            tenantContext,
-            new MemoryCache(new MemoryCacheOptions()),
-            Options.Create(new AuthOptions { PermissionCacheTtlMinutes = 15 }),
-            versions);
+            currentTenant,
+            versions: versions);
         return (sut, counter, versions);
     }
 

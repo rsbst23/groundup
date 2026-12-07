@@ -64,11 +64,12 @@ public sealed class PermissionServiceTenantAdminTests
     }
 
     [Fact]
-    public async Task HasPermissionAsync_TenantAdminRoleNameIgnoresCase_ReturnsTrue()
+    public async Task HasPermissionAsync_OwnRoleNamedTenantAdmin_IsNotAnAdmin()
     {
-        _kit.GivenGrants(_userId, Role(_tenantId, "tenantadmin"));
+        // GU-105: Admins are found by the built-in flag, never by name
+        _kit.GivenGrants(_userId, Role(_tenantId, "TenantAdmin"));
 
-        Assert.True(await _sut.HasPermissionAsync(_userId, "any.permission"));
+        Assert.False(await _sut.HasPermissionAsync(_userId, "any.permission"));
     }
 
     // --- TenantAdmin of another tenant ---
@@ -124,7 +125,7 @@ public sealed class PermissionServiceTenantAdminTests
         await _sut.HasPermissionAsync(_userId, "c.d");
         await _sut.HasAnyPermissionAsync(_userId, ["e.f"]);
 
-        await _kit.UserRoles.Received(1).GetGrantsAsync(_userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+        await _kit.UserRoles.Received(1).GetScopedGrantsAsync(_userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -151,15 +152,14 @@ public sealed class PermissionServiceTenantAdminTests
         Assert.False(await _sut.HasPermissionAsync(_userId, "any.permission"));
     }
 
-    // --- No tenant context (e.g., pending selection) ---
+    // --- No tenant (e.g., pending selection): the current scope is System ---
 
     [Fact]
-    public async Task HasPermissionAsync_NoTenantContext_ReturnsFalseWithoutReading()
+    public async Task HasPermissionAsync_Tenantless_TenantAdminDoesNotCount()
     {
-        _kit.TenantContext.TenantId.Returns(Guid.Empty);
+        _kit.GivenCurrentScope(SystemScope);
         _kit.GivenGrants(_userId, TenantAdmin(_tenantId));
 
         Assert.False(await _sut.HasPermissionAsync(_userId, "any.permission"));
-        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetGrantsAsync(default, default!, default);
     }
 }
