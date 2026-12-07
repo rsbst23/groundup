@@ -59,6 +59,7 @@ public sealed class SettingsAuthorizationDefaultsTests
     [InlineData("auth.keycloak.public-base-url")]
     [InlineData("auth.keycloak.internal-base-url")]
     [InlineData("auth.keycloak.shared-realm-name")]
+    [InlineData("auth.keycloak.app-client-id")]
     [InlineData("auth.keycloak.admin-client-id")]
     [InlineData("auth.keycloak.admin-client-secret")]
     public void SettingsSetupAllowlist_ContainsWizardKeys(string key)

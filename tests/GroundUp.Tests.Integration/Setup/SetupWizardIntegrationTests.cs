@@ -75,7 +75,7 @@ public sealed class SetupWizardIntegrationTests : IAsyncLifetime
         var request = new SetIdentityProviderRequest(
             "https://keycloak.example.com",
             "http://keycloak-internal:8080",
-            "groundup-realm");
+            "groundup-realm", "groundup-app");
 
         // Act
         var response = await _client.PostAsJsonAsync("/setup/identity-provider", request);
@@ -108,7 +108,7 @@ public sealed class SetupWizardIntegrationTests : IAsyncLifetime
             new SetIdentityProviderRequest(
                 "https://keycloak.test.local",
                 "http://keycloak:8080",
-                "test-realm"));
+                "test-realm", "groundup-app"));
         idpResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
         // Step 4: Verify status after identity-provider
@@ -189,14 +189,14 @@ public sealed class SetupWizardIntegrationTests : IAsyncLifetime
             new SetIdentityProviderRequest(
                 "https://first.keycloak.com",
                 "http://first-internal:8080",
-                "first-realm"));
+                "first-realm", "groundup-app"));
 
         // Act — second call with different values
         var response = await _client.PostAsJsonAsync("/setup/identity-provider",
             new SetIdentityProviderRequest(
                 "https://second.keycloak.com",
                 "http://second-internal:8080",
-                "second-realm"));
+                "second-realm", "groundup-app"));
 
         // Assert — should succeed (idempotent overwrite)
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -247,7 +247,7 @@ public sealed class SetupWizardIntegrationTests : IAsyncLifetime
             new SetIdentityProviderRequest(
                 "https://keycloak.audit.test",
                 "http://keycloak-audit:8080",
-                "audit-realm"));
+                "audit-realm", "groundup-app"));
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
         // Assert — verify CreatedBy in the database
@@ -260,7 +260,7 @@ public sealed class SetupWizardIntegrationTests : IAsyncLifetime
             .Take(10)
             .ToListAsync();
 
-        // Identity provider step creates 3 settings (publicBaseUrl, internalBaseUrl, sharedRealmName)
+        // Identity provider step creates 4 settings (publicBaseUrl, internalBaseUrl, sharedRealmName, appClientId)
         settingValues.Should().NotBeEmpty("identity-provider step should persist setting values");
         var recentValues = settingValues.Where(sv => sv.CreatedBy == "setup-wizard").ToList();
         recentValues.Should().NotBeEmpty(
@@ -335,7 +335,7 @@ public sealed class SetupWizardIntegrationTests : IAsyncLifetime
         await _client.PostAsJsonAsync("/setup/app-identity",
             new SetAppIdentityRequest("IDP Validation App", "idp.test"));
 
-        var request = new SetIdentityProviderRequest("", "http://internal:8080", "realm");
+        var request = new SetIdentityProviderRequest("", "http://internal:8080", "realm", "groundup-app");
 
         // Act
         var response = await _client.PostAsJsonAsync("/setup/identity-provider", request);
@@ -351,7 +351,7 @@ public sealed class SetupWizardIntegrationTests : IAsyncLifetime
         await _client.PostAsJsonAsync("/setup/app-identity",
             new SetAppIdentityRequest("IDP Validation App 2", "idp2.test"));
 
-        var request = new SetIdentityProviderRequest("not-a-url", null, "realm");
+        var request = new SetIdentityProviderRequest("not-a-url", null, "realm", "groundup-app");
 
         // Act
         var response = await _client.PostAsJsonAsync("/setup/identity-provider", request);
@@ -367,7 +367,7 @@ public sealed class SetupWizardIntegrationTests : IAsyncLifetime
         await _client.PostAsJsonAsync("/setup/app-identity",
             new SetAppIdentityRequest("IDP Validation App 3", "idp3.test"));
 
-        var request = new SetIdentityProviderRequest("https://keycloak.test", null, "");
+        var request = new SetIdentityProviderRequest("https://keycloak.test", null, "", "groundup-app");
 
         // Act
         var response = await _client.PostAsJsonAsync("/setup/identity-provider", request);
@@ -384,7 +384,7 @@ public sealed class SetupWizardIntegrationTests : IAsyncLifetime
             new SetAppIdentityRequest("IDP Validation App 4", "idp4.test"));
 
         var longRealm = new string('r', 129);
-        var request = new SetIdentityProviderRequest("https://keycloak.test", null, longRealm);
+        var request = new SetIdentityProviderRequest("https://keycloak.test", null, longRealm, "groundup-app");
 
         // Act
         var response = await _client.PostAsJsonAsync("/setup/identity-provider", request);
@@ -402,7 +402,7 @@ public sealed class SetupWizardIntegrationTests : IAsyncLifetime
 
         // internalBaseUrl is null — should default to publicBaseUrl
         var request = new SetIdentityProviderRequest(
-            "https://keycloak.default.test", null, "default-realm");
+            "https://keycloak.default.test", null, "default-realm", "groundup-app");
 
         // Act
         var response = await _client.PostAsJsonAsync("/setup/identity-provider", request);

@@ -10,15 +10,17 @@ public sealed record SetAppIdentityRequest(string? ApplicationName, string? Defa
 
 /// <summary>
 /// Request to configure the identity provider URLs during the setup wizard.
-/// Captures the Keycloak base URLs and shared realm name.
+/// Captures the Keycloak base URLs, the shared realm name and the app's sign-in client.
 /// </summary>
 /// <param name="PublicBaseUrl">The public-facing Keycloak base URL (used by browsers).</param>
 /// <param name="InternalBaseUrl">The internal Keycloak base URL (used by backend services).</param>
 /// <param name="SharedRealmName">The Keycloak realm name shared across tenants.</param>
+/// <param name="AppClientId">The clientId of the public client the app signs users in with (e.g., "groundup-app").</param>
 public sealed record SetIdentityProviderRequest(
     string? PublicBaseUrl,
     string? InternalBaseUrl,
-    string? SharedRealmName);
+    string? SharedRealmName,
+    string? AppClientId);
 
 /// <summary>
 /// Request to bootstrap the Keycloak admin client during the setup wizard.

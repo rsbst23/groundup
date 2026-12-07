@@ -243,7 +243,7 @@ public sealed class SetupWizardServiceTests : IDisposable
         SetupSettingsNotConfigured("app.identity.name");
 
         var request = new SetIdentityProviderRequest(
-            "https://keycloak.example.com", null, "groundup");
+            "https://keycloak.example.com", null, "groundup", "groundup-app");
 
         var result = await _sut.SetIdentityProviderAsync(request);
 
@@ -257,7 +257,7 @@ public sealed class SetupWizardServiceTests : IDisposable
     {
         SetupAppIdentityCompleted();
 
-        var request = new SetIdentityProviderRequest(null, null, "groundup");
+        var request = new SetIdentityProviderRequest(null, null, "groundup", "groundup-app");
 
         var result = await _sut.SetIdentityProviderAsync(request);
 
@@ -271,7 +271,7 @@ public sealed class SetupWizardServiceTests : IDisposable
     {
         SetupAppIdentityCompleted();
 
-        var request = new SetIdentityProviderRequest("not-a-url", null, "groundup");
+        var request = new SetIdentityProviderRequest("not-a-url", null, "groundup", "groundup-app");
 
         var result = await _sut.SetIdentityProviderAsync(request);
 
@@ -285,7 +285,7 @@ public sealed class SetupWizardServiceTests : IDisposable
     {
         SetupAppIdentityCompleted();
 
-        var request = new SetIdentityProviderRequest("ftp://keycloak.example.com", null, "groundup");
+        var request = new SetIdentityProviderRequest("ftp://keycloak.example.com", null, "groundup", "groundup-app");
 
         var result = await _sut.SetIdentityProviderAsync(request);
 
@@ -299,7 +299,7 @@ public sealed class SetupWizardServiceTests : IDisposable
         SetupAppIdentityCompleted();
 
         var request = new SetIdentityProviderRequest(
-            "https://keycloak.example.com", "not-a-url", "groundup");
+            "https://keycloak.example.com", "not-a-url", "groundup", "groundup-app");
 
         var result = await _sut.SetIdentityProviderAsync(request);
 
@@ -314,7 +314,7 @@ public sealed class SetupWizardServiceTests : IDisposable
         SetupAppIdentityCompleted();
 
         var request = new SetIdentityProviderRequest(
-            "https://keycloak.example.com", null, null);
+            "https://keycloak.example.com", null, null, "groundup-app");
 
         var result = await _sut.SetIdentityProviderAsync(request);
 
@@ -330,7 +330,7 @@ public sealed class SetupWizardServiceTests : IDisposable
 
         var longRealm = new string('a', 129);
         var request = new SetIdentityProviderRequest(
-            "https://keycloak.example.com", null, longRealm);
+            "https://keycloak.example.com", null, longRealm, "groundup-app");
 
         var result = await _sut.SetIdentityProviderAsync(request);
 
@@ -345,7 +345,7 @@ public sealed class SetupWizardServiceTests : IDisposable
         SetupAppIdentityCompleted();
 
         var request = new SetIdentityProviderRequest(
-            "https://keycloak.example.com", "", "groundup");
+            "https://keycloak.example.com", "", "groundup", "groundup-app");
 
         var result = await _sut.SetIdentityProviderAsync(request);
 
@@ -365,13 +365,62 @@ public sealed class SetupWizardServiceTests : IDisposable
         var request = new SetIdentityProviderRequest(
             "https://keycloak.example.com",
             "http://keycloak-internal:8080",
-            "groundup");
+            "groundup", "groundup-app");
 
         var result = await _sut.SetIdentityProviderAsync(request);
 
         result.Success.Should().BeTrue();
         result.Data!.Step.Should().Be("identity-provider");
         result.Data.Completed.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task SetIdentityProviderAsync_MissingAppClientId_ReturnsBadRequest()
+    {
+        SetupAppIdentityCompleted();
+
+        var request = new SetIdentityProviderRequest(
+            "https://keycloak.example.com", null, "groundup", "   ");
+
+        var result = await _sut.SetIdentityProviderAsync(request);
+
+        result.Success.Should().BeFalse();
+        result.StatusCode.Should().Be(400);
+        result.Message.Should().Contain("App client ID is required");
+        await _settingsService.DidNotReceive().SetAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SetIdentityProviderAsync_AppClientIdExceeds255Chars_ReturnsBadRequest()
+    {
+        SetupAppIdentityCompleted();
+
+        var request = new SetIdentityProviderRequest(
+            "https://keycloak.example.com", null, "groundup", new string('c', 256));
+
+        var result = await _sut.SetIdentityProviderAsync(request);
+
+        result.Success.Should().BeFalse();
+        result.StatusCode.Should().Be(400);
+        result.Message.Should().Contain("255 characters");
+    }
+
+    [Fact]
+    public async Task SetIdentityProviderAsync_ValidInput_PersistsTrimmedAppClientId()
+    {
+        SetupAppIdentityCompleted();
+
+        var request = new SetIdentityProviderRequest(
+            "https://keycloak.example.com", null, "groundup", "  my-app  ");
+
+        var result = await _sut.SetIdentityProviderAsync(request);
+
+        result.Success.Should().BeTrue();
+        await _settingsService.Received(1).SetAsync(
+            "auth.keycloak.app-client-id",
+            "my-app",
+            Arg.Any<Guid>(), null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -382,7 +431,7 @@ public sealed class SetupWizardServiceTests : IDisposable
         var request = new SetIdentityProviderRequest(
             "  https://keycloak.example.com  ",
             "  http://keycloak-internal:8080  ",
-            "  groundup  ");
+            "  groundup  ", "groundup-app");
 
         var result = await _sut.SetIdentityProviderAsync(request);
 
@@ -894,7 +943,7 @@ public sealed class SetupWizardServiceTests : IDisposable
         var request = new SetIdentityProviderRequest(
             "https://keycloak.example.com",
             "http://keycloak-internal:8080",
-            "groundup");
+            "groundup", "groundup-app");
 
         var result1 = await _sut.SetIdentityProviderAsync(request);
         var result2 = await _sut.SetIdentityProviderAsync(request);

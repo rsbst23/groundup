@@ -245,7 +245,7 @@ public sealed class FirstAdminIdempotencyIntegrationTests : IAsyncLifetime
         var idpRequest = new SetIdentityProviderRequest(
             "https://keycloak.example.com",
             "https://keycloak-internal.example.com",
-            "groundup");
+            "groundup", "groundup-app");
         var idpResponse = await _client.PostAsJsonAsync("/setup/identity-provider", idpRequest);
         idpResponse.StatusCode.Should().Be(HttpStatusCode.OK,
             "identity-provider step should succeed as a prerequisite");

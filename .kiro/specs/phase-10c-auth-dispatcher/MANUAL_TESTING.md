@@ -12,7 +12,7 @@ Use Swagger (or Bruno/Postman) against the sample app, not the browser address b
 
 | Name | Email | Password | Role in this script |
 |---|---|---|---|
-| **Sam** | `admin@example.com` | `Admin123!` | The system administrator (SuperAdmin), created by the setup wizard's first-admin step (1.3). Only needed for the optional parts that change System-level settings (11, 14.4). If your setup used a different first admin, use that account. |
+| **Sam** | `admin@example.com` | `Admin123!Admin` | The system administrator (SuperAdmin), created by the setup wizard's first-admin step (1.3). Only needed for the optional parts that change System-level settings (11, 14.4). If your setup used a different first admin, use that account. |
 | **Alice** | `testuser@example.com` | `Test123!` | Founds `My Test Org`, creates `Second Org`. The only TenantAdmin of both. |
 | **Bob** | `member@example.com` | `Test123!` | A regular member (no admin role) who joins through the default tenant, then leaves and rejoins. Joins My Test Org again through a join link in Part 16. |
 | **Carol** | `invitee@example.com` | `Test123!` | Has no account until Alice invites her in Part 15. |
@@ -136,18 +136,13 @@ GET /setup
 ```
 Expected: `{ "code": "setup_active", ... }`.
 
-### 1.2 Configure Keycloak (once)
+### 1.2 Keycloak (nothing to do)
 
-Go to http://localhost:8080 → log in as `admin` / `admin` → select the **groundup** realm (top-left dropdown).
-
-1. **Redirect URI.** Keycloak 26 ignores port wildcards. **Clients → groundup-app → Settings → Valid redirect URIs** → add `http://localhost:5000/auth/callback` (use your port; add a few common ones: 5000, 5001, 7295). A realm newly imported from `realm.json` already has ports 5000, 5001, 5117 and 7295 for steps 1 and 2.
-2. **Post-logout redirect URI** (needed for Recipe 2). Same page → **Valid post logout redirect URIs** → add `http://localhost:5000/` (match your port). Without it the logout URL returns "Invalid redirect uri".
-3. **Save.**
-4. **Enable user registration.** **Realm settings → Login** → toggle **User registration** On. (The `realm.json` import is skipped if the realm already existed, so this may be off.)
-5. **Create the admin client.** **Clients → Create client**: Client ID `groundup-admin`, Client authentication **ON**, Standard flow **OFF**, Direct access grants **OFF**, Service account roles **ON** → Save. On the **Credentials** tab copy the **Client secret**. On **Service account roles** → **Assign role** → filter by clients → assign `realm-admin`.
-6. **Session limits.** **Realm settings → Sessions**: **SSO Session Idle** `30` minutes and **SSO Session Max** `8` hours → Save. `realm.json` sets these for a new realm; an existing realm keeps whatever it had (Keycloak's own default maximum is 10 hours, longer than the app's 8-hour cap). These two values apply to every user of the realm and are the system administrator's responsibility.
+`keycloak/realm.json` creates everything when Keycloak starts on a new volume: the realm with registration and the session limits (SSO Session Idle 30 minutes, Max 8 hours), `groundup-app` with the redirect, post-logout and web-origin URIs for the usual ports and the Part 12 subdomains, and email through Mailpit. The app's admin client, `groundup-admin-client`, is created by the wizard's Keycloak step (1.3). See `keycloak/keycloak.md`. A realm created before this file changed lacks some of it: start from empty with `.\scripts\dev-reset.ps1`.
 
 ### 1.3 Run the wizard
+
+`.\scripts\dev-setup.ps1` makes these five calls for you (with the app running); the calls below are what it sends.
 
 Every call needs the header `Authorization: Bearer my-dev-bootstrap-token-at-least-32-chars-long!!`.
 
@@ -160,10 +155,10 @@ POST /setup/identity-provider
   "sharedRealmName": "groundup", "appClientId": "groundup-app" }
 
 POST /setup/keycloak-bootstrap
-{ "adminClientId": "groundup-admin", "adminClientSecret": "<secret from 1.2 step 5>" }
+{ "masterAdminUsername": "admin", "masterAdminPassword": "admin" }
 
 POST /setup/first-admin
-{ "email": "admin@example.com", "displayName": "Sam Admin", "password": "Admin123!" }
+{ "email": "admin@example.com", "displayName": "Sam Admin", "password": "Admin123!Admin" }
 
 POST /setup/complete
 ```
@@ -520,11 +515,7 @@ The examples use the slugs `my-test-org` and `second-org`. Use your own if they 
    127.0.0.1  my-test-org.groundup.test
    127.0.0.1  second-org.groundup.test
    ```
-2. **Keycloak.** Admin → groundup realm → Clients → groundup-app → Settings. Add the following for each of the two hosts (use your port). Match the slashes exactly; Keycloak compares the text:
-   - **Valid redirect URIs:** `http://my-test-org.groundup.test:5000/auth/callback`
-   - **Valid post logout redirect URIs:** `http://my-test-org.groundup.test:5000/` (with the trailing `/`)
-   - **Web origins:** `http://my-test-org.groundup.test:5000`
-   - Then the same three for `second-org.groundup.test`.
+2. **Keycloak:** nothing to do. `keycloak/realm.json` already allows both hosts on ports 5000 and 5173 (redirect, post-logout and web-origin URIs). On another port, or for other slugs, add the three URIs to `groundup-app` in `realm.json` and reset, or add them by hand in the admin console (Clients → groundup-app → Settings; Keycloak compares the text exactly, including the trailing `/` of the post-logout URI).
 3. **Default domain.** Use Recipe 3 (SQL, then restart), but for the key `auth.application.default-domain` and the value `groundup.test`. To check it took effect:
    ```sql
    SELECT v."Value" FROM "SettingValues" v
@@ -591,46 +582,15 @@ Tests what happens when Keycloak requires new users to verify their email addres
 
 ### 13.1 Set up
 
-1. **Choose how email is delivered.** Keycloak sends the verification email itself, so it only needs an SMTP server. Nothing in this repository configures one: the setting lives in Keycloak's own database (it survives restarts but is wiped by `docker compose down -v`), so you have to enter it again after a full reset.
+1. **Email delivery is already set up.** `keycloak/realm.json` points Keycloak at the **Mailpit** container that `docker-compose.keycloak.yml` starts with it (nothing leaves your PC; inbox at http://localhost:8025). The test addresses below (`verify@example.com` and so on) work as they are.
 
-   **Option A: a local mail catcher (nothing leaves your PC).** In PowerShell:
-   ```powershell
-   docker run -d --name groundup-mailpit -p 8025:8025 -p 1025:1025 axllent/mailpit
-   ```
-   Its inbox is at http://localhost:8025. Use the settings in step 2 column A.
-
-   **Option B: real email to a real inbox.** Two different addresses are involved:
-   - **The sender:** a mail account Keycloak logs in to in order to send the emails. Its address goes in the "From" and "Username" fields below. Gmail is the simplest.
-   - **The recipient:** the address a person types on the sign-up form. The verification email is delivered there.
-
-   Steps for the sender account:
-   1. Turn on 2-Step Verification for the Google account, then create an **App password** (Google Account → Security → App passwords). A normal password will not work. You can revoke the app password at any time; do so when you finish testing.
-   2. Use the settings in step 2 column B, with the app password.
-
-   For the recipient, test users must have addresses that really receive mail. You do not need extra accounts: Gmail delivers `yourname+verify@gmail.com` to `yourname@gmail.com`, and Keycloak treats each plus-address as a different user. The recipient can be a second mailbox you own (cleaner) or the sender's own inbox. In the rest of this part, replace `verify@example.com` with `yourname+verify@gmail.com`, `unverified@example.com` with `yourname+unverified@gmail.com`, and `verify2@example.com` with `yourname+verify2@gmail.com`.
-
-   Other providers work the same way (SendGrid, Mailgun, Amazon SES, Microsoft 365). They usually need a verified sender address or domain, and some block plain username/password sign-in, so Gmail with an app password is the least work.
-2. **Tell Keycloak to use it.** Keycloak admin → **groundup** realm → **Realm settings → Email** tab:
-
-   | Field | A: Mailpit | B: Gmail |
-   |---|---|---|
-   | From | `noreply@groundup.local` | your Gmail address (Gmail replaces any other sender) |
-   | Host | `host.docker.internal` (how Keycloak, inside Docker, reaches your PC) | `smtp.gmail.com` |
-   | Port | `1025` | `587` |
-   | Enable StartTLS | off | **on** |
-   | Enable SSL | off | off |
-   | Authentication | off | **on** |
-   | Username / Password | (none) | your full Gmail address / the app password |
-
-   Save, then click **Test connection**. If it reports a missing address, give the Keycloak admin user an email (master realm → Users → admin → Email) and try again. For option B, check the inbox (and the spam folder) for the test message.
-
-   > **Keep the app password out of the repository.** Enter it only in the Keycloak admin console. Do not export the realm with it and commit the file.
-3. **Mark your existing test users as verified**, or Keycloak will ask Alice and Bob to verify the next time they sign in (they registered while verification was off, so Keycloak recorded them as unverified). For each of them: **Users** → search the email → **Details** → toggle **Email verified** On → Save.
-4. **Require verification.** **Realm settings → Login** tab → toggle **Verify email** On.
+   **For real email instead (optional):** put the Gmail settings in a `.env` file (see `.env.example` and `keycloak/keycloak.md`: a Google app password, not your normal one), then start from empty (`.\scripts\dev-reset.ps1`). Keycloak reads them only when it creates the realm. Test users then need addresses that really receive mail: Gmail delivers `yourname+verify@gmail.com` to `yourname@gmail.com`, and Keycloak treats each plus-address as a different user, so replace `verify@example.com` with `yourname+verify@gmail.com`, `unverified@example.com` with `yourname+unverified@gmail.com`, and `verify2@example.com` with `yourname+verify2@gmail.com`. "Inbox" below then means your real mailbox (check spam too).
+2. **Check it** (optional): Keycloak admin → **groundup** realm → **Realm settings → Email** shows host `mailpit`, port `1025`. **Test connection** sends a message to Mailpit; if it reports a missing address, give the Keycloak admin user an email (master realm → Users → admin → Email) first.3. **Mark your existing test users as verified**, or Keycloak will ask Alice and Bob to verify the next time they sign in (they registered while verification was off, so Keycloak recorded them as unverified). For each of them: **Users** → search the email → **Details** → toggle **Email verified** On → Save.
+4. **Require verification.** **Realm settings → Login** tab → toggle **Verify email** On. (To have it on from the start of every fresh environment instead, set `KC_VERIFY_EMAIL=true` in `.env`.)
 
 ### 13.2 A new user verifies right away (normal path)
 
-You need a user who does not exist yet: `verify@example.com` (option A), or your plus-address such as `yourname+verify@gmail.com` (option B).
+You need a user who does not exist yet: `verify@example.com` (Mailpit), or your plus-address such as `yourname+verify@gmail.com` (real email).
 
 1. `POST /auth/signup` with `{ "organizationName": "Verified Org" }`. Open the `redirectUrl` in the browser.
 2. Register `verify@example.com`, password `Test123!`, first name `Vera`, last name `Verify`.
@@ -641,7 +601,7 @@ You need a user who does not exist yet: `verify@example.com` (option A), or your
    SELECT count(*) FROM "AuthTenants" WHERE "Slug" = 'verified-org';                -- expect 0
    SELECT "FlowType", "Status", "ExpiresAt" FROM "AuthFlowStates" ORDER BY "CreatedAt" DESC LIMIT 1;  -- Pending
    ```
-5. Open the inbox: Mailpit at http://localhost:8025 (option A), or your real mailbox (option B; check spam too). **Expected:** one email addressed to the user you registered, from the Keycloak realm. Click its verification link **in the same browser**.
+5. Open the inbox: Mailpit at http://localhost:8025, or your real mailbox (check spam too). **Expected:** one email addressed to the user you registered, from the Keycloak realm. Click its verification link **in the same browser**.
 6. Keycloak first shows a **confirm page** ("click here to proceed with verification"); click it. This extra click is Keycloak's own design, so that mail scanners cannot verify an address just by fetching the link. **Expected, when the sign-up was started in this same browser:** Keycloak continues the sign-in and the browser lands on `/auth/callback` with:
    ```json
    { "token": "eyJhbGci...", "redirectUrl": "/" }
@@ -684,8 +644,7 @@ Set the default tenant (Recipe 3, `my-test-org`), restart, log out fully, then `
 ### 13.7 Turn it off again
 
 1. Keycloak → **Realm settings → Login** → toggle **Verify email** Off.
-2. Stop the mail catcher when you are done: `docker rm -f groundup-mailpit`.
-3. If you changed `FlowStateExpirationMinutes`, set it back to `10` and restart.
+2. If you changed `FlowStateExpirationMinutes`, set it back to `10` and restart.
 
 ---
 
@@ -870,7 +829,7 @@ These need extra setup (several organizations, a second admin) or conditions tha
 | Part 12: logout says "Invalid redirect uri" | The post-logout URI in Keycloak must match exactly, including the trailing `/` (`http://<host>:5000/`) |
 | A tenant-scoped endpoint such as `GET /api/projects` returns 403 `TENANT_REQUIRED` | Your session has no current tenant (you are on the picker, or you left the tenant you were in). Call `POST /auth/set-tenant` with a tenant from `GET /auth/me/tenants`, or create one with `POST /auth/organizations` (Part 10) |
 | After clearing `default-tenant-slug`, login still puts the user in My Test Org | The app caches settings for 15 minutes. Restart it |
-| Part 13: no email appears in Mailpit | Check the mail catcher is running (`docker ps` shows `groundup-mailpit`), and that Keycloak's Email tab uses host `host.docker.internal`, port `1025`, with authentication and SSL off. Keycloak shows an error on the verify page when it cannot send |
+| Part 13: no email appears in Mailpit | Check Mailpit is running (`docker ps` shows `groundup-mailpit-1`) and that Keycloak's Email tab uses host `mailpit`, port `1025`, with authentication and SSL off. A realm created before `realm.json` had email settings has none: start from empty (`.\scripts\dev-reset.ps1`). Keycloak shows an error on the verify page when it cannot send |
 | Part 13 with Gmail: Test connection fails, or the verify page says it could not send | A normal password is rejected: use an **App password** (needs 2-Step Verification). Check host `smtp.gmail.com`, port `587`, StartTLS on, SSL off, authentication on, and the full Gmail address as the username. The Keycloak container log (`docker compose logs keycloak`) shows the exact SMTP error (for example `535` = bad credentials) |
 | Part 13 with Gmail: the email is not in the inbox | Check spam. Gmail also rewrites the sender to your own address, so look for mail from yourself. Allow a minute |
 | Keycloak's Email settings are empty again | They live in Keycloak's database. A full reset (`down -v`, "Resetting Everything") wipes them. Enter them again |
@@ -890,12 +849,13 @@ These need extra setup (several organizations, a second admin) or conditions tha
 
 ## Resetting Everything
 
-Wipes all data and starts fresh (re-run migrations and the full setup wizard afterwards). If you ran Part 13, also remove the mail catcher with `docker rm -f groundup-mailpit`.
+Wipes all data and starts fresh. With the app stopped:
 
 ```powershell
-docker compose -f docker-compose.yml -f docker-compose.keycloak.yml down -v
-docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d
+.\scripts\dev-reset.ps1
 ```
+
+Then start the app and run `.\scripts\dev-setup.ps1` (the setup wizard of Part 1), and restart the app. Keycloak needs nothing by hand: see `keycloak/keycloak.md`.
 
 ---
 
