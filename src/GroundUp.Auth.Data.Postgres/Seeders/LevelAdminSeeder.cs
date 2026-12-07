@@ -11,9 +11,10 @@ namespace GroundUp.Auth.Data.Postgres.Seeders;
 
 /// <summary>
 /// Ensures one built-in Admin role per registered scope level, owned at System and assignable at that
-/// level (GU-105 design §4.2): the SuperAdmin at System, the TenantAdmin at Tenant, "{Name} Admin" at
-/// any other level. Built-in Admins have no policies; they pass every check where they are assigned.
-/// Idempotent; renames a built-in Admin when its name changes. Runs after the scope level seeder.
+/// level (GU-105 design §4.2), named "{Level.Name} Admin": System Admin, Tenant Admin, and so on.
+/// Built-in Admins have no policies; they pass every check where they are assigned. Idempotent;
+/// renames a built-in Admin when its name changes (the System Admin and Tenant Admin rows of databases
+/// seeded before task 7.4 become System Admin and Tenant Admin). Runs after the scope level seeder.
 /// </summary>
 public sealed class LevelAdminSeeder : IDataSeeder
 {
@@ -54,7 +55,7 @@ public sealed class LevelAdminSeeder : IDataSeeder
 
         foreach (var level in levels)
         {
-            var name = AuthRoleNames.AdminOf(level.Key, level.Name);
+            var name = AuthRoleNames.AdminOf(level.Name);
             var role = existing.FirstOrDefault(r => r.AssignableLevelId == level.Id);
             if (role is null)
             {

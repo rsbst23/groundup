@@ -8,7 +8,7 @@ namespace GroundUp.Auth.Core.Dtos;
 /// <param name="DisplayName">The user's display name.</param>
 /// <param name="ExternalUserId">The identity provider's subject for the user.</param>
 /// <param name="TenantId">The tenant of the membership and role assignment (the System tenant).</param>
-/// <param name="RoleId">The SuperAdmin role.</param>
+/// <param name="RoleId">The System Admin role.</param>
 public sealed record SuperAdminRecord(
     string Email,
     string DisplayName,

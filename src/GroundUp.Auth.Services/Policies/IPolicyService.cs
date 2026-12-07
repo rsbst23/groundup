@@ -12,7 +12,7 @@ namespace GroundUp.Auth.Services.Policies;
 /// (<see cref="Roles.IRoleService"/>). Registered by <c>AddGroundUpAuth</c> through the authorization
 /// proxy, so the permissions below are enforced for HTTP and SDK callers alike.
 /// <para>
-/// A caller who is neither SuperAdmin nor TenantAdmin can only add permissions they hold themselves
+/// A caller who is neither System Admin nor Tenant Admin can only add permissions they hold themselves
 /// (403 <c>PERMISSION_NOT_HELD</c>). Every change that alters what members hold makes the tenant's
 /// cached permissions stale on this instance, so members see it on their next request. The System
 /// tenant's policies are not reachable: there the list is empty and every policy id is 404.

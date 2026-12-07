@@ -1,7 +1,7 @@
 namespace GroundUp.Auth.Core.Dtos;
 
 /// <summary>
-/// Request to provision the first SuperAdmin user in the GroundUp database.
+/// Request to provision the first System Admin user in the GroundUp database.
 /// </summary>
 /// <param name="Email">The email address for the admin user.</param>
 /// <param name="DisplayName">The display name for the admin user.</param>

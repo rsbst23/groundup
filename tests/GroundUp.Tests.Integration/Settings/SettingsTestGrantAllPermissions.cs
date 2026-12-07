@@ -20,11 +20,14 @@ internal sealed class SettingsTestGrantAllPermissions : IPermissionService
     public Task<GroundUp.Auth.Core.Dtos.PermissionSummaryDto> GetPermissionSummaryAsync(Guid userId, CancellationToken cancellationToken = default)
         => Task.FromResult(new GroundUp.Auth.Core.Dtos.PermissionSummaryDto(true, []));
 
-    public Task<bool> HasPermissionForTenantAsync(Guid userId, string permissionKey, Guid tenantId, CancellationToken cancellationToken = default)
+    public Task<bool> HasPermissionAtScopeAsync(Guid userId, string permissionKey, GroundUp.Core.Scopes.ScopeRef scope, CancellationToken cancellationToken = default)
         => Task.FromResult(true);
 
-    public Task<EffectivePermissionsReport> GetEffectivePermissionsAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken = default)
-        => Task.FromResult(new EffectivePermissionsReport(true, new GroundUp.Auth.Core.Dtos.TenantChainDto([tenantId], true), EffectivePermissions.None));
+    public Task<EffectivePermissionsReport> GetEffectivePermissionsAsync(Guid userId, GroundUp.Core.Scopes.ScopeRef scope, CancellationToken cancellationToken = default)
+        => Task.FromResult(new EffectivePermissionsReport(true, null, [], EffectivePermissions.None));
+
+    public Task<bool> IsSystemAdminAsync(Guid userId, CancellationToken cancellationToken = default)
+        => Task.FromResult(true);
 
     public Task<bool> HasSystemRoleAsync(Guid userId, string roleName, CancellationToken cancellationToken = default)
         => Task.FromResult(true);

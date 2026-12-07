@@ -10,9 +10,9 @@ namespace GroundUp.Auth.Services.Roles;
 /// <summary>
 /// Decides whether a user may grant or remove a role (GU-68 Requirement 3.2).
 /// <para>
-/// The SuperAdmin and TenantAdmin rules read the caller's roles directly, not through
-/// <see cref="IPermissionService"/>: a TenantAdmin passes every permission check in their tenant, so
-/// a permission-based rule could not keep SuperAdmin away from TenantAdmins.
+/// The System Admin and Tenant Admin rules read the caller's built-in Admin roles directly, by flag,
+/// not through a permission: a Tenant Admin passes every permission check in their tenant, so a
+/// permission-based rule could not keep System Admin away from Tenant Admins.
 /// </para>
 /// <para>
 /// A holder of <c>auth.roles.assign</c> can only grant a role whose permissions they all hold
@@ -67,20 +67,20 @@ internal sealed class RoleGrantPolicy
         }
 
         var kind = RoleKinds.Classify(role);
-        var isSuperAdmin = await IsSuperAdminAsync(callerUserId, cancellationToken);
+        var isSystemAdmin = await IsSystemAdminAsync(callerUserId, cancellationToken);
 
         bool allowed;
         var throughAssignPermission = false;
         switch (kind)
         {
-            case RoleKind.SuperAdmin:
-                allowed = isSuperAdmin;
+            case RoleKind.SystemAdmin:
+                allowed = isSystemAdmin;
                 break;
-            case RoleKind.TenantAdmin:
-                allowed = isSuperAdmin || await IsTenantAdminAsync(callerUserId, role.TenantId, cancellationToken);
+            case RoleKind.LevelAdmin:
+                allowed = isSystemAdmin || await IsTenantAdminAsync(callerUserId, role.TenantId, cancellationToken);
                 break;
             default:
-                if (isSuperAdmin || await IsTenantAdminAsync(callerUserId, role.TenantId, cancellationToken))
+                if (isSystemAdmin || await IsTenantAdminAsync(callerUserId, role.TenantId, cancellationToken))
                 {
                     allowed = true;
                 }
@@ -96,8 +96,8 @@ internal sealed class RoleGrantPolicy
         {
             return OperationResult.Forbidden(kind switch
             {
-                RoleKind.SuperAdmin => "Only a SuperAdmin can grant or remove the SuperAdmin role.",
-                RoleKind.TenantAdmin => "Only a TenantAdmin of this organization or a SuperAdmin can grant or remove the TenantAdmin role.",
+                RoleKind.SystemAdmin => $"Only a {AuthRoleNames.SystemAdmin} can grant or remove the {AuthRoleNames.SystemAdmin} role.",
+                RoleKind.LevelAdmin => $"Only a {AuthRoleNames.TenantAdmin} of this organization or a {AuthRoleNames.SystemAdmin} can grant or remove the {role.Name} role.",
                 _ => "You do not have permission to grant or remove this role."
             });
         }
@@ -172,18 +172,17 @@ internal sealed class RoleGrantPolicy
                 held.StatusCode, held.ErrorCode, held.Errors);
     }
 
-    private async Task<bool> IsSuperAdminAsync(Guid userId, CancellationToken cancellationToken)
-    {
-        var roles = await _userRoleRepository.GetSystemRolesForUserAsync(userId, cancellationToken);
-        return roles.Success && roles.Data is not null
-            && roles.Data.Any(r => string.Equals(r.RoleName, AuthRoleNames.SuperAdmin, StringComparison.OrdinalIgnoreCase));
-    }
+    private Task<bool> IsSystemAdminAsync(Guid userId, CancellationToken cancellationToken)
+        => _permissionService.IsSystemAdminAsync(userId, cancellationToken);
 
+    /// <summary>
+    /// The built-in Tenant Admin assigned in the tenant, found by flag and level (a tenant's own role
+    /// with the same name does not count). Task 8 widens this to an Admin anywhere in the chain.
+    /// </summary>
     private async Task<bool> IsTenantAdminAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken)
     {
-        var roles = await _userRoleRepository.GetByUserIdForTenantAsync(userId, tenantId, cancellationToken);
-        return roles.Success && roles.Data is not null
-            && roles.Data.Any(r => string.Equals(r.RoleName, AuthRoleNames.TenantAdmin, StringComparison.OrdinalIgnoreCase));
+        var holders = await _userRoleRepository.GetTenantAdminHoldersAsync(tenantId, cancellationToken);
+        return holders is { Success: true, Data: not null } && holders.Data.Any(h => h.UserId == userId);
     }
 
     /// <summary>

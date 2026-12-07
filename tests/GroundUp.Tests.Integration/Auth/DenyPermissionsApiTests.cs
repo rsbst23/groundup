@@ -90,8 +90,8 @@ public sealed class DenyPermissionsApiTests : AdminApiTestBase
         var aliceId = await SeedMemberOfAsync(acme);
         await AssignRoleToUserAsync(aliceId, await SeedRoleAsync(acme, AuthRoleNames.TenantAdmin, isSystem: true), acme);
 
-        (await CheckAsync(aliceId, PermissionKeysAuth.SettingsManageTenant, west)).Should().BeTrue();
-        (await CheckAsync(aliceId, PermissionKeysAuth.SettingsManageTenant, caseTenant)).Should().BeTrue();
+        (await CheckAsync(aliceId, PermissionKeysAuth.SettingsManage, west)).Should().BeTrue();
+        (await CheckAsync(aliceId, PermissionKeysAuth.SettingsManage, caseTenant)).Should().BeTrue();
     }
 
     [Fact]
@@ -101,11 +101,11 @@ public sealed class DenyPermissionsApiTests : AdminApiTestBase
         var aliceId = await SeedMemberOfAsync(acme);
         await AssignRoleToUserAsync(aliceId, await SeedRoleAsync(acme, AuthRoleNames.TenantAdmin, isSystem: true), acme);
         await SeedMembershipAsync(aliceId, west);
-        await SeedRoleWithEffectAsync(west, aliceId, PermissionEffect.Deny, PermissionKeysAuth.SettingsManageTenant);
+        await SeedRoleWithEffectAsync(west, aliceId, PermissionEffect.Deny, PermissionKeysAuth.SettingsManage);
 
-        (await CheckAsync(aliceId, PermissionKeysAuth.SettingsManageTenant, acme)).Should().BeTrue();
-        (await CheckAsync(aliceId, PermissionKeysAuth.SettingsManageTenant, west)).Should().BeFalse();
-        (await CheckAsync(aliceId, PermissionKeysAuth.SettingsManageTenant, caseTenant)).Should().BeFalse();
+        (await CheckAsync(aliceId, PermissionKeysAuth.SettingsManage, acme)).Should().BeTrue();
+        (await CheckAsync(aliceId, PermissionKeysAuth.SettingsManage, west)).Should().BeFalse();
+        (await CheckAsync(aliceId, PermissionKeysAuth.SettingsManage, caseTenant)).Should().BeFalse();
         (await CheckAsync(aliceId, PermissionKeysAuth.MembersRead, west)).Should().BeTrue("only the denied key is refused");
     }
 
@@ -184,6 +184,6 @@ public sealed class DenyPermissionsApiTests : AdminApiTestBase
     {
         using var scope = Fixture.Services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<IPermissionService>()
-            .HasPermissionForTenantAsync(userId, key, tenantId);
+            .HasPermissionAtScopeAsync(userId, key, new GroundUp.Core.Scopes.ScopeRef(GroundUp.Tests.Integration.Scopes.TestLevels.TenantId, tenantId));
     }
 }

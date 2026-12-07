@@ -7,8 +7,8 @@ namespace GroundUp.Auth.Services.EventHandlers;
 
 /// <summary>
 /// Handles cache invalidation when user-role assignments are created or deleted.
-/// Evicts the permission cache entry for the affected user and tenant, and bumps the user's cache
-/// version (GU-103) so the hierarchy entries of the tenants below are stale too, so that subsequent
+/// Evicts the permission cache entry for the affected user and scope, and bumps the user's cache
+/// version (GU-103) so the entries of the scopes below are stale too, so that subsequent
 /// permission checks reflect the updated role assignments.
 /// </summary>
 public sealed class UserRoleChangedHandler :
@@ -64,9 +64,9 @@ public sealed class UserRoleChangedHandler :
         return Task.CompletedTask;
     }
 
-    private void Evict(Guid userId, Guid tenantId, string change)
+    private void Evict(Guid userId, Guid scopeId, string change)
     {
-        var cacheKey = PermissionCacheKeys.For(userId, tenantId);
+        var cacheKey = PermissionCacheKeys.For(userId, scopeId);
         _cache.Remove(cacheKey);
         _versions?.BumpUser(userId);
         _logger.LogDebug("Evicted permission cache for key {CacheKey} due to UserRole {Change}", cacheKey, change);

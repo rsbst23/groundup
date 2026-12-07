@@ -40,10 +40,17 @@ public sealed class SettingsAuthorizerTests
             withResolver ? _resolver : null);
 
     private void MakeSuperAdmin()
-        => _permissions.HasSystemRoleAsync(_userId, AuthRoleNames.SuperAdmin, Arg.Any<CancellationToken>()).Returns(true);
+        => _permissions.IsSystemAdminAsync(_userId, Arg.Any<CancellationToken>()).Returns(true);
 
+    // A Tenant-level value is checked at the tenant itself, not at the session's scope (which may be a
+    // workspace below it); a level below Tenant at the current scope until GU-91
     private void GrantManageTenant()
-        => _permissions.HasPermissionAsync(_userId, PermissionKeysAuth.SettingsManageTenant, Arg.Any<CancellationToken>()).Returns(true);
+    {
+        _permissions.HasPermissionAtScopeAsync(
+                _userId, PermissionKeysAuth.SettingsManage, new ScopeRef(_levelId, _tenantId), Arg.Any<CancellationToken>())
+            .Returns(true);
+        _permissions.HasPermissionAsync(_userId, PermissionKeysAuth.SettingsManage, Arg.Any<CancellationToken>()).Returns(true);
+    }
 
     private void SignedOut() => _currentUser.UserId.Returns(Guid.Empty);
 

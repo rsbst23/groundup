@@ -4,8 +4,8 @@ using GroundUp.Core.Results;
 namespace GroundUp.Auth.Data.Abstractions;
 
 /// <summary>
-/// System-level data access for first-run setup (the first SuperAdmin). Every method deliberately
-/// bypasses tenant filtering: the System tenant and the SuperAdmin role are looked up across tenants,
+/// System-level data access for first-run setup (the first System Admin). Every method deliberately
+/// bypasses tenant filtering: the System tenant and the System Admin role are looked up across tenants,
 /// before any tenant context exists. Kept in one repository so the bypass lives in one documented place.
 /// </summary>
 public interface IIdentityBootstrapRepository

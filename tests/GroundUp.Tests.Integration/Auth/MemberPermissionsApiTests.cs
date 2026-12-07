@@ -154,17 +154,17 @@ public sealed class MemberPermissionsApiTests : AdminApiTestBase
         // The org's admin, as a plain member of the child with a Deny there
         await SeedMembershipAsync(org.AdminId, child);
         await SeedRoleWithEffectsAsync(child, org.AdminId, "Member", "No settings",
-            (PermissionKeysAuth.SettingsManageTenant, PermissionEffect.Deny));
+            (PermissionKeysAuth.SettingsManage, PermissionEffect.Deny));
 
         var rows = await RowsAsync(org.AdminToken, org.AdminId, $"tenantId={child}&pageSize=100");
 
-        var settings = rows[PermissionKeysAuth.SettingsManageTenant];
+        var settings = rows[PermissionKeysAuth.SettingsManage];
         settings.GetProperty("effect").GetInt32().Should().Be(Denied);
         Source(settings).GetProperty("tenantName").GetString().Should().StartWith("West");
         rows[PermissionKeysAuth.MembersRead].GetProperty("reason").GetInt32().Should().Be(ReasonTenantAdmin, "the parent's admin rights flow down");
 
         // In the org itself the child's Deny does not apply
-        (await RowsAsync(org.AdminToken, org.AdminId, "pageSize=100"))[PermissionKeysAuth.SettingsManageTenant]
+        (await RowsAsync(org.AdminToken, org.AdminId, "pageSize=100"))[PermissionKeysAuth.SettingsManage]
             .GetProperty("effect").GetInt32().Should().Be(Allowed);
     }
 
@@ -239,7 +239,7 @@ public sealed class MemberPermissionsApiTests : AdminApiTestBase
         foreach (var key in new[]
                  {
                      PermissionKeysAuth.MembersRead, PermissionKeysAuth.InvitationsSend, PermissionKeysAuth.RolesWrite,
-                     PermissionKeysAuth.SettingsManageTenant, PermissionKeysAuth.RolesAssignSystem
+                     PermissionKeysAuth.SettingsManage, PermissionKeysAuth.RolesAssignSystem
                  })
         {
             await EnsurePermissionAsync(key);

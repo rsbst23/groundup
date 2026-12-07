@@ -92,7 +92,7 @@ public static class TestLevels
     (
         new Role
         {
-            Name = GroundUp.Auth.Core.AuthRoleNames.SuperAdmin,
+            Name = GroundUp.Auth.Core.AuthRoleNames.SystemAdmin,
             RoleType = RoleType.System,
             OwnerLevelId = SystemId,
             OwnerScopeId = ScopeIds.System,

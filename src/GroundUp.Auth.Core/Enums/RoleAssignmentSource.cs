@@ -18,6 +18,6 @@ public enum RoleAssignmentSource
     /// <summary>Granted as the tenant's default role (<c>Tenant.DefaultRoleId</c>) when joining.</summary>
     DefaultRole = 3,
 
-    /// <summary>Granted by the system while provisioning (organization creation, SuperAdmin bootstrap).</summary>
+    /// <summary>Granted by the system while provisioning (organization creation, System Admin bootstrap).</summary>
     Provisioning = 4
 }

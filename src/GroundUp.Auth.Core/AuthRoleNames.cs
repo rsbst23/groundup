@@ -3,10 +3,9 @@ using GroundUp.Core.Scopes;
 namespace GroundUp.Auth.Core;
 
 /// <summary>
-/// Names of the built-in level Admin roles (GU-105). There is one per level, owned at System and
-/// seeded by <c>LevelAdminSeeder</c>. Until task 7.4 of GU-105 (which identifies them by flag and
-/// level, and renames them "System Admin" and "Tenant Admin"), the System and Tenant ones keep
-/// their earlier names.
+/// Names of the built-in level Admin roles (GU-105 design §4.2). There is one per level, owned at
+/// System and seeded by <c>LevelAdminSeeder</c>, named <c>{Level.Name} Admin</c>. The names are for
+/// people: code finds a built-in Admin by <c>IsBuiltIn</c> and its assignable level, never by name.
 /// </summary>
 public static class AuthRoleNames
 {
@@ -14,30 +13,25 @@ public static class AuthRoleNames
     /// The System scope's id (<see cref="ScopeIds.System"/>). Before GU-105 this was the id of a seeded
     /// System tenant row. That row is gone, but System-level memberships and assignments use this id
     /// as their scope, so code that compares a role's or assignment's tenant against it still works
-    /// until task 6.
+    /// until the services move off the tenant bridge (GU-105 tasks 8 and 9).
     /// </summary>
     public static readonly Guid SystemTenantId = ScopeIds.System;
 
     /// <summary>
-    /// The System level's built-in Admin: full system access. Bypasses all permission checks.
+    /// The System level's built-in Admin: allowed everything at every scope (D18).
     /// </summary>
-    public const string SuperAdmin = "SuperAdmin";
+    public const string SystemAdmin = "System Admin";
 
     /// <summary>
-    /// The Tenant level's built-in Admin: full access within the tenant where it is assigned.
+    /// The Tenant level's built-in Admin: full access within the tenant where it is assigned and the
+    /// tenants below it.
     /// </summary>
-    public const string TenantAdmin = "TenantAdmin";
+    public const string TenantAdmin = "Tenant Admin";
 
     /// <summary>
-    /// The name of a level's built-in Admin: <c>{levelName} Admin</c>, with the System and Tenant
-    /// levels' names kept as <see cref="SuperAdmin"/> and <see cref="TenantAdmin"/> for now.
+    /// The name of a level's built-in Admin: <c>{levelName} Admin</c> ("System Admin", "Tenant Admin",
+    /// "Workspace Admin").
     /// </summary>
-    /// <param name="levelKey">The level key.</param>
     /// <param name="levelName">The level's display name.</param>
-    public static string AdminOf(string levelKey, string levelName) => levelKey switch
-    {
-        ScopeLevelKeys.System => SuperAdmin,
-        ScopeLevelKeys.Tenant => TenantAdmin,
-        _ => $"{levelName} Admin"
-    };
+    public static string AdminOf(string levelName) => $"{levelName} Admin";
 }

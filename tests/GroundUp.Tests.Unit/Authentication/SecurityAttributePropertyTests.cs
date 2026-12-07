@@ -28,22 +28,6 @@ public sealed class SecurityAttributePropertyTests
     }
 
     /// <summary>
-    /// Property 1: Security attribute constructor round-trip.
-    /// For any array of non-null strings passed to RequiresRoleAttribute,
-    /// the Roles list contains exactly the same strings in the same order.
-    /// </summary>
-    [Property(MaxTest = 100)]
-    public Property RequiresRoleAttribute_RoundTrips_AllStrings(NonNull<string>[] inputs)
-    {
-        var strings = inputs.Select(x => x.Get).ToArray();
-        var attr = new RequiresRoleAttribute(strings);
-
-        return (attr.Roles.Count == strings.Length
-            && attr.Roles.SequenceEqual(strings))
-            .ToProperty();
-    }
-
-    /// <summary>
     /// Property 1: Count equals input array length for RequiresPermissionAttribute.
     /// </summary>
     [Property(MaxTest = 100)]
@@ -53,17 +37,5 @@ public sealed class SecurityAttributePropertyTests
         var attr = new RequiresPermissionAttribute(strings);
 
         return (attr.Permissions.Count == strings.Length).ToProperty();
-    }
-
-    /// <summary>
-    /// Property 1: Count equals input array length for RequiresRoleAttribute.
-    /// </summary>
-    [Property(MaxTest = 100)]
-    public Property RequiresRoleAttribute_Count_EqualsInputLength(NonNull<string>[] inputs)
-    {
-        var strings = inputs.Select(x => x.Get).ToArray();
-        var attr = new RequiresRoleAttribute(strings);
-
-        return (attr.Roles.Count == strings.Length).ToProperty();
     }
 }

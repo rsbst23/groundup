@@ -96,7 +96,7 @@ public sealed class PermissionServicePropertyTests
 
     // --- Helpers and arbitraries ---
 
-    private static HashSet<string> Resolve(Guid userId, Guid tenantId, (Guid UserId, PermissionGrantDto[] Rows) grants)
+    private static HashSet<string> Resolve(Guid userId, Guid tenantId, (Guid UserId, ScopedGrantDto[] Rows) grants)
     {
         var kit = new PermissionServiceKit(tenantId);
         kit.GivenGrants(grants.UserId, grants.Rows);
@@ -118,7 +118,7 @@ public sealed class PermissionServicePropertyTests
 
     private sealed record GrantSpec(string Role, string Policy, string Key, PermissionEffect Effect)
     {
-        public PermissionGrantDto ToGrant(Guid tenantId) => Effect == PermissionEffect.Deny
+        public ScopedGrantDto ToGrant(Guid tenantId) => Effect == PermissionEffect.Deny
             ? PermissionServiceKit.Deny(tenantId, Key, Role, Policy)
             : PermissionServiceKit.Allow(tenantId, Key, Role, Policy);
     }

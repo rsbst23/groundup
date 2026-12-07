@@ -106,10 +106,10 @@ public sealed class AuthorizationInterceptorTests
     }
 
     [Fact]
-    public async Task RoleProtectedMethod_UserLacksRole_ReturnsForbidden()
+    public async Task SystemAdminMethod_NotASystemAdmin_ReturnsForbidden()
     {
         // Arrange
-        _permissionService.HasAnySystemRoleAsync(_userId, Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
+        _permissionService.IsSystemAdminAsync(_userId, Arg.Any<CancellationToken>())
             .Returns(false);
 
         // Act
@@ -121,10 +121,10 @@ public sealed class AuthorizationInterceptorTests
     }
 
     [Fact]
-    public async Task RoleProtectedMethod_UserHasRole_InvokesMethod()
+    public async Task SystemAdminMethod_SystemAdmin_InvokesMethod()
     {
         // Arrange
-        _permissionService.HasAnySystemRoleAsync(_userId, Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
+        _permissionService.IsSystemAdminAsync(_userId, Arg.Any<CancellationToken>())
             .Returns(true);
         _implementation.GetAdminDataAsync()
             .Returns(OperationResult<string>.Ok("admin data"));
@@ -174,10 +174,10 @@ public sealed class AuthorizationInterceptorTests
     }
 
     [Fact]
-    public async Task RoleProtectedMethod_CaseInsensitiveComparison_InvokesMethod()
+    public async Task SystemAdminMethod_AsksIsSystemAdmin_InvokesMethod()
     {
-        // Arrange — the attribute specifies "Admin" but we verify the service is called with the attribute values
-        _permissionService.HasAnySystemRoleAsync(_userId, Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
+        // Arrange — the proxy asks the permission service whether the caller is a System Admin
+        _permissionService.IsSystemAdminAsync(_userId, Arg.Any<CancellationToken>())
             .Returns(true);
         _implementation.GetAdminDataAsync()
             .Returns(OperationResult<string>.Ok("admin data"));
@@ -187,10 +187,7 @@ public sealed class AuthorizationInterceptorTests
 
         // Assert
         Assert.True(result.Success);
-        await _permissionService.Received(1).HasAnySystemRoleAsync(
-            _userId,
-            Arg.Any<IEnumerable<string>>(),
-            Arg.Any<CancellationToken>());
+        await _permissionService.Received(1).IsSystemAdminAsync(_userId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -227,7 +224,7 @@ public sealed class AuthorizationInterceptorTests
     public async Task BothAttributesOnMethod_UserHasRoleButLacksPermission_ReturnsForbidden()
     {
         // Arrange — user has the required role but NOT the required permission
-        _permissionService.HasAnySystemRoleAsync(_userId, Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
+        _permissionService.IsSystemAdminAsync(_userId, Arg.Any<CancellationToken>())
             .Returns(true);
         GivenPermissions(); // no permissions
 
@@ -243,7 +240,7 @@ public sealed class AuthorizationInterceptorTests
     public async Task BothAttributesOnMethod_UserHasPermissionButLacksRole_ReturnsForbidden()
     {
         // Arrange — user has the required permission but NOT the required role
-        _permissionService.HasAnySystemRoleAsync(_userId, Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
+        _permissionService.IsSystemAdminAsync(_userId, Arg.Any<CancellationToken>())
             .Returns(false);
 
         // Act
@@ -258,7 +255,7 @@ public sealed class AuthorizationInterceptorTests
     public async Task BothAttributesOnMethod_UserHasBoth_InvokesMethod()
     {
         // Arrange — user has both the required role AND the required permission
-        _permissionService.HasAnySystemRoleAsync(_userId, Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
+        _permissionService.IsSystemAdminAsync(_userId, Arg.Any<CancellationToken>())
             .Returns(true);
         GivenPermissions("admin.execute");
         _implementation.GetDualProtectedAsync()
@@ -327,29 +324,29 @@ public sealed class AuthorizationInterceptorTests
     }
 
     [Fact]
-    public async Task RoleProtectedMethod_NoneOfTheRoles_RoleRequiredWithAllRoles()
+    public async Task SystemAdminMethod_NotASystemAdmin_RoleRequiredNamingSystemAdmin()
     {
-        _permissionService.HasAnySystemRoleAsync(_userId, Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
+        _permissionService.IsSystemAdminAsync(_userId, Arg.Any<CancellationToken>())
             .Returns(false);
 
         var result = await _proxy.GetAdminDataAsync();
 
         Assert.Equal(403, result.StatusCode);
         Assert.Equal(ErrorCodes.RoleRequired, result.ErrorCode);
-        Assert.Equal(new[] { "Admin", "SuperAdmin" }, result.Errors);
-        Assert.Equal("You need one of the roles Admin, SuperAdmin.", result.Message);
+        Assert.Equal(new[] { "System Admin" }, result.Errors);
+        Assert.Equal("You need the role System Admin.", result.Message);
     }
 
     [Fact]
-    public async Task RoleProtectedMethod_OneRole_MessageNamesIt()
+    public async Task SystemAdminAndPermissionMethod_NotASystemAdmin_RoleRequiredFirst()
     {
-        _permissionService.HasAnySystemRoleAsync(_userId, Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
+        _permissionService.IsSystemAdminAsync(_userId, Arg.Any<CancellationToken>())
             .Returns(false);
 
         var result = await _proxy.GetDualProtectedAsync();
 
         Assert.Equal(ErrorCodes.RoleRequired, result.ErrorCode);
-        Assert.Equal("You need the role Admin.", result.Message);
+        Assert.Equal("You need the role System Admin.", result.Message);
     }
 
     [Fact]
@@ -434,7 +431,7 @@ public sealed class AuthorizationInterceptorTests
         [RequiresPermission("data.read", "data.write")]
         Task<OperationResult<string>> GetProtectedDataAsync();
 
-        [RequiresRole("Admin", "SuperAdmin")]
+        [RequiresSystemAdmin]
         Task<OperationResult<string>> GetAdminDataAsync();
 
         Task<OperationResult<string>> GetPublicDataAsync();
@@ -442,7 +439,7 @@ public sealed class AuthorizationInterceptorTests
         [RequiresPermission("data.delete")]
         Task<OperationResult> DeleteProtectedAsync();
 
-        [RequiresRole("Admin")]
+        [RequiresSystemAdmin]
         [RequiresPermission("admin.execute")]
         Task<OperationResult<string>> GetDualProtectedAsync();
     }

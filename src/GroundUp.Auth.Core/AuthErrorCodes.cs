@@ -7,10 +7,10 @@ namespace GroundUp.Auth.Core;
 /// </summary>
 public static class AuthErrorCodes
 {
-    /// <summary>The tenant's last active TenantAdmin cannot lose that role or leave.</summary>
+    /// <summary>The tenant's last active Tenant Admin cannot lose that role or leave.</summary>
     public const string LastAdmin = "LAST_ADMIN";
 
-    /// <summary>The last active SuperAdmin cannot lose that role.</summary>
+    /// <summary>The last active System Admin cannot lose that role.</summary>
     public const string LastSuperAdmin = "LAST_SUPERADMIN";
 
     /// <summary>The invited email already belongs to an active member of the tenant.</summary>
@@ -59,7 +59,7 @@ public static class AuthErrorCodes
     public const string RoleInUse = "ROLE_IN_USE";
 
     /// <summary>
-    /// The role is built in (TenantAdmin): it cannot be renamed, deleted or made the default role (GU-95).
+    /// The role is built in (Tenant Admin): it cannot be renamed, deleted or made the default role (GU-95).
     /// </summary>
     public const string RoleIsBuiltIn = "ROLE_IS_BUILT_IN";
 

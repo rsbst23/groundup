@@ -29,7 +29,7 @@ public sealed class MembershipService : IMembershipService
     /// <param name="currentUser">The signed-in user.</param>
     /// <param name="tenantContext">The session's current tenant.</param>
     /// <param name="userTenantRepository">Membership persistence.</param>
-    /// <param name="lastAdminGuard">Keeps at least one active TenantAdmin per tenant.</param>
+    /// <param name="lastAdminGuard">Keeps at least one active Tenant Admin per tenant.</param>
     /// <param name="accessRevoker">Publishes role-removed events, records the revocation cutoff and evicts cached permissions.</param>
     /// <param name="authSessionService">Issues the tenantless session token.</param>
     /// <param name="tenantRepository">Loads tenant details for the tenant list.</param>
@@ -72,7 +72,7 @@ public sealed class MembershipService : IMembershipService
             return OperationResult<LeaveTenantResult>.NotFound("User is not a member of this tenant.");
         }
 
-        // 2. Only the last active TenantAdmin is blocked from leaving
+        // 2. Only the last active Tenant Admin is blocked from leaving
         var guardResult = await _lastAdminGuard.CanLeaveTenantAsync(userId, tenantId, cancellationToken);
         if (!guardResult.Success)
         {

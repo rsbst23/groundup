@@ -36,7 +36,7 @@ public sealed class AuthorizationProxyIntegrationTests : AuthIntegrationTestBase
         [RequiresPermission("orders.write", "orders.read")]
         Task<OperationResult<string>> CreateOrderAsync(string name, CancellationToken cancellationToken = default);
 
-        [RequiresRole("Admin")]
+        [RequiresSystemAdmin]
         Task<OperationResult<string>> DeleteAllOrdersAsync(CancellationToken cancellationToken = default);
 
         Task<OperationResult<string>> GetPublicDataAsync(CancellationToken cancellationToken = default);
@@ -146,18 +146,13 @@ public sealed class AuthorizationProxyIntegrationTests : AuthIntegrationTestBase
     }
 
     [Fact]
-    public async Task Proxy_RequiresRole_UserHasSystemRole_MethodInvoked()
+    public async Task Proxy_RequiresSystemAdmin_SystemAdmin_MethodInvoked()
     {
-        // Arrange — user has Admin system role
+        // Arrange — the user is a System Admin
         var tenantId = await SeedTenantAsync("Test Tenant", $"tenant-{Guid.NewGuid():N}");
         var userId = await SeedUserAsync($"ext-{Guid.NewGuid():N}", "proxy-admin@test.com");
 
-        var roleRepo = CreateRoleRepository(tenantId);
-        var userRoleRepo = CreateUserRoleRepository(tenantId);
-
-        var adminRole = await roleRepo.AddAsync(new RoleDto(Guid.Empty, "Admin", null, RoleType.System, tenantId, false));
-        await SeedMembershipAsync(userId, tenantId);
-        await userRoleRepo.AddAsync(new UserRoleDto(Guid.Empty, userId, adminRole.Data!.Id, tenantId));
+        await SeedSystemAdminAsync(userId);
 
         var proxy = CreateProxiedService(tenantId, userId);
 
@@ -170,7 +165,7 @@ public sealed class AuthorizationProxyIntegrationTests : AuthIntegrationTestBase
     }
 
     [Fact]
-    public async Task Proxy_RequiresRole_UserLacksSystemRole_ReturnsForbidden()
+    public async Task Proxy_RequiresSystemAdmin_NotASystemAdmin_ReturnsForbidden()
     {
         // Arrange — user has no system roles
         var tenantId = await SeedTenantAsync("Test Tenant", $"tenant-{Guid.NewGuid():N}");
@@ -232,7 +227,9 @@ public sealed class AuthorizationProxyIntegrationTests : AuthIntegrationTestBase
         services.AddScoped(_ => CreateUserRoleRepository(tenantId) as GroundUp.Auth.Data.Abstractions.IUserRoleRepository);
         services.AddScoped(_ => CreateRoleRepository(tenantId) as GroundUp.Auth.Data.Abstractions.IRoleRepository);
         services.AddScoped(_ => CreatePolicyRepository(tenantId) as GroundUp.Auth.Data.Abstractions.IPolicyRepository);
-        services.AddScoped<GroundUp.Auth.Data.Abstractions.ITenantAncestryQuery>(_ => new GroundUp.Auth.Data.Postgres.TenantAncestryQuery(DbContext));
+        services.AddScoped<IScopeChainService>(sp => TestPermissionServices.Chains(DbContext, sp.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>()));
+        services.AddSingleton(GroundUp.Tests.Integration.Scopes.TestLevels.Registry);
+        services.AddScoped<ICurrentScope>(_ => new GroundUp.Services.Scopes.FixedCurrentScope(TestPermissionServices.Scope(tenantId)));
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddAuthorized<ITestOrderService, TestOrderService>();
 
@@ -260,7 +257,7 @@ public sealed class AuthorizationProxyIntegrationTests : AuthIntegrationTestBase
         var cache = new MemoryCache(new MemoryCacheOptions());
         var options = Options.Create(new AuthOptions { PermissionCacheTtlMinutes = 15 });
 
-        var permissionService = new PermissionService(userRoleRepo, new GroundUp.Auth.Data.Postgres.TenantAncestryQuery(DbContext), tenantContext, cache, options);
+        var permissionService = TestPermissionServices.Create(DbContext, userRoleRepo, tenantId, cache);
         var currentUser = new SystemCurrentUser(userId);
         var target = new TestOrderService();
 

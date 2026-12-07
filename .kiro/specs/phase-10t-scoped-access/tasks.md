@@ -76,12 +76,12 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
 ## 105b-2: Permission check at a scope (new branch after 105b-1 merges)
 
 - [ ] 7. Evaluator, service and cache
-  - [ ] 7.1 Counted scopes (design §5.1); `PermissionEvaluator` on scopes and `IsBuiltIn` admins
-  - [ ] 7.2 `PermissionService`: `HasPermissionAtScopeAsync`, `GetEffectivePermissionsAsync(scope)`, `HasPermissionAsync` at `ICurrentScope`, summary, `IsSystemAdminAsync` first (D18); `HasPermissionForTenantAsync` and the system-role methods removed; callers updated
-  - [ ] 7.3 Cache keys and versions by scope (full-chain versions, §5.5); event handlers bump by scope (G2); the permission check reads chains from `IScopeChainService` (the GU-103 `tenant-chain:` cache and `ITenantAncestryQuery` go)
-  - [ ] 7.4 `[RequiresSystemAdmin]` replaces `[RequiresRole(SuperAdmin)]`; interceptor; rename SuperAdmin to System Admin in code and messages
-  - [ ] 7.5 `settings.manage` key rename (catalogue, seeder, authorizer)
-  - [ ] 7.6 Unit tests (counted scopes, evaluator rules per scope, System Admin everywhere including a workspace, cache invalidation from an owner at System); integration tests (parent tenant's role in a child tenant, not in a workspace; Deny at a child; set-scope with an inherited role); query counts (design §9)
+  - [x] 7.1 Counted scopes (design §5.1); `PermissionEvaluator` on scopes and `IsBuiltIn` admins
+  - [x] 7.2 `PermissionService`: `HasPermissionAtScopeAsync`, `GetEffectivePermissionsAsync(scope)`, `HasPermissionAsync` at `ICurrentScope`, summary, `IsSystemAdminAsync` first (D18); `HasPermissionForTenantAsync` and the system-role methods removed; callers updated
+  - [x] 7.3 Cache keys and versions by scope (full-chain versions, §5.5); event handlers bump by scope (G2); the permission check reads chains from `IScopeChainService` (the GU-103 `tenant-chain:` cache and `ITenantAncestryQuery` go)
+  - [x] 7.4 `[RequiresSystemAdmin]` replaces `[RequiresRole(SuperAdmin)]`; interceptor; rename SuperAdmin to System Admin in code and messages
+  - [x] 7.5 `settings.manage` key rename (catalogue, seeder, authorizer)
+  - [x] 7.6 Unit tests (counted scopes, evaluator rules per scope, System Admin everywhere including a workspace, cache invalidation from an owner at System); integration tests (parent tenant's role in a child tenant, not in a workspace; Deny at a child; set-scope with an inherited role); query counts (design §9)
   - [ ] 7.7 Build, run all suites, commit, stop for review; PR 105b-2 info
   - _Requirements: 5.2 to 5.7, 7.6, 8; design §5.1, §5.2, §5.5, §5.6, G2_
 

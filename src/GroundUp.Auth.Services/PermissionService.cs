@@ -1,8 +1,9 @@
-using GroundUp.Auth.Core;
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services.Configuration;
 using GroundUp.Core.Abstractions;
+using GroundUp.Core.Dtos.Scopes;
+using GroundUp.Core.Scopes;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -11,27 +12,28 @@ using Microsoft.Extensions.Options;
 namespace GroundUp.Auth.Services;
 
 /// <summary>
-/// Resolves a user's effective permissions and caches them (GU-96, GU-103).
+/// Resolves a user's effective permissions at a scope and caches them (GU-96, GU-103, GU-105).
 /// <para>
-/// The grants (roles, their policies, the permissions and effects) of a chain of tenants are read in
-/// one query and evaluated by <see cref="PermissionEvaluator"/>: an explicit Deny wins over any Allow,
-/// a TenantAdmin allows every key, and a Deny from a tenant where the user is TenantAdmin does not
-/// apply. For the current tenant the chain is that tenant alone; the hierarchy check uses the tenant
-/// and its parents. SuperAdmin is allowed everything and never restricted, checked before the cache.
+/// A check at scope S (design §5.2):
+/// <list type="number">
+///   <item>An empty user, or a scope with no chain, holds nothing.</item>
+///   <item>A System Admin holds everything (D18), checked before the cache.</item>
+///   <item>Otherwise the grants at S's counted scopes (<see cref="CountedScopes"/>) are read in one
+///   query, evaluated by <see cref="PermissionEvaluator"/> and cached.</item>
+/// </list>
 /// </para>
 /// <para>
-/// Cached per user and tenant (and per user and chain), versioned by tenant and by user
-/// (<see cref="PermissionCacheVersions"/>), with the configured TTL. The cache is per process.
+/// Cached per user and scope, versioned by user and by every scope of the full chain
+/// (<see cref="PermissionCacheVersions"/>), with the configured TTL. Chains come from
+/// <see cref="IScopeChainService"/>, which caches them. The cache is per process.
 /// </para>
 /// </summary>
 public sealed class PermissionService : IPermissionService
 {
-    /// <summary>How long a tenant's chain of parents is cached (it never changes once the tenant exists).</summary>
-    internal static readonly TimeSpan ChainCacheDuration = TimeSpan.FromHours(6);
-
     private readonly IUserRoleRepository _userRoleRepository;
-    private readonly ITenantAncestryQuery _ancestry;
-    private readonly ITenantContext _tenantContext;
+    private readonly IScopeChainService _chains;
+    private readonly IScopeLevelRegistry _levels;
+    private readonly ICurrentScope _currentScope;
     private readonly IMemoryCache _cache;
     private readonly AuthOptions _options;
     private readonly PermissionCacheVersions _versions;
@@ -41,27 +43,30 @@ public sealed class PermissionService : IPermissionService
     /// Initializes a new instance of the <see cref="PermissionService"/> class.
     /// </summary>
     /// <param name="userRoleRepository">Repository for user-role assignments and grants.</param>
-    /// <param name="ancestry">Reads a tenant's chain of parents.</param>
-    /// <param name="tenantContext">The current tenant context.</param>
+    /// <param name="chains">Walks a scope up to System.</param>
+    /// <param name="levels">The registered levels (for their inherit flags).</param>
+    /// <param name="currentScope">The current request's scope.</param>
     /// <param name="cache">In-memory cache for resolved permissions.</param>
     /// <param name="options">Auth configuration options.</param>
     /// <param name="versions">
-    /// The per-tenant and per-user cache versions (a singleton registered by <c>AddGroundUpAuth</c>).
+    /// The per-scope and per-user cache versions (a singleton registered by <c>AddGroundUpAuth</c>).
     /// When not given, a private instance is used, so nothing ever makes cached entries stale before the TTL.
     /// </param>
     /// <param name="logger">Logger; optional.</param>
     public PermissionService(
         IUserRoleRepository userRoleRepository,
-        ITenantAncestryQuery ancestry,
-        ITenantContext tenantContext,
+        IScopeChainService chains,
+        IScopeLevelRegistry levels,
+        ICurrentScope currentScope,
         IMemoryCache cache,
         IOptions<AuthOptions> options,
         PermissionCacheVersions? versions = null,
         ILogger<PermissionService>? logger = null)
     {
         _userRoleRepository = userRoleRepository;
-        _ancestry = ancestry;
-        _tenantContext = tenantContext;
+        _chains = chains;
+        _levels = levels;
+        _currentScope = currentScope;
         _cache = cache;
         _options = options.Value;
         _versions = versions ?? new PermissionCacheVersions();
@@ -71,28 +76,26 @@ public sealed class PermissionService : IPermissionService
     /// <inheritdoc />
     public async Task<bool> HasPermissionAsync(Guid userId, string permissionKey, CancellationToken cancellationToken = default)
     {
-        // SuperAdmin is never restricted (GU-103 D4) and never cached as a set
-        if (await IsSuperAdminAsync(userId, cancellationToken))
-            return true;
-
-        var permissions = await GetCurrentAsync(userId, cancellationToken);
-        return permissions.Holds(permissionKey);
+        var scope = await _currentScope.GetAsync(cancellationToken);
+        return scope is { } current && await HasPermissionAtScopeAsync(userId, permissionKey, current, cancellationToken);
     }
 
     /// <inheritdoc />
     public async Task<bool> HasAnyPermissionAsync(Guid userId, IEnumerable<string> permissionKeys, CancellationToken cancellationToken = default)
     {
-        if (await IsSuperAdminAsync(userId, cancellationToken))
+        if (await IsSystemAdminAsync(userId, cancellationToken))
+        {
             return true;
+        }
 
-        var permissions = await GetCurrentAsync(userId, cancellationToken);
+        var permissions = await GetAtCurrentScopeAsync(userId, cancellationToken);
         return permissionKeys.Any(permissions.Holds);
     }
 
     /// <inheritdoc />
     public async Task<HashSet<string>> GetUserPermissionsAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        var permissions = await GetCurrentAsync(userId, cancellationToken);
+        var permissions = await GetAtCurrentScopeAsync(userId, cancellationToken);
 
         // A copy: callers must not change the cached set
         return new HashSet<string>(permissions.Allowed, StringComparer.Ordinal);
@@ -106,19 +109,13 @@ public sealed class PermissionService : IPermissionService
             return new PermissionSummaryDto(false, []);
         }
 
-        if (await IsSuperAdminAsync(userId, cancellationToken))
+        if (await IsSystemAdminAsync(userId, cancellationToken))
         {
             return new PermissionSummaryDto(true, []);
         }
 
-        // Without a tenant only system roles could grant anything, and only SuperAdmin has one
-        if (_tenantContext.TenantId == Guid.Empty)
-        {
-            return new PermissionSummaryDto(false, []);
-        }
-
-        // A TenantAdmin of the current tenant: no Deny of this tenant applies to them (GU-103 D5)
-        var permissions = await GetCurrentAsync(userId, cancellationToken);
+        // An Admin counted at the current scope: no Deny of their own scope applies to them (GU-103 D5)
+        var permissions = await GetAtCurrentScopeAsync(userId, cancellationToken);
         if (permissions.AllowAll)
         {
             return new PermissionSummaryDto(true, []);
@@ -131,133 +128,102 @@ public sealed class PermissionService : IPermissionService
     }
 
     /// <inheritdoc />
-    public async Task<bool> HasPermissionForTenantAsync(Guid userId, string permissionKey, Guid tenantId, CancellationToken cancellationToken = default)
+    public async Task<bool> HasPermissionAtScopeAsync(Guid userId, string permissionKey, ScopeRef scope, CancellationToken cancellationToken = default)
     {
-        if (userId == Guid.Empty || tenantId == Guid.Empty)
+        if (userId == Guid.Empty)
         {
             return false;
         }
 
-        if (await IsSuperAdminAsync(userId, cancellationToken))
+        // A System Admin is never restricted (D18) and never cached as a set
+        if (await IsSystemAdminAsync(userId, cancellationToken))
         {
             return true;
         }
 
-        var chain = await GetChainAsync(tenantId, cancellationToken);
-        if (chain is null)
-        {
-            return false;
-        }
-
-        var permissions = await GetCachedAsync(userId, PermissionCacheKeys.ForChain(userId, tenantId), chain, cancellationToken);
+        var permissions = await GetCachedAsync(userId, scope, cancellationToken);
         return permissions.Holds(permissionKey);
     }
 
     /// <inheritdoc />
-    public async Task<EffectivePermissionsReport> GetEffectivePermissionsAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken = default)
+    public async Task<EffectivePermissionsReport> GetEffectivePermissionsAsync(Guid userId, ScopeRef scope, CancellationToken cancellationToken = default)
     {
-        var emptyChain = new TenantChainDto([], true);
-        if (userId == Guid.Empty || tenantId == Guid.Empty)
+        if (userId == Guid.Empty)
         {
-            return new EffectivePermissionsReport(false, emptyChain, EffectivePermissions.None);
+            return new EffectivePermissionsReport(false, null, [], EffectivePermissions.None);
         }
 
-        var isSuperAdmin = await IsSuperAdminAsync(userId, cancellationToken);
-
-        var chainResult = await _ancestry.GetChainAsync(tenantId, cancellationToken);
-        if (!chainResult.Success || chainResult.Data is null)
+        var isSystemAdmin = await IsSystemAdminAsync(userId, cancellationToken);
+        var chain = await _chains.GetChainAsync(scope, cancellationToken);
+        if (chain is null)
         {
-            return new EffectivePermissionsReport(isSuperAdmin, emptyChain, EffectivePermissions.None);
+            return new EffectivePermissionsReport(isSystemAdmin, null, [], EffectivePermissions.None);
         }
 
-        var chain = chainResult.Data;
-        if (isSuperAdmin || chain.TenantIds.Count == 0 || !chain.IsComplete)
+        var counted = CountedScopes.Of(chain, await LevelsByIdAsync(cancellationToken));
+        if (isSystemAdmin)
         {
-            return new EffectivePermissionsReport(isSuperAdmin, chain, EffectivePermissions.None);
+            return new EffectivePermissionsReport(true, chain, counted, EffectivePermissions.None);
         }
 
-        var grants = await _userRoleRepository.GetGrantsAsync(userId, chain.TenantIds, cancellationToken);
+        var grants = await _userRoleRepository.GetScopedGrantsAsync(userId, counted.Select(s => s.ScopeId).ToList(), cancellationToken);
         var permissions = grants is { Success: true, Data: not null }
             ? PermissionEvaluator.Evaluate(grants.Data)
             : EffectivePermissions.None;
-        return new EffectivePermissionsReport(false, chain, permissions);
+        return new EffectivePermissionsReport(false, chain, counted, permissions);
     }
 
     /// <inheritdoc />
-    public async Task<bool> HasSystemRoleAsync(Guid userId, string roleName, CancellationToken cancellationToken = default)
+    public Task<bool> IsSystemAdminAsync(Guid userId, CancellationToken cancellationToken = default)
+        => userId == Guid.Empty
+            ? Task.FromResult(false)
+            : _userRoleRepository.IsSystemAdminAsync(userId, cancellationToken);
+
+    /// <summary>
+    /// The user's effective permissions at the current scope; nothing when there is no current scope
+    /// (the levels are not synced yet).
+    /// </summary>
+    private async Task<EffectivePermissions> GetAtCurrentScopeAsync(Guid userId, CancellationToken cancellationToken)
     {
-        var systemRolesResult = await _userRoleRepository.GetSystemRolesForUserAsync(userId, cancellationToken);
-        if (!systemRolesResult.Success || systemRolesResult.Data is null)
+        if (userId == Guid.Empty)
         {
-            return false;
+            return EffectivePermissions.None;
         }
 
-        return systemRolesResult.Data.Any(r =>
-            string.Equals(r.RoleName, roleName, StringComparison.OrdinalIgnoreCase));
-    }
-
-    /// <inheritdoc />
-    public async Task<bool> HasAnySystemRoleAsync(Guid userId, IEnumerable<string> roleNames, CancellationToken cancellationToken = default)
-    {
-        var systemRolesResult = await _userRoleRepository.GetSystemRolesForUserAsync(userId, cancellationToken);
-        if (!systemRolesResult.Success || systemRolesResult.Data is null)
-        {
-            return false;
-        }
-
-        var roleNameSet = new HashSet<string>(roleNames, StringComparer.OrdinalIgnoreCase);
-        return systemRolesResult.Data.Any(r => r.RoleName is not null && roleNameSet.Contains(r.RoleName));
+        var scope = await _currentScope.GetAsync(cancellationToken);
+        return scope is { } current
+            ? await GetCachedAsync(userId, current, cancellationToken)
+            : EffectivePermissions.None;
     }
 
     /// <summary>
-    /// Determines whether the user holds the SuperAdmin system role.
-    /// SuperAdmin bypasses all permission checks everywhere (global) and is never restricted by a Deny.
+    /// The cached effective permissions at <paramref name="scope"/>, or freshly read and cached when the
+    /// entry is missing or any version (the user's, or a chain scope's) has moved on. Nothing for an
+    /// unknown scope or a broken chain.
     /// </summary>
-    private async Task<bool> IsSuperAdminAsync(Guid userId, CancellationToken cancellationToken)
+    private async Task<EffectivePermissions> GetCachedAsync(Guid userId, ScopeRef scope, CancellationToken cancellationToken)
     {
-        var systemRolesResult = await _userRoleRepository.GetSystemRolesForUserAsync(userId, cancellationToken);
-        if (systemRolesResult is null || !systemRolesResult.Success || systemRolesResult.Data is null)
-            return false;
-
-        return systemRolesResult.Data.Any(r =>
-            string.Equals(r.RoleName, AuthRoleNames.SuperAdmin, StringComparison.OrdinalIgnoreCase));
-    }
-
-    /// <summary>
-    /// The user's effective permissions in the current tenant (the chain is the tenant alone).
-    /// Nothing without a current tenant.
-    /// </summary>
-    private Task<EffectivePermissions> GetCurrentAsync(Guid userId, CancellationToken cancellationToken)
-    {
-        var tenantId = _tenantContext.TenantId;
-        if (tenantId == Guid.Empty)
+        var chain = await _chains.GetChainAsync(scope, cancellationToken);
+        if (chain is null)
         {
-            return Task.FromResult(EffectivePermissions.None);
+            return EffectivePermissions.None;
         }
 
-        return GetCachedAsync(userId, PermissionCacheKeys.For(userId, tenantId), [tenantId], cancellationToken);
-    }
-
-    /// <summary>
-    /// The cached effective permissions under <paramref name="cacheKey"/>, or freshly read and cached
-    /// when the entry is missing or any version (the user's, or a chain tenant's) has moved on.
-    /// </summary>
-    private async Task<EffectivePermissions> GetCachedAsync(
-        Guid userId, string cacheKey, IReadOnlyList<Guid> chain, CancellationToken cancellationToken)
-    {
         // Read the versions before loading: a change saved while this load runs bumps one of them, so
         // the entry stored below is already stale and the next request reloads (GU-96)
+        var cacheKey = PermissionCacheKeys.For(userId, scope.ScopeId);
         var userVersion = _versions.CurrentUser(userId);
-        var tenantVersions = chain.Select(_versions.Current).ToList();
+        var scopeVersions = chain.Nodes.Select(n => _versions.Current(n.Scope.ScopeId)).ToList();
         if (_cache.TryGetValue(cacheKey, out CachedPermissions? cached)
             && cached is not null
             && cached.UserVersion == userVersion
-            && cached.TenantVersions.SequenceEqual(tenantVersions))
+            && cached.ScopeVersions.SequenceEqual(scopeVersions))
         {
             return cached.Permissions;
         }
 
-        var grants = await _userRoleRepository.GetGrantsAsync(userId, chain, cancellationToken);
+        var counted = CountedScopes.Of(chain, await LevelsByIdAsync(cancellationToken));
+        var grants = await _userRoleRepository.GetScopedGrantsAsync(userId, counted.Select(s => s.ScopeId).ToList(), cancellationToken);
         if (grants is not { Success: true, Data: not null })
         {
             // Not cached: a failed read must not stick for the TTL
@@ -268,7 +234,7 @@ public sealed class PermissionService : IPermissionService
         var permissions = PermissionEvaluator.Evaluate(grants.Data);
         _cache.Set(
             cacheKey,
-            new CachedPermissions(userVersion, tenantVersions, permissions),
+            new CachedPermissions(userVersion, scopeVersions, permissions),
             new MemoryCacheEntryOptions
             {
                 AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(_options.PermissionCacheTtlMinutes)
@@ -277,41 +243,6 @@ public sealed class PermissionService : IPermissionService
         return permissions;
     }
 
-    /// <summary>
-    /// The tenant and its parents, cached; null for an unknown tenant, a failed read, or a chain that
-    /// stopped at the depth limit (logged as a warning).
-    /// </summary>
-    private async Task<IReadOnlyList<Guid>?> GetChainAsync(Guid tenantId, CancellationToken cancellationToken)
-    {
-        var cacheKey = PermissionCacheKeys.TenantChain(tenantId);
-        if (!_cache.TryGetValue(cacheKey, out TenantChainDto? chain) || chain is null)
-        {
-            var result = await _ancestry.GetChainAsync(tenantId, cancellationToken);
-            if (!result.Success || result.Data is null)
-            {
-                return null;
-            }
-
-            chain = result.Data;
-            if (chain.TenantIds.Count > 0)
-            {
-                _cache.Set(cacheKey, chain, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = ChainCacheDuration });
-            }
-        }
-
-        if (chain.TenantIds.Count == 0)
-        {
-            return null;
-        }
-
-        if (!chain.IsComplete)
-        {
-            _logger.LogWarning(
-                "The parent chain of tenant {TenantId} is deeper than {MaxDepth} levels or has a cycle; permission refused",
-                tenantId, ITenantAncestryQuery.MaxDepth);
-            return null;
-        }
-
-        return chain.TenantIds;
-    }
+    private async Task<IReadOnlyDictionary<Guid, ScopeLevelDto>> LevelsByIdAsync(CancellationToken cancellationToken)
+        => (await _levels.GetAllAsync(cancellationToken)).ToDictionary(l => l.Id);
 }

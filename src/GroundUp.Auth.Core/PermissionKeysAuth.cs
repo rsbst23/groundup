@@ -28,9 +28,9 @@ public static class PermissionKeysAuth
     public const string RolesAssignSystem = "auth.roles.assign-system";
 
     /// <summary>
-    /// Assign and remove roles other than SuperAdmin and TenantAdmin in the current tenant (GU-68).
-    /// SuperAdmin can only be granted by a SuperAdmin, and TenantAdmin only by a TenantAdmin of that
-    /// tenant or a SuperAdmin, whatever permissions the caller holds.
+    /// Assign and remove roles other than System Admin and Tenant Admin in the current tenant (GU-68).
+    /// System Admin can only be granted by a System Admin, and Tenant Admin only by a Tenant Admin of that
+    /// tenant or a System Admin, whatever permissions the caller holds.
     /// </summary>
     public const string RolesAssign = "auth.roles.assign";
 
@@ -54,10 +54,10 @@ public static class PermissionKeysAuth
 
     // --- Settings ---
     public const string SettingsRead = "settings.read";
-    public const string SettingsManageTenant = "settings.manage.tenant";
+    public const string SettingsManage = "settings.manage";
 
     /// <summary>
-    /// Keys that only the system (SuperAdmin) may hold (GU-96). They are not listed in a tenant's
+    /// Keys that only the system (System Admin) may hold (GU-96). They are not listed in a tenant's
     /// permission catalogue and cannot be added to a tenant policy.
     /// </summary>
     public static readonly IReadOnlySet<string> SystemOnly = new HashSet<string>(StringComparer.Ordinal)
@@ -66,6 +66,16 @@ public static class PermissionKeysAuth
         TenantsWrite,
         TenantsDelete
     };
+
+    /// <summary>
+    /// Keys that were renamed, old to new. The permission seeder renames the stored permission in
+    /// place so the policies that hold it keep it (GU-105: <c>settings.manage.tenant</c> became
+    /// <see cref="SettingsManage"/>, one key for every level).
+    /// </summary>
+    public static readonly IReadOnlyList<(string OldKey, string NewKey)> RenamedKeys =
+    [
+        ("settings.manage.tenant", SettingsManage)
+    ];
 
     /// <summary>
     /// All built-in permission definitions with metadata for seeding.
@@ -84,8 +94,8 @@ public static class PermissionKeysAuth
         (RolesRead, "Read Roles", "View roles and their policy assignments", "auth"),
         (RolesWrite, "Write Roles", "Create and update roles and policy assignments", "auth"),
         (RolesDelete, "Delete Roles", "Remove roles", "auth"),
-        (RolesAssignSystem, "Assign System Roles", "Assign or revoke system-level roles (e.g., SuperAdmin). Only SuperAdmins should hold this permission.", "auth"),
-        (RolesAssign, "Assign Roles", "Assign and remove roles other than SuperAdmin and TenantAdmin within the tenant", "auth"),
+        (RolesAssignSystem, "Assign System Roles", "Assign or revoke system-level roles (e.g., System Admin). Only System Admins should hold this permission.", "auth"),
+        (RolesAssign, "Assign Roles", "Assign and remove roles other than the built-in Admins (System Admin, Tenant Admin)", "auth"),
         (MembersRead, "Read Members", "List the organization's members and their roles", "auth"),
         (MembersManage, "Manage Members", "Remove members from the organization", "auth"),
         (InvitationsSend, "Send Invitations", "Create, list, resend and revoke invitations", "auth"),
@@ -95,6 +105,6 @@ public static class PermissionKeysAuth
         (PermissionsWrite, "Write Permissions", "Create, change and delete policies and the permissions they grant", "auth"),
 
         (SettingsRead, "Read Settings", "View settings, their definitions and effective values (secret values stay masked)", "settings"),
-        (SettingsManageTenant, "Manage Tenant Settings", "Create, change and delete setting values for the current tenant", "settings"),
+        (SettingsManage, "Manage Settings", "Create, change and delete setting values at a scope", "settings"),
     };
 }

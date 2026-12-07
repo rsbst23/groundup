@@ -36,13 +36,10 @@ public sealed class SettingsAuthorizationWiringTests
     [InlineData("CreateDefinitionAsync")]
     [InlineData("UpdateDefinitionAsync")]
     [InlineData("DeleteDefinitionAsync")]
-    public void AdminWrites_RequireSuperAdmin(string method)
+    public void AdminWrites_RequireSystemAdmin(string method)
     {
         var m = typeof(ISettingsAdminService).GetMethod(method)!;
-        var attribute = m.GetCustomAttribute<RequiresRoleAttribute>();
-
-        Assert.NotNull(attribute);
-        Assert.Equal(new[] { "SuperAdmin" }, attribute!.Roles);
+        Assert.NotNull(m.GetCustomAttribute<RequiresSystemAdminAttribute>());
     }
 
     [Fact]
@@ -70,7 +67,7 @@ public sealed class SettingsAuthorizationWiringTests
             foreach (var m in service.GetMethods().Where(m => m.Name == method))
             {
                 Assert.Null(m.GetCustomAttribute<RequiresPermissionAttribute>());
-                Assert.Null(m.GetCustomAttribute<RequiresRoleAttribute>());
+                Assert.Null(m.GetCustomAttribute<RequiresSystemAdminAttribute>());
             }
         }
     }

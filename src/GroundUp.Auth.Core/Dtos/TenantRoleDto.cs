@@ -9,11 +9,11 @@ namespace GroundUp.Auth.Core.Dtos;
 /// <param name="Id">The role id.</param>
 /// <param name="Name">The role name, unique in the tenant ignoring case.</param>
 /// <param name="Description">An optional description.</param>
-/// <param name="RoleType">Application or Workspace (System only for the SuperAdmin role, which is not listed).</param>
+/// <param name="RoleType">Application or Workspace (System only for the System Admin role, which is not listed).</param>
 /// <param name="TenantId">The tenant the role belongs to.</param>
-/// <param name="IsSystem">True for a built-in role (TenantAdmin), which cannot be renamed or deleted.</param>
+/// <param name="IsSystem">True for a built-in role (Tenant Admin), which cannot be renamed or deleted.</param>
 /// <param name="IsDefault">True when new members of the tenant get this role.</param>
-/// <param name="PolicyCount">How many policies are attached to the role (GU-97); 0 for TenantAdmin, which needs none.</param>
+/// <param name="PolicyCount">How many policies are attached to the role (GU-97); 0 for Tenant Admin, which needs none.</param>
 /// <param name="ActiveMemberCount">The distinct active members holding the role (GU-97d).</param>
 /// <param name="PendingMemberCount">The distinct pending members holding the role: open invitations to it (GU-97d).</param>
 public sealed record TenantRoleDto(

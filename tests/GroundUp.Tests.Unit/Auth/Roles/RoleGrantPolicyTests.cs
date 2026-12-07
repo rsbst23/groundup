@@ -22,7 +22,7 @@ public sealed class RoleGrantPolicyTests
     private static readonly Guid TargetId = Guid.NewGuid();
 
     private static readonly RoleDto SuperAdminRole =
-        new(Guid.NewGuid(), AuthRoleNames.SuperAdmin, null, RoleType.System, AuthRoleNames.SystemTenantId, true);
+        new(Guid.NewGuid(), AuthRoleNames.SystemAdmin, null, RoleType.System, AuthRoleNames.SystemTenantId, true);
     private static readonly RoleDto TenantAdminRole =
         new(Guid.NewGuid(), AuthRoleNames.TenantAdmin, null, RoleType.Application, TenantA, true);
     private static readonly RoleDto EditorRole =
@@ -37,8 +37,6 @@ public sealed class RoleGrantPolicyTests
     public RoleGrantPolicyTests()
     {
         _tenantContext.TenantId.Returns(TenantA);
-        _userRoles.GetSystemRolesForUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok([]));
         _userRoles.GetByUserIdForTenantAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<UserRoleDto>>.Ok([]));
     }
@@ -288,9 +286,7 @@ public sealed class RoleGrantPolicyTests
         switch (caller)
         {
             case Caller.SuperAdmin:
-                _userRoles.GetSystemRolesForUserAsync(CallerId, Arg.Any<CancellationToken>())
-                    .Returns(OperationResult<List<UserRoleDto>>.Ok(
-                        [new UserRoleDto(Guid.NewGuid(), CallerId, SuperAdminRole.Id, AuthRoleNames.SystemTenantId, AuthRoleNames.SuperAdmin)]));
+                _permissions.IsSystemAdminAsync(CallerId, Arg.Any<CancellationToken>()).Returns(true);
                 break;
             case Caller.TenantAdmin:
                 GivenTenantAdminOf(TenantA);
@@ -309,8 +305,9 @@ public sealed class RoleGrantPolicyTests
         }
     }
 
+    // The built-in Tenant Admin's holders, as the repository finds them (by flag and level)
     private void GivenTenantAdminOf(Guid tenantId)
-        => _userRoles.GetByUserIdForTenantAsync(CallerId, tenantId, Arg.Any<CancellationToken>())
+        => _userRoles.GetTenantAdminHoldersAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<UserRoleDto>>.Ok(
-                [new UserRoleDto(Guid.NewGuid(), CallerId, Guid.NewGuid(), tenantId, AuthRoleNames.TenantAdmin)]));
+                [new UserRoleDto(Guid.NewGuid(), CallerId, TenantAdminRole.Id, tenantId, AuthRoleNames.TenantAdmin)]));
 }

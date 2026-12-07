@@ -590,7 +590,7 @@ public sealed class SetupWizardServiceTests : IDisposable
 
         result.Success.Should().BeFalse();
         result.StatusCode.Should().Be(500);
-        result.Message.Should().Contain("SuperAdmin role is missing");
+        result.Message.Should().Contain("System Admin role is missing");
     }
 
     #endregion
@@ -866,7 +866,7 @@ public sealed class SetupWizardServiceTests : IDisposable
 
         result.Success.Should().BeFalse();
         result.StatusCode.Should().Be(412);
-        result.Message.Should().Contain("super admin must be created");
+        result.Message.Should().Contain("System Admin must be created");
     }
 
     [Fact]

@@ -4,7 +4,7 @@
 /// A user's permissions in the current tenant (GU-96), as returned by <c>/auth/me</c>.
 /// </summary>
 /// <param name="AllPermissions">
-/// True for a SuperAdmin, and for a TenantAdmin of the current tenant: they pass every permission
+/// True for a System Admin, and for a Tenant Admin of the current tenant: they pass every permission
 /// check. <paramref name="Permissions"/> is then empty.
 /// </param>
 /// <param name="Permissions">The permission keys the user holds in the current tenant, sorted. Denied keys are left out.</param>

@@ -1,34 +1,34 @@
-using GroundUp.Auth.Core;
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Core.Enums;
 
 namespace GroundUp.Auth.Services;
 
 /// <summary>
-/// The permission rule (GU-103), as in AWS IAM: an explicit Deny wins over any Allow, and without an
-/// Allow a key is not held. Pure, so permission checks and explanations use the same rule.
+/// The permission rule (GU-103, GU-105), as in AWS IAM: an explicit Deny wins over any Allow, and
+/// without an Allow a key is not held. Pure, so permission checks and explanations use the same rule.
 /// <list type="bullet">
-///   <item>A tenant where the user holds the role named TenantAdmin allows every key.</item>
-///   <item>A Deny applies unless it comes from a tenant where the user is TenantAdmin: a TenantAdmin
-///   could remove it there anyway. So a Deny in a child tenant restricts a parent tenant's admin, and a
-///   Deny in a parent restricts a child's admin.</item>
-///   <item>SuperAdmin is not handled here: callers allow it before evaluating.</item>
+///   <item>A scope where the user holds a built-in Admin role (<see cref="ScopedGrantDto.IsBuiltIn"/>,
+///   never found by name) allows every key.</item>
+///   <item>A Deny applies unless it comes from a scope where the user is an Admin: an Admin could remove
+///   it there anyway. So a Deny in a child tenant restricts a parent tenant's Admin, and a Deny in a
+///   parent restricts a child's Admin.</item>
+///   <item>System Admin is not handled here: callers allow it before evaluating (D18).</item>
 /// </list>
 /// </summary>
 public static class PermissionEvaluator
 {
     /// <summary>
-    /// Works out the effective permissions from the user's grants over a chain of tenants (the grants
-    /// already belong to the chain's tenants only).
+    /// Works out the effective permissions from the user's grants at the counted scopes (the grants
+    /// already belong to those scopes only).
     /// </summary>
-    /// <param name="grants">The grants, as read by <c>IUserRoleRepository.GetGrantsAsync</c>.</param>
-    public static EffectivePermissions Evaluate(IReadOnlyList<PermissionGrantDto> grants)
+    /// <param name="grants">The grants, as read by <c>IUserRoleRepository.GetScopedGrantsAsync</c>.</param>
+    public static EffectivePermissions Evaluate(IReadOnlyList<ScopedGrantDto> grants)
     {
         ArgumentNullException.ThrowIfNull(grants);
 
-        var adminTenants = grants
-            .Where(g => string.Equals(g.RoleName, AuthRoleNames.TenantAdmin, StringComparison.OrdinalIgnoreCase))
-            .Select(g => g.TenantId)
+        var adminScopes = grants
+            .Where(g => g.IsBuiltIn)
+            .Select(g => g.ScopeId)
             .ToHashSet();
 
         var allowed = new HashSet<string>(StringComparer.Ordinal);
@@ -42,7 +42,7 @@ public static class PermissionEvaluator
 
             if (grant.Effect == PermissionEffect.Deny)
             {
-                if (!adminTenants.Contains(grant.TenantId))
+                if (!adminScopes.Contains(grant.ScopeId))
                 {
                     denied.Add(grant.PermissionKey);
                 }
@@ -54,6 +54,6 @@ public static class PermissionEvaluator
         }
 
         allowed.ExceptWith(denied);
-        return new EffectivePermissions(adminTenants.Count > 0, allowed, denied, adminTenants, grants);
+        return new EffectivePermissions(adminScopes.Count > 0, allowed, denied, adminScopes, grants);
     }
 }

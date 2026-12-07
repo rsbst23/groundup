@@ -140,7 +140,7 @@ public sealed class IdentityBootstrapRepository : IIdentityBootstrapRepository
             // The transaction rolls back when disposed; detach the rejected rows so the context stays usable
             _context.ChangeTracker.Clear();
             return OperationResult<Guid>.Fail(
-                "A super admin user already exists with conflicting attributes.", 409, ErrorCodes.Conflict);
+                "A System Admin user already exists with conflicting attributes.", 409, ErrorCodes.Conflict);
         }
     }
 }

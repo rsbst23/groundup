@@ -172,7 +172,7 @@ internal sealed class OrganizationProvisioningService : IOrganizationProvisionin
     }
 
     /// <summary>
-    /// Writes the tenant, membership, TenantAdmin role and role assignment. Runs inside the
+    /// Writes the tenant, membership, Tenant Admin role and role assignment. Runs inside the
     /// unit-of-work transaction; any failure throws so the transaction rolls back.
     /// </summary>
     private async Task CreateOrganizationRowsAsync(
@@ -219,7 +219,7 @@ internal sealed class OrganizationProvisioningService : IOrganizationProvisionin
                 $"Failed to create membership for user '{request.UserId}' in tenant '{tenantId}': {membershipResult.Message}");
         }
 
-        // The built-in TenantAdmin is one role owned at System and assigned per tenant (GU-105);
+        // The built-in Tenant Admin is one role owned at System and assigned per tenant (GU-105);
         // a new tenant owns no roles, so the name can only match the built-in one
         var roleResult = await _roleRepository.GetByNameAsync(tenantId, AuthRoleNames.TenantAdmin, ct);
         if (!roleResult.Success || roleResult.Data is not { IsSystem: true })
@@ -235,7 +235,7 @@ internal sealed class OrganizationProvisioningService : IOrganizationProvisionin
         if (!grantResult.Success || grantResult.Data is null)
         {
             throw new InvalidOperationException(
-                $"Failed to assign TenantAdmin role to user '{request.UserId}' in tenant '{tenantId}': {grantResult.Message}");
+                $"Failed to assign the {AuthRoleNames.TenantAdmin} role to user '{request.UserId}' in tenant '{tenantId}': {grantResult.Message}");
         }
 
         onAdminGranted(grantResult.Data);

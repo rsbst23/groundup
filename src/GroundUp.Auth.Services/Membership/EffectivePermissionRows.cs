@@ -1,4 +1,3 @@
-using GroundUp.Auth.Core;
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Core.Models;
@@ -17,35 +16,35 @@ internal static class EffectivePermissionRows
     public static List<EffectivePermissionDto> Build(
         EffectivePermissionsReport report,
         IEnumerable<PermissionDto> catalogue,
-        IReadOnlyDictionary<Guid, string> tenantNames)
+        IReadOnlyDictionary<Guid, string> scopeNames)
     {
         var permissions = report.Permissions;
         var byKey = permissions.Grants
             .Where(g => g.PermissionKey is not null)
             .ToLookup(g => g.PermissionKey!, StringComparer.Ordinal);
         var adminSources = permissions.Grants
-            .Where(g => string.Equals(g.RoleName, AuthRoleNames.TenantAdmin, StringComparison.OrdinalIgnoreCase))
-            .DistinctBy(g => (g.TenantId, g.RoleId))
-            .Select(g => Source(g, tenantNames, applies: true, withPolicy: false))
+            .Where(g => g.IsBuiltIn)
+            .DistinctBy(g => (g.ScopeId, g.RoleId))
+            .Select(g => Source(g, scopeNames, applies: true, withPolicy: false))
             .ToList();
 
         return catalogue.Select(p =>
         {
-            if (report.IsSuperAdmin)
+            if (report.IsSystemAdmin)
             {
                 return Row(p, EffectiveDecision.Allowed, EffectiveReason.SuperAdmin, []);
             }
 
             var grants = byKey[p.Key].ToList();
             var denies = grants.Where(g => g.Effect == PermissionEffect.Deny).ToList();
-            var applyingDenies = denies.Where(g => !permissions.AdminTenantIds.Contains(g.TenantId)).ToList();
-            var ignoredDenies = denies.Except(applyingDenies).Select(g => Source(g, tenantNames, applies: false)).ToList();
-            var allows = grants.Where(g => g.Effect == PermissionEffect.Allow).Select(g => Source(g, tenantNames, applies: true)).ToList();
+            var applyingDenies = denies.Where(g => !permissions.AdminScopeIds.Contains(g.ScopeId)).ToList();
+            var ignoredDenies = denies.Except(applyingDenies).Select(g => Source(g, scopeNames, applies: false)).ToList();
+            var allows = grants.Where(g => g.Effect == PermissionEffect.Allow).Select(g => Source(g, scopeNames, applies: true)).ToList();
 
             if (applyingDenies.Count > 0)
             {
                 return Row(p, EffectiveDecision.Denied, EffectiveReason.Policy,
-                    applyingDenies.Select(g => Source(g, tenantNames, applies: true)).Concat(ignoredDenies).ToList());
+                    applyingDenies.Select(g => Source(g, scopeNames, applies: true)).Concat(ignoredDenies).ToList());
             }
 
             if (permissions.AllowAll)
@@ -144,10 +143,10 @@ internal static class EffectivePermissionRows
             .ThenBy(s => s.PolicyName ?? string.Empty, StringComparer.OrdinalIgnoreCase)
             .ToList());
 
-    private static PermissionSourceDto Source(PermissionGrantDto g, IReadOnlyDictionary<Guid, string> tenantNames, bool applies, bool withPolicy = true)
+    private static PermissionSourceDto Source(ScopedGrantDto g, IReadOnlyDictionary<Guid, string> scopeNames, bool applies, bool withPolicy = true)
         => new(
-            g.TenantId,
-            tenantNames.GetValueOrDefault(g.TenantId, string.Empty),
+            g.ScopeId,
+            scopeNames.GetValueOrDefault(g.ScopeId, string.Empty),
             g.RoleId,
             g.RoleName,
             withPolicy ? g.PolicyId : null,

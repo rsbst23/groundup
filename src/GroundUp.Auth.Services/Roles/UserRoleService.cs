@@ -112,8 +112,8 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
 
         var guard = RoleKinds.Classify(role) switch
         {
-            RoleKind.SuperAdmin => await _lastAdminGuard.CanRemoveSuperAdminAsync(userId, role.Id, cancellationToken),
-            RoleKind.TenantAdmin => await _lastAdminGuard.CanRemoveTenantAdminAsync(userId, role.TenantId, cancellationToken),
+            RoleKind.SystemAdmin => await _lastAdminGuard.CanRemoveSuperAdminAsync(userId, role.Id, cancellationToken),
+            RoleKind.LevelAdmin => await _lastAdminGuard.CanRemoveTenantAdminAsync(userId, role.TenantId, cancellationToken),
             _ => OperationResult<bool>.Ok(true)
         };
         if (!guard.Success)
@@ -232,7 +232,7 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
     // ── Shared steps ────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// The role for a rule-checked call: SuperAdmin from the System tenant, any other role only from
+    /// The role for a rule-checked call: System Admin from the System tenant, any other role only from
     /// the current tenant. A role in another tenant is reported as not found.
     /// </summary>
     private async Task<OperationResult<RoleDto>> FindRoleForCurrentTenantAsync(Guid roleId, CancellationToken cancellationToken)
@@ -244,7 +244,7 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
         }
 
         var role = roleResult.Data;
-        if (RoleKinds.Classify(role) == RoleKind.SuperAdmin)
+        if (RoleKinds.Classify(role) == RoleKind.SystemAdmin)
         {
             return OperationResult<RoleDto>.Ok(role);
         }
@@ -300,8 +300,8 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
 
     /// <summary>
     /// The user must be an Active or Pending member of the role's tenant (Requirement 3.3). Nobody
-    /// joins the System tenant, so granting SuperAdmin creates the Active System-tenant membership if
-    /// it is missing, as the SuperAdmin bootstrap does.
+    /// joins the System tenant, so granting System Admin creates the Active System-tenant membership if
+    /// it is missing, as the System Admin bootstrap does.
     /// </summary>
     private async Task<OperationResult> EnsureMembershipAsync(Guid userId, RoleDto role, CancellationToken cancellationToken)
     {
@@ -315,7 +315,7 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
             return OperationResult.Ok();
         }
 
-        if (RoleKinds.Classify(role) != RoleKind.SuperAdmin)
+        if (RoleKinds.Classify(role) != RoleKind.SystemAdmin)
         {
             return OperationResult.NotFound("The user is not a member of this organization.");
         }

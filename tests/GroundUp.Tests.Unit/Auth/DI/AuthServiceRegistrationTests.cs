@@ -135,8 +135,9 @@ public sealed class AuthServiceRegistrationTests
             NSubstitute.Substitute.For<GroundUp.Auth.Data.Abstractions.IRoleRepository>());
         services.AddScoped<GroundUp.Auth.Data.Abstractions.IPolicyRepository>(_ =>
             NSubstitute.Substitute.For<GroundUp.Auth.Data.Abstractions.IPolicyRepository>());
-        services.AddScoped<GroundUp.Auth.Data.Abstractions.ITenantAncestryQuery>(_ =>
-            NSubstitute.Substitute.For<GroundUp.Auth.Data.Abstractions.ITenantAncestryQuery>());
+        services.AddScoped<IScopeChainService>(_ => NSubstitute.Substitute.For<IScopeChainService>());
+        services.AddSingleton<IScopeLevelRegistry>(_ => NSubstitute.Substitute.For<IScopeLevelRegistry>());
+        services.AddScoped<ICurrentScope>(_ => NSubstitute.Substitute.For<ICurrentScope>());
 
         services.AddAuthorized<ITestAuthService, TestAuthService>();
 

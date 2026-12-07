@@ -73,9 +73,9 @@ public sealed class EffectivePermissionRowsTests
     }
 
     [Fact]
-    public void Build_SuperAdmin_AllAllowedWithoutSources()
+    public void Build_SystemAdmin_AllAllowedWithoutSources()
     {
-        var report = new EffectivePermissionsReport(true, new TenantChainDto([AcmeWest, Acme], true), EffectivePermissions.None);
+        var report = new EffectivePermissionsReport(true, null, [], EffectivePermissions.None);
 
         var rows = EffectivePermissionRows.Build(report, Catalogue, Names);
 
@@ -145,9 +145,9 @@ public sealed class EffectivePermissionRowsTests
         page.TotalRecords.Should().Be(3);
     }
 
-    private static List<EffectivePermissionDto> Rows(params PermissionGrantDto[] grants)
+    private static List<EffectivePermissionDto> Rows(params ScopedGrantDto[] grants)
     {
-        var report = new EffectivePermissionsReport(false, new TenantChainDto([AcmeWest, Acme], true), PermissionEvaluator.Evaluate(grants));
+        var report = new EffectivePermissionsReport(false, null, [], PermissionEvaluator.Evaluate(grants));
         return EffectivePermissionRows.Build(report, Catalogue, Names);
     }
 }

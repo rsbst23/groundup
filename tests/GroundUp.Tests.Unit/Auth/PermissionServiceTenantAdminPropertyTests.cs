@@ -92,42 +92,6 @@ public sealed class PermissionServiceTenantAdminPropertyTests
         return (!result).ToProperty();
     }
 
-    // --- Property 16: TenantAdmin Is Not a System Role ---
-
-    /// <summary>
-    /// Feature: phase-10c-auth-dispatcher, Property 16: TenantAdmin Is Not a System Role
-    /// For ANY user (regardless of whether they hold TenantAdmin in some tenant),
-    /// GetSystemRolesForUserAsync never returns a role with RoleName == "TenantAdmin".
-    /// TenantAdmin is a tenant-scoped role, not a global system role.
-    /// **Validates: Requirements 10.3, 10.7**
-    /// </summary>
-    [Property(MaxTest = 200, Arbitrary = new[] { typeof(TenantAdminBypassArbitraries) },
-        DisplayName = "Feature: phase-10c-auth-dispatcher, Property 16: TenantAdmin never appears in system roles")]
-    public Property TenantAdmin_NeverAppearsInSystemRoles(SystemRoleExclusionScenario scenario)
-    {
-        // Arrange — simulate whatever system roles the user has (never TenantAdmin)
-        var userRoleRepository = Substitute.For<IUserRoleRepository>();
-
-        // Setup system roles as generated — these represent what the repository returns
-        userRoleRepository.GetSystemRolesForUserAsync(scenario.UserId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok(scenario.SystemRoles));
-
-        var tenantContext = Substitute.For<ITenantContext>();
-        tenantContext.TenantId.Returns(scenario.TenantId);
-
-        var sut = new PermissionService(
-            userRoleRepository, Substitute.For<ITenantAncestryQuery>(), tenantContext,
-            new MemoryCache(new MemoryCacheOptions()),
-            Options.Create(new AuthOptions { PermissionCacheTtlMinutes = 15 }));
-
-        // Act — check if the user has TenantAdmin as a system role
-        var hasTenantAdminSystemRole = sut.HasSystemRoleAsync(scenario.UserId, AuthRoleNames.TenantAdmin)
-            .GetAwaiter().GetResult();
-
-        // Assert — TenantAdmin must NEVER be reported as a system role
-        return (!hasTenantAdminSystemRole).ToProperty();
-    }
-
     // --- Helper methods ---
 
     /// <summary>
@@ -195,18 +159,6 @@ public sealed record TenantAdminCrossTenantScenario(
 {
     public override string ToString() =>
         $"User={UserId.ToString()[..8]}..., Current={CurrentTenantId.ToString()[..8]}..., Other={OtherTenantId.ToString()[..8]}..., Permission=\"{PermissionKey}\"";
-}
-
-/// <summary>
-/// Scenario for testing that TenantAdmin never appears in system role queries.
-/// </summary>
-public sealed record SystemRoleExclusionScenario(
-    Guid UserId,
-    Guid TenantId,
-    List<UserRoleDto> SystemRoles)
-{
-    public override string ToString() =>
-        $"User={UserId.ToString()[..8]}..., SystemRoles=[{string.Join(", ", SystemRoles.Select(r => r.RoleName ?? "null"))}]";
 }
 
 /// <summary>
@@ -283,26 +235,6 @@ public static class TenantAdminBypassArbitraries
                   from otherTenantId in Gen.Fresh(() => Guid.NewGuid())
                   from permKey in PermissionKeyGen()
                   select new TenantAdminCrossTenantScenario(userId, currentTenantId, otherTenantId, permKey);
-
-        return gen.ToArbitrary();
-    }
-
-    /// <summary>
-    /// Generates SystemRoleExclusionScenario instances with system roles that NEVER include TenantAdmin.
-    /// This validates that the repository contract is upheld — TenantAdmin is not a system role.
-    /// </summary>
-    public static Arbitrary<SystemRoleExclusionScenario> SystemRoleExclusionScenarioArb()
-    {
-        // System role names that are legitimate (TenantAdmin is excluded by definition)
-        var legitimateSystemRoleNames = new[] { "SuperAdmin", "PlatformOperator", "SystemAuditor", "GlobalReader" };
-
-        var gen = from userId in Gen.Fresh(() => Guid.NewGuid())
-                  from tenantId in Gen.Fresh(() => Guid.NewGuid())
-                  from roleCount in Gen.Choose(0, 3)
-                  from roleNames in Gen.ArrayOf(roleCount, Gen.Elements(legitimateSystemRoleNames))
-                  let systemRoles = roleNames.Select(name =>
-                      new UserRoleDto(Guid.NewGuid(), userId, Guid.NewGuid(), Guid.Empty, name)).ToList()
-                  select new SystemRoleExclusionScenario(userId, tenantId, systemRoles);
 
         return gen.ToArbitrary();
     }

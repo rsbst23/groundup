@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 namespace GroundUp.Auth.Services.Bootstrap;
 
 /// <summary>
-/// Provisions the first SuperAdmin user for the setup wizard. The decisions live here (missing role,
+/// Provisions the first System Admin user for the setup wizard. The decisions live here (missing role,
 /// idempotent retry, conflicting attributes); the writes go through
 /// <see cref="IIdentityBootstrapRepository.EnsureSuperAdminAsync"/>, which creates the user, membership
 /// and role assignment in one transaction with existence checks, so a partial failure can be retried.
@@ -43,13 +43,13 @@ public sealed class IdentityBootstrapService : IIdentityBootstrapService
         ProvisionFirstSuperAdminRequest request,
         CancellationToken cancellationToken = default)
     {
-        // 1. The SuperAdmin role must exist (created by the system role seeder)
-        var superAdminRoleId = await _repository.FindRoleIdByNameAsync(AuthRoleNames.SuperAdmin, cancellationToken);
+        // 1. The System Admin role must exist (created by the level Admin seeder)
+        var superAdminRoleId = await _repository.FindRoleIdByNameAsync(AuthRoleNames.SystemAdmin, cancellationToken);
         if (superAdminRoleId is null)
         {
-            _logger.LogError("SuperAdmin role is missing from the database. Verify the auth seeders have run.");
+            _logger.LogError("The System Admin role is missing from the database. Verify the auth seeders have run.");
             return OperationResult<BootstrapAdminResultDto>.Fail(
-                "SuperAdmin role is missing — verify the auth seeders have run.", 500);
+                "The System Admin role is missing. Verify the auth seeders have run.", 500);
         }
 
         // 2. An existing user with this email is either a retry (same display name) or a conflict
@@ -59,7 +59,7 @@ public sealed class IdentityBootstrapService : IIdentityBootstrapService
             if (existingUser.DisplayName == request.DisplayName)
             {
                 _logger.LogInformation(
-                    "SuperAdmin user {Email} already exists with matching attributes. Returning idempotent success.",
+                    "System Admin user {Email} already exists with matching attributes. Returning idempotent success.",
                     request.Email);
 
                 return OperationResult<BootstrapAdminResultDto>.Ok(
@@ -67,11 +67,11 @@ public sealed class IdentityBootstrapService : IIdentityBootstrapService
             }
 
             _logger.LogWarning(
-                "A super admin user already exists with email {Email} but conflicting display name.",
+                "A System Admin user already exists with email {Email} but conflicting display name.",
                 request.Email);
 
             return OperationResult<BootstrapAdminResultDto>.Fail(
-                "A super admin user already exists with conflicting attributes.",
+                "A System Admin user already exists with conflicting attributes.",
                 409,
                 ErrorCodes.Conflict);
         }
@@ -84,7 +84,7 @@ public sealed class IdentityBootstrapService : IIdentityBootstrapService
         if (!ensureResult.Success)
         {
             _logger.LogWarning(
-                "Unique constraint violation while provisioning SuperAdmin user {Email}.",
+                "Unique constraint violation while provisioning System Admin user {Email}.",
                 request.Email);
 
             return OperationResult<BootstrapAdminResultDto>.Fail(
@@ -92,7 +92,7 @@ public sealed class IdentityBootstrapService : IIdentityBootstrapService
         }
 
         _logger.LogInformation(
-            "Provisioned SuperAdmin user {Email} with ID {UserId} in tenant {TenantId}.",
+            "Provisioned System Admin user {Email} with ID {UserId} at scope {TenantId}.",
             request.Email, ensureResult.Data, request.TenantId);
 
         return OperationResult<BootstrapAdminResultDto>.Ok(
@@ -101,11 +101,11 @@ public sealed class IdentityBootstrapService : IIdentityBootstrapService
 
     /// <inheritdoc />
     public Task<bool> HasSuperAdminAsync(CancellationToken cancellationToken = default)
-        => _repository.AnyUserHasRoleAsync(AuthRoleNames.SuperAdmin, cancellationToken);
+        => _repository.AnyUserHasRoleAsync(AuthRoleNames.SystemAdmin, cancellationToken);
 
     /// <inheritdoc />
     public Task<Guid?> GetSuperAdminUserIdAsync(CancellationToken cancellationToken = default)
-        => _repository.GetFirstUserIdWithRoleAsync(AuthRoleNames.SuperAdmin, cancellationToken);
+        => _repository.GetFirstUserIdWithRoleAsync(AuthRoleNames.SystemAdmin, cancellationToken);
 
     /// <inheritdoc />
     public async Task<bool> HasSystemLevelAsync(CancellationToken cancellationToken = default)
@@ -113,5 +113,5 @@ public sealed class IdentityBootstrapService : IIdentityBootstrapService
 
     /// <inheritdoc />
     public Task<bool> HasSuperAdminRoleAsync(CancellationToken cancellationToken = default)
-        => _repository.RoleExistsAsync(AuthRoleNames.SuperAdmin, cancellationToken);
+        => _repository.RoleExistsAsync(AuthRoleNames.SystemAdmin, cancellationToken);
 }

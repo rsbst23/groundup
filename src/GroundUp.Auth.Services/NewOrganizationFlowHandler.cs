@@ -113,7 +113,7 @@ internal sealed class NewOrganizationFlowHandler : IFlowHandler
         //    This happens before provisioning: the provisioning service never creates users.
         var userId = (await _userResolver.ResolveAsync(userInfo)).Id;
 
-        // 5. Provision the organization (tenant, membership, TenantAdmin role, role assignment)
+        // 5. Provision the organization (tenant, membership, Tenant Admin role, role assignment)
         var organizationName = state.OrganizationName ?? "Organization";
         var provisioningResult = await _organizationProvisioningService.ProvisionAsync(
             new OrganizationProvisioningRequest(userId, userInfo.ExternalUserId, organizationName));

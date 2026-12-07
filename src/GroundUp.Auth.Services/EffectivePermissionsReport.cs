@@ -1,11 +1,16 @@
-using GroundUp.Auth.Core.Dtos;
+using GroundUp.Core.Scopes;
 
 namespace GroundUp.Auth.Services;
 
 /// <summary>
-/// A user's effective permissions for a tenant, for explanations (GU-103).
+/// A user's effective permissions at a scope, for explanations (GU-103, GU-105).
 /// </summary>
-/// <param name="IsSuperAdmin">True when the user is SuperAdmin (allowed everything; no grants are read).</param>
-/// <param name="Chain">The tenant and its parents. Incomplete or empty chains give no permissions.</param>
-/// <param name="Permissions">The effective permissions over the chain.</param>
-public sealed record EffectivePermissionsReport(bool IsSuperAdmin, TenantChainDto Chain, EffectivePermissions Permissions);
+/// <param name="IsSystemAdmin">True when the user is a System Admin (allowed everything; no grants are read).</param>
+/// <param name="Chain">The scope and every scope above it, or null for an unknown scope or a broken chain (no permissions).</param>
+/// <param name="CountedScopes">The scopes whose roles count at the scope (<see cref="CountedScopes"/>); empty without a chain.</param>
+/// <param name="Permissions">The effective permissions at the scope.</param>
+public sealed record EffectivePermissionsReport(
+    bool IsSystemAdmin,
+    ScopeChain? Chain,
+    IReadOnlyList<ScopeRef> CountedScopes,
+    EffectivePermissions Permissions);

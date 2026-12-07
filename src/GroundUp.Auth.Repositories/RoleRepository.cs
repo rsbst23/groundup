@@ -266,7 +266,7 @@ public sealed class RoleRepository : TenantScopedRepository<Role, RoleDto>, IRol
     /// <inheritdoc />
     /// <remarks>
     /// SYSTEM BYPASS: queries the DbContext directly, without the current tenant filter, so the
-    /// SuperAdmin role (owned at System) can be found. The caller checks the role's tenant.
+    /// System Admin role (owned at System) can be found. The caller checks the role's tenant.
     /// </remarks>
     public Task<OperationResult<RoleDto>> FindByIdAnyTenantAsync(
         Guid roleId,

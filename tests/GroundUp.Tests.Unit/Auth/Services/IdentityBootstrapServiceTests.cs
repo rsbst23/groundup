@@ -31,13 +31,13 @@ public sealed class IdentityBootstrapServiceTests
     public IdentityBootstrapServiceTests()
     {
         _sut = new IdentityBootstrapService(_repository, _levels, NullLogger<IdentityBootstrapService>.Instance);
-        _repository.FindRoleIdByNameAsync(AuthRoleNames.SuperAdmin, Arg.Any<CancellationToken>()).Returns(_roleId);
+        _repository.FindRoleIdByNameAsync(AuthRoleNames.SystemAdmin, Arg.Any<CancellationToken>()).Returns(_roleId);
     }
 
     [Fact]
     public async Task Provision_RoleMissing_Returns500AndWritesNothing()
     {
-        _repository.FindRoleIdByNameAsync(AuthRoleNames.SuperAdmin, Arg.Any<CancellationToken>()).Returns((Guid?)null);
+        _repository.FindRoleIdByNameAsync(AuthRoleNames.SystemAdmin, Arg.Any<CancellationToken>()).Returns((Guid?)null);
 
         var result = await _sut.ProvisionFirstSuperAdminAsync(Request);
 
@@ -102,11 +102,11 @@ public sealed class IdentityBootstrapServiceTests
     public async Task Queries_UseTheSuperAdminRoleAndTheSystemLevel()
     {
         var firstId = Guid.NewGuid();
-        _repository.AnyUserHasRoleAsync(AuthRoleNames.SuperAdmin, Arg.Any<CancellationToken>()).Returns(true);
-        _repository.GetFirstUserIdWithRoleAsync(AuthRoleNames.SuperAdmin, Arg.Any<CancellationToken>()).Returns(firstId);
+        _repository.AnyUserHasRoleAsync(AuthRoleNames.SystemAdmin, Arg.Any<CancellationToken>()).Returns(true);
+        _repository.GetFirstUserIdWithRoleAsync(AuthRoleNames.SystemAdmin, Arg.Any<CancellationToken>()).Returns(firstId);
         _levels.GetAsync(ScopeLevelKeys.System, Arg.Any<CancellationToken>())
             .Returns(new ScopeLevelDto(Guid.NewGuid(), ScopeLevelKeys.System, "System", null, null, false, false, 0));
-        _repository.RoleExistsAsync(AuthRoleNames.SuperAdmin, Arg.Any<CancellationToken>()).Returns(true);
+        _repository.RoleExistsAsync(AuthRoleNames.SystemAdmin, Arg.Any<CancellationToken>()).Returns(true);
 
         (await _sut.HasSuperAdminAsync()).Should().BeTrue();
         (await _sut.GetSuperAdminUserIdAsync()).Should().Be(firstId);
