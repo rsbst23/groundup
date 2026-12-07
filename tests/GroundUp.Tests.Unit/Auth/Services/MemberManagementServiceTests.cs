@@ -1,3 +1,4 @@
+using System.Reflection;
 using FluentAssertions;
 using GroundUp.Auth.Core;
 using GroundUp.Auth.Core.Abstractions;
@@ -8,156 +9,185 @@ using GroundUp.Auth.Services;
 using GroundUp.Auth.Services.Membership;
 using GroundUp.Auth.Services.Roles;
 using GroundUp.Core.Abstractions;
+using GroundUp.Core.Attributes;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
+using GroundUp.Data.Abstractions;
+using GroundUp.Tests.Unit.Auth.TestHelpers;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
-using GroundUp.Tests.Unit.Auth.TestHelpers;
 using NSubstitute;
 
 namespace GroundUp.Tests.Unit.Auth.Services;
 
 /// <summary>
-/// GU-68 Requirement 5.1-5.2: listing and removing members. Permissions are enforced by the
-/// authorization proxy (covered by the startup check and integration tests); these tests cover the
-/// per-role rules, the last-admin guard and the removal steps.
+/// GU-68 Requirement 5.1-5.2 and GU-105 design §5.4: members of the current scope. Reads are enforced
+/// by the authorization proxy (attributes checked below); these tests cover adding (parent gate, no
+/// direct add under System), removing (per-role rules, last-admin guard, cascade) and where the
+/// right to manage members may be held.
 /// </summary>
 public sealed class MemberManagementServiceTests
 {
     private static readonly Guid TenantId = Guid.NewGuid();
+    private static readonly Guid ChildId = Guid.NewGuid();
     private static readonly Guid CallerId = Guid.NewGuid();
     private static readonly Guid MemberId = Guid.NewGuid();
     private static readonly RoleDto Editor = new(Guid.NewGuid(), "Editor", null, RoleType.Application, TenantId, false);
     private static readonly RoleDto TenantAdmin = new(Guid.NewGuid(), AuthRoleNames.TenantAdmin, null, RoleType.Application, TenantId, true);
 
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly ITenantContext _tenantContext = Substitute.For<ITenantContext>();
+    private readonly ICurrentScope _currentScope = Substitute.For<ICurrentScope>();
     private readonly IUserTenantRepository _userTenants = Substitute.For<IUserTenantRepository>();
+    private readonly IMembershipRepository _memberships = Substitute.For<IMembershipRepository>();
     private readonly IUserRoleRepository _userRoles = Substitute.For<IUserRoleRepository>();
     private readonly IRoleRepository _roles = Substitute.For<IRoleRepository>();
+    private readonly IUserRepository _users = Substitute.For<IUserRepository>();
     private readonly IInvitationRepository _invitations = Substitute.For<IInvitationRepository>();
     private readonly IPermissionService _permissions = Substitute.For<IPermissionService>();
+    private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly ITokenRevocationStore _store = Substitute.For<ITokenRevocationStore>();
+    private readonly MembershipDto _membership = new(Guid.NewGuid(), MemberId, PermissionServiceKit.TenantLevelId, TenantId, null, "ext", MembershipStatus.Active);
     private readonly MemberManagementService _sut;
 
     public MemberManagementServiceTests()
     {
         _currentUser.UserId.Returns(CallerId);
-        _tenantContext.TenantId.Returns(TenantId);
-        _roles.FindByIdAnyTenantAsync(Editor.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(Editor));
-        _roles.FindByIdAnyTenantAsync(Editor.Id, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(Editor));
-        _roles.FindByIdAnyTenantAsync(TenantAdmin.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(TenantAdmin));
-        _roles.FindByIdAnyTenantAsync(TenantAdmin.Id, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(TenantAdmin));
+        GivenCurrentScope(PermissionServiceKit.Tenant(TenantId));
+        _roles.WithScopedRoles(Editor, TenantAdmin);
 
-        // The caller holds auth.roles.assign but is not an admin
-        _userRoles.GetByUserIdForTenantAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<List<UserRoleDto>>.Ok([]));
-        _permissions.HasPermissionAsync(CallerId, PermissionKeysAuth.RolesAssign, Arg.Any<CancellationToken>()).Returns(true);
-        GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.GivenAssignRight(_permissions, CallerId);
+        // The caller holds auth.roles.assign and auth.members.manage here, but is not an admin
+        ScopeStubs.GivenAssignRight(_permissions, CallerId);
+        GivenMembersManage(scopeId: null);
 
         _userRoles.GetTenantAdminHoldersAsync(TenantId, Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<UserRoleDto>>.Ok([Row(Guid.NewGuid(), TenantAdmin), Row(Guid.NewGuid(), TenantAdmin)]));
-        GivenMembership(MembershipStatus.Active);
-        GivenRoles(Row(MemberId, Editor));
-        _userTenants.DeactivateMembershipAsync(MemberId, TenantId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok([Row(MemberId, Editor)]));
+        _memberships.GetAsync(Arg.Any<Guid>(), Arg.Any<ScopeRef>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<MembershipDto>.NotFound());
+        GivenMembership(_membership);
+        GivenRoles(TenantId, Row(MemberId, Editor));
+        _memberships.SetStatusAsync(Arg.Any<Guid>(), Arg.Any<MembershipStatus>(), Arg.Any<CancellationToken>()).Returns(OperationResult.Ok());
+        _memberships.AddAsync(Arg.Any<MembershipDto>(), Arg.Any<CancellationToken>())
+            .Returns(call => OperationResult<MembershipDto>.Ok(call.Arg<MembershipDto>() with { Id = Guid.NewGuid() }, statusCode: 201));
+        _userRoles.RemoveAssignmentsAsync(MemberId, null, Arg.Any<Guid>(), null, Arg.Any<CancellationToken>())
+            .Returns(call => OperationResult<List<UserRoleDto>>.Ok([new UserRoleDto(Guid.NewGuid(), MemberId, Editor.Id, call.ArgAt<Guid>(2), Editor.Name)]));
+        _unitOfWork.ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+            .Returns(async call => { await call.Arg<Func<CancellationToken, Task>>()(CancellationToken.None); return OperationResult.Ok(); });
 
         _invitations.RevokePendingForUserAsync(TenantId, MemberId, CallerId, Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<Guid>>.Ok([Guid.NewGuid()]));
 
+        var chains = ScopeStubs.Chains(new Dictionary<Guid, Guid> { [ChildId] = TenantId });
+        var revoker = new ScopeAccessRevoker(_store, new MemoryCache(new MemoryCacheOptions()), NullLogger<ScopeAccessRevoker>.Instance);
         _sut = new MemberManagementService(
-            _currentUser, _tenantContext, _userTenants, _userRoles, _roles, _invitations,
-            new RoleGrantPolicy(_userRoles, GroundUp.Tests.Unit.Auth.TestHelpers.RoleRepositoryStubs.WithoutGrants(_roles).WithScopedRoles(Editor, TenantAdmin), _permissions, GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Chains(), GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Registry(), []),
+            _currentUser, _currentScope, chains, ScopeStubs.Registry(), _userTenants, _memberships, _userRoles, _roles, _users, _invitations,
+            new RoleGrantPolicy(_userRoles, RoleRepositoryStubs.WithoutGrants(_roles), _permissions, chains, ScopeStubs.Registry(), []),
             new LastAdminGuard(_userRoles),
-            new TenantAccessRevoker(_store, new MemoryCache(new MemoryCacheOptions()), NullLogger<TenantAccessRevoker>.Instance),
-            NullLogger<MemberManagementService>.Instance);
+            new MembershipCascade(_memberships, _userRoles, _unitOfWork, revoker),
+            revoker, _unitOfWork, _permissions, NullLogger<MemberManagementService>.Instance);
+    }
+
+    // ── Reads ─────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task ListMembersAsync_NoCurrentScope_NotFound()
+    {
+        GivenCurrentScope(null);
+
+        (await _sut.ListMembersAsync(new FilterParams())).StatusCode.Should().Be(404);
     }
 
     [Fact]
-    public async Task ListMembersAsync_NoTenantSelected_TenantRequired()
+    public async Task ListMembersAsync_ReadsTheCurrentScope()
     {
-        _tenantContext.TenantId.Returns(Guid.Empty);
+        var page = new PaginatedData<TenantMemberDto> { Items = [], PageNumber = 1, PageSize = 10, TotalRecords = 0 };
+        _userTenants.GetMembersAsync(TenantId, Arg.Any<FilterParams>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<PaginatedData<TenantMemberDto>>.Ok(page));
 
-        var result = await _sut.ListMembersAsync(new FilterParams());
-
-        result.ErrorCode.Should().Be(GroundUp.Core.ErrorCodes.TenantRequired);
+        (await _sut.ListMembersAsync(new FilterParams())).Data.Should().BeSameAs(page);
     }
 
     [Fact]
-    public async Task ListRoleMembersAsync_NoTenantSelected_TenantRequired()
+    public async Task ListRoleMembersAsync_RoleNotVisibleHere_NotFound()
     {
-        _tenantContext.TenantId.Returns(Guid.Empty);
+        var foreign = new RoleDto(Guid.NewGuid(), "Other", null, RoleType.Application, Guid.NewGuid(), false);
+        _roles.WithScopedRoles(Editor, TenantAdmin, foreign);
 
-        var result = await _sut.ListRoleMembersAsync(Guid.NewGuid(), new FilterParams());
-
-        result.ErrorCode.Should().Be(GroundUp.Core.ErrorCodes.TenantRequired);
-    }
-
-    [Fact]
-    public async Task ListRoleMembersAsync_RoleNotInTheTenant_NotFound()
-    {
-        var roleId = Guid.NewGuid();
-        _roles.GetByIdAsync(roleId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<RoleDto>.Ok(new RoleDto(roleId, "Other", null, RoleType.Application, Guid.NewGuid(), false)));
-
-        var result = await _sut.ListRoleMembersAsync(roleId, new FilterParams());
+        var result = await _sut.ListRoleMembersAsync(foreign.Id, new FilterParams());
 
         result.StatusCode.Should().Be(404);
         await _userTenants.DidNotReceiveWithAnyArgs().GetRoleMembersAsync(default, default, default!, default);
     }
 
     [Fact]
-    public async Task ListRoleMembersAsync_RoleOfTheTenant_ReadsItsMembers()
+    public async Task ListRoleMembersAsync_RoleOwnedAbove_ReadsItsHoldersHere()
     {
-        var roleId = Guid.NewGuid();
-        var filters = new FilterParams { SearchTerm = "car" };
+        // G9: a child tenant lists the holders of its parent's role at the child
+        GivenCurrentScope(PermissionServiceKit.Tenant(ChildId));
         var page = new PaginatedData<TenantMemberDto> { Items = [], PageNumber = 1, PageSize = 10, TotalRecords = 0 };
-        _roles.GetByIdAsync(roleId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<RoleDto>.Ok(new RoleDto(roleId, "Editor", null, RoleType.Application, TenantId, false)));
-        _userTenants.GetRoleMembersAsync(TenantId, roleId, filters, Arg.Any<CancellationToken>())
+        _userTenants.GetRoleMembersAsync(ChildId, Editor.Id, Arg.Any<FilterParams>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<PaginatedData<TenantMemberDto>>.Ok(page));
 
-        var result = await _sut.ListRoleMembersAsync(roleId, filters);
-
-        result.Data.Should().BeSameAs(page);
+        (await _sut.ListRoleMembersAsync(Editor.Id, new FilterParams())).Data.Should().BeSameAs(page);
     }
 
-    [Fact]
-    public async Task ListMembersAsync_ReadsTheCurrentTenant()
-    {
-        var page = new PaginatedData<TenantMemberDto> { Items = [], PageNumber = 1, PageSize = 10, TotalRecords = 0 };
-        _userTenants.GetMembersAsync(TenantId, Arg.Any<FilterParams>(), Arg.Any<CancellationToken>())
-            .Returns(OperationResult<PaginatedData<TenantMemberDto>>.Ok(page));
-
-        var result = await _sut.ListMembersAsync(new FilterParams());
-
-        result.Data.Should().BeSameAs(page);
-    }
+    // ── Remove ────────────────────────────────────────────────────
 
     [Theory]
     [InlineData(MembershipStatus.Active)]
     [InlineData(MembershipStatus.Pending)]
-    public async Task RemoveMemberAsync_ActiveOrPendingMember_DeactivatesAndEndsAccess(MembershipStatus status)
+    public async Task RemoveMemberAsync_ActiveOrPendingMember_EndsTheMembershipAndAccess(MembershipStatus status)
     {
-        GivenMembership(status);
+        GivenMembership(_membership with { Status = status });
 
         var result = await _sut.RemoveMemberAsync(MemberId);
 
-        result.Success.Should().BeTrue();
-        await _userTenants.Received(1).DeactivateMembershipAsync(MemberId, TenantId, Arg.Any<CancellationToken>());
+        result.Success.Should().BeTrue(result.Message);
+        await _memberships.Received(1).SetStatusAsync(_membership.Id, MembershipStatus.Inactive, Arg.Any<CancellationToken>());
+        await _userRoles.Received(1).RemoveAssignmentsAsync(MemberId, null, TenantId, null, Arg.Any<CancellationToken>());
         await _store.Received(1).RevokeTenantAccessAsync(MemberId, TenantId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task RemoveMemberAsync_PendingMember_RevokesTheirInvitationBeforeDeactivating()
+    public async Task RemoveMemberAsync_MembershipsBelow_EndedTooInOneTransactionWithLocks()
     {
-        GivenMembership(MembershipStatus.Pending);
+        var child = new MembershipDto(Guid.NewGuid(), MemberId, PermissionServiceKit.TenantLevelId, ChildId, _membership.Id, null, MembershipStatus.Active);
+        _memberships.GetSubtreeAsync(MemberId, _membership.Id, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<List<MembershipDto>>.Ok([_membership, child]));
+
+        (await _sut.RemoveMemberAsync(MemberId)).Success.Should().BeTrue();
+
+        await _unitOfWork.Received(1).ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>());
+        await _memberships.Received(1).LockAsync(
+            Arg.Is<IReadOnlyList<Guid>>(ids => ids.SequenceEqual(new[] { _membership.Id, child.Id })), Arg.Any<CancellationToken>());
+        await _memberships.Received(1).SetStatusAsync(child.Id, MembershipStatus.Inactive, Arg.Any<CancellationToken>());
+        await _userRoles.Received(1).RemoveAssignmentsAsync(MemberId, null, ChildId, null, Arg.Any<CancellationToken>());
+        await _store.Received(1).RevokeTenantAccessAsync(MemberId, ChildId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RemoveMemberAsync_AStepFails_RolledBackAndNoAccessEnded()
+    {
+        _userRoles.RemoveAssignmentsAsync(MemberId, null, TenantId, null, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<List<UserRoleDto>>.Fail("Try again.", 409));
+
+        var result = await _sut.RemoveMemberAsync(MemberId);
+
+        result.StatusCode.Should().Be(409);
+        await _store.DidNotReceiveWithAnyArgs().RevokeTenantAccessAsync(default, default, default);
+    }
+
+    [Fact]
+    public async Task RemoveMemberAsync_PendingMember_RevokesTheirInvitationBeforeEnding()
+    {
+        GivenMembership(_membership with { Status = MembershipStatus.Pending });
 
         (await _sut.RemoveMemberAsync(MemberId)).Success.Should().BeTrue();
 
         Received.InOrder(() =>
         {
             _invitations.RevokePendingForUserAsync(TenantId, MemberId, CallerId, Arg.Any<CancellationToken>());
-            _userTenants.DeactivateMembershipAsync(MemberId, TenantId, Arg.Any<CancellationToken>());
+            _memberships.SetStatusAsync(_membership.Id, MembershipStatus.Inactive, Arg.Any<CancellationToken>());
         });
     }
 
@@ -172,23 +202,23 @@ public sealed class MemberManagementServiceTests
     [Fact]
     public async Task RemoveMemberAsync_NotAMember_NotFound()
     {
-        GivenMembership(MembershipStatus.Inactive);
+        GivenMembership(_membership with { Status = MembershipStatus.Inactive });
 
         (await _sut.RemoveMemberAsync(MemberId)).StatusCode.Should().Be(404);
-        await _userTenants.DidNotReceiveWithAnyArgs().DeactivateMembershipAsync(default, default, default);
+        await _memberships.DidNotReceiveWithAnyArgs().SetStatusAsync(default, default, default);
     }
 
     [Fact]
     public async Task RemoveMemberAsync_MemberIsTenantAdminAndCallerIsNot_Forbidden()
     {
-        // auth.members.manage alone must not let someone remove a TenantAdmin
-        GivenRoles(Row(MemberId, TenantAdmin));
+        // auth.members.manage alone must not let someone remove a Tenant Admin
+        GivenRoles(TenantId, Row(MemberId, TenantAdmin));
 
         var result = await _sut.RemoveMemberAsync(MemberId);
 
         result.StatusCode.Should().Be(403);
         result.Message.Should().Contain(AuthRoleNames.TenantAdmin);
-        await _userTenants.DidNotReceiveWithAnyArgs().DeactivateMembershipAsync(default, default, default);
+        await _memberships.DidNotReceiveWithAnyArgs().SetStatusAsync(default, default, default);
     }
 
     [Fact]
@@ -198,21 +228,176 @@ public sealed class MemberManagementServiceTests
         _permissions.IsSystemAdminAsync(CallerId, Arg.Any<CancellationToken>()).Returns(true);
         _userRoles.GetTenantAdminHoldersAsync(TenantId, Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<UserRoleDto>>.Ok([Row(MemberId, TenantAdmin)]));
-        GivenRoles(Row(MemberId, TenantAdmin));
+        GivenRoles(TenantId, Row(MemberId, TenantAdmin));
 
         var result = await _sut.RemoveMemberAsync(MemberId);
 
         result.ErrorCode.Should().Be(AuthErrorCodes.LastAdmin);
-        await _userTenants.DidNotReceiveWithAnyArgs().DeactivateMembershipAsync(default, default, default);
+        await _memberships.DidNotReceiveWithAnyArgs().SetStatusAsync(default, default, default);
     }
 
-    private void GivenMembership(MembershipStatus status)
-        => _userTenants.GetAllMembershipsForUserAsync(MemberId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserTenantDto>>.Ok([new UserTenantDto(Guid.NewGuid(), MemberId, TenantId, "ext", status)]));
+    [Fact]
+    public async Task RemoveMemberAsync_WithoutMembersManage_Forbidden()
+    {
+        GivenNoMembersManage();
 
-    private void GivenRoles(params UserRoleDto[] rows)
-        => _userRoles.GetAllForTenantAsync(MemberId, TenantId, Arg.Any<CancellationToken>())
+        (await _sut.RemoveMemberAsync(MemberId)).StatusCode.Should().Be(403);
+        await _memberships.DidNotReceiveWithAnyArgs().SetStatusAsync(default, default, default);
+    }
+
+    [Fact]
+    public async Task RemoveMemberAsync_MembersManageOnlyAbove_NeedsManageBelowThere()
+    {
+        // At the child tenant; the right is held at the parent only
+        GivenCurrentScope(PermissionServiceKit.Tenant(ChildId));
+        var childMembership = _membership with { Id = Guid.NewGuid(), ScopeId = ChildId, ParentMembershipId = _membership.Id };
+        GivenMembership(childMembership);
+        GivenRoles(ChildId);
+        GivenNoMembersManage();
+        GivenMembersManage(TenantId);
+
+        (await _sut.RemoveMemberAsync(MemberId)).StatusCode.Should().Be(403);
+
+        _permissions.HasPermissionAtScopeAsync(
+                CallerId, PermissionKeysAuth.ScopesManageBelow, Arg.Is<ScopeRef>(s => s.ScopeId == TenantId), Arg.Any<CancellationToken>())
+            .Returns(true);
+        (await _sut.RemoveMemberAsync(MemberId)).Success.Should().BeTrue();
+    }
+
+    // ── Add ───────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task AddMemberAsync_ActiveMemberOfTheParent_AddedUnderTheParentMembership()
+    {
+        GivenCurrentScope(PermissionServiceKit.Tenant(ChildId));
+
+        var result = await _sut.AddMemberAsync(MemberId);
+
+        result.StatusCode.Should().Be(201, result.Message);
+        await _memberships.Received(1).AddAsync(
+            Arg.Is<MembershipDto>(m => m.UserId == MemberId && m.ScopeId == ChildId && m.ParentMembershipId == _membership.Id
+                && m.Status == MembershipStatus.Active),
+            Arg.Any<CancellationToken>());
+        await _memberships.Received(1).LockAsync(
+            Arg.Is<IReadOnlyList<Guid>>(ids => ids.SequenceEqual(new[] { _membership.Id })), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(MembershipStatus.Pending)]
+    [InlineData(MembershipStatus.Inactive)]
+    public async Task AddMemberAsync_NotAnActiveMemberOfTheParent_NotAMember(MembershipStatus parentStatus)
+    {
+        // G7: a Pending parent membership is not enough
+        GivenCurrentScope(PermissionServiceKit.Tenant(ChildId));
+        GivenMembership(_membership with { Status = parentStatus });
+
+        var result = await _sut.AddMemberAsync(MemberId);
+
+        result.StatusCode.Should().Be(409);
+        result.ErrorCode.Should().Be(AuthErrorCodes.NotAMember);
+        await _memberships.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task AddMemberAsync_TopLevelTenantOrSystem_BadRequest()
+    {
+        // D2: nobody is added to an organization without consent
+        (await _sut.AddMemberAsync(MemberId)).StatusCode.Should().Be(400);
+
+        GivenCurrentScope(PermissionServiceKit.SystemScope);
+        (await _sut.AddMemberAsync(MemberId)).StatusCode.Should().Be(400);
+
+        await _memberships.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task AddMemberAsync_InactiveMembershipThere_ReactivatedOnly()
+    {
+        GivenCurrentScope(PermissionServiceKit.Tenant(ChildId));
+        var earlier = _membership with { Id = Guid.NewGuid(), ScopeId = ChildId, ParentMembershipId = _membership.Id, Status = MembershipStatus.Inactive };
+        GivenMembership(earlier);
+
+        var result = await _sut.AddMemberAsync(MemberId);
+
+        result.StatusCode.Should().Be(200);
+        result.Data!.Status.Should().Be(MembershipStatus.Active);
+        await _memberships.Received(1).SetStatusAsync(earlier.Id, MembershipStatus.Active, Arg.Any<CancellationToken>());
+        await _memberships.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task AddMemberAsync_WithoutMembersManage_Forbidden()
+    {
+        GivenCurrentScope(PermissionServiceKit.Tenant(ChildId));
+        GivenNoMembersManage();
+
+        (await _sut.AddMemberAsync(MemberId)).StatusCode.Should().Be(403);
+    }
+
+    [Fact]
+    public async Task AddSystemMemberAsync_UnknownEmail_NotFound()
+    {
+        _users.GetByEmailAsync("nobody@example.com", Arg.Any<CancellationToken>()).Returns(OperationResult<UserDto>.NotFound());
+
+        (await _sut.AddSystemMemberAsync(" nobody@example.com ")).StatusCode.Should().Be(404);
+    }
+
+    [Fact]
+    public async Task AddSystemMemberAsync_KnownUser_SystemMembershipWithoutParent()
+    {
+        _users.GetByEmailAsync("ops@example.com", Arg.Any<CancellationToken>())
+            .Returns(OperationResult<UserDto>.Ok(new UserDto(MemberId, "kc-ops", "ops@example.com", "Ops", true)));
+
+        var result = await _sut.AddSystemMemberAsync("ops@example.com");
+
+        result.StatusCode.Should().Be(201, result.Message);
+        await _memberships.Received(1).AddAsync(
+            Arg.Is<MembershipDto>(m => m.UserId == MemberId && m.ScopeId == ScopeIds.System && m.ParentMembershipId == null),
+            Arg.Any<CancellationToken>());
+    }
+
+    // ── Attributes ────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(nameof(IMemberManagementService.AddMemberAsync))]
+    [InlineData(nameof(IMemberManagementService.RemoveMemberAsync))]
+    public void Interface_AddAndRemove_CheckedByTheService(string method)
+        => typeof(IMemberManagementService).GetMethod(method)!.GetCustomAttribute<RequiresPermissionAttribute>().Should().BeNull();
+
+    [Fact]
+    public void Interface_AddSystemMember_SystemAdminOnly()
+        => typeof(IMemberManagementService).GetMethod(nameof(IMemberManagementService.AddSystemMemberAsync))!
+            .GetCustomAttribute<RequiresSystemAdminAttribute>().Should().NotBeNull();
+
+    // ── Helpers ───────────────────────────────────────────────────
+
+    private void GivenCurrentScope(ScopeRef? scope)
+        => _currentScope.GetAsync(Arg.Any<CancellationToken>()).Returns(scope);
+
+    /// <summary>The member's membership (its scope and subtree of one).</summary>
+    private void GivenMembership(MembershipDto membership)
+    {
+        _memberships.GetAsync(MemberId, Arg.Is<ScopeRef>(s => s.ScopeId == membership.ScopeId), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<MembershipDto>.Ok(membership));
+        _memberships.GetSubtreeAsync(MemberId, membership.Id, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<List<MembershipDto>>.Ok([membership]));
+    }
+
+    private void GivenRoles(Guid scopeId, params UserRoleDto[] rows)
+        => _userRoles.GetAllForTenantAsync(MemberId, scopeId, Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<UserRoleDto>>.Ok(rows.ToList()));
+
+    /// <summary>The caller holds <c>auth.members.manage</c> at the scope (anywhere when null).</summary>
+    private void GivenMembersManage(Guid? scopeId)
+        => _permissions.HasPermissionAtScopeAsync(
+                CallerId, PermissionKeysAuth.MembersManage,
+                scopeId is { } id ? Arg.Is<ScopeRef>(s => s.ScopeId == id) : Arg.Any<ScopeRef>(),
+                Arg.Any<CancellationToken>())
+            .Returns(true);
+
+    private void GivenNoMembersManage()
+        => _permissions.HasPermissionAtScopeAsync(CallerId, PermissionKeysAuth.MembersManage, Arg.Any<ScopeRef>(), Arg.Any<CancellationToken>())
+            .Returns(false);
 
     private static UserRoleDto Row(Guid userId, RoleDto role) => new(Guid.NewGuid(), userId, role.Id, role.TenantId, role.Name);
 }

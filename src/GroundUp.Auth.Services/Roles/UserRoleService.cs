@@ -7,6 +7,7 @@ using GroundUp.Core;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Results;
 using GroundUp.Core.Scopes;
+using GroundUp.Data.Abstractions;
 using GroundUp.Events;
 using Microsoft.Extensions.Logging;
 
@@ -33,8 +34,9 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
     private readonly IRoleRepository _roleRepository;
     private readonly RoleGrantPolicy _policy;
     private readonly LastAdminGuard _lastAdminGuard;
-    private readonly TenantAccessRevoker _accessRevoker;
+    private readonly ScopeAccessRevoker _accessRevoker;
     private readonly ILogger<UserRoleService> _logger;
+    private readonly IUnitOfWork? _unitOfWork;
 
     public UserRoleService(
         ICurrentUser currentUser,
@@ -45,9 +47,11 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
         IRoleRepository roleRepository,
         RoleGrantPolicy policy,
         LastAdminGuard lastAdminGuard,
-        TenantAccessRevoker accessRevoker,
-        ILogger<UserRoleService> logger)
+        ScopeAccessRevoker accessRevoker,
+        ILogger<UserRoleService> logger,
+        IUnitOfWork? unitOfWork = null)
     {
+        _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _currentScope = currentScope;
         _levels = levels;
@@ -269,7 +273,33 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
     private async Task<OperationResult<RoleGrantResult>> GrantInternalAsync(
         Guid userId, RoleDto role, ScopeRef scope, RoleAssignmentSource source, bool allowPending, CancellationToken cancellationToken)
     {
+        if (_unitOfWork is null)
+        {
+            return await GrantCheckedAsync(userId, role, scope, source, allowPending, lockMembership: false, cancellationToken);
+        }
+
+        // G11: the membership row is locked while it is checked and the assignment inserted, so a
+        // cascade ending the membership cannot slip in between and leave the assignment behind
+        OperationResult<RoleGrantResult>? granted = null;
+        var transaction = await _unitOfWork.ExecuteInTransactionAsync(
+            async ct => granted = await GrantCheckedAsync(userId, role, scope, source, allowPending, lockMembership: true, ct),
+            cancellationToken);
+        return transaction.Success && granted is not null
+            ? granted
+            : OperationResult<RoleGrantResult>.Fail(transaction.Message, transaction.StatusCode, transaction.ErrorCode);
+    }
+
+    private async Task<OperationResult<RoleGrantResult>> GrantCheckedAsync(
+        Guid userId, RoleDto role, ScopeRef scope, RoleAssignmentSource source, bool allowPending, bool lockMembership,
+        CancellationToken cancellationToken)
+    {
         var membership = await _membershipRepository.GetAsync(userId, scope, cancellationToken);
+        if (lockMembership && membership is { Success: true, Data: not null })
+        {
+            await _membershipRepository.LockAsync([membership.Data.Id], cancellationToken);
+            membership = await _membershipRepository.GetAsync(userId, scope, cancellationToken);
+        }
+
         var isMember = membership is { Success: true, Data: not null }
             && (membership.Data.Status == MembershipStatus.Active
                 || (allowPending && membership.Data.Status == MembershipStatus.Pending));

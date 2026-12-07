@@ -323,9 +323,22 @@ public sealed class RoleGrantPolicyTests
     }
 
     [Fact]
-    public async Task CheckAsync_AssignRightAtTheParent_GrantsInTheChild_HoldCheckedAtTheParent()
+    public async Task CheckAsync_AssignRightAtTheParent_WithoutManageBelow_CannotGrantInTheChild()
+    {
+        // GU-105: a right held above counts below only with auth.scopes.manage-below there
+        ScopeStubs.GivenAssignRight(_permissions, CallerId, TenantA);
+
+        var result = await CreateSutWithChild().CheckAsync(
+            CallerId, TargetId, ChildEditor, PermissionServiceKit.Tenant(ChildOfA), RoleChange.Assign, RoleAssignmentSource.Manual);
+
+        result.StatusCode.Should().Be(403);
+    }
+
+    [Fact]
+    public async Task CheckAsync_AssignRightAndManageBelowAtTheParent_GrantsInTheChild_HoldCheckedAtTheParent()
     {
         ScopeStubs.GivenAssignRight(_permissions, CallerId, TenantA);
+        ScopeStubs.GivenManageBelow(_permissions, CallerId, TenantA);
         GivenRoleGrants(ChildEditor, "docs.read");
         GivenCallerHolds("docs.read");
 

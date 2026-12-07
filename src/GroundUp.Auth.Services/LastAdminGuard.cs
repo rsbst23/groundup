@@ -137,6 +137,41 @@ public sealed class LastAdminGuard
     }
 
     /// <summary>
+    /// Whether a user may leave a scope, or be removed from it (GU-105 design §5.3): at System the last
+    /// active System Admin may not (<c>LAST_SUPERADMIN</c>); at a top-level tenant the last active
+    /// Tenant Admin may not (<c>LAST_ADMIN</c>); deeper scopes have no guard.
+    /// </summary>
+    /// <param name="userId">The user leaving or being removed.</param>
+    /// <param name="chain">The scope's chain, the scope first.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    public async Task<OperationResult<bool>> CanLeaveScopeAsync(
+        Guid userId,
+        ScopeChain chain,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(chain);
+        if (chain.Scope.LevelKey == ScopeLevelKeys.System)
+        {
+            var grants = await _userRoleRepository.GetScopedGrantsAsync(userId, [ScopeIds.System], cancellationToken);
+            if (!grants.Success || grants.Data is null)
+            {
+                return OperationResult<bool>.Fail(
+                    "Unable to verify the System Admin count. Removal blocked for safety.", 409, AuthErrorCodes.LastSuperAdmin);
+            }
+
+            var systemAdmin = grants.Data.FirstOrDefault(g => g.IsBuiltIn && g.ScopeId == ScopeIds.System);
+            return systemAdmin is null
+                ? OperationResult<bool>.Ok(true)
+                : await CanRemoveSuperAdminAsync(userId, systemAdmin.RoleId, cancellationToken);
+        }
+
+        var directlyUnderSystem = chain.Nodes.Count >= 2 && chain.Nodes[1].LevelKey == ScopeLevelKeys.System;
+        return directlyUnderSystem && chain.Scope.LevelKey == ScopeLevelKeys.Tenant
+            ? await CanLeaveTenantAsync(userId, chain.Scope.Scope.ScopeId, cancellationToken)
+            : OperationResult<bool>.Ok(true);
+    }
+
+    /// <summary>
     /// Validates whether a user may leave a tenant without leaving it with no Tenant Admin.
     /// Members who are not Tenant Admins may always leave. A Tenant Admin may leave only if at
     /// least one other active Tenant Admin remains in the tenant.

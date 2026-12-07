@@ -252,7 +252,7 @@ Other members:
 3. Who may:
    - `SystemAdmin` role: a System Admin only.
    - `LevelAdmin` role: a System Admin, or a holder of a built-in Admin role at a scope in S's chain (S or any ancestor, whatever the inherit flags).
-   - `Other`: as above, or a holder of `auth.roles.assign` at some scope A in S's chain (S itself or any ancestor), checked with `HasPermissionAtScopeAsync(caller, roles.assign, A)` from S upward, stopping at the first hit.
+   - `Other`: as above, or a holder of `auth.roles.assign` at S (which counts the roles S inherits), or at an ancestor A where the caller also holds `auth.scopes.manage-below` (agreed with Rob in task 9: a right held above counts below only when a role says so; built-in Admins hold every key). Checked with `HasPermissionAtScopeAsync` from S upward, stopping at the first hit (`ScopeRightFinder`).
 4. Hold check (GU-96, GU-103) for the `auth.roles.assign` path, measured **at A** (where the right was found): the caller holds the role's Allow keys at A, and on removal can lift its Denies at A. Admins pass.
 5. `IRoleAssignmentRule`s run last, with `RoleAssignmentContext` gaining the scope.
 
@@ -269,7 +269,7 @@ Cost: at most one cached check per ancestor; chains are short.
 
 | Operation | Rule |
 |---|---|
-| `AddMemberAsync(userId, scope)` | Caller holds `auth.members.manage` at S or an ancestor (same upward search as §5.3). Target has an Active membership at S's parent (`ParentMembershipId` set), else 409 `NOT_A_MEMBER`. **Not allowed directly under System** (top-level tenants): those memberships come from organization creation, invitations and join links, so a person is never added to an organization without consent (400). |
+| `AddMemberAsync(userId, scope)` | Caller holds `auth.members.manage` at S, or at an ancestor together with `auth.scopes.manage-below` (same search as §5.3). Checked by the service, not the interceptor. Target has an Active membership at S's parent (`ParentMembershipId` set), else 409 `NOT_A_MEMBER`. **Not allowed directly under System** (top-level tenants): those memberships come from organization creation, invitations and join links, so a person is never added to an organization without consent (400). |
 | `AddSystemMemberAsync(email)` | System Admin only. The person must already have a user record (signed in or signed up at least once, with or without an organization); otherwise 404. The first System member comes from the setup wizard. After adding, a System Admin assigns System Admin (or another System role) as a separate step. Inviting someone who has never signed in to System is a later story. |
 | `RemoveMemberAsync(userId, scope)`, leave | Cascade: the membership at S and every membership below it (`GetSubtreeAsync`) become Inactive, and their assignments are removed, in one transaction; then `ScopeAccessRevoker` (was `TenantAccessRevoker`) evicts caches and revokes sessions as today. Removing a member still needs the right to remove each role they hold at S (today's rule). |
 | `ListMembersAsync(scope)` | `auth.members.read` at the current scope (the interceptor); paged, with each member's roles at S. |
@@ -294,14 +294,14 @@ Flows that grant roles add the membership first (Requirement 6.3a): organization
 - `JwtCurrentScope` parses `scp`; an unknown level key or a malformed value is ignored (falls back to the tenant) and logged.
 - **`POST /auth/set-scope`** (`AuthController` → `AuthSessionService.SetScopeAsync(userId, levelKey, scopeId, authTime)`):
   1. Resolve the level and the chain; unknown scope: 404.
-  2. Allowed when the caller is a System Admin, has an Active membership at the scope, or holds a role counted there (an inherited Admin acting in a child tenant). Otherwise 403.
+  2. Allowed when the caller is a System Admin, has an Active membership at the scope, holds a role counted there (an inherited Admin acting in a child tenant), or holds `auth.scopes.manage-below` above it (an Admin above entering a project; task 9). Otherwise 403. The System scope gives a tenantless session.
   3. Absolute lifetime and session policy of the owning tenant, as set-tenant.
   4. Reissue with `tid` = owning tenant and `scp` = the scope; same cookie or body handling as set-tenant.
 - `POST /auth/set-tenant` clears `scp`. It also accepts a tenant where the caller holds an inherited role but no membership, using the same check (so a parent's Admin can enter a child tenant).
 - `GET /auth/me` adds `scope: { levelKey, scopeId, name, chain: [{ levelKey, scopeId, name }] }`.
-- `GET /auth/me/scopes?level=&parent=` lists the scopes a user can switch to under a parent, for the picker (memberships at that level, or every child when an inherited role or System Admin covers the parent).
+- `GET /auth/me/scopes?level=&parent=` lists the scopes a user can switch to under a parent, for the picker (memberships at that level, or every child when the user may manage below the parent: System Admin, an Admin at or above it, `auth.scopes.manage-below`).
 - Refresh (endpoint and sliding middleware) keeps `scp` while the scope still exists with `tid` as its owning tenant; otherwise the new token's scope is the tenant.
-- **Interim in 105a (task 4), replaced in task 9:** set-scope and the picker require an Active membership in the scope's owning tenant (no System Admin bypass yet); the System scope cannot be selected until the System tenant goes away in 105b; `/auth/me` `scope` is `null` for a tenantless session.
+- **Interim in 105a (task 4), replaced in task 9 (done):** set-scope and the picker require an Active membership in the scope's owning tenant (no System Admin bypass yet); the System scope cannot be selected until the System tenant goes away in 105b; `/auth/me` `scope` is `null` for a tenantless session.
 
 ## 7. First admin and scope lifecycle (105b)
 

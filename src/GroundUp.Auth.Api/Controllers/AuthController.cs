@@ -266,9 +266,10 @@ public sealed class AuthController : ControllerBase
             ? await _permissionService.GetPermissionSummaryAsync(knownUserId, cancellationToken)
             : new PermissionSummaryDto(false, []);
 
-        // Where the session is (GU-105): the scp scope, else the tenant; null without a tenant
+        // Where the session is (GU-105): the scp scope, else the tenant; without a tenant, System for
+        // whoever may be there (G4), else null
         var scope = await _authSessionService.DescribeScopeAsync(
-            tenantId, HttpContext.User.FindFirst(ScopeClaim.Type)?.Value, cancellationToken);
+            userId ?? Guid.Empty, tenantId, HttpContext.User.FindFirst(ScopeClaim.Type)?.Value, cancellationToken);
 
         // The token's times, so a browser client can show the session without reading the HttpOnly cookie
         return Ok(new

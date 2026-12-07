@@ -6,14 +6,18 @@ using System.Text.Json;
 using FluentAssertions;
 using GroundUp.Sample.Data;
 using GroundUp.Sample.Entities;
+using GroundUp.Auth.Core.Enums;
+using GroundUp.Core.Abstractions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GroundUp.Tests.Integration.Auth;
 
 /// <summary>
 /// The session's current scope over HTTP (GU-105 task 4): <c>POST /auth/set-scope</c> into a sample
 /// workspace, back to the tenant with set-tenant, refresh keeping <c>scp</c>, the <c>/auth/me</c> scope
-/// and the <c>/auth/me/scopes</c> picker list. Interim rule: an Active membership in the owning tenant.
+/// and the <c>/auth/me/scopes</c> picker list. Who may enter (GU-105 task 9, design §6): a System Admin,
+/// a member of the scope, a holder of a role counted there, or someone who may manage it from above.
 /// </summary>
 [Collection("AuthFlow")]
 public sealed class ScopeSessionTests : AuthFlowTestBase
@@ -23,11 +27,12 @@ public sealed class ScopeSessionTests : AuthFlowTestBase
     }
 
     [Fact]
-    public async Task SetScope_IntoAWorkspace_IssuesTidAndScp_AndMeShowsTheWorkspaceAndItsChain()
+    public async Task SetScope_IntoAWorkspaceTheyAreAMemberOf_IssuesTidAndScp_AndMeShowsTheWorkspaceAndItsChain()
     {
         // Arrange
         var (userId, tenantId, token) = await SeedMemberAsync("Scope Corp");
         var workspaceId = await SeedWorkspaceAsync(tenantId, "Case Alpha");
+        await SeedWorkspaceMembershipAsync(userId, tenantId, workspaceId);
 
         // Act: the browser path (cookie and CSRF)
         var request = await CreateCookieRequestWithCsrfAsync(HttpMethod.Post, "/auth/set-scope", token);
@@ -106,13 +111,51 @@ public sealed class ScopeSessionTests : AuthFlowTestBase
     }
 
     [Fact]
-    public async Task SetScope_SystemScope_Returns400()
+    public async Task SetScope_WorkspaceOfTheirTenantButNotTheirs_Returns403()
+    {
+        var (_, tenantId, token) = await SeedMemberAsync("Closed Corp");
+        var workspaceId = await SeedWorkspaceAsync(tenantId, "Not Mine");
+
+        (await SetScopeAsync(token, "workspace", workspaceId)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task SetScope_TenantAdmin_EntersAWorkspaceWithoutAMembership()
+    {
+        // An Admin above may manage below (auth.scopes.manage-below): they can enter the project
+        var (userId, tenantId, token) = await SeedMemberAsync("Admin Scope Corp");
+        var adminRoleId = await SeedRoleAsync(tenantId, GroundUp.Auth.Core.AuthRoleNames.TenantAdmin, isSystem: true);
+        await AssignRoleToUserAsync(userId, adminRoleId, tenantId);
+        var workspaceId = await SeedWorkspaceAsync(tenantId, "Any Case");
+
+        var response = await SetScopeAsync(token, "workspace", workspaceId);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task SetScope_SystemScope_NotASystemMember_Returns403()
     {
         var (_, _, token) = await SeedMemberAsync("System Corp");
 
         var response = await SetScopeAsync(token, "system", GroundUp.Core.Scopes.ScopeIds.System);
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task SetScope_SystemScope_SystemAdmin_TenantlessSession_AndMeShowsSystem()
+    {
+        var (userId, _, token) = await SeedMemberAsync("System Admin Corp");
+        await SeedSystemAdminAsync(userId);
+
+        var response = await SetScopeAsync(token, "system", GroundUp.Core.Scopes.ScopeIds.System);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var newToken = ExtractAuthCookie(response)!;
+        new JwtSecurityTokenHandler().ReadJwtToken(newToken).Claims.Should().NotContain(c => c.Type == "tid");
+        using var me = await GetMeAsync(newToken);
+        me.RootElement.GetProperty("scope").GetProperty("levelKey").GetString().Should().Be("system");
     }
 
     [Fact]
@@ -150,10 +193,33 @@ public sealed class ScopeSessionTests : AuthFlowTestBase
     }
 
     [Fact]
-    public async Task MeScopes_ListsTheTenantsWorkspaces()
+    public async Task MeScopes_Member_ListsTheWorkspacesTheyAreAMemberOf()
     {
         // Arrange
-        var (_, tenantId, token) = await SeedMemberAsync("Picker Corp");
+        var (userId, tenantId, token) = await SeedMemberAsync("Picker Corp");
+        var first = await SeedWorkspaceAsync(tenantId, "Case One");
+        await SeedWorkspaceAsync(tenantId, "Case Two");
+        await SeedWorkspaceMembershipAsync(userId, tenantId, first);
+
+        // Act
+        var response = await Client.SendAsync(CreateBearerRequest(
+            HttpMethod.Get, $"/auth/me/scopes?level=workspace&parent={tenantId}&pageSize=50", token));
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        json.RootElement.GetProperty("items").EnumerateArray()
+            .Select(i => i.GetProperty("scopeId").GetGuid())
+            .Should().Equal(first);
+    }
+
+    [Fact]
+    public async Task MeScopes_TenantAdmin_ListsEveryWorkspace()
+    {
+        // Arrange
+        var (userId, tenantId, token) = await SeedMemberAsync("Admin Picker Corp");
+        var adminRoleId = await SeedRoleAsync(tenantId, GroundUp.Auth.Core.AuthRoleNames.TenantAdmin, isSystem: true);
+        await AssignRoleToUserAsync(userId, adminRoleId, tenantId);
         var first = await SeedWorkspaceAsync(tenantId, "Case One");
         var second = await SeedWorkspaceAsync(tenantId, "Case Two");
 
@@ -215,6 +281,41 @@ public sealed class ScopeSessionTests : AuthFlowTestBase
         context.Projects.Add(project);
         await context.SaveChangesAsync();
         return project.Id;
+    }
+
+    /// <summary>The built-in System Admin role at System, through a System membership (GU-105).</summary>
+    private async Task SeedSystemAdminAsync(Guid userId)
+    {
+        await using var context = Fixture.CreateAuthDbContext();
+        var systemAdminId = await context.Roles
+            .Where(r => r.IsBuiltIn && r.Name == GroundUp.Auth.Core.AuthRoleNames.SystemAdmin)
+            .Select(r => r.Id)
+            .SingleAsync();
+        context.Memberships.Add(GroundUp.Tests.Integration.Scopes.TestLevels.Membership(userId, GroundUp.Core.Scopes.ScopeIds.System));
+        context.UserRoles.Add(GroundUp.Tests.Integration.Scopes.TestLevels.Assignment(userId, systemAdminId, GroundUp.Core.Scopes.ScopeIds.System));
+        await context.SaveChangesAsync();
+    }
+
+    /// <summary>An Active workspace membership under the user's tenant membership (GU-105).</summary>
+    private async Task SeedWorkspaceMembershipAsync(Guid userId, Guid tenantId, Guid workspaceId)
+    {
+        Guid workspaceLevelId;
+        using (var scope = Fixture.Services.CreateScope())
+        {
+            workspaceLevelId = (await scope.ServiceProvider.GetRequiredService<IScopeLevelRegistry>().GetAsync("workspace"))!.Id;
+        }
+
+        await using var context = Fixture.CreateAuthDbContext();
+        var parent = await context.Memberships.SingleAsync(m => m.UserId == userId && m.ScopeId == tenantId);
+        context.Memberships.Add(new GroundUp.Auth.Core.Entities.Membership
+        {
+            UserId = userId,
+            LevelId = workspaceLevelId,
+            ScopeId = workspaceId,
+            ParentMembershipId = parent.Id,
+            Status = MembershipStatus.Active
+        });
+        await context.SaveChangesAsync();
     }
 
     private Task<HttpResponseMessage> SetScopeAsync(string token, string levelKey, Guid scopeId)

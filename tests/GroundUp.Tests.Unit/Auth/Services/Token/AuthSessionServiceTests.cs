@@ -44,7 +44,9 @@ public sealed class AuthSessionServiceTests
             _userRepository,
             Substitute.For<GroundUp.Core.Abstractions.IScopeLevelRegistry>(),
             Substitute.For<GroundUp.Core.Abstractions.IScopeChainService>(),
-            []);
+            [],
+            Substitute.For<IMembershipRepository>(),
+            Substitute.For<IPermissionService>());
 
         // Default token generation returns a token
         _tokenService.GenerateTokenAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<IEnumerable<System.Security.Claims.Claim>?>())

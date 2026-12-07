@@ -198,10 +198,10 @@ public sealed class UserRoleServiceIntegrationTests : AuthIntegrationTestBase
             new RoleRepository(context, tenantContext, GroundUp.Tests.Integration.Scopes.TestLevels.Auth),
             new RoleGrantPolicy(userRoles, new RoleRepository(context, tenantContext, GroundUp.Tests.Integration.Scopes.TestLevels.Auth), TestPermissionServices.Create(context, userRoles, tenantId), chains, levels, []),
             new LastAdminGuard(userRoles, chains, levels),
-            new TenantAccessRevoker(
+            new ScopeAccessRevoker(
                 store ?? new InMemoryTokenRevocationStore(TimeProvider.System),
                 new MemoryCache(new MemoryCacheOptions()),
-                NullLogger<TenantAccessRevoker>.Instance),
+                NullLogger<ScopeAccessRevoker>.Instance),
             NullLogger<UserRoleService>.Instance);
     }
 }

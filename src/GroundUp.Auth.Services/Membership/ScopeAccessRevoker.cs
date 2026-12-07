@@ -7,20 +7,25 @@ using Microsoft.Extensions.Logging;
 namespace GroundUp.Auth.Services.Membership;
 
 /// <summary>
-/// Ends a user's current access to a tenant after a change that takes rights away (leaving, being
+/// Ends a user's current access to a scope after a change that takes rights away (leaving, being
 /// removed, losing a role): publishes a role-removed event per removed assignment, records a token
 /// revocation cutoff (GU-71) and evicts cached permissions. Run only after the change is saved.
+/// <para>
+/// GU-105: was <c>TenantAccessRevoker</c>. Tokens are revoked per tenant (<c>tid</c>), so the cutoff
+/// ends the sessions of a tenant; for a scope that is not a tenant it matches no token, and the
+/// user's permission cache version alone makes the next check read the database.
+/// </para>
 /// </summary>
-public sealed class TenantAccessRevoker
+public sealed class ScopeAccessRevoker
 {
     private readonly ITokenRevocationStore _revocationStore;
     private readonly IMemoryCache _cache;
     private readonly IEventBus? _eventBus;
-    private readonly ILogger<TenantAccessRevoker> _logger;
+    private readonly ILogger<ScopeAccessRevoker> _logger;
     private readonly PermissionCacheVersions? _versions;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="TenantAccessRevoker"/>.
+    /// Initializes a new instance of <see cref="ScopeAccessRevoker"/>.
     /// </summary>
     /// <param name="revocationStore">Records token revocation cutoffs.</param>
     /// <param name="cache">The cache holding resolved permissions.</param>
@@ -33,10 +38,10 @@ public sealed class TenantAccessRevoker
     /// The permission cache versions (registered by <c>AddGroundUpAuth</c>). Bumping the user's version
     /// also makes the entries of the tenants below this one stale (GU-103). Optional for tests.
     /// </param>
-    public TenantAccessRevoker(
+    public ScopeAccessRevoker(
         ITokenRevocationStore revocationStore,
         IMemoryCache cache,
-        ILogger<TenantAccessRevoker> logger,
+        ILogger<ScopeAccessRevoker> logger,
         IEventBus? eventBus = null,
         PermissionCacheVersions? versions = null)
     {
@@ -54,12 +59,12 @@ public sealed class TenantAccessRevoker
     /// lifetime.
     /// </summary>
     /// <param name="userId">The user whose access ends.</param>
-    /// <param name="tenantId">The tenant.</param>
+    /// <param name="scopeId">The scope (a tenant's id ends the sessions of that tenant).</param>
     /// <param name="removedRoles">The assignments that were removed, if any.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     public async Task EndAccessAsync(
         Guid userId,
-        Guid tenantId,
+        Guid scopeId,
         IReadOnlyList<UserRoleDto>? removedRoles = null,
         CancellationToken cancellationToken = default)
     {
@@ -69,23 +74,23 @@ public sealed class TenantAccessRevoker
             {
                 EntityId = row.Id,
                 // The affected user and tenant, which the permission-cache handler reads
-                TenantId = tenantId,
+                TenantId = scopeId,
                 UserId = userId
             }, cancellationToken);
         }
 
         try
         {
-            await _revocationStore.RevokeTenantAccessAsync(userId, tenantId, cancellationToken);
+            await _revocationStore.RevokeTenantAccessAsync(userId, scopeId, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex,
-                "Could not record token revocation for user {UserId} in tenant {TenantId}; existing tokens stay valid until they expire",
-                userId, tenantId);
+                "Could not record token revocation for user {UserId} in scope {ScopeId}; existing tokens stay valid until they expire",
+                userId, scopeId);
         }
 
-        EvictPermissions(userId, tenantId);
+        EvictPermissions(userId, scopeId);
     }
 
     /// <summary>

@@ -174,17 +174,24 @@ public sealed class PermissionQueryCountTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.UserId.Returns(_fixture.DeepUser);
 
+        var chains = TestPermissionServices.Chains(context, cache);
+        var revoker = new ScopeAccessRevoker(Substitute.For<ITokenRevocationStore>(), cache, NullLogger<ScopeAccessRevoker>.Instance);
+        var memberships = Substitute.For<GroundUp.Auth.Data.Abstractions.IMembershipRepository>();
+        var unitOfWork = Substitute.For<GroundUp.Data.Abstractions.IUnitOfWork>();
         var sut = new MemberManagementService(
-            currentUser, tenantContext,
-            new UserTenantRepository(context, tenantContext, GroundUp.Tests.Integration.Scopes.TestLevels.Auth), userRoles, roles,
+            currentUser,
+            new GroundUp.Services.Scopes.FixedCurrentScope(new GroundUp.Core.Scopes.ScopeRef(GroundUp.Tests.Integration.Scopes.TestLevels.TenantId, currentTenant)),
+            chains,
+            GroundUp.Tests.Integration.Scopes.TestLevels.Registry,
+            new UserTenantRepository(context, tenantContext, GroundUp.Tests.Integration.Scopes.TestLevels.Auth),
+            memberships, userRoles, roles, Substitute.For<GroundUp.Auth.Data.Abstractions.IUserRepository>(),
             new InvitationRepository(context),
-            new RoleGrantPolicy(userRoles, roles, permissions, TestPermissionServices.Chains(context, cache), GroundUp.Tests.Integration.Scopes.TestLevels.Registry, []),
+            new RoleGrantPolicy(userRoles, roles, permissions, chains, GroundUp.Tests.Integration.Scopes.TestLevels.Registry, []),
             new LastAdminGuard(userRoles),
-            new TenantAccessRevoker(Substitute.For<ITokenRevocationStore>(), cache, NullLogger<TenantAccessRevoker>.Instance),
+            new MembershipCascade(memberships, userRoles, unitOfWork, revoker),
+            revoker, unitOfWork, permissions,
             NullLogger<MemberManagementService>.Instance,
-            permissions,
-            new PermissionRepository(context),
-            GroundUp.Tests.Integration.Scopes.TestLevels.Registry);
+            new PermissionRepository(context));
         return (sut, counter);
     }
 

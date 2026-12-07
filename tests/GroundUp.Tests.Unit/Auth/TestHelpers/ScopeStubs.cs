@@ -112,6 +112,15 @@ internal static class ScopeStubs
                 Arg.Any<CancellationToken>())
             .Returns(true);
 
+    /// <summary>The caller holds <c>auth.scopes.manage-below</c> at the tenant (GU-105).</summary>
+    public static void GivenManageBelow(IPermissionService permissions, Guid userId, Guid tenantId)
+        => permissions.HasPermissionAtScopeAsync(
+                userId,
+                GroundUp.Auth.Core.PermissionKeysAuth.ScopesManageBelow,
+                Arg.Is<ScopeRef>(s => s.ScopeId == tenantId),
+                Arg.Any<CancellationToken>())
+            .Returns(true);
+
     /// <summary>What the caller holds where their right to assign was found (the hold check).</summary>
     public static void GivenHolds(IPermissionService permissions, Guid userId, params string[] keys)
         => permissions.GetEffectivePermissionsAsync(userId, Arg.Any<ScopeRef>(), Arg.Any<CancellationToken>())

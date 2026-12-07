@@ -1516,7 +1516,7 @@ public sealed class AuthControllerTests
             new Claim("scp", WorkspaceClaim)
         });
         var scope = new SessionScopeDto("workspace", Guid.NewGuid(), "Case 1", [new ScopeItemDto("tenant", TestTenantId, "Acme")]);
-        _authSessionService.DescribeScopeAsync(TestTenantId, WorkspaceClaim, Arg.Any<CancellationToken>()).Returns(scope);
+        _authSessionService.DescribeScopeAsync(Arg.Any<Guid>(), TestTenantId, WorkspaceClaim, Arg.Any<CancellationToken>()).Returns(scope);
 
         // Act
         var result = await _sut.Me();

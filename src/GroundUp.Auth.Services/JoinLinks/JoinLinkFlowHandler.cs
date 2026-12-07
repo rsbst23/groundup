@@ -40,7 +40,7 @@ internal sealed class JoinLinkFlowHandler : IFlowHandler
     private readonly IAuthCookieWriter _authCookieWriter;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly TenantContext _tenantContext;
-    private readonly TenantAccessRevoker _accessRevoker;
+    private readonly ScopeAccessRevoker _accessRevoker;
     private readonly ILogger<JoinLinkFlowHandler> _logger;
 
     public JoinLinkFlowHandler(
@@ -59,7 +59,7 @@ internal sealed class JoinLinkFlowHandler : IFlowHandler
         IAuthCookieWriter authCookieWriter,
         IHttpContextAccessor httpContextAccessor,
         TenantContext tenantContext,
-        TenantAccessRevoker accessRevoker,
+        ScopeAccessRevoker accessRevoker,
         ILogger<JoinLinkFlowHandler> logger)
     {
         _identityProviderService = identityProviderService;

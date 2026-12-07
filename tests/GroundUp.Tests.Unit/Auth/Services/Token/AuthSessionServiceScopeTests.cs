@@ -18,8 +18,8 @@ namespace GroundUp.Tests.Unit.Auth.Services.Token;
 
 /// <summary>
 /// Tests for the scope parts of <see cref="AuthSessionService"/> (GU-105 task 4): set-scope, refresh
-/// keeping <c>scp</c>, the picker list and the <c>/auth/me</c> scope. Interim rule until GU-105b:
-/// an Active membership in the scope's owning tenant.
+/// keeping <c>scp</c>, the picker list and the <c>/auth/me</c> scope, with the final entry rule of
+/// GU-105 task 9 (design §6): a System Admin, a member, a role counted there, or the right to manage below.
 /// </summary>
 public sealed class AuthSessionServiceScopeTests
 {
@@ -33,6 +33,8 @@ public sealed class AuthSessionServiceScopeTests
     private readonly IScopeLevelRegistry _levels = Substitute.For<IScopeLevelRegistry>();
     private readonly IScopeChainService _chains = Substitute.For<IScopeChainService>();
     private readonly IScopeHierarchy _workspaces = Substitute.For<IScopeHierarchy>();
+    private readonly IMembershipRepository _scoped = Substitute.For<IMembershipRepository>();
+    private readonly IPermissionService _permissions = Substitute.For<IPermissionService>();
     private readonly AuthSessionService _sut;
 
     private readonly Guid _userId = Guid.NewGuid();
@@ -70,7 +72,20 @@ public sealed class AuthSessionServiceScopeTests
                 return "token";
             });
 
+        _chains.GetChainAsync(new ScopeRef(System.Id, ScopeIds.System), Arg.Any<CancellationToken>())
+            .Returns(new ScopeChain([SystemNode()]));
+        _tokens.GenerateTenantlessTokenAsync(Arg.Any<Guid>(), Arg.Any<IEnumerable<Claim>?>()).Returns("tenantless");
+
         GivenMemberships(new UserTenantDto(Guid.NewGuid(), _userId, _tenantId, "ext", MembershipStatus.Active));
+
+        // GU-105 design §6: the user is an Active member of the tenant and of the workspace, holds no
+        // role counted elsewhere and is not a System Admin
+        _scoped.GetAsync(Arg.Any<Guid>(), Arg.Any<ScopeRef>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<MembershipDto>.NotFound());
+        GivenScopedMember(new ScopeRef(Tenant.Id, _tenantId));
+        GivenScopedMember(new ScopeRef(Workspace.Id, _workspaceId));
+        _permissions.GetEffectivePermissionsAsync(Arg.Any<Guid>(), Arg.Any<ScopeRef>(), Arg.Any<CancellationToken>())
+            .Returns(new EffectivePermissionsReport(false, null, [], EffectivePermissions.None));
 
         _sut = new AuthSessionService(
             _memberships,
@@ -80,13 +95,15 @@ public sealed class AuthSessionServiceScopeTests
             Substitute.For<IUserRepository>(),
             _levels,
             _chains,
-            [_workspaces]);
+            [_workspaces],
+            _scoped,
+            _permissions);
     }
 
     // --- SetScopeAsync ---
 
     [Fact]
-    public async Task SetScopeAsync_WorkspaceOfAMembersTenant_IssuesTokenWithTidAndScpAndKeepsAuthTime()
+    public async Task SetScopeAsync_WorkspaceMember_IssuesTokenWithTidAndScpAndKeepsAuthTime()
     {
         var result = await _sut.SetScopeAsync(_userId, "workspace", _workspaceId, _authTime);
 
@@ -107,11 +124,55 @@ public sealed class AuthSessionServiceScopeTests
     }
 
     [Fact]
-    public async Task SetScopeAsync_SystemScope_Is400()
+    public async Task SetScopeAsync_SystemScope_NotASystemMember_Is403()
     {
         var result = await _sut.SetScopeAsync(_userId, "system", ScopeIds.System, _authTime);
 
-        result.StatusCode.Should().Be(400);
+        result.StatusCode.Should().Be(403);
+        await _tokens.DidNotReceiveWithAnyArgs().GenerateTenantlessTokenAsync(default, default);
+    }
+
+    [Fact]
+    public async Task SetScopeAsync_SystemScope_SystemAdmin_IssuesATenantlessToken()
+    {
+        _permissions.IsSystemAdminAsync(_userId, Arg.Any<CancellationToken>()).Returns(true);
+
+        var result = await _sut.SetScopeAsync(_userId, "system", ScopeIds.System, _authTime);
+
+        result.Data.Should().Be("tenantless");
+    }
+
+    [Fact]
+    public async Task SetScopeAsync_SystemScope_SystemMember_IssuesATenantlessToken()
+    {
+        GivenScopedMember(new ScopeRef(System.Id, ScopeIds.System));
+
+        (await _sut.SetScopeAsync(_userId, "system", ScopeIds.System, _authTime)).Data.Should().Be("tenantless");
+    }
+
+    [Fact]
+    public async Task SetScopeAsync_NotAMember_ButMayManageBelowTheTenant_Allowed()
+    {
+        // A Tenant Admin (or a holder of auth.scopes.manage-below) entering a project they are not in
+        _scoped.GetAsync(_userId, new ScopeRef(Workspace.Id, _workspaceId), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<MembershipDto>.NotFound());
+        _permissions.HasPermissionAtScopeAsync(
+                _userId, GroundUp.Auth.Core.PermissionKeysAuth.ScopesManageBelow, new ScopeRef(Tenant.Id, _tenantId), Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var result = await _sut.SetScopeAsync(_userId, "workspace", _workspaceId, _authTime);
+
+        result.Data.Should().Be("token");
+    }
+
+    [Fact]
+    public async Task SetScopeAsync_NotAMember_ButHoldsARoleCountedThere_Allowed()
+    {
+        _scoped.GetAsync(_userId, new ScopeRef(Workspace.Id, _workspaceId), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<MembershipDto>.NotFound());
+        GivenGrantAt(new ScopeRef(Workspace.Id, _workspaceId));
+
+        (await _sut.SetScopeAsync(_userId, "workspace", _workspaceId, _authTime)).Data.Should().Be("token");
     }
 
     [Fact]
@@ -153,7 +214,7 @@ public sealed class AuthSessionServiceScopeTests
     [Fact]
     public async Task SetScopeAsync_InactiveMembership_Is403()
     {
-        GivenMemberships(new UserTenantDto(Guid.NewGuid(), _userId, _tenantId, "ext", MembershipStatus.Inactive));
+        GivenScopedMember(new ScopeRef(Workspace.Id, _workspaceId), MembershipStatus.Inactive);
 
         var result = await _sut.SetScopeAsync(_userId, "workspace", _workspaceId, _authTime);
 
@@ -232,8 +293,11 @@ public sealed class AuthSessionServiceScopeTests
     // --- ListSwitchableScopesAsync ---
 
     [Fact]
-    public async Task ListSwitchableScopesAsync_MemberOfTheParentTenant_ReturnsTheChildren()
+    public async Task ListSwitchableScopesAsync_MayManageBelowTheParent_ReturnsEveryChild()
     {
+        _permissions.HasPermissionAtScopeAsync(
+                _userId, GroundUp.Auth.Core.PermissionKeysAuth.ScopesManageBelow, new ScopeRef(Tenant.Id, _tenantId), Arg.Any<CancellationToken>())
+            .Returns(true);
         var filter = new FilterParams { PageNumber = 1, PageSize = 10, SearchTerm = "case" };
         _workspaces.GetChildrenAsync("tenant", _tenantId, filter, Arg.Any<CancellationToken>())
             .Returns(ScopeNodePages.From([new ScopeNodeInfo(_workspaceId, "Case 1", "tenant", _tenantId)], 1, filter));
@@ -243,6 +307,23 @@ public sealed class AuthSessionServiceScopeTests
         result.Success.Should().BeTrue();
         result.Data!.Items.Should().Equal(new ScopeItemDto("workspace", _workspaceId, "Case 1"));
         result.Data.TotalRecords.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ListSwitchableScopesAsync_PlainMember_OnlyTheChildrenTheyAreAMemberOf()
+    {
+        var otherId = Guid.NewGuid();
+        _scoped.GetForUserAsync(_userId, Workspace.Id, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<List<MembershipDto>>.Ok([
+                Membership(new ScopeRef(Workspace.Id, _workspaceId)),
+                Membership(new ScopeRef(Workspace.Id, otherId), MembershipStatus.Inactive)
+            ]));
+
+        var result = await _sut.ListSwitchableScopesAsync(_userId, "workspace", _tenantId, new FilterParams { PageSize = 10 });
+
+        result.Data!.Items.Should().Equal(new ScopeItemDto("workspace", _workspaceId, "Case 1"));
+        result.Data.TotalRecords.Should().Be(1);
+        await _workspaces.DidNotReceiveWithAnyArgs().GetChildrenAsync(default!, default, default!, default);
     }
 
     [Theory]
@@ -266,7 +347,8 @@ public sealed class AuthSessionServiceScopeTests
     [Fact]
     public async Task ListSwitchableScopesAsync_NotAMemberOfTheParentTenant_Is403()
     {
-        GivenMemberships();
+        _scoped.GetAsync(_userId, new ScopeRef(Tenant.Id, _tenantId), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<MembershipDto>.NotFound());
 
         var result = await _sut.ListSwitchableScopesAsync(_userId, "workspace", _tenantId, new FilterParams());
 
@@ -277,15 +359,25 @@ public sealed class AuthSessionServiceScopeTests
     // --- DescribeScopeAsync ---
 
     [Fact]
-    public async Task DescribeScopeAsync_NoTenant_IsNull()
+    public async Task DescribeScopeAsync_NoTenant_NotASystemMember_IsNull()
     {
-        (await _sut.DescribeScopeAsync(null, $"workspace:{_workspaceId}")).Should().BeNull();
+        (await _sut.DescribeScopeAsync(_userId, null, $"workspace:{_workspaceId}")).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task DescribeScopeAsync_NoTenant_SystemAdmin_IsSystem()
+    {
+        _permissions.IsSystemAdminAsync(_userId, Arg.Any<CancellationToken>()).Returns(true);
+
+        var scope = await _sut.DescribeScopeAsync(_userId, null, null);
+
+        scope.Should().Be(new SessionScopeDto("system", ScopeIds.System, "System", []));
     }
 
     [Fact]
     public async Task DescribeScopeAsync_ScpUnderTheTenant_IsTheWorkspaceWithItsChain()
     {
-        var scope = await _sut.DescribeScopeAsync(_tenantId, $"workspace:{_workspaceId}");
+        var scope = await _sut.DescribeScopeAsync(_userId, _tenantId, $"workspace:{_workspaceId}");
 
         scope.Should().NotBeNull();
         scope!.LevelKey.Should().Be("workspace");
@@ -299,7 +391,7 @@ public sealed class AuthSessionServiceScopeTests
     [Fact]
     public async Task DescribeScopeAsync_NoScp_IsTheTenant()
     {
-        var scope = await _sut.DescribeScopeAsync(_tenantId, null);
+        var scope = await _sut.DescribeScopeAsync(_userId, _tenantId, null);
 
         scope.Should().NotBeNull();
         scope!.LevelKey.Should().Be("tenant");
@@ -315,7 +407,7 @@ public sealed class AuthSessionServiceScopeTests
         _chains.GetChainAsync(new ScopeRef(Workspace.Id, foreignId), Arg.Any<CancellationToken>())
             .Returns(WorkspaceChain(foreignId, _otherTenantId));
 
-        var scope = await _sut.DescribeScopeAsync(_tenantId, $"workspace:{foreignId}");
+        var scope = await _sut.DescribeScopeAsync(_userId, _tenantId, $"workspace:{foreignId}");
 
         scope!.LevelKey.Should().Be("tenant");
         scope.ScopeId.Should().Be(_tenantId);
@@ -324,10 +416,60 @@ public sealed class AuthSessionServiceScopeTests
     [Fact]
     public async Task DescribeScopeAsync_UnknownTenant_IsNull()
     {
-        (await _sut.DescribeScopeAsync(Guid.NewGuid(), null)).Should().BeNull();
+        (await _sut.DescribeScopeAsync(_userId, Guid.NewGuid(), null)).Should().BeNull();
+    }
+
+    // --- SetTenantAsync without a membership (design §6) ---
+
+    [Fact]
+    public async Task SetTenantAsync_ChildTenantOfTheirAdmin_WithoutMembership_Allowed()
+    {
+        // The parent tenant's role counts in the child tenant
+        _chains.GetChainAsync(new ScopeRef(Tenant.Id, _otherTenantId), Arg.Any<CancellationToken>())
+            .Returns(TenantChain(_otherTenantId));
+        GivenGrantAt(new ScopeRef(Tenant.Id, _otherTenantId));
+
+        var result = await _sut.SetTenantAsync(_userId, _otherTenantId, _authTime);
+
+        result.Success.Should().BeTrue(result.Message);
+        _issuedTenant.Should().Be(_otherTenantId);
+    }
+
+    [Fact]
+    public async Task SetTenantAsync_SystemAdminWithoutAnyMembership_Allowed()
+    {
+        GivenMemberships();
+        _permissions.IsSystemAdminAsync(_userId, Arg.Any<CancellationToken>()).Returns(true);
+        _chains.GetChainAsync(new ScopeRef(Tenant.Id, _otherTenantId), Arg.Any<CancellationToken>())
+            .Returns(TenantChain(_otherTenantId));
+
+        (await _sut.SetTenantAsync(_userId, _otherTenantId, _authTime)).Success.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_SystemAdminWithoutMembership_Allowed()
+    {
+        GivenMemberships();
+        _permissions.IsSystemAdminAsync(_userId, Arg.Any<CancellationToken>()).Returns(true);
+
+        (await _sut.RefreshTokenAsync(_userId, _tenantId, _authTime)).Success.Should().BeTrue();
     }
 
     // --- Helpers ---
+
+    private void GivenScopedMember(ScopeRef scope, MembershipStatus status = MembershipStatus.Active)
+        => _scoped.GetAsync(_userId, scope, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<MembershipDto>.Ok(Membership(scope, status)));
+
+    private MembershipDto Membership(ScopeRef scope, MembershipStatus status = MembershipStatus.Active)
+        => new(Guid.NewGuid(), _userId, scope.LevelId, scope.ScopeId, null, null, status);
+
+    /// <summary>The user holds an ordinary role counted at the scope.</summary>
+    private void GivenGrantAt(ScopeRef scope)
+        => _permissions.GetEffectivePermissionsAsync(_userId, scope, Arg.Any<CancellationToken>())
+            .Returns(new EffectivePermissionsReport(false, null, [scope], new EffectivePermissions(
+                false, new HashSet<string>(), new HashSet<string>(), new HashSet<Guid>(),
+                [new ScopedGrantDto(scope.LevelId, scope.ScopeId, Guid.NewGuid(), "Editor", false, scope.LevelId, null, null, null, null)])));
 
     private void GivenMemberships(params UserTenantDto[] memberships)
         => _memberships.GetAllMembershipsForUserAsync(_userId, Arg.Any<CancellationToken>())

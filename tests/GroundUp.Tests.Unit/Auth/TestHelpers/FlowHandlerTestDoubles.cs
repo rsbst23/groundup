@@ -65,10 +65,10 @@ internal static class FlowHandlerTestDoubles
     }
 
     /// <summary>An access revoker over an in-memory store and cache, with no event bus.</summary>
-    public static TenantAccessRevoker AccessRevoker() =>
+    public static ScopeAccessRevoker AccessRevoker() =>
         new(Substitute.For<ITokenRevocationStore>(),
             new MemoryCache(new MemoryCacheOptions()),
-            NullLogger<TenantAccessRevoker>.Instance);
+            NullLogger<ScopeAccessRevoker>.Instance);
 
     /// <summary>A policy provider with the same lifetime everywhere.</summary>
     public static ISessionPolicyProvider PolicyProvider(int absoluteMinutes = 480)

@@ -74,7 +74,7 @@ public sealed class UserRoleServiceTests
             _currentUser, _currentScope, ScopeStubs.Registry(), _userRoles, _memberships, _roles,
             new RoleGrantPolicy(_userRoles, RoleRepositoryStubs.WithoutGrants(_roles).WithScopedRoles(Editor, TenantAdmin, SuperAdmin), _permissions, ScopeStubs.Chains(), ScopeStubs.Registry(), []),
             new LastAdminGuard(_userRoles),
-            new TenantAccessRevoker(_store, _cache, NullLogger<TenantAccessRevoker>.Instance, _eventBus),
+            new ScopeAccessRevoker(_store, _cache, NullLogger<ScopeAccessRevoker>.Instance, _eventBus),
             NullLogger<UserRoleService>.Instance);
     }
 

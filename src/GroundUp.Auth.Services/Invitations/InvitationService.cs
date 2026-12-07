@@ -32,7 +32,7 @@ internal sealed class InvitationService : IInvitationService
     private readonly IInvitationRepository _invitationRepository;
     private readonly IRoleGrantWriter _roleGrantWriter;
     private readonly RoleGrantPolicy _rolePolicy;
-    private readonly TenantAccessRevoker _accessRevoker;
+    private readonly ScopeAccessRevoker _accessRevoker;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ISettingsService _settingsService;
     private readonly IInvitationEmailSender _emailSender;
@@ -49,7 +49,7 @@ internal sealed class InvitationService : IInvitationService
         IInvitationRepository invitationRepository,
         IRoleGrantWriter roleGrantWriter,
         RoleGrantPolicy rolePolicy,
-        TenantAccessRevoker accessRevoker,
+        ScopeAccessRevoker accessRevoker,
         IUnitOfWork unitOfWork,
         ISettingsService settingsService,
         IInvitationEmailSender emailSender,

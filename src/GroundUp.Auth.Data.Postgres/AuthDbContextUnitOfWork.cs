@@ -7,7 +7,8 @@ namespace GroundUp.Auth.Data.Postgres;
 
 /// <summary>
 /// EF Core-based <see cref="IUnitOfWork"/> implementation using <see cref="AuthDbContext"/>.
-/// Wraps the delegate in a database transaction. Commits on success, rolls back on failure.
+/// Wraps the delegate in a database transaction. Commits on success, rolls back on failure. Called
+/// inside a transaction already, it runs the delegate in that transaction.
 /// Unique constraint violations (recognized by <see cref="IUniqueConstraintDetector"/>) are caught
 /// and returned as conflict (409) results rather than thrown; the caller is expected to handle retries.
 /// </summary>
@@ -32,6 +33,14 @@ public sealed class AuthDbContextUnitOfWork : IUnitOfWork
         Func<CancellationToken, Task> operation,
         CancellationToken cancellationToken = default)
     {
+        // Inside a transaction already (a caller's unit of work): take part in it. The outer unit of
+        // work commits or rolls back (GU-105: the membership lock of a grant inside a flow)
+        if (_context.Database.CurrentTransaction is not null)
+        {
+            await operation(cancellationToken);
+            return OperationResult.Ok();
+        }
+
         var strategy = _context.Database.CreateExecutionStrategy();
 
         return await strategy.ExecuteAsync(async ct =>

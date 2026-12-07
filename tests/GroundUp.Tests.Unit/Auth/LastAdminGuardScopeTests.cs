@@ -47,4 +47,39 @@ public sealed class LastAdminGuardScopeTests
         (await _sut.CanLeaveTenantAsync(OnlyAdmin, Child)).Success.Should().BeTrue();
         await _userRoles.DidNotReceive().GetTenantAdminHoldersAsync(Child, Arg.Any<CancellationToken>());
     }
+
+    // ── CanLeaveScopeAsync (GU-105 task 9) ────────────────────────
+
+    [Fact]
+    public async Task CanLeaveScope_TopLevelTenant_LastAdminRefused_ChildAllowed()
+    {
+        (await _sut.CanLeaveScopeAsync(OnlyAdmin, ScopeStubs.ChainOf(Parent))).ErrorCode.Should().Be(AuthErrorCodes.LastAdmin);
+        (await _sut.CanLeaveScopeAsync(OnlyAdmin, ScopeStubs.ChainOf(Child, new Dictionary<Guid, Guid> { [Child] = Parent })))
+            .Success.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CanLeaveScope_System_LastSystemAdminRefused()
+    {
+        var systemAdminRoleId = Guid.NewGuid();
+        _userRoles.GetScopedGrantsAsync(OnlyAdmin, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<List<ScopedGrantDto>>.Ok([
+                new ScopedGrantDto(PermissionServiceKit.SystemLevelId, GroundUp.Core.Scopes.ScopeIds.System, systemAdminRoleId,
+                    AuthRoleNames.SystemAdmin, true, PermissionServiceKit.SystemLevelId, null, null, null, null)
+            ]));
+        _userRoles.GetActiveHolderIdsAsync(systemAdminRoleId, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<List<Guid>>.Ok([OnlyAdmin]));
+
+        (await _sut.CanLeaveScopeAsync(OnlyAdmin, ScopeStubs.ChainOf(GroundUp.Core.Scopes.ScopeIds.System)))
+            .ErrorCode.Should().Be(AuthErrorCodes.LastSuperAdmin);
+    }
+
+    [Fact]
+    public async Task CanLeaveScope_SystemMemberWithoutSystemAdmin_Allowed()
+    {
+        _userRoles.GetScopedGrantsAsync(OnlyAdmin, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<List<ScopedGrantDto>>.Ok([]));
+
+        (await _sut.CanLeaveScopeAsync(OnlyAdmin, ScopeStubs.ChainOf(GroundUp.Core.Scopes.ScopeIds.System))).Success.Should().BeTrue();
+    }
 }

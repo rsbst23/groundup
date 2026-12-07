@@ -4,68 +4,86 @@ using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services.Events;
 using GroundUp.Auth.Services.Roles;
-using GroundUp.Core;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using GroundUp.Core.Scopes;
+using GroundUp.Data.Abstractions;
 using Microsoft.Extensions.Logging;
 
 namespace GroundUp.Auth.Services.Membership;
 
 /// <summary>
-/// Default <see cref="IMemberManagementService"/>. Permissions are checked by the authorization
-/// proxy; this class checks the per-role rules and the last-admin guard.
+/// Default <see cref="IMemberManagementService"/>, at the current scope (GU-105 design §5.4). Reads are
+/// checked by the authorization proxy; adding and removing are checked here, because the right may be
+/// held above the scope (<see cref="ScopeRightFinder"/>). Removing also checks the per-role rules and
+/// the last-admin guard, and ends the memberships below.
 /// </summary>
 internal sealed class MemberManagementService : IMemberManagementService
 {
     private readonly ICurrentUser _currentUser;
-    private readonly ITenantContext _tenantContext;
+    private readonly ICurrentScope _currentScope;
+    private readonly IScopeChainService _chains;
+    private readonly IScopeLevelRegistry _levels;
     private readonly IUserTenantRepository _userTenantRepository;
+    private readonly IMembershipRepository _membershipRepository;
     private readonly IUserRoleRepository _userRoleRepository;
     private readonly IRoleRepository _roleRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IInvitationRepository _invitationRepository;
     private readonly RoleGrantPolicy _rolePolicy;
     private readonly LastAdminGuard _lastAdminGuard;
-    private readonly TenantAccessRevoker _accessRevoker;
+    private readonly MembershipCascade _cascade;
+    private readonly ScopeAccessRevoker _accessRevoker;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IPermissionService _permissionService;
+    private readonly ScopeRightFinder _rightFinder;
     private readonly ILogger<MemberManagementService> _logger;
-    private readonly IPermissionService? _permissionService;
     private readonly IPermissionRepository? _permissionRepository;
-    private readonly IScopeLevelRegistry? _levels;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="MemberManagementService"/>. The permission service and
-    /// the permission repository and the level registry are used by the explanation (GU-103) only; registered by
-    /// <c>AddGroundUpAuth</c>.
+    /// Initializes a new instance of <see cref="MemberManagementService"/>. The permission repository
+    /// is used by the explanation (GU-103) only; registered by <c>AddGroundUpAuth</c>.
     /// </summary>
     public MemberManagementService(
         ICurrentUser currentUser,
-        ITenantContext tenantContext,
+        ICurrentScope currentScope,
+        IScopeChainService chains,
+        IScopeLevelRegistry levels,
         IUserTenantRepository userTenantRepository,
+        IMembershipRepository membershipRepository,
         IUserRoleRepository userRoleRepository,
         IRoleRepository roleRepository,
+        IUserRepository userRepository,
         IInvitationRepository invitationRepository,
         RoleGrantPolicy rolePolicy,
         LastAdminGuard lastAdminGuard,
-        TenantAccessRevoker accessRevoker,
+        MembershipCascade cascade,
+        ScopeAccessRevoker accessRevoker,
+        IUnitOfWork unitOfWork,
+        IPermissionService permissionService,
         ILogger<MemberManagementService> logger,
-        IPermissionService? permissionService = null,
-        IPermissionRepository? permissionRepository = null,
-        IScopeLevelRegistry? levels = null)
+        IPermissionRepository? permissionRepository = null)
     {
-        _permissionService = permissionService;
-        _permissionRepository = permissionRepository;
-        _levels = levels;
         _currentUser = currentUser;
-        _tenantContext = tenantContext;
+        _currentScope = currentScope;
+        _chains = chains;
+        _levels = levels;
         _userTenantRepository = userTenantRepository;
+        _membershipRepository = membershipRepository;
         _userRoleRepository = userRoleRepository;
         _roleRepository = roleRepository;
+        _userRepository = userRepository;
         _invitationRepository = invitationRepository;
         _rolePolicy = rolePolicy;
         _lastAdminGuard = lastAdminGuard;
+        _cascade = cascade;
         _accessRevoker = accessRevoker;
+        _unitOfWork = unitOfWork;
+        _permissionService = permissionService;
+        _rightFinder = new ScopeRightFinder(permissionService);
         _logger = logger;
+        _permissionRepository = permissionRepository;
     }
 
     /// <inheritdoc />
@@ -73,14 +91,11 @@ internal sealed class MemberManagementService : IMemberManagementService
         FilterParams filterParams,
         CancellationToken cancellationToken = default)
     {
-        var tenantId = _tenantContext.TenantId;
-        if (tenantId == Guid.Empty)
-        {
-            return OperationResult<PaginatedData<TenantMemberDto>>.Fail(
-                "A tenant must be selected to list members.", 403, ErrorCodes.TenantRequired);
-        }
-
-        return await _userTenantRepository.GetMembersAsync(tenantId, filterParams, cancellationToken);
+        ArgumentNullException.ThrowIfNull(filterParams);
+        var chain = await CurrentChainAsync(cancellationToken);
+        return chain is null
+            ? ScopeNotFound<PaginatedData<TenantMemberDto>>()
+            : await _userTenantRepository.GetMembersAsync(chain.Scope.Scope.ScopeId, filterParams, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -90,92 +105,143 @@ internal sealed class MemberManagementService : IMemberManagementService
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(filterParams);
-        var tenantId = _tenantContext.TenantId;
-        if (tenantId == Guid.Empty)
+        var chain = await CurrentChainAsync(cancellationToken);
+        if (chain is null)
         {
-            return OperationResult<PaginatedData<TenantMemberDto>>.Fail(
-                "A tenant must be selected to list members.", 403, ErrorCodes.TenantRequired);
+            return ScopeNotFound<PaginatedData<TenantMemberDto>>();
         }
 
-        // Tenant-scoped read: a role of another tenant is not found; the System tenant's roles are not
-        // reachable through the roles API either
-        var role = tenantId == AuthRoleNames.SystemTenantId
-            ? OperationResult<RoleDto>.NotFound()
-            : await _roleRepository.GetByIdAsync(roleId, cancellationToken);
-        if (!role.Success || role.Data is null || role.Data.TenantId != tenantId)
+        // G9: the role must be visible here (owned at the scope or above)
+        var role = await _roleRepository.GetAtAsync(roleId, chain, cancellationToken);
+        if (!role.Success || role.Data is null)
         {
             return OperationResult<PaginatedData<TenantMemberDto>>.NotFound("Role not found.");
         }
 
-        return await _userTenantRepository.GetRoleMembersAsync(tenantId, roleId, filterParams, cancellationToken);
+        return await _userTenantRepository.GetRoleMembersAsync(chain.Scope.Scope.ScopeId, roleId, filterParams, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<TenantMemberDto>> GetMemberAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var chain = await CurrentChainAsync(cancellationToken);
+        return chain is null
+            ? ScopeNotFound<TenantMemberDto>()
+            : await _userTenantRepository.GetMemberAsync(chain.Scope.Scope.ScopeId, userId, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<MembershipDto>> AddMemberAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var chain = await CurrentChainAsync(cancellationToken);
+        if (chain is null)
+        {
+            return ScopeNotFound<MembershipDto>();
+        }
+
+        // D2: nobody is added to System here, nor straight into a top-level scope without consent
+        if (chain.Scope.LevelKey == ScopeLevelKeys.System)
+        {
+            return OperationResult<MembershipDto>.BadRequest("System members are added by email by a System Admin.");
+        }
+
+        if (chain.Nodes.Count < 2 || chain.Nodes[1].LevelKey == ScopeLevelKeys.System)
+        {
+            return OperationResult<MembershipDto>.BadRequest(
+                "People join an organization through an invitation or a join link, not by being added directly.");
+        }
+
+        if (await _rightFinder.FindAsync(_currentUser.UserId, PermissionKeysAuth.MembersManage, chain, cancellationToken) is null)
+        {
+            return OperationResult<MembershipDto>.Forbidden("You do not have permission to add members here.");
+        }
+
+        var parent = await _membershipRepository.GetAsync(userId, chain.Nodes[1].Scope, cancellationToken);
+        if (parent is not { Success: true, Data.Status: MembershipStatus.Active })
+        {
+            return NotAMember<MembershipDto>(chain.Nodes[1].Name);
+        }
+
+        return await AddOrReactivateAsync(userId, chain.Scope.Scope, parent.Data, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<MembershipDto>> AddSystemMemberAsync(string email, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return OperationResult<MembershipDto>.BadRequest("An email address is required.");
+        }
+
+        var user = await _userRepository.GetByEmailAsync(email.Trim(), cancellationToken);
+        if (!user.Success || user.Data is null)
+        {
+            return OperationResult<MembershipDto>.NotFound("No user with this email address has signed in yet.");
+        }
+
+        var systemLevel = await _levels.GetAsync(ScopeLevelKeys.System, cancellationToken);
+        if (systemLevel is null)
+        {
+            return ScopeNotFound<MembershipDto>();
+        }
+
+        return await AddOrReactivateAsync(user.Data.Id, new ScopeRef(systemLevel.Id, ScopeIds.System), parent: null, cancellationToken);
     }
 
     /// <inheritdoc />
     public async Task<OperationResult> RemoveMemberAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        var tenantId = _tenantContext.TenantId;
-        if (tenantId == Guid.Empty)
+        var chain = await CurrentChainAsync(cancellationToken);
+        if (chain is null)
         {
-            return OperationResult.Fail("A tenant must be selected to remove members.", 403, ErrorCodes.TenantRequired);
+            return OperationResult.NotFound("Scope not found.");
         }
 
-        var memberships = await _userTenantRepository.GetAllMembershipsForUserAsync(userId, cancellationToken);
-        var membership = memberships.Success
-            ? memberships.Data?.FirstOrDefault(m => m.TenantId == tenantId)
-            : null;
-        if (membership is not { Status: MembershipStatus.Active or MembershipStatus.Pending })
+        if (await _rightFinder.FindAsync(_currentUser.UserId, PermissionKeysAuth.MembersManage, chain, cancellationToken) is null)
         {
-            return OperationResult.NotFound("The user is not a member of this organization.");
+            return OperationResult.Forbidden("You do not have permission to remove members here.");
+        }
+
+        var scope = chain.Scope.Scope;
+        var membership = await _membershipRepository.GetAsync(userId, scope, cancellationToken);
+        if (membership is not { Success: true, Data.Status: MembershipStatus.Active or MembershipStatus.Pending })
+        {
+            return OperationResult.NotFound("The user is not a member here.");
         }
 
         // Removing a member removes their roles, so the caller must be allowed to remove each of them.
-        // Without this a holder of auth.members.manage could remove a Tenant Admin.
-        var rolesCheck = await CheckCanRemoveRolesAsync(userId, tenantId, cancellationToken);
+        // Without this a holder of auth.members.manage could remove an Admin.
+        var rolesCheck = await CheckCanRemoveRolesAsync(userId, scope, cancellationToken);
         if (!rolesCheck.Success)
         {
             return rolesCheck;
         }
 
-        var guard = await _lastAdminGuard.CanLeaveTenantAsync(userId, tenantId, cancellationToken);
+        var guard = await _lastAdminGuard.CanLeaveScopeAsync(userId, chain, cancellationToken);
         if (!guard.Success)
         {
             return OperationResult.Fail(guard.Message, guard.StatusCode, guard.ErrorCode);
         }
 
         // A pending member's invitation goes first, so its link can never re-activate the membership
-        if (membership.Status == MembershipStatus.Pending)
+        if (membership.Data.Status == MembershipStatus.Pending && chain.Scope.LevelKey == ScopeLevelKeys.Tenant)
         {
-            var revoked = await RevokeInvitationsAsync(userId, tenantId, cancellationToken);
+            var revoked = await RevokeInvitationsAsync(userId, scope.ScopeId, cancellationToken);
             if (!revoked.Success)
             {
                 return revoked;
             }
         }
 
-        var removed = await _userTenantRepository.DeactivateMembershipAsync(userId, tenantId, cancellationToken);
-        if (!removed.Success)
+        var ended = await _cascade.EndAsync(membership.Data, cancellationToken);
+        if (!ended.Success)
         {
-            return OperationResult.Fail(removed.Message, removed.StatusCode, removed.ErrorCode);
+            return ended;
         }
-
-        await _accessRevoker.EndAccessAsync(userId, tenantId, removed.Data, cancellationToken);
 
         _logger.LogInformation(
-            "Member {UserId} removed from tenant {TenantId} by {CallerId}",
-            userId, tenantId, _currentUser.UserId);
+            "Member {UserId} removed from scope {ScopeId} by {CallerId}", userId, scope.ScopeId, _currentUser.UserId);
         return OperationResult.Ok();
-    }
-
-    /// <inheritdoc />
-    public async Task<OperationResult<TenantMemberDto>> GetMemberAsync(Guid userId, CancellationToken cancellationToken = default)
-    {
-        var tenantId = _tenantContext.TenantId;
-        if (tenantId == Guid.Empty)
-        {
-            return OperationResult<TenantMemberDto>.Fail("A tenant must be selected to view members.", 403, ErrorCodes.TenantRequired);
-        }
-
-        return await _userTenantRepository.GetMemberAsync(tenantId, userId, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -186,34 +252,39 @@ internal sealed class MemberManagementService : IMemberManagementService
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(filterParams);
-        if (_permissionService is null || _permissionRepository is null || _levels is null)
+        if (_permissionRepository is null)
         {
             throw new InvalidOperationException("The permission explanation needs the services registered by AddGroundUpAuth.");
         }
 
-        var currentTenantId = _tenantContext.TenantId;
-        if (currentTenantId == Guid.Empty)
+        var chain = await CurrentChainAsync(cancellationToken);
+        if (chain is null)
         {
-            return OperationResult<PaginatedData<EffectivePermissionDto>>.Fail(
-                "A tenant must be selected to view permissions.", 403, ErrorCodes.TenantRequired);
+            return ScopeNotFound<PaginatedData<EffectivePermissionDto>>();
         }
 
-        var member = await _userTenantRepository.GetMemberAsync(currentTenantId, userId, cancellationToken);
+        var currentScopeId = chain.Scope.Scope.ScopeId;
+        var member = await _userTenantRepository.GetMemberAsync(currentScopeId, userId, cancellationToken);
         if (!member.Success)
         {
             return OperationResult<PaginatedData<EffectivePermissionDto>>.Fail(member.Message, member.StatusCode, member.ErrorCode);
         }
 
-        // The target is the current tenant or one of its descendants: its chain must reach the current tenant
-        var tenantLevel = await _levels.GetAsync(ScopeLevelKeys.Tenant, cancellationToken);
-        if (tenantLevel is null)
+        // The target is the current scope, or a tenant at or below it: its chain must reach the current scope
+        var target = chain.Scope.Scope;
+        if (tenantId is { } tid)
         {
-            return OperationResult<PaginatedData<EffectivePermissionDto>>.NotFound("Tenant not found.");
+            var tenantLevel = await _levels.GetAsync(ScopeLevelKeys.Tenant, cancellationToken);
+            if (tenantLevel is null)
+            {
+                return OperationResult<PaginatedData<EffectivePermissionDto>>.NotFound("Tenant not found.");
+            }
+
+            target = new ScopeRef(tenantLevel.Id, tid);
         }
 
-        var report = await _permissionService.GetEffectivePermissionsAsync(
-            userId, new ScopeRef(tenantLevel.Id, tenantId ?? currentTenantId), cancellationToken);
-        if (report.Chain is null || !report.Chain.Nodes.Any(n => n.Scope.ScopeId == currentTenantId))
+        var report = await _permissionService.GetEffectivePermissionsAsync(userId, target, cancellationToken);
+        if (report.Chain is null || !report.Chain.Nodes.Any(n => n.Scope.ScopeId == currentScopeId))
         {
             return OperationResult<PaginatedData<EffectivePermissionDto>>.NotFound("Tenant not found.");
         }
@@ -225,12 +296,80 @@ internal sealed class MemberManagementService : IMemberManagementService
         }
 
         var scopeNames = report.Chain.Nodes.ToDictionary(n => n.Scope.ScopeId, n => n.Name);
-
         var rows = EffectivePermissionRows.Build(
             report,
             catalogue.Data.Where(p => !PermissionKeysAuth.SystemOnly.Contains(p.Key)),
             scopeNames);
         return OperationResult<PaginatedData<EffectivePermissionDto>>.Ok(EffectivePermissionRows.Page(rows, filterParams));
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────
+
+    private async Task<ScopeChain?> CurrentChainAsync(CancellationToken cancellationToken)
+        => await _currentScope.GetAsync(cancellationToken) is { } scope
+            ? await _chains.GetChainAsync(scope, cancellationToken)
+            : null;
+
+    /// <summary>
+    /// Adds the membership at <paramref name="scope"/>, under <paramref name="parent"/> (null at
+    /// System), or reactivates an Inactive one. With the parent row locked, so a cascade from the
+    /// parent cannot end it in between (G11). An Active or Pending membership is returned as is.
+    /// </summary>
+    private async Task<OperationResult<MembershipDto>> AddOrReactivateAsync(
+        Guid userId, ScopeRef scope, MembershipDto? parent, CancellationToken cancellationToken)
+    {
+        OperationResult<MembershipDto>? outcome = null;
+        var changed = false;
+        var transaction = await _unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            if (parent is not null)
+            {
+                await _membershipRepository.LockAsync([parent.Id], ct);
+                var stillActive = await _membershipRepository.GetAsync(userId, new ScopeRef(parent.LevelId, parent.ScopeId), ct);
+                if (stillActive is not { Success: true, Data.Status: MembershipStatus.Active })
+                {
+                    outcome = NotAMember<MembershipDto>("the scope above");
+                    return;
+                }
+            }
+
+            var existing = await _membershipRepository.GetAsync(userId, scope, ct);
+            if (existing is { Success: true, Data: not null })
+            {
+                if (existing.Data.Status != MembershipStatus.Inactive)
+                {
+                    outcome = OperationResult<MembershipDto>.Ok(existing.Data);
+                    return;
+                }
+
+                // G7: children of an earlier membership stay Inactive; only this one comes back
+                var reactivated = await _membershipRepository.SetStatusAsync(existing.Data.Id, MembershipStatus.Active, ct);
+                changed = reactivated.Success;
+                outcome = reactivated.Success
+                    ? OperationResult<MembershipDto>.Ok(existing.Data with { Status = MembershipStatus.Active })
+                    : OperationResult<MembershipDto>.Fail(reactivated.Message, reactivated.StatusCode, reactivated.ErrorCode);
+                return;
+            }
+
+            outcome = await _membershipRepository.AddAsync(
+                new MembershipDto(Guid.Empty, userId, scope.LevelId, scope.ScopeId, parent?.Id, null, MembershipStatus.Active), ct);
+            changed = outcome.Success;
+        }, cancellationToken);
+
+        if (!transaction.Success)
+        {
+            return OperationResult<MembershipDto>.Fail(transaction.Message, transaction.StatusCode, transaction.ErrorCode);
+        }
+
+        if (changed)
+        {
+            // The new membership can make assignments count; the next check reads the database
+            _accessRevoker.EvictPermissions(userId, scope.ScopeId);
+            _logger.LogInformation(
+                "User {UserId} added to scope {ScopeId} by {CallerId}", userId, scope.ScopeId, _currentUser.UserId);
+        }
+
+        return outcome ?? OperationResult<MembershipDto>.Fail("The membership could not be added.", 500);
     }
 
     private async Task<OperationResult> RevokeInvitationsAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken)
@@ -251,39 +390,42 @@ internal sealed class MemberManagementService : IMemberManagementService
         return OperationResult.Ok();
     }
 
-    private async Task<OperationResult> CheckCanRemoveRolesAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken)
+    /// <summary>The caller may remove every role the member holds at the scope (the grant policy's rules).</summary>
+    private async Task<OperationResult> CheckCanRemoveRolesAsync(Guid userId, ScopeRef scope, CancellationToken cancellationToken)
     {
-        var assignments = await _userRoleRepository.GetAllForTenantAsync(userId, tenantId, cancellationToken);
+        var assignments = await _userRoleRepository.GetAllForTenantAsync(userId, scope.ScopeId, cancellationToken);
         if (!assignments.Success || assignments.Data is null)
         {
             return OperationResult.Fail(assignments.Message, assignments.StatusCode, assignments.ErrorCode);
         }
 
-        foreach (var roleId in assignments.Data.Select(a => a.RoleId).Distinct())
+        foreach (var assignment in assignments.Data.DistinctBy(a => a.RoleId))
         {
-            var role = await _roleRepository.FindByIdAnyTenantAsync(roleId, tenantId, cancellationToken);
-            if (!role.Success || role.Data is null)
-            {
-                continue;
-            }
-
+            // The policy reads the role at the scope's chain by id; the name is for its messages
+            var role = new RoleDto(assignment.RoleId, assignment.RoleName, null, RoleType.Application, scope.ScopeId, false);
             var check = await _rolePolicy.CheckAsync(
-                _currentUser.UserId, userId, role.Data, RoleChange.Remove, RoleAssignmentSource.Manual, cancellationToken);
+                _currentUser.UserId, userId, role, scope, RoleChange.Remove, RoleAssignmentSource.Manual, cancellationToken);
             if (!check.Success && check.ErrorCode == AuthErrorCodes.PermissionNotHeld)
             {
                 // GU-103: the role denies keys the caller does not hold; removing the member would lift them
                 return OperationResult.Fail(
-                    $"You cannot remove this member because their role '{role.Data.Name}' denies permissions you do not hold.",
+                    $"You cannot remove this member because their role '{assignment.RoleName}' denies permissions you do not hold.",
                     check.StatusCode, check.ErrorCode, check.Errors);
             }
 
-            if (!check.Success)
+            if (!check.Success && check.StatusCode != 404)
             {
                 return OperationResult.Forbidden(
-                    $"You cannot remove this member because you are not allowed to remove their role '{role.Data.Name}'.");
+                    $"You cannot remove this member because you are not allowed to remove their role '{assignment.RoleName}'.");
             }
         }
 
         return OperationResult.Ok();
     }
+
+    private static OperationResult<T> ScopeNotFound<T>() => OperationResult<T>.NotFound("Scope not found.");
+
+    private static OperationResult<T> NotAMember<T>(string parentName)
+        => OperationResult<T>.Fail(
+            $"The person must be an active member of {parentName} first.", 409, AuthErrorCodes.NotAMember);
 }

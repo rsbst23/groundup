@@ -16,7 +16,7 @@ namespace GroundUp.Auth.Services.Roles;
 ///   404 when it is not visible, 400 <c>ROLE_NOT_ASSIGNABLE_HERE</c> for another level.</item>
 ///   <item>Who may: the System Admin role only a System Admin; a level's built-in Admin role a System
 ///   Admin or a holder of a built-in Admin role anywhere in S's chain; any other role also a holder of
-///   <c>auth.roles.assign</c> at some scope A in S's chain (S first, then upward).</item>
+///   <c>auth.roles.assign</c> at S, or at an ancestor A together with <c>auth.scopes.manage-below</c>.</item>
 ///   <item>A holder of <c>auth.roles.assign</c> must hold the role's Allow keys at A (and, on removal,
 ///   be able to lift its Denies there), GU-96 and GU-103; otherwise 403 <c>PERMISSION_NOT_HELD</c>.
 ///   Admins pass.</item>
@@ -35,6 +35,7 @@ internal sealed class RoleGrantPolicy
     private readonly IScopeChainService _chains;
     private readonly IScopeLevelRegistry _levels;
     private readonly PermissionHoldGuard _holdGuard;
+    private readonly ScopeRightFinder _rightFinder;
     private readonly IEnumerable<IRoleAssignmentRule> _rules;
 
     public RoleGrantPolicy(
@@ -51,6 +52,7 @@ internal sealed class RoleGrantPolicy
         _chains = chains;
         _levels = levels;
         _holdGuard = new PermissionHoldGuard(permissionService);
+        _rightFinder = new ScopeRightFinder(permissionService);
         _rules = rules;
     }
 
@@ -195,21 +197,11 @@ internal sealed class RoleGrantPolicy
     }
 
     /// <summary>
-    /// The first scope of the chain, from S upward, where the caller holds <c>auth.roles.assign</c>
-    /// (D6), or null. At most one cached check per scope; chains are short.
+    /// Where the caller holds <c>auth.roles.assign</c> for S: at S, or at an ancestor together with
+    /// <c>auth.scopes.manage-below</c> (<see cref="ScopeRightFinder"/>); null when nowhere.
     /// </summary>
-    private async Task<ScopeRef?> FindAssignRightAsync(Guid userId, ScopeChain chain, CancellationToken cancellationToken)
-    {
-        foreach (var node in chain.Nodes)
-        {
-            if (await _permissionService.HasPermissionAtScopeAsync(userId, PermissionKeysAuth.RolesAssign, node.Scope, cancellationToken))
-            {
-                return node.Scope;
-            }
-        }
-
-        return null;
-    }
+    private Task<ScopeRef?> FindAssignRightAsync(Guid userId, ScopeChain chain, CancellationToken cancellationToken)
+        => _rightFinder.FindAsync(userId, PermissionKeysAuth.RolesAssign, chain, cancellationToken);
 
     /// <summary>
     /// The caller holds the role's Allow keys at <paramref name="at"/>. If the role's permissions cannot

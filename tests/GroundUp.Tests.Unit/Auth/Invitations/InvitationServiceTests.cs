@@ -85,7 +85,7 @@ public sealed class InvitationServiceTests
         _sut = new InvitationService(
             _currentUser, _tenantContext, _tenants, _roles, _users, _userTenants, _invitations, _writer,
             new RoleGrantPolicy(_userRoles, GroundUp.Tests.Unit.Auth.TestHelpers.RoleRepositoryStubs.WithoutGrants(_roles).WithScopedRoles(Editor, TenantAdmin), _permissions, GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Chains(), GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Registry(), []),
-            new TenantAccessRevoker(Substitute.For<ITokenRevocationStore>(), new MemoryCache(new MemoryCacheOptions()), NullLogger<TenantAccessRevoker>.Instance),
+            new ScopeAccessRevoker(Substitute.For<ITokenRevocationStore>(), new MemoryCache(new MemoryCacheOptions()), NullLogger<ScopeAccessRevoker>.Instance),
             _unitOfWork, _settings, _emailSender, new CreateInvitationDtoValidator(), NullLogger<InvitationService>.Instance);
     }
 
