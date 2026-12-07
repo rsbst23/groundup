@@ -42,6 +42,19 @@ public interface IRoleRepository : IBaseRepository<RoleDto>
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The policies of a role owned on <paramref name="chain"/> (GU-105 task 8): at the chain's scope
+    /// or above it.
+    /// </summary>
+    /// <param name="roleId">The role identifier.</param>
+    /// <param name="chain">The current scope's chain.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The role's policies, or NotFound when the role is not owned on the chain.</returns>
+    Task<OperationResult<List<PolicyDto>>> GetPoliciesForRoleAsync(
+        Guid roleId,
+        ScopeChain chain,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Assigns a policy to a role. Idempotent — returns success if already assigned.
     /// </summary>
     /// <param name="roleId">The role identifier.</param>
@@ -54,6 +67,20 @@ public interface IRoleRepository : IBaseRepository<RoleDto>
     Task<OperationResult<RolePolicyDto>> AssignPolicyAsync(
         Guid roleId,
         Guid policyId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Assigns a policy to a role at the chain's scope (GU-105 Requirement 4.3). Idempotent.
+    /// </summary>
+    /// <param name="roleId">The role, owned at the chain's scope.</param>
+    /// <param name="policyId">The policy, owned on <paramref name="chain"/> (at the scope or above).</param>
+    /// <param name="chain">The current scope's chain.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>201 with the new link, 200 with the existing one, or NotFound for a role or policy not owned there.</returns>
+    Task<OperationResult<RolePolicyDto>> AssignPolicyAsync(
+        Guid roleId,
+        Guid policyId,
+        ScopeChain chain,
         CancellationToken cancellationToken = default);
 
     /// <summary>

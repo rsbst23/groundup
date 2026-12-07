@@ -107,7 +107,9 @@ public sealed class RoleMembersApiTests : AdminApiTestBase
 
         var items = await ItemsAsync(other, "/api/roles");
 
-        items.Single().GetProperty("activeMemberCount").GetInt32().Should().Be(1); // only the other org's admin
+        // The list also shows the Workspace Admin built-in (assignable below the tenant, GU-105)
+        items.Single(i => i.GetProperty("name").GetString() == AuthRoleNames.TenantAdmin)
+            .GetProperty("activeMemberCount").GetInt32().Should().Be(1); // only the other org's admin
     }
 
     // ── Role members ────────────────────────────────────────

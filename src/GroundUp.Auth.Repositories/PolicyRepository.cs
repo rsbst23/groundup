@@ -30,10 +30,24 @@ public sealed class PolicyRepository : TenantScopedRepository<Policy, PolicyDto>
     /// <param name="context">The EF Core database context.</param>
     /// <param name="tenantContext">Provides the current tenant identity for automatic filtering.</param>
     /// <param name="levels">The System and Tenant level ids.</param>
-    public PolicyRepository(DbContext context, ITenantContext tenantContext, AuthScopeLevels levels)
+    /// <param name="currentScope">
+    /// The request's current scope (GU-105 task 8). Optional: without it (repositories built by hand)
+    /// the repository works at the current tenant.
+    /// </param>
+    public PolicyRepository(DbContext context, ITenantContext tenantContext, AuthScopeLevels levels, ICurrentScope? currentScope = null)
         : base(context, tenantContext, levels, AuthPolicyMapper.ToDto, AuthPolicyMapper.ToEntity)
     {
+        _currentScope = currentScope;
     }
+
+    private readonly ICurrentScope? _currentScope;
+
+    /// <inheritdoc />
+    /// <remarks>GU-105 task 8: the request's current scope, so policies are managed at any scope.</remarks>
+    protected override async Task<ScopeRef?> CurrentScopeAsync(CancellationToken cancellationToken)
+        => _currentScope is null
+            ? await base.CurrentScopeAsync(cancellationToken)
+            : await _currentScope.GetAsync(cancellationToken);
 
     /// <inheritdoc />
     protected override IReadOnlyList<string> ScopeProperties => KeptOnUpdate;
@@ -160,11 +174,12 @@ public sealed class PolicyRepository : TenantScopedRepository<Policy, PolicyDto>
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(filterParams);
-        var tenantId = TenantContext.TenantId;
-        if (tenantId == Guid.Empty)
+        if (await CurrentScopeAsync(cancellationToken) is not { } scope)
         {
             return OperationResult<PaginatedData<TenantPolicyDto>>.Fail(TenantRequiredMessage, 403, ErrorCodes.TenantRequired);
         }
+
+        var tenantId = scope.ScopeId;
 
         // Only the tenant's own roles count (links to another tenant's role exist only in hand-edited data)
         Expression<Func<Policy, int>> roleCount = p => p.RolePolicies.Count(rp => rp.Role.OwnerScopeId == tenantId);
@@ -210,14 +225,43 @@ public sealed class PolicyRepository : TenantScopedRepository<Policy, PolicyDto>
         Guid policyId,
         CancellationToken cancellationToken = default)
     {
-        var tenantId = TenantContext.TenantId;
-        if (tenantId == Guid.Empty)
+        if (await CurrentScopeAsync(cancellationToken) is not { } scope)
         {
             return OperationResult<PolicyDetailDto>.Fail(TenantRequiredMessage, 403, ErrorCodes.TenantRequired);
         }
 
+        return await GetDetailCoreAsync(policyId, [scope.ScopeId], cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<OperationResult<PolicyDetailDto>> GetDetailAsync(
+        Guid policyId,
+        ScopeChain chain,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(chain);
+        return GetDetailCoreAsync(policyId, ScopedQueries.ScopeIdsOf(chain), cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> IsUsedBelowSystemAsync(Guid policyId, CancellationToken cancellationToken = default)
+    {
+        var systemLevelId = await Levels.SystemLevelIdAsync(cancellationToken);
+        return await Context.Set<RolePolicy>()
+            .AnyAsync(rp => rp.PolicyId == policyId && rp.Role.AssignableLevelId != systemLevelId, cancellationToken);
+    }
+
+    /// <summary>
+    /// The policy when it is owned at one of <paramref name="ownerScopeIds"/>, with its permissions and
+    /// the roles owned at those scopes that use it. SYSTEM BYPASS: the scopes are explicit.
+    /// </summary>
+    private async Task<OperationResult<PolicyDetailDto>> GetDetailCoreAsync(
+        Guid policyId,
+        IReadOnlyCollection<Guid> ownerScopeIds,
+        CancellationToken cancellationToken)
+    {
         var policy = await DbSet.AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == policyId && p.OwnerScopeId == tenantId, cancellationToken);
+            .FirstOrDefaultAsync(p => p.Id == policyId && ownerScopeIds.Contains(p.OwnerScopeId), cancellationToken);
         if (policy is null)
         {
             return OperationResult<PolicyDetailDto>.NotFound("Policy not found.");
@@ -231,7 +275,7 @@ public sealed class PolicyRepository : TenantScopedRepository<Policy, PolicyDto>
             .ToListAsync(cancellationToken);
 
         var roles = await Context.Set<RolePolicy>().AsNoTracking()
-            .Where(rp => rp.PolicyId == policyId && rp.Role.OwnerScopeId == tenantId)
+            .Where(rp => rp.PolicyId == policyId && ownerScopeIds.Contains(rp.Role.OwnerScopeId))
             .Select(rp => new { rp.Role.Id, rp.Role.Name })
             .OrderBy(r => r.Name)
             .ToListAsync(cancellationToken);

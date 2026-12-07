@@ -12,7 +12,9 @@ using GroundUp.Core.Abstractions;
 using GroundUp.Core.Attributes;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
+using GroundUp.Tests.Unit.Auth.TestHelpers;
 using GroundUp.Events;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -38,7 +40,8 @@ public sealed class PolicyServiceTests
     private static readonly PolicyDetailDto Editors = new(Guid.NewGuid(), "Editors", null, [Entry(DocsRead)], []);
 
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly ITenantContext _tenantContext = Substitute.For<ITenantContext>();
+    private readonly ICurrentScope _currentScope = Substitute.For<ICurrentScope>();
+    private readonly Dictionary<Guid, (PolicyDetailDto Detail, Guid Owner)> _known = [];
     private readonly IPolicyRepository _policies = Substitute.For<IPolicyRepository>();
     private readonly IPermissionRepository _permissionCatalogue = Substitute.For<IPermissionRepository>();
     private readonly IPermissionService _permissions = Substitute.For<IPermissionService>();
@@ -50,12 +53,15 @@ public sealed class PolicyServiceTests
     public PolicyServiceTests()
     {
         _currentUser.UserId.Returns(CallerId);
-        _tenantContext.TenantId.Returns(TenantId);
+        GivenCurrentScope(PermissionServiceKit.Tenant(TenantId));
         _permissionCatalogue.ListAllAsync(Arg.Any<CancellationToken>()).Returns(OperationResult<List<PermissionDto>>.Ok(Catalogue.ToList()));
         _permissionCatalogue.GetByKeysAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
             .Returns(call => OperationResult<List<PermissionDto>>.Ok(
                 Catalogue.Where(p => call.Arg<IReadOnlyCollection<string>>().Contains(p.Key)).ToList()));
         _policies.GetDetailAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<PolicyDetailDto>.NotFound());
+        _policies.GetDetailAsync(Arg.Any<Guid>(), Arg.Any<ScopeChain>(), Arg.Any<CancellationToken>()).Returns(OperationResult<PolicyDetailDto>.NotFound());
+        _policies.GetAtAsync(Arg.Any<Guid>(), Arg.Any<ScopeChain>(), Arg.Any<CancellationToken>())
+            .Returns(call => ScopedAt(call.ArgAt<Guid>(0), call.ArgAt<ScopeChain>(1)));
         GivenPolicy(Editors);
         GivenCallerHolds("docs.read", "docs.write", "settings.read");
         _unitOfWork.ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
@@ -64,45 +70,137 @@ public sealed class PolicyServiceTests
         _sut = CreateSut(withEventBus: true);
     }
 
-    // ── Current tenant ────────────────────────────────────────────
+    // ── Current scope (GU-105 task 8) ─────────────────────────────
 
-    public static TheoryData<string> AllMethods => new()
+    public static TheoryData<string> ScopedMethods => new()
     {
-        "Catalog", "List", "Get", "Create", "Update", "SetPermissions", "Delete"
+        "List", "Get", "Create", "Update", "SetPermissions", "Delete"
     };
 
     [Theory]
-    [MemberData(nameof(AllMethods))]
-    public async Task AnyMethod_NoTenantSelected_TenantRequired(string method)
+    [MemberData(nameof(ScopedMethods))]
+    public async Task AnyScopedMethod_NoCurrentScope_ScopeNotFound(string method)
     {
-        _tenantContext.TenantId.Returns(Guid.Empty);
+        GivenCurrentScope(null);
 
-        var (status, code) = await CallAsync(method);
-
-        status.Should().Be(403);
-        code.Should().Be(CoreErrorCodes.TenantRequired);
-    }
-
-    [Theory]
-    [InlineData("Get", 404)]
-    [InlineData("Update", 404)]
-    [InlineData("SetPermissions", 404)]
-    [InlineData("Delete", 404)]
-    [InlineData("Create", 403)]
-    public async Task SystemTenant_NotReachable(string method, int expected)
-    {
-        _tenantContext.TenantId.Returns(AuthRoleNames.SystemTenantId);
-
-        (await CallAsync(method)).Status.Should().Be(expected);
+        (await CallAsync(method)).Status.Should().Be(404);
+        await _policies.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
     }
 
     [Fact]
-    public async Task ListAsync_SystemTenant_Empty()
+    public async Task CatalogAndModules_NoCurrentScope_StillWork()
     {
-        _tenantContext.TenantId.Returns(AuthRoleNames.SystemTenantId);
+        GivenCurrentScope(null);
+        _permissionCatalogue.ListModulesAsync(Arg.Any<CancellationToken>()).Returns(OperationResult<List<string>>.Ok(["docs"]));
 
-        (await _sut.ListAsync(new FilterParams())).Data!.Items.Should().BeEmpty();
-        await _policies.DidNotReceiveWithAnyArgs().ListAsync(default!, default);
+        _permissionCatalogue.ListCatalogAsync(Arg.Any<FilterParams>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<PaginatedData<PermissionDto>>.Ok(new PaginatedData<PermissionDto> { Items = [], PageNumber = 1, PageSize = 10, TotalRecords = 0 }));
+
+        (await _sut.GetModulesAsync()).Success.Should().BeTrue();
+        (await _sut.ListCatalogAsync(new FilterParams())).Success.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ListAsync_ListsAtTheCurrentChainWithOwners()
+    {
+        var parentId = Guid.NewGuid();
+        var inherited = new ScopedPolicyDto(Guid.NewGuid(), "Parent policy", null, ["docs.read"], [], 1, ScopeLevelKeys.Tenant, parentId, "Parent", true);
+        _policies.ListAtAsync(Arg.Is<ScopeChain>(c => c.Scope.Scope.ScopeId == TenantId), Arg.Any<FilterParams>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<PaginatedData<ScopedPolicyDto>>.Ok(new PaginatedData<ScopedPolicyDto>
+            {
+                Items = [inherited], PageNumber = 1, PageSize = 10, TotalRecords = 1
+            }));
+
+        var result = await _sut.ListAsync(new FilterParams());
+
+        var item = result.Data!.Items.Should().ContainSingle().Subject;
+        item.Name.Should().Be("Parent policy");
+        item.IsInherited.Should().BeTrue();
+        item.OwnerScopeId.Should().Be(parentId);
+        item.OwnerName.Should().Be("Parent");
+        result.Data.TotalRecords.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task GetAsync_ReadsOnTheCurrentChain()
+    {
+        _policies.GetDetailAsync(Editors.Id, Arg.Is<ScopeChain>(c => c.Scope.Scope.ScopeId == TenantId), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<PolicyDetailDto>.Ok(Editors));
+
+        (await _sut.GetAsync(Editors.Id)).Data.Should().Be(Editors);
+    }
+
+    [Theory]
+    [InlineData("Update")]
+    [InlineData("SetPermissions")]
+    [InlineData("Delete")]
+    public async Task Write_PolicyOwnedAbove_ForbiddenNamingTheOwner(string method)
+    {
+        GivenPolicy(Editors, ScopeIds.System);
+
+        (await CallAsync(method)).Status.Should().Be(403);
+        await _policies.DidNotReceiveWithAnyArgs().UpdateAsync(default, default!, default);
+        await _policies.DidNotReceiveWithAnyArgs().ReplacePermissionsAsync(default, default!, default);
+        await _policies.DidNotReceiveWithAnyArgs().DeleteAsync(default, default);
+    }
+
+    [Fact]
+    public async Task Write_PolicyOwnedAbove_MessageNamesTheOwner()
+    {
+        GivenPolicy(Editors, ScopeIds.System);
+
+        (await _sut.DeleteAsync(Editors.Id)).Message.Should().Be("The policy 'Editors' belongs to Owner. Change it there.");
+    }
+
+    [Fact]
+    public async Task Write_PolicyNotOnTheChain_NotFound()
+    {
+        GivenPolicy(Editors, Guid.NewGuid());
+
+        (await _sut.DeleteAsync(Editors.Id)).StatusCode.Should().Be(404);
+    }
+
+    [Fact]
+    public async Task CreateAsync_AtSystem_OwnedAtSystemAndSystemOnlyKeysAllowed()
+    {
+        GivenCurrentScope(PermissionServiceKit.SystemScope);
+        GivenCallerHolds(PermissionKeysAuth.RolesAssignSystem);
+        var created = GivenAddReturns("Platform", ScopeIds.System);
+        _policies.ReplacePermissionsAsync(created.Id, Arg.Any<IReadOnlyDictionary<Guid, PermissionEffect>>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<PolicyPermissionChangesDto>.Ok(new PolicyPermissionChangesDto([], [])));
+
+        var result = await _sut.CreateAsync(new CreatePolicyDto("Platform", null, [PermissionKeysAuth.RolesAssignSystem]));
+
+        result.StatusCode.Should().Be(201, result.Message);
+        await _policies.Received(1).AddAsync(Arg.Is<PolicyDto>(p => p.TenantId == ScopeIds.System), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SetPermissionsAsync_SystemPolicyUnused_SystemOnlyKeyAllowed()
+    {
+        GivenCurrentScope(PermissionServiceKit.SystemScope);
+        GivenPolicy(Editors, ScopeIds.System);
+        GivenCallerHolds("docs.read", PermissionKeysAuth.RolesAssignSystem);
+        GivenReplaceAdds(AssignSystem);
+
+        var result = await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto(["docs.read", PermissionKeysAuth.RolesAssignSystem]));
+
+        result.Success.Should().BeTrue(result.Message);
+        _versions.Current(ScopeIds.System).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task SetPermissionsAsync_SystemPolicyUsedBelowSystem_NewSystemOnlyKeyRefused()
+    {
+        GivenCurrentScope(PermissionServiceKit.SystemScope);
+        GivenPolicy(Editors, ScopeIds.System);
+        GivenCallerHolds("docs.read", PermissionKeysAuth.RolesAssignSystem);
+        _policies.IsUsedBelowSystemAsync(Editors.Id, Arg.Any<CancellationToken>()).Returns(true);
+
+        var result = await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto(["docs.read", PermissionKeysAuth.RolesAssignSystem]));
+
+        result.StatusCode.Should().Be(400);
+        await _policies.DidNotReceiveWithAnyArgs().ReplacePermissionsAsync(default, default!, default);
     }
 
     // ── Catalogue ─────────────────────────────────────────────────
@@ -556,7 +654,7 @@ public sealed class PolicyServiceTests
 
     private PolicyService CreateSut(bool withEventBus)
         => new(
-            _currentUser, _tenantContext, _policies, _permissionCatalogue,
+            _currentUser, _currentScope, ScopeStubs.Chains(), _policies, _permissionCatalogue,
             new PermissionHoldGuard(_permissions), _versions, _unitOfWork,
             new CreatePolicyDtoValidator(), new UpdatePolicyDtoValidator(), new SetPolicyPermissionsDtoValidator(),
             NullLogger<PolicyService>.Instance, withEventBus ? _eventBus : null);
@@ -582,16 +680,39 @@ public sealed class PolicyServiceTests
         return OperationResult.Ok();
     }
 
-    private PolicyDto GivenAddReturns(string name)
+    private PolicyDto GivenAddReturns(string name, Guid? ownerId = null)
     {
-        var created = new PolicyDto(Guid.NewGuid(), name, null, TenantId);
+        var created = new PolicyDto(Guid.NewGuid(), name, null, ownerId ?? TenantId);
         _policies.AddAsync(Arg.Any<PolicyDto>(), Arg.Any<CancellationToken>()).Returns(OperationResult<PolicyDto>.Ok(created, "Created", 201));
-        GivenPolicy(new PolicyDetailDto(created.Id, name, null, [], []));
+        GivenPolicy(new PolicyDetailDto(created.Id, name, null, [], []), created.TenantId);
         return created;
     }
 
-    private void GivenPolicy(PolicyDetailDto policy)
-        => _policies.GetDetailAsync(policy.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<PolicyDetailDto>.Ok(policy));
+    /// <summary>A policy owned at <paramref name="ownerId"/> (the current tenant by default).</summary>
+    private void GivenPolicy(PolicyDetailDto policy, Guid? ownerId = null)
+    {
+        _known[policy.Id] = (policy, ownerId ?? TenantId);
+        _policies.GetDetailAsync(policy.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<PolicyDetailDto>.Ok(policy));
+    }
+
+    /// <summary>Like the repository: visible when the owner is on the chain, inherited when owned above the scope.</summary>
+    private OperationResult<ScopedPolicyDto> ScopedAt(Guid policyId, ScopeChain chain)
+    {
+        if (!_known.TryGetValue(policyId, out var known) || chain.Nodes.All(n => n.Scope.ScopeId != known.Owner))
+        {
+            return OperationResult<ScopedPolicyDto>.NotFound();
+        }
+
+        var allowed = known.Detail.Permissions.Where(p => p.Effect == PermissionEffect.Allow).Select(p => p.Key).ToList();
+        var denied = known.Detail.Permissions.Where(p => p.Effect == PermissionEffect.Deny).Select(p => p.Key).ToList();
+        return OperationResult<ScopedPolicyDto>.Ok(new ScopedPolicyDto(
+            known.Detail.Id, known.Detail.Name, known.Detail.Description, allowed, denied, known.Detail.Roles.Count,
+            known.Owner == ScopeIds.System ? ScopeLevelKeys.System : ScopeLevelKeys.Tenant, known.Owner, "Owner",
+            known.Owner != chain.Scope.Scope.ScopeId));
+    }
+
+    private void GivenCurrentScope(ScopeRef? scope)
+        => _currentScope.GetAsync(Arg.Any<CancellationToken>()).Returns(scope);
 
     private void GivenReplaceAdds(params PermissionDto[] added)
         => _policies.ReplacePermissionsAsync(Editors.Id, Arg.Any<IReadOnlyDictionary<Guid, PermissionEffect>>(), Arg.Any<CancellationToken>())

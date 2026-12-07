@@ -11,6 +11,7 @@ using GroundUp.Core.Abstractions;
 using GroundUp.Core.Attributes;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using GroundUp.Events;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -32,7 +33,10 @@ public sealed class RoleServiceTests
     private static readonly RoleDto TenantAdmin = new(Guid.NewGuid(), AuthRoleNames.TenantAdmin, null, RoleType.Application, TenantId, true);
 
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly ITenantContext _tenantContext = Substitute.For<ITenantContext>();
+    private static readonly Guid ParentId = Guid.NewGuid();
+    private static readonly RoleDto ParentRole = new(Guid.NewGuid(), "Auditor", null, RoleType.Application, ParentId, false);
+    private readonly ICurrentScope _currentScope = Substitute.For<ICurrentScope>();
+    private readonly List<RoleDto> _known = [];
     private readonly IRoleRepository _roles = Substitute.For<IRoleRepository>();
     private readonly ITenantRepository _tenants = Substitute.For<ITenantRepository>();
     private readonly IUserRoleRepository _userRoles = Substitute.For<IUserRoleRepository>();
@@ -47,10 +51,11 @@ public sealed class RoleServiceTests
     public RoleServiceTests()
     {
         _currentUser.UserId.Returns(CallerId);
-        _tenantContext.TenantId.Returns(TenantId);
+        GivenCurrentScope(GroundUp.Tests.Unit.Auth.TestHelpers.PermissionServiceKit.Tenant(TenantId));
         _roles.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.NotFound());
         GivenRole(Editor);
         GivenRole(TenantAdmin);
+        GivenRole(ParentRole);
         _tenants.GetDefaultRoleIdAsync(TenantId, Arg.Any<CancellationToken>()).Returns(OperationResult<Guid?>.Ok(null));
         _tenants.SetDefaultRoleIdAsync(TenantId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(OperationResult.Ok());
         GivenUsage(new RoleUsageDto(0, 0, 0, false));
@@ -78,79 +83,157 @@ public sealed class RoleServiceTests
 
     [Theory]
     [MemberData(nameof(AllMethods))]
-    public async Task AnyMethod_NoTenantSelected_TenantRequired(string method)
+    public async Task AnyMethod_NoCurrentScope_NotFound(string method)
     {
-        _tenantContext.TenantId.Returns(Guid.Empty);
-
-        var (status, code) = await CallAsync(method);
-
-        status.Should().Be(403);
-        code.Should().Be(CoreErrorCodes.TenantRequired);
-    }
-
-    [Fact]
-    public async Task ListAsync_SystemTenant_EmptyWithoutReading()
-    {
-        _tenantContext.TenantId.Returns(AuthRoleNames.SystemTenantId);
-
-        var result = await _sut.ListAsync(new FilterParams());
-
-        result.Success.Should().BeTrue();
-        result.Data!.Items.Should().BeEmpty();
-        await _roles.DidNotReceiveWithAnyArgs().ListAsync(default!, default);
-    }
-
-    [Theory]
-    [InlineData("Get")]
-    [InlineData("Update")]
-    [InlineData("Delete")]
-    [InlineData("SetDefault")]
-    public async Task RoleIdMethods_SystemTenant_NotFound(string method)
-    {
-        _tenantContext.TenantId.Returns(AuthRoleNames.SystemTenantId);
+        // Only before the levels are synced; G3: no TENANT_REQUIRED, roles work at any scope
+        GivenCurrentScope(null);
 
         var (status, _) = await CallAsync(method);
 
         status.Should().Be(404);
     }
 
-    [Theory]
-    [InlineData("Create")]
-    [InlineData("ClearDefault")]
-    public async Task TenantWrites_SystemTenant_Forbidden(string method)
-    {
-        _tenantContext.TenantId.Returns(AuthRoleNames.SystemTenantId);
+    // ── Scopes (GU-105 task 8) ────────────────────────────────────
 
-        var (status, _) = await CallAsync(method);
+    [Fact]
+    public async Task ListAsync_AtSystem_ListsAtTheSystemChain()
+    {
+        GivenCurrentScope(GroundUp.Tests.Unit.Auth.TestHelpers.PermissionServiceKit.SystemScope);
+        _roles.ListAtAsync(Arg.Any<ScopeChain>(), Arg.Any<FilterParams>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<PaginatedData<ScopedRoleDto>>.Ok(new PaginatedData<ScopedRoleDto> { Items = [], PageNumber = 1, PageSize = 10, TotalRecords = 0 }));
+
+        (await _sut.ListAsync(new FilterParams())).Success.Should().BeTrue();
+
+        await _roles.Received(1).ListAtAsync(
+            Arg.Is<ScopeChain>(c => c.Scope.LevelKey == ScopeLevelKeys.System), Arg.Any<FilterParams>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateAsync_AtSystem_CreatesASystemRole()
+    {
+        GivenCurrentScope(GroundUp.Tests.Unit.Auth.TestHelpers.PermissionServiceKit.SystemScope);
+        _roles.AddAsync(Arg.Any<RoleDto>(), Arg.Any<CancellationToken>())
+            .Returns(call => OperationResult<RoleDto>.Ok(call.Arg<RoleDto>() with { Id = Guid.NewGuid() }, "Created", 201));
+
+        var result = await _sut.CreateAsync(new CreateRoleDto("Operators", null, RoleType.Application));
+
+        result.StatusCode.Should().Be(201);
+        result.Data!.OwnerLevelKey.Should().Be(ScopeLevelKeys.System);
+        result.Data.AssignableLevelKey.Should().Be(ScopeLevelKeys.System);
+    }
+
+    [Fact]
+    public async Task GetAsync_RoleOwnedByTheParent_VisibleAndInherited()
+    {
+        var result = await _sut.GetAsync(ParentRole.Id);
+
+        result.Success.Should().BeTrue();
+        result.Data!.IsInherited.Should().BeTrue();
+        result.Data.OwnerScopeId.Should().Be(ParentId);
+    }
+
+    [Theory]
+    [InlineData("Update")]
+    [InlineData("Delete")]
+    [InlineData("Attach")]
+    [InlineData("Detach")]
+    public async Task Writes_RoleOwnedByTheParent_ForbiddenAndNothingChanged(string method)
+    {
+        var status = method switch
+        {
+            "Update" => (await _sut.UpdateAsync(ParentRole.Id, new UpdateRoleDto("Renamed", null))).StatusCode,
+            "Delete" => (await _sut.DeleteAsync(ParentRole.Id)).StatusCode,
+            "Attach" => (await _sut.AttachPolicyAsync(ParentRole.Id, Guid.NewGuid())).StatusCode,
+            _ => (await _sut.DetachPolicyAsync(ParentRole.Id, Guid.NewGuid())).StatusCode
+        };
 
         status.Should().Be(403);
+        await _roles.DidNotReceiveWithAnyArgs().UpdateAsync(default, default!, default);
+        await _roles.DidNotReceiveWithAnyArgs().DeleteAsync(default, default);
+        await _roles.DidNotReceiveWithAnyArgs().AssignPolicyAsync(default, default, default!, default);
+        await _roles.DidNotReceiveWithAnyArgs().RemovePolicyAsync(default, default, default);
+    }
+
+    [Fact]
+    public async Task SetDefaultAsync_RoleOwnedByTheParent_Allowed()
+    {
+        // G1: the organization's setting changes, not the role
+        var result = await _sut.SetDefaultAsync(ParentRole.Id);
+
+        result.Success.Should().BeTrue();
+        await _tenants.Received(1).SetDefaultRoleIdAsync(TenantId, ParentRole.Id, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task DefaultRole_AtSystem_NoneAndCannotBeSet()
+    {
+        GivenCurrentScope(GroundUp.Tests.Unit.Auth.TestHelpers.PermissionServiceKit.SystemScope);
+
+        (await _sut.GetDefaultAsync()).Data.Should().BeNull();
+        (await _sut.SetDefaultAsync(Editor.Id)).StatusCode.Should().BeOneOf(400, 404);
+        await _tenants.DidNotReceiveWithAnyArgs().SetDefaultRoleIdAsync(default, default, default);
+    }
+
+    [Fact]
+    public async Task AttachPolicyAsync_PolicyOwnedByTheParent_Attached()
+    {
+        // Requirement 4.3: a policy owned at the role's scope or above
+        var policyId = Guid.NewGuid();
+        _policies.GetDetailAsync(policyId, Arg.Is<ScopeChain>(c => c.Scope.Scope.ScopeId == TenantId), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<PolicyDetailDto>.Ok(new PolicyDetailDto(policyId, "Parent readers", null, [], [])));
+        _roles.AssignPolicyAsync(Editor.Id, policyId, Arg.Any<ScopeChain>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<RolePolicyDto>.Ok(new RolePolicyDto(Guid.NewGuid(), Editor.Id, policyId), "Created", 201));
+
+        (await _sut.AttachPolicyAsync(Editor.Id, policyId)).StatusCode.Should().Be(201);
+    }
+
+    [Fact]
+    public async Task AttachPolicyAsync_SystemOnlyPermissionsToATenantRole_RefusedWithTheKeys()
+    {
+        var policyId = Guid.NewGuid();
+        var systemOnly = PermissionKeysAuth.SystemOnly.First();
+        _policies.GetDetailAsync(policyId, Arg.Any<ScopeChain>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<PolicyDetailDto>.Ok(new PolicyDetailDto(policyId, "Platform", null,
+                [new PolicyPermissionEntryDto(Guid.NewGuid(), systemOnly, systemOnly, null, "auth", PermissionEffect.Allow)], [])));
+
+        var result = await _sut.AttachPolicyAsync(Editor.Id, policyId);
+
+        result.StatusCode.Should().Be(400);
+        result.Errors.Should().Equal(systemOnly);
+        await _roles.DidNotReceiveWithAnyArgs().AssignPolicyAsync(default, default, default!, default);
     }
 
     // ── List and get ──────────────────────────────────────────────
 
     [Fact]
-    public async Task ListAsync_PassesTheRepositoryPageThrough()
+    public async Task ListAsync_MapsTheScopedPage()
     {
-        var page = new PaginatedData<TenantRoleDto>
-        {
-            Items = [TenantRoleDto.From(Editor, isDefault: true, new RoleCountsDto(2, 1, 0))],
-            PageNumber = 1,
-            PageSize = 10,
-            TotalRecords = 1
-        };
         var filters = new FilterParams { SortBy = "policyCount desc", SearchTerm = "ed" };
-        _roles.ListAsync(filters, Arg.Any<CancellationToken>()).Returns(OperationResult<PaginatedData<TenantRoleDto>>.Ok(page));
+        _roles.ListAtAsync(Arg.Any<ScopeChain>(), filters, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<PaginatedData<ScopedRoleDto>>.Ok(new PaginatedData<ScopedRoleDto>
+            {
+                Items = [Scoped(Editor) with { IsDefault = true, PolicyCount = 2, ActiveMemberCount = 1 }],
+                PageNumber = 1,
+                PageSize = 10,
+                TotalRecords = 1
+            }));
 
         var result = await _sut.ListAsync(filters);
 
-        result.Data.Should().BeSameAs(page);
+        var row = result.Data!.Items.Should().ContainSingle().Subject;
+        row.Id.Should().Be(Editor.Id);
+        row.IsDefault.Should().BeTrue();
+        row.PolicyCount.Should().Be(2);
+        row.TenantId.Should().Be(TenantId);
+        row.IsInherited.Should().BeFalse();
+        result.Data.TotalRecords.Should().Be(1);
     }
 
     [Fact]
     public async Task GetAsync_FillsTheCounts()
     {
-        _roles.GetByIdAsync(Editor.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(Editor));
-        _roles.GetCountsAsync(Editor.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<RoleCountsDto>.Ok(new RoleCountsDto(3, 5, 2)));
+        _roles.GetAtAsync(Editor.Id, Arg.Any<ScopeChain>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<ScopedRoleDto>.Ok(Scoped(Editor) with { PolicyCount = 3, ActiveMemberCount = 5, PendingMemberCount = 2 }));
 
         var result = await _sut.GetAsync(Editor.Id);
 
@@ -171,11 +254,12 @@ public sealed class RoleServiceTests
     [Fact]
     public async Task GetAsync_DefaultRole_IsDefault()
     {
-        GivenDefault(Editor.Id);
+        _roles.GetAtAsync(Editor.Id, Arg.Any<ScopeChain>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<ScopedRoleDto>.Ok(Scoped(Editor) with { IsDefault = true }));
 
         var result = await _sut.GetAsync(Editor.Id);
 
-        result.Data.Should().Be(TenantRoleDto.From(Editor, isDefault: true));
+        result.Data.Should().Be(TenantRoleDto.From(Scoped(Editor) with { IsDefault = true }, TenantId));
     }
 
     // ── Create ────────────────────────────────────────────────────
@@ -214,7 +298,10 @@ public sealed class RoleServiceTests
         var result = await _sut.CreateAsync(new CreateRoleDto("  Viewer ", "  ", RoleType.Workspace));
 
         result.StatusCode.Should().Be(201);
-        result.Data.Should().Be(TenantRoleDto.From(created, isDefault: false));
+        result.Data.Should().Be(TenantRoleDto.From(created, isDefault: false) with
+        {
+            OwnerLevelKey = ScopeLevelKeys.Tenant, OwnerScopeId = TenantId, OwnerName = "Tenant " + TenantId, AssignableLevelKey = ScopeLevelKeys.Tenant
+        });
         await _roles.Received(1).AddAsync(
             Arg.Is<RoleDto>(r => r.Name == "Viewer" && r.Description == null && r.RoleType == RoleType.Workspace && r.TenantId == TenantId && !r.IsSystem),
             Arg.Any<CancellationToken>());
@@ -277,11 +364,14 @@ public sealed class RoleServiceTests
     {
         _roles.UpdateAsync(Editor.Id, Arg.Any<RoleDto>(), Arg.Any<CancellationToken>())
             .Returns(call => OperationResult<RoleDto>.Ok(call.Arg<RoleDto>()));
-        GivenDefault(Editor.Id);
+        // The role is read again after the change (counts and the default flag come with it)
+        var fresh = Scoped(Editor with { Name = "Writer", Description = null }) with { IsDefault = true };
+        _roles.GetAtAsync(Editor.Id, Arg.Any<ScopeChain>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<ScopedRoleDto>.Ok(Scoped(Editor)), OperationResult<ScopedRoleDto>.Ok(fresh));
 
         var result = await _sut.UpdateAsync(Editor.Id, new UpdateRoleDto("Writer", null));
 
-        result.Data.Should().Be(TenantRoleDto.From(Editor with { Name = "Writer", Description = null }, isDefault: true));
+        result.Data.Should().Be(TenantRoleDto.From(fresh, TenantId));
         await _eventBus.Received(1).PublishAsync(
             Arg.Is<EntityUpdatedEvent<RoleDto>>(e => e.Entity.Name == "Writer" && e.TenantId == TenantId),
             Arg.Any<CancellationToken>());
@@ -403,7 +493,7 @@ public sealed class RoleServiceTests
     {
         GivenDefault(Editor.Id);
 
-        (await _sut.GetDefaultAsync()).Data.Should().Be(TenantRoleDto.From(Editor, isDefault: true));
+        (await _sut.GetDefaultAsync()).Data.Should().Be(Expected(Editor, isDefault: true));
     }
 
     [Fact]
@@ -448,7 +538,7 @@ public sealed class RoleServiceTests
     {
         var result = await _sut.SetDefaultAsync(Editor.Id);
 
-        result.Data.Should().Be(TenantRoleDto.From(Editor, isDefault: true));
+        result.Data.Should().Be(Expected(Editor, isDefault: true));
         await _tenants.Received(1).SetDefaultRoleIdAsync(TenantId, Editor.Id, Arg.Any<CancellationToken>());
         await _eventBus.Received(1).PublishAsync(
             Arg.Is<EntityUpdatedEvent<RoleDto>>(e => e.Entity == Editor), Arg.Any<CancellationToken>());
@@ -498,12 +588,13 @@ public sealed class RoleServiceTests
     [InlineData("Attach")]
     [InlineData("Detach")]
     [InlineData("GetPermissions")]
-    public async Task PolicyMethods_NoTenant_TenantRequired_SystemTenant_NotFound(string method)
+    public async Task PolicyMethods_NoScopeOrRoleNotVisible_NotFound(string method)
     {
-        _tenantContext.TenantId.Returns(Guid.Empty);
-        (await CallPolicyMethodAsync(method)).Code.Should().Be(CoreErrorCodes.TenantRequired);
+        GivenCurrentScope(null);
+        (await CallPolicyMethodAsync(method)).Status.Should().Be(404);
 
-        _tenantContext.TenantId.Returns(AuthRoleNames.SystemTenantId);
+        // A tenant's role is not visible at System
+        GivenCurrentScope(GroundUp.Tests.Unit.Auth.TestHelpers.PermissionServiceKit.SystemScope);
         (await CallPolicyMethodAsync(method)).Status.Should().Be(404);
     }
 
@@ -512,13 +603,13 @@ public sealed class RoleServiceTests
     {
         (await _sut.GetPoliciesAsync(TenantAdmin.Id)).Data.Should().BeEmpty();
 
-        await _roles.DidNotReceiveWithAnyArgs().GetPoliciesForRoleAsync(default, default);
+        await _roles.DidNotReceiveWithAnyArgs().GetPoliciesForRoleAsync(default, default!, default);
     }
 
     [Fact]
     public async Task GetPoliciesAsync_SortedByName()
     {
-        _roles.GetPoliciesForRoleAsync(Editor.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<List<PolicyDto>>.Ok(
+        _roles.GetPoliciesForRoleAsync(Editor.Id, Arg.Any<ScopeChain>(), Arg.Any<CancellationToken>()).Returns(OperationResult<List<PolicyDto>>.Ok(
             [new PolicyDto(Guid.NewGuid(), "writers", null, TenantId), new PolicyDto(Guid.NewGuid(), "Readers", null, TenantId)]));
 
         (await _sut.GetPoliciesAsync(Editor.Id)).Data!.Select(p => p.Name).Should().Equal("Readers", "writers");
@@ -535,17 +626,17 @@ public sealed class RoleServiceTests
 
         status.Should().Be(409);
         code.Should().Be(AuthErrorCodes.RoleIsBuiltIn);
-        await _roles.DidNotReceiveWithAnyArgs().AssignPolicyAsync(default, default, default);
+        await _roles.DidNotReceiveWithAnyArgs().AssignPolicyAsync(default, default, default!, default);
         await _roles.DidNotReceiveWithAnyArgs().RemovePolicyAsync(default, default, default);
     }
 
     [Fact]
     public async Task AttachPolicyAsync_PolicyNotInTheTenant_NotFound()
     {
-        _policies.GetDetailAsync(EditorsPolicy.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<PolicyDetailDto>.NotFound());
+        _policies.GetDetailAsync(EditorsPolicy.Id, Arg.Any<ScopeChain>(), Arg.Any<CancellationToken>()).Returns(OperationResult<PolicyDetailDto>.NotFound());
 
         (await _sut.AttachPolicyAsync(Editor.Id, EditorsPolicy.Id)).StatusCode.Should().Be(404);
-        await _roles.DidNotReceiveWithAnyArgs().AssignPolicyAsync(default, default, default);
+        await _roles.DidNotReceiveWithAnyArgs().AssignPolicyAsync(default, default, default!, default);
     }
 
     [Fact]
@@ -558,7 +649,7 @@ public sealed class RoleServiceTests
 
         result.ErrorCode.Should().Be(AuthErrorCodes.PermissionNotHeld);
         result.Errors.Should().Equal("docs.write");
-        await _roles.DidNotReceiveWithAnyArgs().AssignPolicyAsync(default, default, default);
+        await _roles.DidNotReceiveWithAnyArgs().AssignPolicyAsync(default, default, default!, default);
         _cacheVersions.Current(TenantId).Should().Be(0);
     }
 
@@ -576,7 +667,7 @@ public sealed class RoleServiceTests
         };
         GivenPolicy(limits);
         GivenCallerHolds("docs.read");
-        _roles.AssignPolicyAsync(Editor.Id, limits.Id, Arg.Any<CancellationToken>())
+        _roles.AssignPolicyAsync(Editor.Id, limits.Id, Arg.Any<ScopeChain>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<RolePolicyDto>.Ok(new RolePolicyDto(Guid.NewGuid(), Editor.Id, limits.Id), "Created", 201));
 
         var result = await _sut.AttachPolicyAsync(Editor.Id, limits.Id);
@@ -590,7 +681,7 @@ public sealed class RoleServiceTests
         GivenPolicy(EditorsPolicy);
         GivenCallerHolds("docs.read", "docs.write");
         var link = new RolePolicyDto(Guid.NewGuid(), Editor.Id, EditorsPolicy.Id);
-        _roles.AssignPolicyAsync(Editor.Id, EditorsPolicy.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<RolePolicyDto>.Ok(link, "Created", 201));
+        _roles.AssignPolicyAsync(Editor.Id, EditorsPolicy.Id, Arg.Any<ScopeChain>(), Arg.Any<CancellationToken>()).Returns(OperationResult<RolePolicyDto>.Ok(link, "Created", 201));
 
         var result = await _sut.AttachPolicyAsync(Editor.Id, EditorsPolicy.Id);
 
@@ -607,7 +698,7 @@ public sealed class RoleServiceTests
     {
         GivenPolicy(EditorsPolicy);
         GivenCallerHolds("docs.read", "docs.write");
-        _roles.AssignPolicyAsync(Editor.Id, EditorsPolicy.Id, Arg.Any<CancellationToken>())
+        _roles.AssignPolicyAsync(Editor.Id, EditorsPolicy.Id, Arg.Any<ScopeChain>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<RolePolicyDto>.Ok(new RolePolicyDto(Guid.NewGuid(), Editor.Id, EditorsPolicy.Id)));
 
         (await _sut.AttachPolicyAsync(Editor.Id, EditorsPolicy.Id)).StatusCode.Should().Be(200);
@@ -621,7 +712,7 @@ public sealed class RoleServiceTests
     {
         GivenPolicy(EditorsPolicy);
         _permissions.GetPermissionSummaryAsync(CallerId, Arg.Any<CancellationToken>()).Returns(new PermissionSummaryDto(true, []));
-        _roles.AssignPolicyAsync(Editor.Id, EditorsPolicy.Id, Arg.Any<CancellationToken>())
+        _roles.AssignPolicyAsync(Editor.Id, EditorsPolicy.Id, Arg.Any<ScopeChain>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<RolePolicyDto>.Ok(new RolePolicyDto(Guid.NewGuid(), Editor.Id, EditorsPolicy.Id), "Created", 201));
 
         (await _sut.AttachPolicyAsync(Editor.Id, EditorsPolicy.Id)).Success.Should().BeTrue();
@@ -730,7 +821,10 @@ public sealed class RoleServiceTests
     }
 
     private void GivenPolicy(PolicyDetailDto policy)
-        => _policies.GetDetailAsync(policy.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<PolicyDetailDto>.Ok(policy));
+    {
+        _policies.GetDetailAsync(policy.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<PolicyDetailDto>.Ok(policy));
+        _policies.GetDetailAsync(policy.Id, Arg.Any<ScopeChain>(), Arg.Any<CancellationToken>()).Returns(OperationResult<PolicyDetailDto>.Ok(policy));
+    }
 
     private void GivenCallerHolds(params string[] keys)
         => _permissions.GetPermissionSummaryAsync(CallerId, Arg.Any<CancellationToken>()).Returns(new PermissionSummaryDto(false, keys.ToList()));
@@ -800,8 +894,30 @@ public sealed class RoleServiceTests
         return OperationResult.Ok();
     }
 
+    /// <summary>A role the repositories know: by id (the bridge) and at a scope (visible on its owner's chain).</summary>
     private void GivenRole(RoleDto role)
-        => _roles.GetByIdAsync(role.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(role));
+    {
+        _roles.GetByIdAsync(role.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(role));
+        _roles.FindByIdAnyTenantAsync(role.Id, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(role));
+        _known.Add(role);
+        _roles.WithScopedRoles([.. _known]);
+    }
+
+    private void GivenCurrentScope(GroundUp.Core.Scopes.ScopeRef? scope)
+        => _currentScope.GetAsync(Arg.Any<CancellationToken>()).Returns(scope);
+
+    /// <summary>The role as the repository shows it at the tenant (owned there, or a built-in owned at System).</summary>
+    private static ScopedRoleDto Scoped(RoleDto role)
+        => new(role.Id, role.Name, role.Description, role.RoleType, role.IsSystem, ScopeLevelKeys.Tenant,
+            role.IsSystem ? ScopeLevelKeys.System : ScopeLevelKeys.Tenant, role.IsSystem ? ScopeIds.System : role.TenantId,
+            "Owner", role.IsSystem, false, 0, 0, 0);
+
+    /// <summary>What the service returns for a role owned at the current tenant, as the stubs project it.</summary>
+    private static TenantRoleDto Expected(RoleDto role, bool isDefault)
+        => TenantRoleDto.From(role, isDefault) with
+        {
+            OwnerLevelKey = ScopeLevelKeys.Tenant, OwnerScopeId = role.TenantId, OwnerName = "Owner", IsInherited = false, AssignableLevelKey = ScopeLevelKeys.Tenant
+        };
 
     private void GivenDefault(Guid roleId)
         => _tenants.GetDefaultRoleIdAsync(TenantId, Arg.Any<CancellationToken>()).Returns(OperationResult<Guid?>.Ok(roleId));
@@ -811,8 +927,8 @@ public sealed class RoleServiceTests
 
     private RoleService CreateSut(IReadOnlyList<IRoleAssignmentRule>? rules = null, bool withEventBus = true)
         => new(
-            _currentUser, _tenantContext, _roles, _tenants,
-            new RoleGrantPolicy(_userRoles, GroundUp.Tests.Unit.Auth.TestHelpers.RoleRepositoryStubs.WithoutGrants(_roles).WithScopedRoles(Editor, TenantAdmin), _permissions, GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Chains(), GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Registry(), rules ?? []),
+            _currentUser, _currentScope, GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Chains(new Dictionary<Guid, Guid> { [TenantId] = ParentId }), _roles, _tenants,
+            new RoleGrantPolicy(_userRoles, GroundUp.Tests.Unit.Auth.TestHelpers.RoleRepositoryStubs.WithoutGrants(_roles), _permissions, GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Chains(new Dictionary<Guid, Guid> { [TenantId] = ParentId }), GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Registry(), rules ?? []),
             _unitOfWork, new CreateRoleDtoValidator(), new UpdateRoleDtoValidator(),
             _policies, _permissionCatalogue, new PermissionHoldGuard(_permissions), _cacheVersions,
             NullLogger<RoleService>.Instance, withEventBus ? _eventBus : null);

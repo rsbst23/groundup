@@ -33,7 +33,8 @@ public sealed class RolesApiTests : AuthFlowTestBase
         var response = await SendAsync(HttpMethod.Get, "/api/roles?pageSize=2", org.AdminToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        response.Headers.GetValues("X-Total-Count").Single().Should().Be("3");
+        // Editor, Tenant Admin, Viewer and the Workspace Admin built-in (assignable below the tenant, GU-105)
+        response.Headers.GetValues("X-Total-Count").Single().Should().Be("4");
         response.Headers.GetValues("X-Total-Pages").Single().Should().Be("2");
         var items = (await DataAsync(response)).GetProperty("items").EnumerateArray().ToList();
         items.Select(i => i.GetProperty("name").GetString()).Should().Equal("Editor", AuthRoleNames.TenantAdmin);

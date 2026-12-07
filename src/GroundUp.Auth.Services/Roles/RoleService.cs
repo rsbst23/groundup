@@ -8,6 +8,7 @@ using GroundUp.Core;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using GroundUp.Events;
 using Microsoft.Extensions.Logging;
@@ -15,14 +16,22 @@ using Microsoft.Extensions.Logging;
 namespace GroundUp.Auth.Services.Roles;
 
 /// <summary>
-/// Default <see cref="IRoleService"/>. Permissions are checked by the authorization proxy; this class
-/// checks the current tenant, the input, the built-in role rules, role usage before a delete, and
-/// whether the caller may grant the role made the default.
+/// Default <see cref="IRoleService"/>. Permissions are checked by the authorization proxy at the
+/// current scope; this class checks the input, the built-in role rules, role usage before a delete,
+/// and whether the caller may grant the role made the default.
+/// <para>
+/// GU-105 task 8: roles are managed at the current scope (the session's scope, else its tenant, else
+/// System). Lists and reads show the roles owned at the scope and above it; those owned above are
+/// read-only here (Requirement 4.5): change them at their owner scope. A role can be given a policy
+/// owned at its scope or above (4.3), and a policy with System-only permissions only when the role is
+/// assigned at System (design §5.6).
+/// </para>
 /// </summary>
 internal sealed class RoleService : IRoleService
 {
     private readonly ICurrentUser _currentUser;
-    private readonly ITenantContext _tenantContext;
+    private readonly ICurrentScope _currentScope;
+    private readonly IScopeChainService _chains;
     private readonly IRoleRepository _roleRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly RoleGrantPolicy _rolePolicy;
@@ -42,7 +51,8 @@ internal sealed class RoleService : IRoleService
     /// </summary>
     public RoleService(
         ICurrentUser currentUser,
-        ITenantContext tenantContext,
+        ICurrentScope currentScope,
+        IScopeChainService chains,
         IRoleRepository roleRepository,
         ITenantRepository tenantRepository,
         RoleGrantPolicy rolePolicy,
@@ -56,18 +66,19 @@ internal sealed class RoleService : IRoleService
         ILogger<RoleService> logger,
         IEventBus? eventBus = null)
     {
-        _policyRepository = policyRepository;
-        _permissionRepository = permissionRepository;
-        _holdGuard = holdGuard;
-        _cacheVersions = cacheVersions;
         _currentUser = currentUser;
-        _tenantContext = tenantContext;
+        _currentScope = currentScope;
+        _chains = chains;
         _roleRepository = roleRepository;
         _tenantRepository = tenantRepository;
         _rolePolicy = rolePolicy;
         _unitOfWork = unitOfWork;
         _createValidator = createValidator;
         _updateValidator = updateValidator;
+        _policyRepository = policyRepository;
+        _permissionRepository = permissionRepository;
+        _holdGuard = holdGuard;
+        _cacheVersions = cacheVersions;
         _eventBus = eventBus;
         _logger = logger;
     }
@@ -79,40 +90,35 @@ internal sealed class RoleService : IRoleService
     {
         ArgumentNullException.ThrowIfNull(filterParams);
 
-        var tenantId = _tenantContext.TenantId;
-        if (tenantId == Guid.Empty)
+        var chain = await CurrentChainAsync(cancellationToken);
+        if (!chain.Success)
         {
-            return OperationResult<PaginatedData<TenantRoleDto>>.Fail(
-                "A tenant must be selected to list roles.", 403, ErrorCodes.TenantRequired);
+            return Fail<PaginatedData<TenantRoleDto>, ScopeChain>(chain);
         }
 
-        if (tenantId == AuthRoleNames.SystemTenantId)
+        var page = await _roleRepository.ListAtAsync(chain.Data!, filterParams, cancellationToken);
+        if (!page.Success || page.Data is null)
         {
-            return OperationResult<PaginatedData<TenantRoleDto>>.Ok(new PaginatedData<TenantRoleDto>
-            {
-                Items = [],
-                PageNumber = filterParams.PageNumber,
-                PageSize = filterParams.PageSize,
-                TotalRecords = 0
-            });
+            return Fail<PaginatedData<TenantRoleDto>, PaginatedData<ScopedRoleDto>>(page);
         }
 
-        // One query: the page with isDefault and policyCount (GU-97)
-        return await _roleRepository.ListAsync(filterParams, cancellationToken);
+        var scopeId = chain.Data!.Scope.Scope.ScopeId;
+        return OperationResult<PaginatedData<TenantRoleDto>>.Ok(new PaginatedData<TenantRoleDto>
+        {
+            Items = page.Data.Items.Select(r => TenantRoleDto.From(r, scopeId)).ToList(),
+            PageNumber = page.Data.PageNumber,
+            PageSize = page.Data.PageSize,
+            TotalRecords = page.Data.TotalRecords
+        });
     }
 
     /// <inheritdoc />
     public async Task<OperationResult<TenantRoleDto>> GetAsync(Guid roleId, CancellationToken cancellationToken = default)
     {
-        var role = await FindAsync(roleId, "view roles", cancellationToken);
-        if (!role.Success)
-        {
-            return Fail<TenantRoleDto>(role);
-        }
-
-        var defaultRoleId = await GetDefaultRoleIdAsync(role.Data!.TenantId, cancellationToken);
-        return OperationResult<TenantRoleDto>.Ok(
-            TenantRoleDto.From(role.Data, role.Data.Id == defaultRoleId, await CountsAsync(roleId, cancellationToken)));
+        var role = await FindVisibleAsync(roleId, cancellationToken);
+        return role.Success
+            ? OperationResult<TenantRoleDto>.Ok(TenantRoleDto.From(role.Data.Role, role.Data.Chain.Scope.Scope.ScopeId))
+            : Fail<TenantRoleDto, (ScopeChain, ScopedRoleDto)>(role);
     }
 
     /// <inheritdoc />
@@ -120,10 +126,10 @@ internal sealed class RoleService : IRoleService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var tenant = CheckWritableTenant("create roles");
-        if (!tenant.Success)
+        var chain = await CurrentChainAsync(cancellationToken);
+        if (!chain.Success)
         {
-            return Fail<TenantRoleDto>(tenant);
+            return Fail<TenantRoleDto, ScopeChain>(chain);
         }
 
         request = request with { Name = Trim(request.Name), Description = TrimToNull(request.Description) };
@@ -139,19 +145,29 @@ internal sealed class RoleService : IRoleService
             return OperationResult<TenantRoleDto>.BadRequest("A role's type must be Application or Workspace.");
         }
 
+        // The repository makes the current scope the owner, and the role assignable at its level
+        var scope = chain.Data!.Scope;
         var added = await _roleRepository.AddAsync(
-            new RoleDto(Guid.Empty, request.Name, request.Description, request.RoleType, tenant.Data, IsSystem: false),
+            new RoleDto(Guid.Empty, request.Name, request.Description, request.RoleType, scope.Scope.ScopeId, IsSystem: false),
             cancellationToken);
         if (!added.Success || added.Data is null)
         {
             return added.StatusCode == 409
                 ? NameTaken<TenantRoleDto>(request.Name)
-                : Fail<TenantRoleDto>(added);
+                : Fail<TenantRoleDto, RoleDto>(added);
         }
 
-        await PublishSafelyAsync(new EntityCreatedEvent<RoleDto> { Entity = added.Data, TenantId = tenant.Data, UserId = _currentUser.UserId }, cancellationToken);
-        _logger.LogInformation("Role {RoleId} created in tenant {TenantId} by {CallerId}", added.Data.Id, tenant.Data, _currentUser.UserId);
-        return OperationResult<TenantRoleDto>.Ok(TenantRoleDto.From(added.Data, isDefault: false), "Created", 201);
+        await PublishSafelyAsync(new EntityCreatedEvent<RoleDto> { Entity = added.Data, TenantId = scope.Scope.ScopeId, UserId = _currentUser.UserId }, cancellationToken);
+        _logger.LogInformation("Role {RoleId} created at scope {ScopeId} by {CallerId}", added.Data.Id, scope.Scope.ScopeId, _currentUser.UserId);
+        return OperationResult<TenantRoleDto>.Ok(
+            TenantRoleDto.From(added.Data, isDefault: false) with
+            {
+                OwnerLevelKey = scope.LevelKey,
+                OwnerScopeId = scope.Scope.ScopeId,
+                OwnerName = scope.Name,
+                AssignableLevelKey = scope.LevelKey
+            },
+            "Created", 201);
     }
 
     /// <inheritdoc />
@@ -162,10 +178,10 @@ internal sealed class RoleService : IRoleService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var role = await FindAsync(roleId, "update roles", cancellationToken);
+        var role = await FindWritableAsync(roleId, cancellationToken);
         if (!role.Success)
         {
-            return Fail<TenantRoleDto>(role);
+            return Fail<TenantRoleDto, WritableRole>(role);
         }
 
         request = request with { Name = Trim(request.Name), Description = TrimToNull(request.Description) };
@@ -176,9 +192,9 @@ internal sealed class RoleService : IRoleService
                 validation.Errors[0].ErrorMessage, validation.Errors.Select(e => e.ErrorMessage).ToList());
         }
 
-        var existing = role.Data!;
-        // A built-in Admin is one role shared by every scope of its level (GU-105), so a tenant cannot
-        // change it: not its name (code finds it by name until GU-105 task 7) and not its description
+        var existing = role.Data!.Role;
+        // A built-in Admin is one role shared by every scope of its level (GU-105), so a scope cannot
+        // change it: not its name and not its description
         if (existing.IsSystem)
         {
             return OperationResult<TenantRoleDto>.Fail(
@@ -192,27 +208,29 @@ internal sealed class RoleService : IRoleService
         {
             return updated.StatusCode == 409
                 ? NameTaken<TenantRoleDto>(request.Name)
-                : Fail<TenantRoleDto>(updated);
+                : Fail<TenantRoleDto, RoleDto>(updated);
         }
 
-        await PublishSafelyAsync(new EntityUpdatedEvent<RoleDto> { Entity = updated.Data, TenantId = existing.TenantId, UserId = _currentUser.UserId }, cancellationToken);
-        _logger.LogInformation("Role {RoleId} updated in tenant {TenantId} by {CallerId}", roleId, existing.TenantId, _currentUser.UserId);
+        var scopeId = role.Data.Chain.Scope.Scope.ScopeId;
+        await PublishSafelyAsync(new EntityUpdatedEvent<RoleDto> { Entity = updated.Data, TenantId = scopeId, UserId = _currentUser.UserId }, cancellationToken);
+        _logger.LogInformation("Role {RoleId} updated at scope {ScopeId} by {CallerId}", roleId, scopeId, _currentUser.UserId);
 
-        var defaultRoleId = await GetDefaultRoleIdAsync(existing.TenantId, cancellationToken);
-        return OperationResult<TenantRoleDto>.Ok(
-            TenantRoleDto.From(updated.Data, updated.Data.Id == defaultRoleId, await CountsAsync(roleId, cancellationToken)));
+        var fresh = await _roleRepository.GetAtAsync(roleId, role.Data.Chain, cancellationToken);
+        return fresh is { Success: true, Data: not null }
+            ? OperationResult<TenantRoleDto>.Ok(TenantRoleDto.From(fresh.Data, scopeId))
+            : OperationResult<TenantRoleDto>.Ok(TenantRoleDto.From(updated.Data, isDefault: false));
     }
 
     /// <inheritdoc />
     public async Task<OperationResult> DeleteAsync(Guid roleId, CancellationToken cancellationToken = default)
     {
-        var role = await FindAsync(roleId, "delete roles", cancellationToken);
+        var role = await FindWritableAsync(roleId, cancellationToken);
         if (!role.Success)
         {
             return OperationResult.Fail(role.Message, role.StatusCode, role.ErrorCode);
         }
 
-        var existing = role.Data!;
+        var existing = role.Data!.Role;
         if (existing.IsSystem)
         {
             return OperationResult.Fail($"The built-in role '{existing.Name}' cannot be deleted.", 409, AuthErrorCodes.RoleIsBuiltIn);
@@ -259,25 +277,28 @@ internal sealed class RoleService : IRoleService
             return transaction;
         }
 
-        await PublishSafelyAsync(new EntityDeletedEvent<RoleDto> { EntityId = roleId, TenantId = existing.TenantId, UserId = _currentUser.UserId }, cancellationToken);
-        _logger.LogInformation("Role {RoleId} deleted from tenant {TenantId} by {CallerId}", roleId, existing.TenantId, _currentUser.UserId);
+        var scopeId = role.Data.Chain.Scope.Scope.ScopeId;
+        await PublishSafelyAsync(new EntityDeletedEvent<RoleDto> { EntityId = roleId, TenantId = scopeId, UserId = _currentUser.UserId }, cancellationToken);
+        _logger.LogInformation("Role {RoleId} deleted from scope {ScopeId} by {CallerId}", roleId, scopeId, _currentUser.UserId);
         return OperationResult.Ok();
     }
 
     /// <inheritdoc />
     public async Task<OperationResult<TenantRoleDto?>> GetDefaultAsync(CancellationToken cancellationToken = default)
     {
-        var tenantId = _tenantContext.TenantId;
-        if (tenantId == Guid.Empty)
+        var chain = await CurrentChainAsync(cancellationToken);
+        if (!chain.Success)
         {
-            return OperationResult<TenantRoleDto?>.Fail("A tenant must be selected to view roles.", 403, ErrorCodes.TenantRequired);
+            return Fail<TenantRoleDto?, ScopeChain>(chain);
         }
 
-        if (tenantId == AuthRoleNames.SystemTenantId)
+        // Only an organization has a default role for new members
+        if (chain.Data!.Scope.LevelKey != ScopeLevelKeys.Tenant)
         {
             return OperationResult<TenantRoleDto?>.Ok(null);
         }
 
+        var tenantId = chain.Data.Scope.Scope.ScopeId;
         var defaultRoleId = await _tenantRepository.GetDefaultRoleIdAsync(tenantId, cancellationToken);
         if (!defaultRoleId.Success)
         {
@@ -289,64 +310,83 @@ internal sealed class RoleService : IRoleService
             return OperationResult<TenantRoleDto?>.Ok(null);
         }
 
-        var role = await _roleRepository.GetByIdAsync(roleId, cancellationToken);
+        var role = await _roleRepository.GetAtAsync(roleId, chain.Data, cancellationToken);
         if (!role.Success || role.Data is null)
         {
-            // Only possible with hand-edited data: the foreign key keeps the role, the tenant filter hides it
-            _logger.LogWarning("The default role {RoleId} of tenant {TenantId} is not one of its roles", roleId, tenantId);
+            // Only possible with hand-edited data: the foreign key keeps the role, but it is not visible here
+            _logger.LogWarning("The default role {RoleId} of tenant {TenantId} is not visible in it", roleId, tenantId);
             return OperationResult<TenantRoleDto?>.Ok(null);
         }
 
-        return OperationResult<TenantRoleDto?>.Ok(
-            TenantRoleDto.From(role.Data, isDefault: true, await CountsAsync(role.Data.Id, cancellationToken)));
+        return OperationResult<TenantRoleDto?>.Ok(TenantRoleDto.From(role.Data, tenantId) with { IsDefault = true });
     }
 
     /// <inheritdoc />
     public async Task<OperationResult<TenantRoleDto>> SetDefaultAsync(Guid roleId, CancellationToken cancellationToken = default)
     {
-        var role = await FindAsync(roleId, "change the default role", cancellationToken);
-        if (!role.Success)
+        // A role owned above the organization may be its default (GU-105 G1): the organization's
+        // setting changes, not the role
+        var visible = await FindVisibleAsync(roleId, cancellationToken);
+        if (!visible.Success)
         {
-            return Fail<TenantRoleDto>(role);
+            return Fail<TenantRoleDto, (ScopeChain, ScopedRoleDto)>(visible);
         }
 
-        var existing = role.Data!;
-        if (existing.IsSystem)
+        var (chain, role) = visible.Data;
+        if (chain.Scope.LevelKey != ScopeLevelKeys.Tenant)
+        {
+            return OperationResult<TenantRoleDto>.BadRequest("Only an organization has a default role for new members.");
+        }
+
+        if (role.IsBuiltIn)
         {
             return OperationResult<TenantRoleDto>.Fail(
-                $"The built-in role '{existing.Name}' cannot be the default role.", 409, AuthErrorCodes.RoleIsBuiltIn);
+                $"The built-in role '{role.Name}' cannot be the default role.", 409, AuthErrorCodes.RoleIsBuiltIn);
+        }
+
+        if (role.AssignableLevelKey != ScopeLevelKeys.Tenant)
+        {
+            return OperationResult<TenantRoleDto>.Fail(
+                $"The role '{role.Name}' is assigned at the {role.AssignableLevelKey} level, not to members of an organization.",
+                400, AuthErrorCodes.RoleNotAssignableHere);
         }
 
         // Making a role the default grants it to future members, so the caller must be allowed to grant it
+        var tenantId = chain.Scope.Scope.ScopeId;
+        var existing = ToRoleDto(role, tenantId);
         var allowed = await _rolePolicy.CheckAsync(
-            _currentUser.UserId, Guid.Empty, existing, RoleChange.Assign, RoleAssignmentSource.DefaultRole, cancellationToken);
+            _currentUser.UserId, Guid.Empty, existing, chain.Scope.Scope, RoleChange.Assign, RoleAssignmentSource.DefaultRole, cancellationToken);
         if (!allowed.Success)
         {
             return OperationResult<TenantRoleDto>.Fail(allowed.Message, allowed.StatusCode, allowed.ErrorCode, allowed.Errors);
         }
 
-        var set = await _tenantRepository.SetDefaultRoleIdAsync(existing.TenantId, roleId, cancellationToken);
+        var set = await _tenantRepository.SetDefaultRoleIdAsync(tenantId, roleId, cancellationToken);
         if (!set.Success)
         {
             return OperationResult<TenantRoleDto>.Fail(set.Message, set.StatusCode, set.ErrorCode, set.Errors);
         }
 
-        await PublishSafelyAsync(new EntityUpdatedEvent<RoleDto> { Entity = existing, TenantId = existing.TenantId, UserId = _currentUser.UserId }, cancellationToken);
-        _logger.LogInformation("Role {RoleId} made the default role of tenant {TenantId} by {CallerId}", roleId, existing.TenantId, _currentUser.UserId);
-        return OperationResult<TenantRoleDto>.Ok(
-            TenantRoleDto.From(existing, isDefault: true, await CountsAsync(existing.Id, cancellationToken)));
+        await PublishSafelyAsync(new EntityUpdatedEvent<RoleDto> { Entity = existing, TenantId = tenantId, UserId = _currentUser.UserId }, cancellationToken);
+        _logger.LogInformation("Role {RoleId} made the default role of tenant {TenantId} by {CallerId}", roleId, tenantId, _currentUser.UserId);
+        return OperationResult<TenantRoleDto>.Ok(TenantRoleDto.From(role, tenantId) with { IsDefault = true });
     }
 
     /// <inheritdoc />
     public async Task<OperationResult> ClearDefaultAsync(CancellationToken cancellationToken = default)
     {
-        var tenant = CheckWritableTenant("change the default role");
-        if (!tenant.Success)
+        var chain = await CurrentChainAsync(cancellationToken);
+        if (!chain.Success)
         {
-            return OperationResult.Fail(tenant.Message, tenant.StatusCode, tenant.ErrorCode);
+            return OperationResult.Fail(chain.Message, chain.StatusCode, chain.ErrorCode);
         }
 
-        var tenantId = tenant.Data;
+        if (chain.Data!.Scope.LevelKey != ScopeLevelKeys.Tenant)
+        {
+            return OperationResult.Ok();
+        }
+
+        var tenantId = chain.Data.Scope.Scope.ScopeId;
         var current = await _tenantRepository.GetDefaultRoleIdAsync(tenantId, cancellationToken);
         if (!current.Success)
         {
@@ -364,7 +404,7 @@ internal sealed class RoleService : IRoleService
             return cleared;
         }
 
-        var previous = await _roleRepository.GetByIdAsync(previousRoleId, cancellationToken);
+        var previous = await _roleRepository.FindByIdAnyTenantAsync(previousRoleId, tenantId, cancellationToken);
         if (previous.Success && previous.Data is not null)
         {
             await PublishSafelyAsync(new EntityUpdatedEvent<RoleDto> { Entity = previous.Data, TenantId = tenantId, UserId = _currentUser.UserId }, cancellationToken);
@@ -379,18 +419,18 @@ internal sealed class RoleService : IRoleService
     /// <inheritdoc />
     public async Task<OperationResult<List<PolicyDto>>> GetPoliciesAsync(Guid roleId, CancellationToken cancellationToken = default)
     {
-        var role = await FindAsync(roleId, "view roles", cancellationToken);
+        var role = await FindVisibleAsync(roleId, cancellationToken);
         if (!role.Success)
         {
-            return Fail<List<PolicyDto>>(role);
+            return Fail<List<PolicyDto>, (ScopeChain, ScopedRoleDto)>(role);
         }
 
-        if (role.Data!.IsSystem)
+        if (role.Data.Role.IsBuiltIn)
         {
             return OperationResult<List<PolicyDto>>.Ok([]);
         }
 
-        var policies = await _roleRepository.GetPoliciesForRoleAsync(roleId, cancellationToken);
+        var policies = await _roleRepository.GetPoliciesForRoleAsync(roleId, role.Data.Chain, cancellationToken);
         return policies.Success && policies.Data is not null
             ? OperationResult<List<PolicyDto>>.Ok(policies.Data.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList())
             : policies;
@@ -399,35 +439,48 @@ internal sealed class RoleService : IRoleService
     /// <inheritdoc />
     public async Task<OperationResult<RolePolicyDto>> AttachPolicyAsync(Guid roleId, Guid policyId, CancellationToken cancellationToken = default)
     {
-        var role = await FindAsync(roleId, "change roles", cancellationToken);
+        var role = await FindWritableAsync(roleId, cancellationToken);
         if (!role.Success)
         {
-            return Fail<RolePolicyDto>(role);
+            return Fail<RolePolicyDto, WritableRole>(role);
         }
 
-        if (role.Data!.IsSystem)
+        if (role.Data!.Role.IsSystem)
         {
-            return BuiltInPolicies<RolePolicyDto>(role.Data);
+            return BuiltInPolicies<RolePolicyDto>(role.Data.Role);
         }
 
-        // The tenant-filtered read: another tenant's policy is 404
-        var policy = await _policyRepository.GetDetailAsync(policyId, cancellationToken);
+        // A policy owned at the role's scope or above (Requirement 4.3); others are 404
+        var policy = await _policyRepository.GetDetailAsync(policyId, role.Data.Chain, cancellationToken);
         if (!policy.Success || policy.Data is null)
         {
             return OperationResult<RolePolicyDto>.NotFound("Policy not found.");
         }
 
+        // Design §5.6: System-only permissions reach only roles assigned at System
+        var systemOnly = policy.Data.Permissions
+            .Where(p => PermissionKeysAuth.SystemOnly.Contains(p.Key))
+            .Select(p => p.Key)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        if (systemOnly.Count > 0 && role.Data.Scoped.AssignableLevelKey != ScopeLevelKeys.System)
+        {
+            return OperationResult<RolePolicyDto>.BadRequest(
+                $"The policy '{policy.Data.Name}' has permissions reserved for the system; only a role assigned at System can have it.",
+                systemOnly);
+        }
+
         // Only the policy's Allow keys grant anything; a Deny restricts and needs no hold (GU-103)
         var held = await _holdGuard.CheckHoldsAsync(
             _currentUser.UserId,
-            policy.Data.Permissions.Where(p => p.Effect == GroundUp.Auth.Core.Enums.PermissionEffect.Allow).Select(p => p.Key),
+            policy.Data.Permissions.Where(p => p.Effect == PermissionEffect.Allow).Select(p => p.Key),
             cancellationToken);
         if (!held.Success)
         {
             return OperationResult<RolePolicyDto>.Fail(held.Message, held.StatusCode, held.ErrorCode, held.Errors);
         }
 
-        var attached = await _roleRepository.AssignPolicyAsync(roleId, policyId, cancellationToken);
+        var attached = await _roleRepository.AssignPolicyAsync(roleId, policyId, role.Data.Chain, cancellationToken);
         if (!attached.Success || attached.Data is null)
         {
             return attached;
@@ -435,11 +488,12 @@ internal sealed class RoleService : IRoleService
 
         if (attached.StatusCode == 201)
         {
-            var tenantId = role.Data.TenantId;
-            _cacheVersions.Bump(tenantId);
-            await PublishSafelyAsync(new EntityCreatedEvent<RolePolicyDto> { Entity = attached.Data, TenantId = tenantId, UserId = _currentUser.UserId }, cancellationToken);
+            // The role is owned at the current scope: its version reaches every holder at or below it
+            var scopeId = role.Data.Chain.Scope.Scope.ScopeId;
+            _cacheVersions.Bump(scopeId);
+            await PublishSafelyAsync(new EntityCreatedEvent<RolePolicyDto> { Entity = attached.Data, TenantId = scopeId, UserId = _currentUser.UserId }, cancellationToken);
             _logger.LogInformation(
-                "Policy {PolicyId} attached to role {RoleId} in tenant {TenantId} by {CallerId}", policyId, roleId, tenantId, _currentUser.UserId);
+                "Policy {PolicyId} attached to role {RoleId} at scope {ScopeId} by {CallerId}", policyId, roleId, scopeId, _currentUser.UserId);
         }
 
         return attached;
@@ -448,26 +502,26 @@ internal sealed class RoleService : IRoleService
     /// <inheritdoc />
     public async Task<OperationResult> DetachPolicyAsync(Guid roleId, Guid policyId, CancellationToken cancellationToken = default)
     {
-        var role = await FindAsync(roleId, "change roles", cancellationToken);
+        var role = await FindWritableAsync(roleId, cancellationToken);
         if (!role.Success)
         {
             return OperationResult.Fail(role.Message, role.StatusCode, role.ErrorCode);
         }
 
-        if (role.Data!.IsSystem)
+        if (role.Data!.Role.IsSystem)
         {
-            var refused = BuiltInPolicies<RolePolicyDto>(role.Data);
+            var refused = BuiltInPolicies<RolePolicyDto>(role.Data.Role);
             return OperationResult.Fail(refused.Message, refused.StatusCode, refused.ErrorCode);
         }
 
         // GU-103: detaching lifts the policy's Denies for the role's holders, so the caller must hold
-        // the denied keys (the tenant-filtered read: another tenant's policy is left to the removal's 404)
-        var policy = await _policyRepository.GetDetailAsync(policyId, cancellationToken);
+        // the denied keys (a policy not visible here is left to the removal's 404)
+        var policy = await _policyRepository.GetDetailAsync(policyId, role.Data.Chain, cancellationToken);
         if (policy is { Success: true, Data: not null })
         {
             var lift = await _holdGuard.CheckCanLiftDeniesAsync(
                 _currentUser.UserId,
-                policy.Data.Permissions.Where(p => p.Effect == GroundUp.Auth.Core.Enums.PermissionEffect.Deny).Select(p => p.Key),
+                policy.Data.Permissions.Where(p => p.Effect == PermissionEffect.Deny).Select(p => p.Key),
                 cancellationToken);
             if (!lift.Success)
             {
@@ -481,24 +535,24 @@ internal sealed class RoleService : IRoleService
             return OperationResult.Fail(removed.Message, removed.StatusCode, removed.ErrorCode);
         }
 
-        var tenantId = role.Data.TenantId;
-        _cacheVersions.Bump(tenantId);
-        await PublishSafelyAsync(new EntityDeletedEvent<RolePolicyDto> { EntityId = removed.Data.Id, TenantId = tenantId, UserId = _currentUser.UserId }, cancellationToken);
+        var scopeId = role.Data.Chain.Scope.Scope.ScopeId;
+        _cacheVersions.Bump(scopeId);
+        await PublishSafelyAsync(new EntityDeletedEvent<RolePolicyDto> { EntityId = removed.Data.Id, TenantId = scopeId, UserId = _currentUser.UserId }, cancellationToken);
         _logger.LogInformation(
-            "Policy {PolicyId} detached from role {RoleId} in tenant {TenantId} by {CallerId}", policyId, roleId, tenantId, _currentUser.UserId);
+            "Policy {PolicyId} detached from role {RoleId} at scope {ScopeId} by {CallerId}", policyId, roleId, scopeId, _currentUser.UserId);
         return OperationResult.Ok();
     }
 
     /// <inheritdoc />
     public async Task<OperationResult<RolePermissionsDto>> GetPermissionsAsync(Guid roleId, CancellationToken cancellationToken = default)
     {
-        var role = await FindAsync(roleId, "view roles", cancellationToken);
+        var role = await FindVisibleAsync(roleId, cancellationToken);
         if (!role.Success)
         {
-            return Fail<RolePermissionsDto>(role);
+            return Fail<RolePermissionsDto, (ScopeChain, ScopedRoleDto)>(role);
         }
 
-        if (role.Data!.IsSystem)
+        if (role.Data.Role.IsBuiltIn)
         {
             return OperationResult<RolePermissionsDto>.Ok(new RolePermissionsDto(roleId, AllPermissions: true, []));
         }
@@ -519,7 +573,7 @@ internal sealed class RoleService : IRoleService
             .Select(g =>
             {
                 var known = byKey.GetValueOrDefault(g.Key);
-                List<EntityRefDto> By(GroundUp.Auth.Core.Enums.PermissionEffect effect) => g
+                List<EntityRefDto> By(PermissionEffect effect) => g
                     .Where(x => x.Effect == effect)
                     .OrderBy(x => x.PolicyName, StringComparer.OrdinalIgnoreCase)
                     .Select(x => new EntityRefDto(x.PolicyId, x.PolicyName))
@@ -529,8 +583,8 @@ internal sealed class RoleService : IRoleService
                     g.Key,
                     known?.Name ?? g.Key,
                     known?.Module ?? string.Empty,
-                    By(GroundUp.Auth.Core.Enums.PermissionEffect.Allow),
-                    By(GroundUp.Auth.Core.Enums.PermissionEffect.Deny));
+                    By(PermissionEffect.Allow),
+                    By(PermissionEffect.Deny));
             })
             .ToList();
 
@@ -544,58 +598,59 @@ internal sealed class RoleService : IRoleService
 
     // ── Helpers ───────────────────────────────────────────────────
 
+    /// <summary>A role that may be changed at the current scope, with the scope's chain and the scoped view.</summary>
+    private sealed record WritableRole(ScopeChain Chain, ScopedRoleDto Scoped, RoleDto Role);
+
+    /// <summary>The current scope's chain; 404 when there is no current scope (levels not synced) or it does not exist.</summary>
+    private async Task<OperationResult<ScopeChain>> CurrentChainAsync(CancellationToken cancellationToken)
+    {
+        var scope = await _currentScope.GetAsync(cancellationToken);
+        var chain = scope is { } s ? await _chains.GetChainAsync(s, cancellationToken) : null;
+        return chain is null
+            ? OperationResult<ScopeChain>.NotFound("Scope not found.")
+            : OperationResult<ScopeChain>.Ok(chain);
+    }
+
+    /// <summary>A role visible at the current scope (owned there or above); 404 otherwise.</summary>
+    private async Task<OperationResult<(ScopeChain Chain, ScopedRoleDto Role)>> FindVisibleAsync(Guid roleId, CancellationToken cancellationToken)
+    {
+        var chain = await CurrentChainAsync(cancellationToken);
+        if (!chain.Success)
+        {
+            return OperationResult<(ScopeChain, ScopedRoleDto)>.Fail(chain.Message, chain.StatusCode, chain.ErrorCode);
+        }
+
+        var role = await _roleRepository.GetAtAsync(roleId, chain.Data!, cancellationToken);
+        return role is { Success: true, Data: not null }
+            ? OperationResult<(ScopeChain, ScopedRoleDto)>.Ok((chain.Data!, role.Data))
+            : OperationResult<(ScopeChain, ScopedRoleDto)>.NotFound("Role not found.");
+    }
+
     /// <summary>
-    /// The current tenant for a change that names no role. The System tenant's roles are not
-    /// managed through this API.
+    /// A role the current scope may change: owned here, or a built-in Admin (whose own rules refuse
+    /// most changes). A role owned above is 403: it is changed at its owner scope (Requirement 4.5).
     /// </summary>
-    private OperationResult<Guid> CheckWritableTenant(string action)
+    private async Task<OperationResult<WritableRole>> FindWritableAsync(Guid roleId, CancellationToken cancellationToken)
     {
-        var tenantId = _tenantContext.TenantId;
-        if (tenantId == Guid.Empty)
+        var visible = await FindVisibleAsync(roleId, cancellationToken);
+        if (!visible.Success)
         {
-            return OperationResult<Guid>.Fail($"A tenant must be selected to {action}.", 403, ErrorCodes.TenantRequired);
+            return OperationResult<WritableRole>.Fail(visible.Message, visible.StatusCode, visible.ErrorCode);
         }
 
-        return tenantId == AuthRoleNames.SystemTenantId
-            ? OperationResult<Guid>.Forbidden("The System tenant's roles are not managed through this API.")
-            : OperationResult<Guid>.Ok(tenantId);
-    }
-
-    /// <summary>
-    /// A role of the current tenant (the tenant-filtered read). Roles of the System tenant are 404.
-    /// </summary>
-    private async Task<OperationResult<RoleDto>> FindAsync(Guid roleId, string action, CancellationToken cancellationToken)
-    {
-        var tenantId = _tenantContext.TenantId;
-        if (tenantId == Guid.Empty)
+        var (chain, scoped) = visible.Data;
+        if (scoped.IsInherited && !scoped.IsBuiltIn)
         {
-            return OperationResult<RoleDto>.Fail($"A tenant must be selected to {action}.", 403, ErrorCodes.TenantRequired);
+            return OperationResult<WritableRole>.Forbidden(
+                $"The role '{scoped.Name}' belongs to {scoped.OwnerName}. Change it there.");
         }
 
-        if (tenantId == AuthRoleNames.SystemTenantId)
-        {
-            return OperationResult<RoleDto>.NotFound("Role not found.");
-        }
-
-        var role = await _roleRepository.GetByIdAsync(roleId, cancellationToken);
-        return role.Success && role.Data is not null && role.Data.TenantId == tenantId
-            ? role
-            : OperationResult<RoleDto>.NotFound("Role not found.");
+        return OperationResult<WritableRole>.Ok(new WritableRole(chain, scoped, ToRoleDto(scoped, chain.Scope.Scope.ScopeId)));
     }
 
-    /// <summary>The tenant's default role id; <c>null</c> when it has none or it cannot be read.</summary>
-    /// <summary>The role's counts; null (zeros) when they cannot be read (they are informational).</summary>
-    private async Task<RoleCountsDto?> CountsAsync(Guid roleId, CancellationToken cancellationToken)
-    {
-        var result = await _roleRepository.GetCountsAsync(roleId, cancellationToken);
-        return result.Success ? result.Data : null;
-    }
-
-    private async Task<Guid?> GetDefaultRoleIdAsync(Guid tenantId, CancellationToken cancellationToken)
-    {
-        var result = await _tenantRepository.GetDefaultRoleIdAsync(tenantId, cancellationToken);
-        return result.Success ? result.Data : null;
-    }
+    /// <summary>The bridge's form of a role at a scope: <c>TenantId</c> is the scope for a built-in Admin, else the owner.</summary>
+    private static RoleDto ToRoleDto(ScopedRoleDto role, Guid scopeId)
+        => new(role.Id, role.Name, role.Description, role.RoleType, role.IsBuiltIn ? scopeId : role.OwnerScopeId, role.IsBuiltIn);
 
     private static List<string> UsageReasons(RoleUsageDto usage)
     {
@@ -630,12 +685,9 @@ internal sealed class RoleService : IRoleService
     private static string? TrimToNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static OperationResult<T> NameTaken<T>(string name)
-        => OperationResult<T>.Fail($"A role named '{name}' already exists in this organization.", 409, AuthErrorCodes.RoleNameTaken);
+        => OperationResult<T>.Fail($"A role named '{name}' already exists here.", 409, AuthErrorCodes.RoleNameTaken);
 
-    private static OperationResult<T> Fail<T>(OperationResult<RoleDto> source)
-        => OperationResult<T>.Fail(source.Message, source.StatusCode, source.ErrorCode, source.Errors);
-
-    private static OperationResult<T> Fail<T>(OperationResult<Guid> source)
+    private static OperationResult<T> Fail<T, TSource>(OperationResult<TSource> source)
         => OperationResult<T>.Fail(source.Message, source.StatusCode, source.ErrorCode, source.Errors);
 
     private Task PublishSafelyAsync<TEvent>(TEvent @event, CancellationToken cancellationToken)

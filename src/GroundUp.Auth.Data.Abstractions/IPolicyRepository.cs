@@ -59,14 +59,35 @@ public interface IPolicyRepository : IBaseRepository<PolicyDto>
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// A policy of the current tenant with its permissions and the tenant's roles that use it (GU-96).
+    /// A policy owned at the current scope with its permissions and the scope's roles that use it (GU-96).
     /// </summary>
     /// <param name="policyId">The policy.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The policy, or NotFound for a policy that is not in the current tenant.</returns>
+    /// <returns>The policy, or NotFound for a policy that is not owned at the current scope.</returns>
     Task<OperationResult<PolicyDetailDto>> GetDetailAsync(
         Guid policyId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// A policy visible at the chain's scope (owned at a scope of the chain, GU-105) with its
+    /// permissions and the roles owned on the chain that use it. SYSTEM BYPASS: the chain is explicit.
+    /// </summary>
+    /// <param name="policyId">The policy.</param>
+    /// <param name="chain">The scope's chain (current scope first).</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The policy, or NotFound for a policy owned off the chain.</returns>
+    Task<OperationResult<PolicyDetailDto>> GetDetailAsync(
+        Guid policyId,
+        ScopeChain chain,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// True when a role assigned below the System level uses the policy (GU-105 design §5.6: such a
+    /// policy must not gain System-only permissions). SYSTEM BYPASS: every role, at every scope.
+    /// </summary>
+    /// <param name="policyId">The policy.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<bool> IsUsedBelowSystemAsync(Guid policyId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Makes the policy hold exactly <paramref name="permissions"/> with their effects: removes the

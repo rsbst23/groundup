@@ -90,7 +90,8 @@ internal static class ScopeStubs
                 var role = known.FirstOrDefault(r => r.Id == call.ArgAt<Guid>(0));
                 var chain = call.ArgAt<ScopeChain>(1);
                 return role is not null && Scoped(role) is var scoped && IsVisible(scoped, chain)
-                    ? GroundUp.Core.Results.OperationResult<ScopedRoleDto>.Ok(scoped)
+                    ? GroundUp.Core.Results.OperationResult<ScopedRoleDto>.Ok(
+                        scoped with { IsInherited = scoped.OwnerScopeId != chain.Scope.Scope.ScopeId })
                     : GroundUp.Core.Results.OperationResult<ScopedRoleDto>.NotFound();
             });
         return roles;
