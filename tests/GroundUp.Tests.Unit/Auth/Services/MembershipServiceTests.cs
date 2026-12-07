@@ -369,6 +369,18 @@ public sealed class MembershipServiceTests
     }
 
     [Fact]
+    public async Task GetMyTenantsAsync_SystemMembership_NotATenant()
+    {
+        // GU-105 G10: a System Admin's System membership is not listed with the tenants
+        GivenMemberships((GroundUp.Core.Scopes.ScopeIds.System, true));
+
+        var result = await _sut.GetMyTenantsAsync();
+
+        result.Data.Should().BeEmpty();
+        await _tenants.DidNotReceiveWithAnyArgs().GetByIdsBypassFilterAsync(default!, default);
+    }
+
+    [Fact]
     public async Task GetMyTenantsAsync_NoActiveMembership_EmptyWithoutTenantLookup()
     {
         GivenMemberships((_target, false));

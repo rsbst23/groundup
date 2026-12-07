@@ -360,9 +360,10 @@ public sealed class RoleRepository : TenantScopedRepository<Role, RoleDto>, IRol
             return OperationResult<RoleUsageDto>.NotFound("Role not found.");
         }
 
-        var tenantId = role.Data.TenantId;
+        // GU-105 G8: a role owned at a scope can be assigned at that scope and below, so its use is
+        // counted everywhere, not only in its owner tenant
         var holders = await Context.Set<UserRole>()
-            .CountAsync(ur => ur.RoleId == roleId && ur.ScopeId == tenantId, cancellationToken);
+            .CountAsync(ur => ur.RoleId == roleId, cancellationToken);
         var pendingInvitations = await Context.Set<Invitation>()
             .CountAsync(i => i.RoleId == roleId
                 && (i.Status == InvitationStatus.Pending || i.Status == InvitationStatus.Expired), cancellationToken);
@@ -370,9 +371,150 @@ public sealed class RoleRepository : TenantScopedRepository<Role, RoleDto>, IRol
             .CountAsync(l => l.RoleId == roleId && l.Status == JoinLinkStatus.Active, cancellationToken);
         var isDefault = await Context.Set<Tenant>()
             .IgnoreQueryFilters()
-            .AnyAsync(t => t.Id == tenantId && t.DefaultRoleId == roleId, cancellationToken);
+            .AnyAsync(t => t.DefaultRoleId == roleId, cancellationToken);
 
         return OperationResult<RoleUsageDto>.Ok(new RoleUsageDto(holders, pendingInvitations, activeJoinLinks, isDefault));
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<PaginatedData<ScopedRoleDto>>> ListAtAsync(
+        ScopeChain chain,
+        FilterParams filterParams,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(chain);
+        ArgumentNullException.ThrowIfNull(filterParams);
+        return OperationResult<PaginatedData<ScopedRoleDto>>.Ok(await ListAtCoreAsync(chain, filterParams, onlyRoleId: null, cancellationToken));
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<ScopedRoleDto>> GetAtAsync(
+        Guid roleId,
+        ScopeChain chain,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(chain);
+
+        // The list's row for this role, so the counts and owner fields are computed one way
+        var page = await ListAtCoreAsync(chain, new FilterParams { PageSize = 1 }, roleId, cancellationToken);
+        return page.Items.SingleOrDefault() is { } row
+            ? OperationResult<ScopedRoleDto>.Ok(row)
+            : OperationResult<ScopedRoleDto>.NotFound("Role not found.");
+    }
+
+    private async Task<PaginatedData<ScopedRoleDto>> ListAtCoreAsync(
+        ScopeChain chain,
+        FilterParams filterParams,
+        Guid? onlyRoleId,
+        CancellationToken cancellationToken)
+    {
+        var scope = chain.Scope.Scope;
+        var levelId = scope.LevelId;
+        var scopeId = scope.ScopeId;
+        var levelKeys = await Levels.KeysAsync(cancellationToken);
+        var levelIdsByKey = levelKeys.ToDictionary(kv => kv.Value, kv => kv.Key, StringComparer.Ordinal);
+        var tenants = Context.Set<Tenant>();
+        var rolePolicies = Context.Set<RolePolicy>();
+        var memberships = Context.Set<Membership>();
+        var userRoles = Context.Set<UserRole>();
+        var options = new ListQueryOptions<Role>
+        {
+            Fields = new ListFieldMap<Role>()
+                .Sort("name", r => r.Name)
+                .SortAndFilter("roleType", r => r.RoleType)
+                .Sort("policyCount", r => rolePolicies.Count(rp => rp.RoleId == r.Id))
+                .Sort("activeMemberCount", MemberCountAt(MembershipStatus.Active, scope))
+                .Sort("pendingMemberCount", MemberCountAt(MembershipStatus.Pending, scope))
+                .Filter("isSystem", r => r.IsBuiltIn)
+                .Filter("ownerLevel", r => r.OwnerLevelId)
+                .Filter("assignableLevel", r => r.AssignableLevelId)
+                .Search(r => r.Name, r => r.Description),
+            DefaultOrder = q => q.OrderBy(r => r.Name),
+            TieBreaker = r => r.Id
+        };
+
+        // ownerLevel and assignableLevel are filtered by level key; the columns hold level ids
+        filterParams = WithLevelIds(filterParams, levelIdsByKey, "ownerLevel", "assignableLevel");
+
+        var visible = DbSet.AsNoTracking().Where(ScopedQueries.RolesVisibleAt(chain));
+        if (onlyRoleId is { } id)
+        {
+            visible = visible.Where(r => r.Id == id);
+        }
+
+        var page = await visible
+            .ToPagedListAsync(
+                filterParams,
+                r => new
+                {
+                    r.Id,
+                    r.Name,
+                    r.Description,
+                    r.RoleType,
+                    r.IsBuiltIn,
+                    r.AssignableLevelId,
+                    r.OwnerScopeId,
+                    IsDefault = tenants.Where(t => t.Id == scopeId).Select(t => t.DefaultRoleId).FirstOrDefault() == r.Id,
+                    PolicyCount = rolePolicies.Count(rp => rp.RoleId == r.Id),
+                    Active = memberships.Count(m => m.LevelId == levelId && m.ScopeId == scopeId && m.Status == MembershipStatus.Active
+                        && userRoles.Any(ur => ur.UserId == m.UserId && ur.LevelId == levelId && ur.ScopeId == scopeId && ur.RoleId == r.Id)),
+                    Pending = memberships.Count(m => m.LevelId == levelId && m.ScopeId == scopeId && m.Status == MembershipStatus.Pending
+                        && userRoles.Any(ur => ur.UserId == m.UserId && ur.LevelId == levelId && ur.ScopeId == scopeId && ur.RoleId == r.Id))
+                },
+                options,
+                cancellationToken);
+
+        var owners = chain.Nodes.ToDictionary(n => n.Scope.ScopeId);
+        return new PaginatedData<ScopedRoleDto>
+        {
+            Items = page.Items.Select(r =>
+            {
+                var owner = owners[r.OwnerScopeId];
+                return new ScopedRoleDto(
+                    r.Id, r.Name, r.Description, r.RoleType, r.IsBuiltIn,
+                    levelKeys.GetValueOrDefault(r.AssignableLevelId, string.Empty),
+                    owner.LevelKey, owner.Scope.ScopeId, owner.Name,
+                    IsInherited: r.OwnerScopeId != scopeId,
+                    r.IsDefault, r.PolicyCount, r.Active, r.Pending);
+            }).ToList(),
+            PageNumber = page.PageNumber,
+            PageSize = page.PageSize,
+            TotalRecords = page.TotalRecords
+        };
+    }
+
+    /// <summary>
+    /// The people holding the role at <paramref name="scope"/> (any source) whose membership there has
+    /// <paramref name="status"/>. Memberships are unique per user and scope, so each person counts once.
+    /// </summary>
+    private Expression<Func<Role, int>> MemberCountAt(MembershipStatus status, ScopeRef scope)
+    {
+        var levelId = scope.LevelId;
+        var scopeId = scope.ScopeId;
+        var memberships = Context.Set<Membership>();
+        var userRoles = Context.Set<UserRole>();
+        return r => memberships.Count(m => m.LevelId == levelId && m.ScopeId == scopeId && m.Status == status
+            && userRoles.Any(ur => ur.UserId == m.UserId && ur.LevelId == levelId && ur.ScopeId == scopeId && ur.RoleId == r.Id));
+    }
+
+    /// <summary>Replaces level keys with level ids in the named exact-match filters (unknown keys match nothing).</summary>
+    private static FilterParams WithLevelIds(FilterParams filterParams, IReadOnlyDictionary<string, Guid> levelIdsByKey, params string[] names)
+    {
+        if (!names.Any(filterParams.Filters.ContainsKey))
+        {
+            return filterParams;
+        }
+
+        var filters = new Dictionary<string, string>(filterParams.Filters);
+        foreach (var name in names)
+        {
+            if (filters.TryGetValue(name, out var key))
+            {
+                filters[name] = (levelIdsByKey.TryGetValue(key, out var id) ? id : Guid.Empty).ToString();
+            }
+        }
+
+        return filterParams with { Filters = filters };
     }
 
     /// <inheritdoc />

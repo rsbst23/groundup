@@ -1,6 +1,7 @@
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 
 namespace GroundUp.Auth.Data.Abstractions;
@@ -144,5 +145,39 @@ public interface IUserRoleRepository : IBaseRepository<UserRoleDto>
         Guid? roleId,
         Guid tenantId,
         RoleAssignmentSource? source,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The rows behind a permission check at a set of scopes (GU-105 design §4.3): the user's
+    /// assignments at those scopes, held through an Active membership at the same scope, with each
+    /// role's policy permissions. One query. SYSTEM BYPASS.
+    /// </summary>
+    /// <param name="userId">The user.</param>
+    /// <param name="scopeIds">The counted scopes (design §5.1).</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<OperationResult<List<ScopedGrantDto>>> GetScopedGrantsAsync(
+        Guid userId,
+        IReadOnlyCollection<Guid> scopeIds,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// True when the user holds the System level's built-in Admin at the System scope through an
+    /// Active System membership (GU-105; replaces <see cref="GetSystemRolesForUserAsync"/> in task 7).
+    /// One query. SYSTEM BYPASS.
+    /// </summary>
+    /// <param name="userId">The user.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<bool> IsSystemAdminAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The people holding the role at the scope through an Active membership there (GU-105 G9),
+    /// once each. SYSTEM BYPASS.
+    /// </summary>
+    /// <param name="roleId">The role.</param>
+    /// <param name="scope">The scope.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<OperationResult<List<Guid>>> GetHolderIdsAtAsync(
+        Guid roleId,
+        ScopeRef scope,
         CancellationToken cancellationToken = default);
 }

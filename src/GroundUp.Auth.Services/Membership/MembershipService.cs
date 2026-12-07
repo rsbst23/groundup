@@ -134,7 +134,8 @@ public sealed class MembershipService : IMembershipService
             return OperationResult<IReadOnlyList<MyTenantDto>>.Ok(none);
         }
 
-        var tenantIds = membershipsResult.Data.Where(m => m.IsActive).Select(m => m.TenantId).ToList();
+        // Tenant-level memberships only (GU-105 G10)
+        var tenantIds = TenantMemberships.Of(membershipsResult.Data).Where(m => m.IsActive).Select(m => m.TenantId).ToList();
         if (tenantIds.Count == 0)
         {
             return OperationResult<IReadOnlyList<MyTenantDto>>.Ok(none);

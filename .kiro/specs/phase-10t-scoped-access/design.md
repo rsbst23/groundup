@@ -201,6 +201,7 @@ Task 5 changes the tables but keeps every API and service unchanged, so all suit
 - The built-in Admins keep the names `SuperAdmin` and `TenantAdmin` until task 7.4 renames them (and every check moves to `IsBuiltIn` and the assignable level); `LevelAdminSeeder` renames the rows when the names change. Other levels get `{Name} Admin`.
 - `Role.RoleType` stays until the web console moves to assignable levels (105c): the create dialog still offers Application or Workspace.
 - `ParentMembershipId` stays null until task 9.
+- Task 6 adds the scope-aware repository methods next to the bridge ones (`ListAtAsync` / `GetAtAsync` for roles and policies, `IMembershipRepository`, `GetScopedGrantsAsync`, `IsSystemAdminAsync`, `GetHolderIdsAtAsync`); services move to them in tasks 7 to 9, which delete the bridge. A role assignable only at a level above the scope (the System Admin seen from a tenant, a Tenant role seen from a workspace) is not listed at that scope.
 - The setup wizard checks the System level (`HasSystemLevelAsync`) instead of the System tenant.
 
 ## 5. Permissions (105b)

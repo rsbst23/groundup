@@ -9,6 +9,7 @@ using GroundUp.Core;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using GroundUp.Repositories;
 using Microsoft.EntityFrameworkCore;
 
@@ -340,6 +341,104 @@ public sealed class PolicyRepository : TenantScopedRepository<Policy, PolicyDto>
                 409,
                 ErrorCodes.Conflict);
         }
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<PaginatedData<ScopedPolicyDto>>> ListAtAsync(
+        ScopeChain chain,
+        FilterParams filterParams,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(chain);
+        ArgumentNullException.ThrowIfNull(filterParams);
+        return OperationResult<PaginatedData<ScopedPolicyDto>>.Ok(await ListAtCoreAsync(chain, filterParams, onlyPolicyId: null, cancellationToken));
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<ScopedPolicyDto>> GetAtAsync(
+        Guid policyId,
+        ScopeChain chain,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(chain);
+        var page = await ListAtCoreAsync(chain, new FilterParams { PageSize = 1 }, policyId, cancellationToken);
+        return page.Items.SingleOrDefault() is { } row
+            ? OperationResult<ScopedPolicyDto>.Ok(row)
+            : OperationResult<ScopedPolicyDto>.NotFound("Policy not found.");
+    }
+
+    private async Task<PaginatedData<ScopedPolicyDto>> ListAtCoreAsync(
+        ScopeChain chain,
+        FilterParams filterParams,
+        Guid? onlyPolicyId,
+        CancellationToken cancellationToken)
+    {
+        var scopeId = chain.Scope.Scope.ScopeId;
+
+        // The roles that count are those visible at the scope (owned on the chain)
+        var chainIds = ScopedQueries.ScopeIdsOf(chain);
+        var levelKeys = await Levels.KeysAsync(cancellationToken);
+        var levelIdsByKey = levelKeys.ToDictionary(kv => kv.Value, kv => kv.Key, StringComparer.Ordinal);
+        Expression<Func<Policy, int>> roleCount = p => p.RolePolicies.Count(rp => chainIds.Contains(rp.Role.OwnerScopeId));
+        var options = new ListQueryOptions<Policy>
+        {
+            Fields = new ListFieldMap<Policy>()
+                .Sort("name", p => p.Name)
+                .Sort("roleCount", roleCount)
+                .Sort("permissionCount", p => p.PolicyPermissions.Count(pp => pp.Effect == PermissionEffect.Allow))
+                .Sort("deniedCount", p => p.PolicyPermissions.Count(pp => pp.Effect == PermissionEffect.Deny))
+                .Filter("ownerLevel", p => p.OwnerLevelId)
+                .Search(p => p.Name, p => p.Description),
+            DefaultOrder = q => q.OrderBy(p => p.Name),
+            TieBreaker = p => p.Id
+        };
+
+        if (filterParams.Filters.TryGetValue("ownerLevel", out var ownerLevelKey))
+        {
+            filterParams = filterParams with
+            {
+                Filters = new Dictionary<string, string>(filterParams.Filters)
+                {
+                    ["ownerLevel"] = (levelIdsByKey.TryGetValue(ownerLevelKey, out var id) ? id : Guid.Empty).ToString()
+                }
+            };
+        }
+
+        var visible = DbSet.AsNoTracking().Where(ScopedQueries.PoliciesVisibleAt(chain));
+        if (onlyPolicyId is { } only)
+        {
+            visible = visible.Where(p => p.Id == only);
+        }
+
+        var page = await visible.ToPagedListAsync(
+            filterParams,
+            p => new
+            {
+                p.Id,
+                p.Name,
+                p.Description,
+                p.OwnerScopeId,
+                Keys = p.PolicyPermissions.Where(pp => pp.Effect == PermissionEffect.Allow).Select(pp => pp.Permission.Key).OrderBy(k => k).ToList(),
+                DeniedKeys = p.PolicyPermissions.Where(pp => pp.Effect == PermissionEffect.Deny).Select(pp => pp.Permission.Key).OrderBy(k => k).ToList(),
+                RoleCount = p.RolePolicies.Count(rp => chainIds.Contains(rp.Role.OwnerScopeId))
+            },
+            options,
+            cancellationToken);
+
+        var owners = chain.Nodes.ToDictionary(n => n.Scope.ScopeId);
+        return new PaginatedData<ScopedPolicyDto>
+        {
+            Items = page.Items.Select(p =>
+            {
+                var owner = owners[p.OwnerScopeId];
+                return new ScopedPolicyDto(
+                    p.Id, p.Name, p.Description, p.Keys, p.DeniedKeys, p.RoleCount,
+                    owner.LevelKey, owner.Scope.ScopeId, owner.Name, IsInherited: p.OwnerScopeId != scopeId);
+            }).ToList(),
+            PageNumber = page.PageNumber,
+            PageSize = page.PageSize,
+            TotalRecords = page.TotalRecords
+        };
     }
 
     private const string TenantRequiredMessage = "A current tenant is required for this operation.";

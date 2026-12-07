@@ -95,6 +95,14 @@ public static class AuthServiceCollectionExtensions
         services.AddScoped<IAuthFlowStateRepository>(sp =>
             new AuthFlowStateRepository(sp.GetRequiredService<AuthDbContext>()));
 
+        // Memberships at any scope (GU-105): the subtree in one recursive query and FOR UPDATE row locks
+        services.AddScoped<IMembershipTreeQuery>(sp =>
+            new MembershipTreeQuery(sp.GetRequiredService<AuthDbContext>()));
+        services.AddScoped<IMembershipRepository>(sp =>
+            new MembershipRepository(
+                sp.GetRequiredService<AuthDbContext>(),
+                sp.GetRequiredService<IMembershipTreeQuery>()));
+
         // A tenant's chain of parents in one recursive query (GU-103), for the hierarchy permission check
         services.AddScoped<ITenantAncestryQuery>(sp =>
             new TenantAncestryQuery(sp.GetRequiredService<AuthDbContext>()));

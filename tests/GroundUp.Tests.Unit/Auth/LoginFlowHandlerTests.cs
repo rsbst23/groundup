@@ -262,6 +262,28 @@ public sealed class LoginFlowHandlerTests
     #region Tenantless Session (Zero Memberships + No Default Tenant)
 
     [Fact]
+    public async Task HandleCallbackAsync_OnlyASystemMembership_IsTenantlessNotTheSystemScope()
+    {
+        // Arrange: a System Admin's System membership is not a tenant (GU-105 G10)
+        var context = CreateCallbackContext();
+        SetupSuccessfulCodeExchange();
+        SetupSuccessfulUserInfo();
+        SetupExistingUser();
+        _userTenantRepository.GetAllMembershipsForUserAsync(TestUserId, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<List<UserTenantDto>>.Ok(
+                [new UserTenantDto(Guid.NewGuid(), TestUserId, GroundUp.Core.Scopes.ScopeIds.System, "kc", MembershipStatus.Active)]));
+        SetupNoDefaultTenantSlug();
+
+        // Act
+        var result = await _sut.HandleCallbackAsync(context);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.IsTenantless.Should().BeTrue();
+        await _tokenService.DidNotReceiveWithAnyArgs().GenerateTokenAsync(default, default, default);
+    }
+
+    [Fact]
     public async Task HandleCallbackAsync_ZeroMembershipsNoDefaultTenant_IssuesTenantlessSession()
     {
         // Arrange

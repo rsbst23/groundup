@@ -64,13 +64,13 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
 
   - _Requirements: 4.1, 4.2, 4.4, 4.7, 5.1, 6.1, 7.5, 10.1; design §4.1, §4.2_
 
-- [ ] 6. Scoped repositories
-  - [ ] 6.1 `ScopedQueries`; `RoleRepository` and `PolicyRepository` list and get at a chain (owner fields, `isInherited`, field maps); usage counts at every scope (G8)
-  - [ ] 6.2 `MembershipRepository` (per scope, add with parent link, status, subtree CTE, row lock for G11)
-  - [ ] 6.3 `UserRoleRepository.GetGrantsAsync(userId, scopes)`, `IsSystemAdminAsync`; holders at a scope (G9); `PermissionGrantDto` with scope
-  - [ ] 6.4 `MergePendingUserAsync` for scoped memberships (G6); `/auth/me/tenants` and set-tenant auto-select on Tenant-level memberships (G10)
-  - [ ] 6.5 Integration tests for each repository method (Active-membership gate, Pending ignored, subtree, lock, merge cases)
-  - [ ] 6.6 Build, run all suites, commit, stop for review; PR 105b-1b info
+- [x] 6. Scoped repositories (added next to the bridge methods, which services keep using until tasks 7 to 9; design §4.5)
+  - [x] 6.1 `ScopedQueries`; `RoleRepository` and `PolicyRepository` `ListAtAsync` and `GetAtAsync` at a chain (`ScopedRoleDto`, `ScopedPolicyDto`: owner fields, `isInherited`, `ownerLevel` and `assignableLevel` filters by key); a role assignable only above the scope is not listed there; usage counts at every scope (G8)
+  - [x] 6.2 `IMembershipRepository` / `MembershipRepository` (`MembershipDto`; get, list per user, member list per scope, add with parent link, status, subtree) and `IMembershipTreeQuery` in the data project (recursive CTE, `FOR UPDATE` row locks for G11)
+  - [x] 6.3 `UserRoleRepository.GetScopedGrantsAsync(userId, scopeIds)` (`ScopedGrantDto`), `IsSystemAdminAsync`, `GetHolderIdsAtAsync` (G9). `PermissionGrantDto` and the tenant `GetGrantsAsync` go in task 7 with the evaluator
+  - [x] 6.4 `MergePendingUserAsync` matches by level and scope and re-points the dropped membership's children (G6); `/auth/me/tenants`, set-tenant and sign-in see Tenant-level memberships only (G10; under the bridge, all but the System membership)
+  - [x] 6.5 Integration tests for each repository method (Active-membership gate, Pending ignored, subtree, lock, merge cases), in their own database; unit tests for G10
+  - [x] 6.6 Build, run all suites, commit, stop for review; PR 105b-1b info
   - _Requirements: 4.5, 5.1, 6; design §4.3, G6, G8 to G11_
 
 ## 105b-2: Permission check at a scope (new branch after 105b-1 merges)
