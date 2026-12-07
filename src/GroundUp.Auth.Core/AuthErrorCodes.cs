@@ -77,4 +77,16 @@ public static class AuthErrorCodes
     /// missing keys (GU-96).
     /// </summary>
     public const string PermissionNotHeld = "PERMISSION_NOT_HELD";
+
+    /// <summary>
+    /// The role cannot be granted to the person at this scope because they have no Active membership
+    /// there (409, GU-105). Granting a role never creates or reactivates a membership.
+    /// </summary>
+    public const string NotAMember = "NOT_A_MEMBER";
+
+    /// <summary>
+    /// The role cannot be assigned at this scope: its level is another level (for example a Workspace
+    /// role at a tenant) (400, GU-105).
+    /// </summary>
+    public const string RoleNotAssignableHere = "ROLE_NOT_ASSIGNABLE_HERE";
 }

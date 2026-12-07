@@ -43,7 +43,7 @@ internal sealed class InvitationFlowHandler : IFlowHandler
     private readonly IAuthCookieWriter _authCookieWriter;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly TenantContext _tenantContext;
-    private readonly TenantAccessRevoker _accessRevoker;
+    private readonly ScopeAccessRevoker _accessRevoker;
     private readonly ILogger<InvitationFlowHandler> _logger;
 
     public InvitationFlowHandler(
@@ -62,7 +62,7 @@ internal sealed class InvitationFlowHandler : IFlowHandler
         IAuthCookieWriter authCookieWriter,
         IHttpContextAccessor httpContextAccessor,
         TenantContext tenantContext,
-        TenantAccessRevoker accessRevoker,
+        ScopeAccessRevoker accessRevoker,
         ILogger<InvitationFlowHandler> logger)
     {
         _identityProviderService = identityProviderService;

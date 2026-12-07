@@ -1,3 +1,4 @@
+using GroundUp.Auth.Core;
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Abstractions;
@@ -5,6 +6,8 @@ using GroundUp.Auth.Services.Membership;
 using GroundUp.Core;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
+using GroundUp.Data.Abstractions;
 using GroundUp.Events;
 using Microsoft.Extensions.Logging;
 
@@ -14,45 +17,54 @@ namespace GroundUp.Auth.Services.Roles;
 /// The single writer of role assignments (GU-68 Requirement 3.1). Implements the public, rule-checked
 /// <see cref="IUserRoleService"/> and the internal system path <see cref="IRoleGrantWriter"/>; both
 /// share the save, event and cache steps.
+/// <para>
+/// GU-105: the rule-checked path works at the current scope and needs the person to have an Active
+/// membership there (409 <c>NOT_A_MEMBER</c>). The system path (invitations, join links, the default
+/// role, provisioning) also accepts a Pending membership: an invitation's role is given when the
+/// invitation is sent and counts once it is accepted. Neither path creates or reactivates a membership.
+/// </para>
 /// </summary>
 internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
 {
     private readonly ICurrentUser _currentUser;
-    private readonly ITenantContext _tenantContext;
+    private readonly ICurrentScope _currentScope;
+    private readonly IScopeLevelRegistry _levels;
     private readonly IUserRoleRepository _userRoleRepository;
-    private readonly IUserTenantRepository _userTenantRepository;
+    private readonly IMembershipRepository _membershipRepository;
     private readonly IRoleRepository _roleRepository;
-    private readonly IUserRepository _userRepository;
     private readonly RoleGrantPolicy _policy;
     private readonly LastAdminGuard _lastAdminGuard;
-    private readonly TenantAccessRevoker _accessRevoker;
+    private readonly ScopeAccessRevoker _accessRevoker;
     private readonly ILogger<UserRoleService> _logger;
+    private readonly IUnitOfWork? _unitOfWork;
 
     public UserRoleService(
         ICurrentUser currentUser,
-        ITenantContext tenantContext,
+        ICurrentScope currentScope,
+        IScopeLevelRegistry levels,
         IUserRoleRepository userRoleRepository,
-        IUserTenantRepository userTenantRepository,
+        IMembershipRepository membershipRepository,
         IRoleRepository roleRepository,
-        IUserRepository userRepository,
         RoleGrantPolicy policy,
         LastAdminGuard lastAdminGuard,
-        TenantAccessRevoker accessRevoker,
-        ILogger<UserRoleService> logger)
+        ScopeAccessRevoker accessRevoker,
+        ILogger<UserRoleService> logger,
+        IUnitOfWork? unitOfWork = null)
     {
+        _unitOfWork = unitOfWork;
         _currentUser = currentUser;
-        _tenantContext = tenantContext;
+        _currentScope = currentScope;
+        _levels = levels;
         _userRoleRepository = userRoleRepository;
-        _userTenantRepository = userTenantRepository;
+        _membershipRepository = membershipRepository;
         _roleRepository = roleRepository;
-        _userRepository = userRepository;
         _policy = policy;
         _lastAdminGuard = lastAdminGuard;
         _accessRevoker = accessRevoker;
         _logger = logger;
     }
 
-    // ── IUserRoleService (rule-checked, current user, current tenant) ──────────────
+    // ── IUserRoleService (rule-checked, current user, current scope) ───────────────
 
     /// <inheritdoc />
     public async Task<OperationResult<UserRoleDto>> AssignRoleAsync(
@@ -64,20 +76,20 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
             return OperationResult<UserRoleDto>.Unauthorized();
         }
 
-        var roleResult = await FindRoleForCurrentTenantAsync(roleId, cancellationToken);
-        if (!roleResult.Success)
+        var target = await FindRoleAtCurrentScopeAsync(roleId, cancellationToken);
+        if (!target.Success)
         {
-            return Fail<UserRoleDto, RoleDto>(roleResult);
+            return Fail<UserRoleDto, (RoleDto, ScopeRef)>(target);
         }
 
-        var role = roleResult.Data!;
-        var check = await _policy.CheckAsync(callerId, userId, role, RoleChange.Assign, RoleAssignmentSource.Manual, cancellationToken);
+        var (role, scope) = target.Data;
+        var check = await _policy.CheckAsync(callerId, userId, role, scope, RoleChange.Assign, RoleAssignmentSource.Manual, cancellationToken);
         if (!check.Success)
         {
             return Fail<UserRoleDto>(check);
         }
 
-        var grant = await GrantInternalAsync(userId, role, RoleAssignmentSource.Manual, cancellationToken);
+        var grant = await GrantInternalAsync(userId, role, scope, RoleAssignmentSource.Manual, allowPending: false, cancellationToken);
         if (!grant.Success)
         {
             return Fail<UserRoleDto, RoleGrantResult>(grant);
@@ -97,14 +109,14 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
             return OperationResult.Unauthorized();
         }
 
-        var roleResult = await FindRoleForCurrentTenantAsync(roleId, cancellationToken);
-        if (!roleResult.Success)
+        var target = await FindRoleAtCurrentScopeAsync(roleId, cancellationToken);
+        if (!target.Success)
         {
-            return OperationResult.Fail(roleResult.Message, roleResult.StatusCode, roleResult.ErrorCode);
+            return OperationResult.Fail(target.Message, target.StatusCode, target.ErrorCode);
         }
 
-        var role = roleResult.Data!;
-        var check = await _policy.CheckAsync(callerId, userId, role, RoleChange.Remove, RoleAssignmentSource.Manual, cancellationToken);
+        var (role, scope) = target.Data;
+        var check = await _policy.CheckAsync(callerId, userId, role, scope, RoleChange.Remove, RoleAssignmentSource.Manual, cancellationToken);
         if (!check.Success)
         {
             return check;
@@ -113,7 +125,7 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
         var guard = RoleKinds.Classify(role) switch
         {
             RoleKind.SystemAdmin => await _lastAdminGuard.CanRemoveSuperAdminAsync(userId, role.Id, cancellationToken),
-            RoleKind.LevelAdmin => await _lastAdminGuard.CanRemoveTenantAdminAsync(userId, role.TenantId, cancellationToken),
+            RoleKind.LevelAdmin => await _lastAdminGuard.CanRemoveTenantAdminAsync(userId, scope.ScopeId, cancellationToken),
             _ => OperationResult<bool>.Ok(true)
         };
         if (!guard.Success)
@@ -122,7 +134,7 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
         }
 
         // An admin removing a role removes it whatever the source. (GU-69: except IdP-group grants.)
-        var removed = await _userRoleRepository.RemoveAssignmentsAsync(userId, role.Id, role.TenantId, source: null, cancellationToken);
+        var removed = await _userRoleRepository.RemoveAssignmentsAsync(userId, role.Id, scope.ScopeId, source: null, cancellationToken);
         if (!removed.Success)
         {
             return OperationResult.Fail(removed.Message, removed.StatusCode, removed.ErrorCode);
@@ -133,10 +145,10 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
             return OperationResult.Ok();
         }
 
-        await AfterRemovalAsync(userId, role.TenantId, removed.Data, cancellationToken);
+        await AfterRemovalAsync(userId, scope.ScopeId, removed.Data, cancellationToken);
         _logger.LogInformation(
-            "Role {RoleId} removed from user {UserId} in tenant {TenantId} by {CallerId}",
-            role.Id, userId, role.TenantId, callerId);
+            "Role {RoleId} removed from user {UserId} at scope {ScopeId} by {CallerId}",
+            role.Id, userId, scope.ScopeId, callerId);
         return OperationResult.Ok();
     }
 
@@ -149,13 +161,14 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
             return OperationResult<bool>.Unauthorized();
         }
 
-        var roleResult = await FindRoleForCurrentTenantAsync(roleId, cancellationToken);
-        if (!roleResult.Success)
+        var target = await FindRoleAtCurrentScopeAsync(roleId, cancellationToken);
+        if (!target.Success)
         {
-            return Fail<bool, RoleDto>(roleResult);
+            return Fail<bool, (RoleDto, ScopeRef)>(target);
         }
 
-        var check = await _policy.CheckAsync(callerId, Guid.Empty, roleResult.Data!, RoleChange.Assign, RoleAssignmentSource.Manual, cancellationToken);
+        var (role, scope) = target.Data;
+        var check = await _policy.CheckAsync(callerId, Guid.Empty, role, scope, RoleChange.Assign, RoleAssignmentSource.Manual, cancellationToken);
         return OperationResult<bool>.Ok(check.Success);
     }
 
@@ -181,7 +194,12 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
             return OperationResult<RoleGrantResult>.NotFound("Role not found in this tenant.");
         }
 
-        var grant = await GrantInternalAsync(userId, roleResult.Data, source, cancellationToken);
+        if (await AuthScopeRefs.ForTenantAsync(_levels, tenantId, cancellationToken) is not { } scope)
+        {
+            return OperationResult<RoleGrantResult>.NotFound("Scope not found.");
+        }
+
+        var grant = await GrantInternalAsync(userId, roleResult.Data, scope, source, allowPending: true, cancellationToken);
         if (grant.Success && !deferEvents)
         {
             await PublishGrantedAsync(grant.Data!, cancellationToken);
@@ -232,114 +250,90 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
     // ── Shared steps ────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// The role for a rule-checked call: System Admin from the System tenant, any other role only from
-    /// the current tenant. A role in another tenant is reported as not found.
+    /// The role for a rule-checked call, at the current scope (the session's scope, else its tenant,
+    /// else System). Whether the role may be assigned there is the grant policy's question.
     /// </summary>
-    private async Task<OperationResult<RoleDto>> FindRoleForCurrentTenantAsync(Guid roleId, CancellationToken cancellationToken)
+    private async Task<OperationResult<(RoleDto Role, ScopeRef Scope)>> FindRoleAtCurrentScopeAsync(Guid roleId, CancellationToken cancellationToken)
     {
-        var roleResult = await _roleRepository.FindByIdAnyTenantAsync(roleId, cancellationToken);
-        if (!roleResult.Success || roleResult.Data is null)
+        if (await _currentScope.GetAsync(cancellationToken) is not { } scope)
         {
-            return OperationResult<RoleDto>.NotFound("Role not found.");
+            return OperationResult<(RoleDto, ScopeRef)>.NotFound("Role not found.");
         }
 
-        var role = roleResult.Data;
-        if (RoleKinds.Classify(role) == RoleKind.SystemAdmin)
-        {
-            return OperationResult<RoleDto>.Ok(role);
-        }
-
-        if (_tenantContext.TenantId == Guid.Empty)
-        {
-            return OperationResult<RoleDto>.Fail("A tenant must be selected to change roles.", 403, ErrorCodes.TenantRequired);
-        }
-
-        return role.TenantId == _tenantContext.TenantId
-            ? OperationResult<RoleDto>.Ok(role)
-            : OperationResult<RoleDto>.NotFound("Role not found.");
+        var roleResult = await _roleRepository.FindByIdAnyTenantAsync(roleId, scope.ScopeId, cancellationToken);
+        return roleResult is { Success: true, Data: not null }
+            ? OperationResult<(RoleDto, ScopeRef)>.Ok((roleResult.Data, scope))
+            : OperationResult<(RoleDto, ScopeRef)>.NotFound("Role not found.");
     }
 
     /// <summary>
-    /// Saves the assignment after checking the membership. No rules, no events.
+    /// Saves the assignment after checking the membership at the scope (Active, or also Pending on the
+    /// system path; otherwise 409 <c>NOT_A_MEMBER</c>). No rules, no events.
     /// </summary>
     private async Task<OperationResult<RoleGrantResult>> GrantInternalAsync(
-        Guid userId, RoleDto role, RoleAssignmentSource source, CancellationToken cancellationToken)
+        Guid userId, RoleDto role, ScopeRef scope, RoleAssignmentSource source, bool allowPending, CancellationToken cancellationToken)
     {
-        var membership = await EnsureMembershipAsync(userId, role, cancellationToken);
-        if (!membership.Success)
+        if (_unitOfWork is null)
         {
-            return OperationResult<RoleGrantResult>.Fail(membership.Message, membership.StatusCode, membership.ErrorCode);
+            return await GrantCheckedAsync(userId, role, scope, source, allowPending, lockMembership: false, cancellationToken);
         }
 
-        var existing = await FindAssignmentAsync(userId, role, source, cancellationToken);
+        // G11: the membership row is locked while it is checked and the assignment inserted, so a
+        // cascade ending the membership cannot slip in between and leave the assignment behind
+        OperationResult<RoleGrantResult>? granted = null;
+        var transaction = await _unitOfWork.ExecuteInTransactionAsync(
+            async ct => granted = await GrantCheckedAsync(userId, role, scope, source, allowPending, lockMembership: true, ct),
+            cancellationToken);
+        return transaction.Success && granted is not null
+            ? granted
+            : OperationResult<RoleGrantResult>.Fail(transaction.Message, transaction.StatusCode, transaction.ErrorCode);
+    }
+
+    private async Task<OperationResult<RoleGrantResult>> GrantCheckedAsync(
+        Guid userId, RoleDto role, ScopeRef scope, RoleAssignmentSource source, bool allowPending, bool lockMembership,
+        CancellationToken cancellationToken)
+    {
+        var membership = await _membershipRepository.GetAsync(userId, scope, cancellationToken);
+        if (lockMembership && membership is { Success: true, Data: not null })
+        {
+            await _membershipRepository.LockAsync([membership.Data.Id], cancellationToken);
+            membership = await _membershipRepository.GetAsync(userId, scope, cancellationToken);
+        }
+
+        var isMember = membership is { Success: true, Data: not null }
+            && (membership.Data.Status == MembershipStatus.Active
+                || (allowPending && membership.Data.Status == MembershipStatus.Pending));
+        if (!isMember)
+        {
+            return OperationResult<RoleGrantResult>.Fail(
+                "The person must be an active member here before they can be given a role.", 409, AuthErrorCodes.NotAMember);
+        }
+
+        var existing = await FindAssignmentAsync(userId, role.Id, scope, source, cancellationToken);
         if (existing is not null)
         {
             return OperationResult<RoleGrantResult>.Ok(new RoleGrantResult(existing, Created: false));
         }
 
         var added = await _userRoleRepository.AddForTenantAsync(
-            new UserRoleDto(Guid.Empty, userId, role.Id, role.TenantId, role.Name, source), cancellationToken);
+            new UserRoleDto(Guid.Empty, userId, role.Id, scope.ScopeId, role.Name, source), cancellationToken);
         if (added.Success && added.Data is not null)
         {
             return OperationResult<RoleGrantResult>.Ok(new RoleGrantResult(added.Data, Created: true));
         }
 
         // A concurrent grant of the same role and source won the insert: report it as already there
-        existing = await FindAssignmentAsync(userId, role, source, cancellationToken);
+        existing = await FindAssignmentAsync(userId, role.Id, scope, source, cancellationToken);
         return existing is not null
             ? OperationResult<RoleGrantResult>.Ok(new RoleGrantResult(existing, Created: false))
             : OperationResult<RoleGrantResult>.Fail(added.Message, added.StatusCode, added.ErrorCode);
     }
 
     private async Task<UserRoleDto?> FindAssignmentAsync(
-        Guid userId, RoleDto role, RoleAssignmentSource source, CancellationToken cancellationToken)
+        Guid userId, Guid roleId, ScopeRef scope, RoleAssignmentSource source, CancellationToken cancellationToken)
     {
-        var rows = await _userRoleRepository.GetAssignmentsAsync(userId, role.Id, role.TenantId, cancellationToken);
+        var rows = await _userRoleRepository.GetAssignmentsAsync(userId, roleId, scope.ScopeId, cancellationToken);
         return rows.Success ? rows.Data?.FirstOrDefault(r => r.Source == source) : null;
-    }
-
-    /// <summary>
-    /// The user must be an Active or Pending member of the role's tenant (Requirement 3.3). Nobody
-    /// joins the System tenant, so granting System Admin creates the Active System-tenant membership if
-    /// it is missing, as the System Admin bootstrap does.
-    /// </summary>
-    private async Task<OperationResult> EnsureMembershipAsync(Guid userId, RoleDto role, CancellationToken cancellationToken)
-    {
-        var memberships = await _userTenantRepository.GetAllMembershipsForUserAsync(userId, cancellationToken);
-        var membership = memberships.Success
-            ? memberships.Data?.FirstOrDefault(m => m.TenantId == role.TenantId)
-            : null;
-
-        if (membership is { Status: MembershipStatus.Active or MembershipStatus.Pending })
-        {
-            return OperationResult.Ok();
-        }
-
-        if (RoleKinds.Classify(role) != RoleKind.SystemAdmin)
-        {
-            return OperationResult.NotFound("The user is not a member of this organization.");
-        }
-
-        if (membership is not null)
-        {
-            // An inactive System-tenant membership: bring it back
-            return await _userTenantRepository.ReactivateMembershipAsync(userId, role.TenantId, cancellationToken);
-        }
-
-        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
-        if (!user.Success || user.Data is null)
-        {
-            return OperationResult.NotFound("User not found.");
-        }
-
-        var added = await _userTenantRepository.AddForTenantAsync(
-            new UserTenantDto(Guid.Empty, userId, role.TenantId, user.Data.ExternalUserId, MembershipStatus.Active),
-            cancellationToken);
-
-        // 409: a concurrent grant created it first, which is the outcome we want
-        return added.Success || added.StatusCode == 409
-            ? OperationResult.Ok()
-            : OperationResult.Fail(added.Message, added.StatusCode, added.ErrorCode);
     }
 
     /// <summary>

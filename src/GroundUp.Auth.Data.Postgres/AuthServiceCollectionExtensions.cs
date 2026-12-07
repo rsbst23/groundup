@@ -61,13 +61,15 @@ public static class AuthServiceCollectionExtensions
             new RoleRepository(
                 sp.GetRequiredService<AuthDbContext>(),
                 sp.GetRequiredService<ITenantContext>(),
-                sp.GetRequiredService<AuthScopeLevels>()));
+                sp.GetRequiredService<AuthScopeLevels>(),
+                sp.GetService<ICurrentScope>()));
 
         services.AddScoped<IPolicyRepository>(sp =>
             new PolicyRepository(
                 sp.GetRequiredService<AuthDbContext>(),
                 sp.GetRequiredService<ITenantContext>(),
-                sp.GetRequiredService<AuthScopeLevels>()));
+                sp.GetRequiredService<AuthScopeLevels>(),
+                sp.GetService<ICurrentScope>()));
 
         services.AddScoped<IPermissionRepository>(sp =>
             new PermissionRepository(sp.GetRequiredService<AuthDbContext>()));

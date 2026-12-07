@@ -48,6 +48,16 @@ public static class PermissionKeysAuth
     /// <summary>Create, list, regenerate and revoke join links.</summary>
     public const string JoinLinksManage = "auth.joinlinks.manage";
 
+    // --- Scopes (GU-105) ---
+
+    /// <summary>
+    /// Use the management rights held at a scope in the scopes below it too. Where a level does not
+    /// inherit roles (a workspace under a tenant), a right held above, such as <see cref="RolesAssign"/>
+    /// or <see cref="MembersManage"/>, counts below only together with this key at the same scope.
+    /// Built-in Admins hold every key, so an Admin above can always manage the scopes below.
+    /// </summary>
+    public const string ScopesManageBelow = "auth.scopes.manage-below";
+
     // --- Permissions ---
     public const string PermissionsRead = "auth.permissions.read";
     public const string PermissionsWrite = "auth.permissions.write";
@@ -100,6 +110,7 @@ public static class PermissionKeysAuth
         (MembersManage, "Manage Members", "Remove members from the organization", "auth"),
         (InvitationsSend, "Send Invitations", "Create, list, resend and revoke invitations", "auth"),
         (JoinLinksManage, "Manage Join Links", "Create, list, regenerate and revoke join links", "auth"),
+        (ScopesManageBelow, "Manage Scopes Below", "Use this role's management rights (assigning roles, managing members) in the scopes below too", "auth"),
 
         (PermissionsRead, "Read Permissions", "View permission definitions", "auth"),
         (PermissionsWrite, "Write Permissions", "Create, change and delete policies and the permissions they grant", "auth"),

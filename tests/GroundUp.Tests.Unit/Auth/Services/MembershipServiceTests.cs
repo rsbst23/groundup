@@ -28,6 +28,9 @@ public sealed class MembershipServiceTests
     private readonly IAuthSessionService _sessions = Substitute.For<IAuthSessionService>();
     private readonly ITenantRepository _tenants = Substitute.For<ITenantRepository>();
     private readonly IEventBus _eventBus = Substitute.For<IEventBus>();
+    private readonly IMembershipRepository _memberships = Substitute.For<IMembershipRepository>();
+    private readonly GroundUp.Data.Abstractions.IUnitOfWork _unitOfWork = Substitute.For<GroundUp.Data.Abstractions.IUnitOfWork>();
+    private readonly Guid _membershipId = Guid.NewGuid();
     private readonly MembershipService _sut;
 
     private readonly Guid _target = Guid.NewGuid();
@@ -37,19 +40,43 @@ public sealed class MembershipServiceTests
         _currentUser.UserId.Returns(UserId);
         _tenantContext.TenantId.Returns(Guid.Empty);
 
+        _unitOfWork.ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+            .Returns(async call => { await call.Arg<Func<CancellationToken, Task>>()(CancellationToken.None); return OperationResult.Ok(); });
+        _memberships.GetAsync(Arg.Any<Guid>(), Arg.Any<GroundUp.Core.Scopes.ScopeRef>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<MembershipDto>.NotFound());
+        _memberships.SetStatusAsync(Arg.Any<Guid>(), Arg.Any<MembershipStatus>(), Arg.Any<CancellationToken>()).Returns(OperationResult.Ok());
+        _userRoles.RemoveAssignmentsAsync(UserId, null, Arg.Any<Guid>(), null, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<List<UserRoleDto>>.Ok([]));
+
+        var revoker = new ScopeAccessRevoker(_store, _cache, NullLogger<ScopeAccessRevoker>.Instance, _eventBus);
         _sut = new MembershipService(
             _currentUser, _tenantContext, _userTenants, new LastAdminGuard(_userRoles),
-            new TenantAccessRevoker(_store, _cache, NullLogger<TenantAccessRevoker>.Instance, _eventBus),
-            _sessions, _tenants, NullLogger<MembershipService>.Instance);
+            _sessions, _tenants, NullLogger<MembershipService>.Instance,
+            _memberships, GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Registry(),
+            new MembershipCascade(_memberships, _userRoles, _unitOfWork, revoker));
     }
 
     // ── Arrange helpers ───────────────────────────────────────────
 
     private void GivenMemberships(params (Guid TenantId, bool IsActive)[] memberships)
-        => _userTenants.GetAllMembershipsForUserAsync(UserId, Arg.Any<CancellationToken>())
+    {
+        _userTenants.GetAllMembershipsForUserAsync(UserId, Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<UserTenantDto>>.Ok(memberships
                 .Select(m => new UserTenantDto(Guid.NewGuid(), UserId, m.TenantId, "ext", m.IsActive ? MembershipStatus.Active : MembershipStatus.Inactive))
                 .ToList()));
+
+        // The same memberships at the Tenant level (GU-105): leaving ends the one at the target
+        foreach (var (tenantId, isActive) in memberships.Where(m => m.TenantId == _target))
+        {
+            var membership = new MembershipDto(
+                _membershipId, UserId, GroundUp.Tests.Unit.Auth.TestHelpers.PermissionServiceKit.TenantLevelId, tenantId, null, "ext",
+                isActive ? MembershipStatus.Active : MembershipStatus.Inactive);
+            _memberships.GetAsync(UserId, Arg.Is<GroundUp.Core.Scopes.ScopeRef>(s => s.ScopeId == tenantId), Arg.Any<CancellationToken>())
+                .Returns(OperationResult<MembershipDto>.Ok(membership));
+            _memberships.GetSubtreeAsync(UserId, _membershipId, Arg.Any<CancellationToken>())
+                .Returns(OperationResult<List<MembershipDto>>.Ok([membership]));
+        }
+    }
 
     private void GivenAdmins(params Guid[] adminUserIds)
         => _userRoles.GetTenantAdminHoldersAsync(_target, Arg.Any<CancellationToken>())
@@ -58,7 +85,7 @@ public sealed class MembershipServiceTests
                 .ToList()));
 
     private void GivenDeactivation(OperationResult<List<UserRoleDto>> result)
-        => _userTenants.DeactivateMembershipAsync(UserId, _target, Arg.Any<CancellationToken>()).Returns(result);
+        => _userRoles.RemoveAssignmentsAsync(UserId, null, _target, null, Arg.Any<CancellationToken>()).Returns(result);
 
     private void GivenLeavable()
     {
@@ -86,7 +113,7 @@ public sealed class MembershipServiceTests
         var result = await _sut.LeaveTenantAsync(_target, null);
 
         result.StatusCode.Should().Be(401);
-        await _userTenants.DidNotReceiveWithAnyArgs().DeactivateMembershipAsync(default, default, default);
+        await _memberships.DidNotReceiveWithAnyArgs().SetStatusAsync(default, default, default);
     }
 
     [Fact]
@@ -132,7 +159,7 @@ public sealed class MembershipServiceTests
 
         result.StatusCode.Should().Be(403);
         result.ErrorCode.Should().NotBeNullOrEmpty();
-        await _userTenants.DidNotReceiveWithAnyArgs().DeactivateMembershipAsync(default, default, default);
+        await _memberships.DidNotReceiveWithAnyArgs().SetStatusAsync(default, default, default);
         await AssertNoAccessEndedAsync();
     }
 
@@ -162,7 +189,7 @@ public sealed class MembershipServiceTests
         var result = await _sut.LeaveTenantAsync(_target, null);
 
         result.Success.Should().BeTrue();
-        await _userTenants.Received(1).DeactivateMembershipAsync(UserId, _target, Arg.Any<CancellationToken>());
+        await _memberships.Received(1).SetStatusAsync(_membershipId, MembershipStatus.Inactive, Arg.Any<CancellationToken>());
     }
 
     [Fact]

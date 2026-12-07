@@ -34,8 +34,8 @@ public sealed class SignInUserResolverTests
 
         _sut = new SignInUserResolver(
             _users,
-            new TenantAccessRevoker(Substitute.For<ITokenRevocationStore>(), new MemoryCache(new MemoryCacheOptions()),
-                NullLogger<TenantAccessRevoker>.Instance, _eventBus),
+            new ScopeAccessRevoker(Substitute.For<ITokenRevocationStore>(), new MemoryCache(new MemoryCacheOptions()),
+                NullLogger<ScopeAccessRevoker>.Instance, _eventBus),
             NullLogger<SignInUserResolver>.Instance);
     }
 

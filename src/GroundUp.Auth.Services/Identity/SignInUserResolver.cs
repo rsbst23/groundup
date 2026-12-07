@@ -26,12 +26,12 @@ internal sealed class SignInUserResolver
     private const string EmailVerifiedAttribute = "email_verified";
 
     private readonly IUserRepository _userRepository;
-    private readonly TenantAccessRevoker _accessRevoker;
+    private readonly ScopeAccessRevoker _accessRevoker;
     private readonly ILogger<SignInUserResolver> _logger;
 
     public SignInUserResolver(
         IUserRepository userRepository,
-        TenantAccessRevoker accessRevoker,
+        ScopeAccessRevoker accessRevoker,
         ILogger<SignInUserResolver> logger)
     {
         _userRepository = userRepository;

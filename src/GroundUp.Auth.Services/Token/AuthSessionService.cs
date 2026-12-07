@@ -5,6 +5,7 @@ using GroundUp.Auth.Services.Membership;
 using GroundUp.Auth.Services.Session;
 using GroundUp.Core;
 using GroundUp.Core.Abstractions;
+using GroundUp.Core.Dtos.Scopes;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using GroundUp.Core.Scopes;
@@ -27,6 +28,8 @@ public sealed class AuthSessionService : IAuthSessionService
     private readonly IScopeLevelRegistry _levels;
     private readonly IScopeChainService _chains;
     private readonly IReadOnlyDictionary<string, IScopeHierarchy> _hierarchies;
+    private readonly IMembershipRepository _memberships;
+    private readonly IPermissionService _permissions;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AuthSessionService"/> class.
@@ -39,6 +42,8 @@ public sealed class AuthSessionService : IAuthSessionService
     /// <param name="levels">The scope levels (GU-105).</param>
     /// <param name="chains">Resolves a scope's chain up to System.</param>
     /// <param name="hierarchies">The registered scope hierarchies, used to list a parent's children.</param>
+    /// <param name="memberships">Memberships at any scope (who may enter a scope, GU-105 design §6).</param>
+    /// <param name="permissions">System Admin, roles counted at a scope, and the right to manage below.</param>
     public AuthSessionService(
         IUserTenantRepository userTenantRepository,
         ITenantRepository tenantRepository,
@@ -47,8 +52,12 @@ public sealed class AuthSessionService : IAuthSessionService
         IUserRepository userRepository,
         IScopeLevelRegistry levels,
         IScopeChainService chains,
-        IEnumerable<IScopeHierarchy> hierarchies)
+        IEnumerable<IScopeHierarchy> hierarchies,
+        IMembershipRepository memberships,
+        IPermissionService permissions)
     {
+        _memberships = memberships;
+        _permissions = permissions;
         _userTenantRepository = userTenantRepository;
         _tenantRepository = tenantRepository;
         _tokenService = tokenService;
@@ -114,16 +123,17 @@ public sealed class AuthSessionService : IAuthSessionService
         // 1. Query all tenant memberships for user, then filter to active memberships only.
         //    An inactive (soft-disabled) membership must not be selectable for sign-in.
         var membershipsResult = await _userTenantRepository.GetAllMembershipsForUserAsync(userId);
-        if (!membershipsResult.Success || membershipsResult.Data is null)
+        if ((!membershipsResult.Success || membershipsResult.Data is null) && tenantId is null)
         {
             return OperationResult<SetTenantResponseDto>.Forbidden("User does not belong to any tenant");
         }
 
         // Tenant-level memberships only (GU-105 G10): the System scope is not a tenant
-        var memberships = TenantMemberships.Of(membershipsResult.Data).Where(m => m.IsActive).ToList();
+        var memberships = TenantMemberships.Of(membershipsResult.Data ?? []).Where(m => m.IsActive).ToList();
 
-        // 2. If no active memberships → return Forbidden
-        if (memberships.Count == 0)
+        // 2. If no active memberships → return Forbidden, unless a tenant is chosen: a parent tenant's
+        //    Admin or a System Admin may enter a tenant without a membership there (design §6)
+        if (memberships.Count == 0 && tenantId is null)
         {
             return OperationResult<SetTenantResponseDto>.Forbidden("User does not belong to any tenant");
         }
@@ -186,7 +196,8 @@ public sealed class AuthSessionService : IAuthSessionService
         }
 
         // 4. If tenantId specified → validate active membership and issue token
-        var belongsToTenant = memberships.Any(m => m.TenantId == tenantId.Value);
+        var belongsToTenant = memberships.Any(m => m.TenantId == tenantId.Value)
+            || await CanEnterTenantAsync(userId, tenantId.Value);
         if (!belongsToTenant)
         {
             return OperationResult<SetTenantResponseDto>.Forbidden("User does not belong to the specified tenant");
@@ -214,14 +225,11 @@ public sealed class AuthSessionService : IAuthSessionService
 
         // 1. Re-validate user still has an active membership in the tenant.
         //    An inactive membership must not be refreshable.
+        //    Or the user may still enter it without one (an Admin above, a System Admin; design §6).
         var membershipsResult = await _userTenantRepository.GetAllMembershipsForUserAsync(userId);
-        if (!membershipsResult.Success || membershipsResult.Data is null)
-        {
-            return OperationResult<string>.Forbidden("User no longer belongs to the specified tenant");
-        }
-
-        var belongsToTenant = membershipsResult.Data.Any(m => m.TenantId == tenantId && m.IsActive);
-        if (!belongsToTenant)
+        var belongsToTenant = membershipsResult is { Success: true, Data: not null }
+            && membershipsResult.Data.Any(m => m.TenantId == tenantId && m.IsActive);
+        if (!belongsToTenant && !await CanEnterTenantAsync(userId, tenantId))
         {
             return OperationResult<string>.Forbidden("User no longer belongs to the specified tenant");
         }
@@ -255,9 +263,20 @@ public sealed class AuthSessionService : IAuthSessionService
             return OperationResult<string>.NotFound("Scope level not found");
         }
 
+        // System: a tenantless session, whose current scope is System (GU-105), for System Admins and members
         if (level.Key == ScopeLevelKeys.System)
         {
-            return OperationResult<string>.BadRequest("The System scope cannot be selected.");
+            var systemChain = scopeId == ScopeIds.System
+                ? await _chains.GetChainAsync(new ScopeRef(level.Id, scopeId), cancellationToken)
+                : null;
+            if (systemChain is null)
+            {
+                return OperationResult<string>.NotFound("Scope not found");
+            }
+
+            return await CanEnterAsync(userId, systemChain, cancellationToken)
+                ? await IssueTenantlessSessionAsync(userId, originalAuthTime)
+                : OperationResult<string>.Forbidden("User may not enter the System scope");
         }
 
         // A tenant is the tenant switch itself (and clears scp)
@@ -283,10 +302,11 @@ public sealed class AuthSessionService : IAuthSessionService
 
         var tenantId = owningTenant.Scope.ScopeId;
 
-        // 2. Interim rule until memberships move to scopes (GU-105b): an Active membership in the owning tenant
-        if (!await HasActiveMembershipAsync(userId, tenantId))
+        // 2. Who may enter (design §6): a System Admin, a member of the scope, a holder of a role counted
+        //    there, or someone who may manage it from above
+        if (!await CanEnterAsync(userId, chain, cancellationToken))
         {
-            return OperationResult<string>.Forbidden("User does not belong to the scope's tenant");
+            return OperationResult<string>.Forbidden("User may not enter this scope");
         }
 
         // 3. The owning tenant's absolute lifetime, as set-tenant
@@ -341,10 +361,17 @@ public sealed class AuthSessionService : IAuthSessionService
             return OperationResult<PaginatedData<ScopeItemDto>>.BadRequest("The parent scope is not inside a tenant.");
         }
 
-        // Interim rule (GU-105b replaces it): every child, for a member of the parent's owning tenant
-        if (!await HasActiveMembershipAsync(userId, owningTenant.Scope.ScopeId))
+        if (!await CanEnterAsync(userId, parentChain, cancellationToken))
         {
-            return OperationResult<PaginatedData<ScopeItemDto>>.Forbidden("User does not belong to the scope's tenant");
+            return OperationResult<PaginatedData<ScopeItemDto>>.Forbidden("User may not enter the parent scope");
+        }
+
+        // Design §6: every child for someone who may manage below the parent (a System Admin, an Admin
+        // at or above it, auth.scopes.manage-below); otherwise the children the user is a member of
+        if (!await CanManageBelowAsync(userId, parentChain, cancellationToken))
+        {
+            return OperationResult<PaginatedData<ScopeItemDto>>.Ok(
+                await MemberChildrenAsync(userId, level, parentScopeId, filter, cancellationToken));
         }
 
         var page = await hierarchy.GetChildrenAsync(parentLevel.Key, parentScopeId, filter, cancellationToken);
@@ -358,12 +385,19 @@ public sealed class AuthSessionService : IAuthSessionService
     }
 
     /// <inheritdoc />
-    public async Task<SessionScopeDto?> DescribeScopeAsync(Guid? tenantId, string? scopeClaim, CancellationToken cancellationToken = default)
+    public async Task<SessionScopeDto?> DescribeScopeAsync(
+        Guid userId, Guid? tenantId, string? scopeClaim, CancellationToken cancellationToken = default)
     {
-        // A tenantless session is not in any scope yet (design G4, interim until GU-105b)
+        // A tenantless session's current scope is System; it is shown only to whoever may be there (G4)
         if (tenantId is not { } tid || tid == Guid.Empty)
         {
-            return null;
+            var systemLevel = await _levels.GetAsync(ScopeLevelKeys.System, cancellationToken);
+            var systemChain = systemLevel is null
+                ? null
+                : await _chains.GetChainAsync(new ScopeRef(systemLevel.Id, ScopeIds.System), cancellationToken);
+            return systemChain is not null && await CanEnterAsync(userId, systemChain, cancellationToken)
+                ? new SessionScopeDto(systemChain.Scope.LevelKey, ScopeIds.System, systemChain.Scope.Name, [])
+                : null;
         }
 
         var chain = await ResolveScopeUnderTenantAsync(scopeClaim, tid, cancellationToken);
@@ -409,12 +443,89 @@ public sealed class AuthSessionService : IAuthSessionService
         return chain?.OwningTenant?.Scope.ScopeId == tenantId ? chain : null;
     }
 
-    private async Task<bool> HasActiveMembershipAsync(Guid userId, Guid tenantId)
+    /// <summary>
+    /// Whether the user may make the scope their current one (design §6): a System Admin, an Active
+    /// member there, a holder of a role counted there (a parent tenant's role in a child tenant), or
+    /// someone who may manage it from above (<see cref="CanManageBelowAsync"/> at its parent).
+    /// </summary>
+    private async Task<bool> CanEnterAsync(Guid userId, ScopeChain chain, CancellationToken cancellationToken)
     {
-        var memberships = await _userTenantRepository.GetAllMembershipsForUserAsync(userId);
-        return memberships.Success
-            && memberships.Data is not null
-            && memberships.Data.Any(m => m.TenantId == tenantId && m.IsActive);
+        if (userId == Guid.Empty)
+        {
+            return false;
+        }
+
+        if (await _permissions.IsSystemAdminAsync(userId, cancellationToken))
+        {
+            return true;
+        }
+
+        var membership = await _memberships.GetAsync(userId, chain.Scope.Scope, cancellationToken);
+        if (membership is { Success: true, Data.IsActive: true })
+        {
+            return true;
+        }
+
+        var report = await _permissions.GetEffectivePermissionsAsync(userId, chain.Scope.Scope, cancellationToken);
+        if (report.Permissions.Grants.Count > 0)
+        {
+            return true;
+        }
+
+        return chain.Nodes.Count > 1
+            && await CanManageBelowAsync(userId, new ScopeChain(chain.Nodes.Skip(1).ToList()), cancellationToken);
+    }
+
+    /// <summary>The tenant's chain, then <see cref="CanEnterAsync"/>; false for an unknown tenant.</summary>
+    private async Task<bool> CanEnterTenantAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken = default)
+    {
+        var tenantLevel = await _levels.GetAsync(ScopeLevelKeys.Tenant, cancellationToken);
+        var chain = tenantLevel is null || tenantId == Guid.Empty
+            ? null
+            : await _chains.GetChainAsync(new ScopeRef(tenantLevel.Id, tenantId), cancellationToken);
+        return chain is not null && await CanEnterAsync(userId, chain, cancellationToken);
+    }
+
+    /// <summary>
+    /// Whether the user may manage the scopes below the chain's scope: <c>auth.scopes.manage-below</c>
+    /// there or above (<see cref="ScopeRightFinder"/>). System Admins and Admins hold it.
+    /// </summary>
+    private async Task<bool> CanManageBelowAsync(Guid userId, ScopeChain chain, CancellationToken cancellationToken)
+        => await new ScopeRightFinder(_permissions).FindAsync(
+            userId, GroundUp.Auth.Core.PermissionKeysAuth.ScopesManageBelow, chain, cancellationToken) is not null;
+
+    /// <summary>
+    /// The children of <paramref name="parentScopeId"/> at <paramref name="level"/> where the user has an
+    /// Active membership, by name, paged and searched in memory (a user has few).
+    /// </summary>
+    private async Task<PaginatedData<ScopeItemDto>> MemberChildrenAsync(
+        Guid userId, ScopeLevelDto level, Guid parentScopeId, FilterParams filter, CancellationToken cancellationToken)
+    {
+        var memberships = await _memberships.GetForUserAsync(userId, level.Id, cancellationToken);
+        var items = new List<ScopeItemDto>();
+        foreach (var membership in (memberships.Data ?? []).Where(m => m.IsActive))
+        {
+            var chain = await _chains.GetChainAsync(new ScopeRef(level.Id, membership.ScopeId), cancellationToken);
+            if (chain is { Nodes.Count: > 1 } && chain.Nodes[1].Scope.ScopeId == parentScopeId)
+            {
+                items.Add(new ScopeItemDto(level.Key, membership.ScopeId, chain.Scope.Name));
+            }
+        }
+
+        var search = filter.SearchTerm?.Trim();
+        var matching = items
+            .Where(i => string.IsNullOrEmpty(search) || i.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var pageSize = Math.Clamp(filter.PageSize, 1, 100);
+        var pageNumber = Math.Max(filter.PageNumber, 1);
+        return new PaginatedData<ScopeItemDto>
+        {
+            Items = matching.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToList(),
+            PageNumber = pageNumber,
+            PageSize = pageSize,
+            TotalRecords = matching.Count
+        };
     }
 
     private static bool HasReachedAbsoluteLifetime(DateTimeOffset authTime, SessionPolicy policy)

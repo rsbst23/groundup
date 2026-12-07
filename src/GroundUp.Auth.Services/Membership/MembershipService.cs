@@ -8,9 +8,9 @@ using Microsoft.Extensions.Logging;
 namespace GroundUp.Auth.Services.Membership;
 
 /// <summary>
-/// Default <see cref="IMembershipService"/>. After a membership change is saved it records a token
-/// revocation cutoff for the user and tenant (<see cref="ITokenRevocationStore"/>) and evicts the user's
-/// cached permissions for that tenant.
+/// Default <see cref="IMembershipService"/>. Leaving ends the tenant membership and the memberships
+/// below it (<see cref="MembershipCascade"/>), which records a token revocation cutoff for the user and
+/// tenant (<see cref="ITokenRevocationStore"/>) and evicts the user's cached permissions.
 /// </summary>
 public sealed class MembershipService : IMembershipService
 {
@@ -18,10 +18,12 @@ public sealed class MembershipService : IMembershipService
     private readonly ITenantContext _tenantContext;
     private readonly IUserTenantRepository _userTenantRepository;
     private readonly LastAdminGuard _lastAdminGuard;
-    private readonly TenantAccessRevoker _accessRevoker;
     private readonly IAuthSessionService _authSessionService;
     private readonly ITenantRepository _tenantRepository;
     private readonly ILogger<MembershipService> _logger;
+    private readonly IMembershipRepository _membershipRepository;
+    private readonly IScopeLevelRegistry _levels;
+    private readonly MembershipCascade _cascade;
 
     /// <summary>
     /// Initializes a new instance of <see cref="MembershipService"/>.
@@ -30,26 +32,32 @@ public sealed class MembershipService : IMembershipService
     /// <param name="tenantContext">The session's current tenant.</param>
     /// <param name="userTenantRepository">Membership persistence.</param>
     /// <param name="lastAdminGuard">Keeps at least one active Tenant Admin per tenant.</param>
-    /// <param name="accessRevoker">Publishes role-removed events, records the revocation cutoff and evicts cached permissions.</param>
     /// <param name="authSessionService">Issues the tenantless session token.</param>
     /// <param name="tenantRepository">Loads tenant details for the tenant list.</param>
     /// <param name="logger">Logger.</param>
+    /// <param name="membershipRepository">Memberships at any scope.</param>
+    /// <param name="levels">The registered levels.</param>
+    /// <param name="cascade">Ends a membership and the memberships below it (GU-105).</param>
     public MembershipService(
         ICurrentUser currentUser,
         ITenantContext tenantContext,
         IUserTenantRepository userTenantRepository,
         LastAdminGuard lastAdminGuard,
-        TenantAccessRevoker accessRevoker,
         IAuthSessionService authSessionService,
         ITenantRepository tenantRepository,
-        ILogger<MembershipService> logger)
+        ILogger<MembershipService> logger,
+        IMembershipRepository membershipRepository,
+        IScopeLevelRegistry levels,
+        MembershipCascade cascade)
     {
+        _membershipRepository = membershipRepository;
+        _levels = levels;
+        _cascade = cascade;
         _tenantRepository = tenantRepository;
         _currentUser = currentUser;
         _tenantContext = tenantContext;
         _userTenantRepository = userTenantRepository;
         _lastAdminGuard = lastAdminGuard;
-        _accessRevoker = accessRevoker;
         _authSessionService = authSessionService;
         _logger = logger;
     }
@@ -79,16 +87,21 @@ public sealed class MembershipService : IMembershipService
             return OperationResult<LeaveTenantResult>.Fail(guardResult.Message, 403, guardResult.ErrorCode);
         }
 
-        // 3. Deactivate. Targets the tenant explicitly: the session may be scoped to a different tenant.
-        var deactivateResult = await _userTenantRepository.DeactivateMembershipAsync(userId, tenantId, cancellationToken);
-        if (!deactivateResult.Success)
+        // 3. End the tenant membership and every membership below it (GU-105), then their access:
+        //    role-removed events, revoke tokens issued so far, drop cached permissions. Targets the
+        //    tenant explicitly: the session may be scoped to a different tenant.
+        var scope = await AuthScopeRefs.ForTenantAsync(_levels, tenantId, cancellationToken);
+        var membership = scope is { } s ? await _membershipRepository.GetAsync(userId, s, cancellationToken) : null;
+        if (membership is not { Success: true, Data: not null })
         {
-            return OperationResult<LeaveTenantResult>.Fail(
-                deactivateResult.Message, deactivateResult.StatusCode, deactivateResult.ErrorCode);
+            return OperationResult<LeaveTenantResult>.NotFound("User is not a member of this tenant.");
         }
 
-        // 4. Access has ended: role-removed events, revoke tokens issued so far, drop cached permissions
-        await _accessRevoker.EndAccessAsync(userId, tenantId, deactivateResult.Data, cancellationToken);
+        var ended = await _cascade.EndAsync(membership.Data, cancellationToken);
+        if (!ended.Success)
+        {
+            return OperationResult<LeaveTenantResult>.Fail(ended.Message, ended.StatusCode, ended.ErrorCode);
+        }
 
         // 5. Session outcome
         Guid? currentTenantId = _tenantContext.TenantId == Guid.Empty ? null : _tenantContext.TenantId;

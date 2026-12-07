@@ -16,6 +16,11 @@ namespace GroundUp.Auth.Core.Dtos;
 /// <param name="PolicyCount">How many policies are attached to the role (GU-97); 0 for Tenant Admin, which needs none.</param>
 /// <param name="ActiveMemberCount">The distinct active members holding the role (GU-97d).</param>
 /// <param name="PendingMemberCount">The distinct pending members holding the role: open invitations to it (GU-97d).</param>
+/// <param name="OwnerLevelKey">The level of the scope that owns the role (GU-105), for example <c>system</c> or <c>tenant</c>; null when not known.</param>
+/// <param name="OwnerScopeId">The scope that owns the role; null when not known.</param>
+/// <param name="OwnerName">The owner scope's display name; null when not known.</param>
+/// <param name="IsInherited">True when the role is owned above the current scope: read-only here (GU-105 Requirement 4.5).</param>
+/// <param name="AssignableLevelKey">The level the role is assigned at; null when not known.</param>
 public sealed record TenantRoleDto(
     Guid Id,
     string Name,
@@ -26,8 +31,25 @@ public sealed record TenantRoleDto(
     bool IsDefault,
     int PolicyCount = 0,
     int ActiveMemberCount = 0,
-    int PendingMemberCount = 0)
+    int PendingMemberCount = 0,
+    string? OwnerLevelKey = null,
+    Guid? OwnerScopeId = null,
+    string? OwnerName = null,
+    bool IsInherited = false,
+    string? AssignableLevelKey = null)
 {
+    /// <summary>
+    /// Builds the DTO from a role as seen at a scope (GU-105). <c>TenantId</c> keeps its meaning for
+    /// clients written before GU-105: the current scope for a built-in Admin, else the owner scope.
+    /// </summary>
+    /// <param name="role">The role at the scope.</param>
+    /// <param name="currentScopeId">The current scope.</param>
+    public static TenantRoleDto From(ScopedRoleDto role, Guid currentScopeId)
+        => new(role.Id, role.Name, role.Description, role.RoleType,
+            role.IsBuiltIn ? currentScopeId : role.OwnerScopeId,
+            role.IsBuiltIn, role.IsDefault, role.PolicyCount, role.ActiveMemberCount, role.PendingMemberCount,
+            role.OwnerLevelKey, role.OwnerScopeId, role.OwnerName, role.IsInherited, role.AssignableLevelKey);
+
     /// <summary>
     /// Builds the DTO from a <see cref="RoleDto"/>.
     /// </summary>

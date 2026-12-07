@@ -78,12 +78,12 @@ public sealed class DefaultPermissionSeederTests : IDisposable
         var authPermissions = await _dbContext.Permissions
             .Where(p => p.Module == "auth")
             .ToListAsync();
-        Assert.Equal(17, authPermissions.Count); // 17 auth.* permissions
+        Assert.Equal(18, authPermissions.Count); // 18 auth.* permissions (GU-105: auth.scopes.manage-below)
 
         var settingsPermissions = await _dbContext.Permissions
             .Where(p => p.Module == "settings")
             .ToListAsync();
-        Assert.Equal(2, settingsPermissions.Count); // settings.read, settings.manage.tenant
+        Assert.Equal(2, settingsPermissions.Count); // settings.read, settings.manage
     }
 
     [Fact]

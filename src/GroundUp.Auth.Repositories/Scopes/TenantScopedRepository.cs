@@ -4,6 +4,7 @@ using GroundUp.Core.Abstractions;
 using GroundUp.Core.Entities;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
 using GroundUp.Repositories;
 using Microsoft.EntityFrameworkCore;
 
@@ -70,11 +71,21 @@ public abstract class TenantScopedRepository<TEntity, TDto> : BaseRepository<TEn
     protected virtual Expression<Func<TEntity, bool>> WriteFilter(Guid tenantId, Guid tenantLevelId)
         => TenantFilter(tenantId, tenantLevelId);
 
-    private bool HasTenant => TenantContext.TenantId != Guid.Empty;
+    /// <summary>
+    /// The scope these repositories read and write: by default the current tenant (null without one).
+    /// The role and policy repositories use the request's current scope instead (GU-105 task 8), so
+    /// they work at System and at any level.
+    /// </summary>
+    protected virtual async Task<ScopeRef?> CurrentScopeAsync(CancellationToken cancellationToken)
+        => TenantContext.TenantId == Guid.Empty
+            ? null
+            : new ScopeRef(await Levels.TenantLevelIdAsync(cancellationToken), TenantContext.TenantId);
 
-    /// <summary>The current tenant's rows, for the derived repositories' own queries.</summary>
+    /// <summary>The current scope's rows, for the derived repositories' own queries (none without a scope).</summary>
     protected async Task<IQueryable<TEntity>> TenantRowsAsync(IQueryable<TEntity> query, CancellationToken cancellationToken)
-        => query.Where(TenantFilter(TenantContext.TenantId, await Levels.TenantLevelIdAsync(cancellationToken)));
+        => await CurrentScopeAsync(cancellationToken) is { } scope
+            ? query.Where(TenantFilter(scope.ScopeId, scope.LevelId))
+            : query.Where(_ => false);
 
     /// <inheritdoc />
     protected override async Task<OperationResult<PaginatedData<TDto>>> GetAllAsync(
@@ -82,12 +93,12 @@ public abstract class TenantScopedRepository<TEntity, TDto> : BaseRepository<TEn
         Func<IQueryable<TEntity>, IQueryable<TEntity>>? queryShaper,
         CancellationToken cancellationToken = default)
     {
-        if (!HasTenant)
+        if (await CurrentScopeAsync(cancellationToken) is not { } scope)
         {
             return TenantRequired<PaginatedData<TDto>>();
         }
 
-        return await base.GetAllAsync(filterParams, await ComposeAsync(queryShaper, cancellationToken), cancellationToken);
+        return await base.GetAllAsync(filterParams, Compose(queryShaper, scope), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -98,13 +109,13 @@ public abstract class TenantScopedRepository<TEntity, TDto> : BaseRepository<TEn
         ListQueryOptions<TEntity>? options = null,
         CancellationToken cancellationToken = default)
     {
-        if (!HasTenant)
+        if (await CurrentScopeAsync(cancellationToken) is not { } scope)
         {
             return TenantRequired<PaginatedData<TResult>>();
         }
 
         return await base.GetAllAsync(
-            filterParams, await ComposeAsync(queryShaper, cancellationToken), projection, options, cancellationToken);
+            filterParams, Compose(queryShaper, scope), projection, options, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -113,24 +124,24 @@ public abstract class TenantScopedRepository<TEntity, TDto> : BaseRepository<TEn
         Func<IQueryable<TEntity>, IQueryable<TEntity>>? queryShaper,
         CancellationToken cancellationToken = default)
     {
-        if (!HasTenant)
+        if (await CurrentScopeAsync(cancellationToken) is not { } scope)
         {
             return TenantRequired<TDto>();
         }
 
-        return await base.GetByIdAsync(id, await ComposeAsync(queryShaper, cancellationToken), cancellationToken);
+        return await base.GetByIdAsync(id, Compose(queryShaper, scope), cancellationToken);
     }
 
     /// <inheritdoc />
     public override async Task<OperationResult<TDto>> AddAsync(TDto dto, CancellationToken cancellationToken = default)
     {
-        if (!HasTenant)
+        if (await CurrentScopeAsync(cancellationToken) is not { } scope)
         {
             return TenantRequired<TDto>();
         }
 
         var entity = MapToEntity(dto);
-        StampScope(entity, TenantContext.TenantId, await Levels.TenantLevelIdAsync(cancellationToken));
+        StampScope(entity, scope.ScopeId, scope.LevelId);
         try
         {
             DbSet.Add(entity);
@@ -147,12 +158,12 @@ public abstract class TenantScopedRepository<TEntity, TDto> : BaseRepository<TEn
     /// <inheritdoc />
     public override async Task<OperationResult<TDto>> UpdateAsync(Guid id, TDto dto, CancellationToken cancellationToken = default)
     {
-        if (!HasTenant)
+        if (await CurrentScopeAsync(cancellationToken) is not { } scope)
         {
             return TenantRequired<TDto>();
         }
 
-        var entity = await FindForTenantAsync(id, cancellationToken);
+        var entity = await FindForScopeAsync(id, scope, cancellationToken);
         if (entity is null)
         {
             return OperationResult<TDto>.NotFound();
@@ -182,12 +193,12 @@ public abstract class TenantScopedRepository<TEntity, TDto> : BaseRepository<TEn
     /// <inheritdoc />
     public override async Task<OperationResult> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        if (!HasTenant)
+        if (await CurrentScopeAsync(cancellationToken) is not { } scope)
         {
             return OperationResult.Fail(TenantRequiredMessage, 403, ErrorCodes.TenantRequired);
         }
 
-        var entity = await FindForTenantAsync(id, cancellationToken);
+        var entity = await FindForScopeAsync(id, scope, cancellationToken);
         if (entity is null)
         {
             return OperationResult.NotFound();
@@ -198,7 +209,7 @@ public abstract class TenantScopedRepository<TEntity, TDto> : BaseRepository<TEn
         return OperationResult.Ok();
     }
 
-    private async Task<TEntity?> FindForTenantAsync(Guid id, CancellationToken cancellationToken)
+    private async Task<TEntity?> FindForScopeAsync(Guid id, ScopeRef scope, CancellationToken cancellationToken)
     {
         var entity = await DbSet.FindAsync([id], cancellationToken);
         if (entity is null)
@@ -206,14 +217,14 @@ public abstract class TenantScopedRepository<TEntity, TDto> : BaseRepository<TEn
             return null;
         }
 
-        var belongs = WriteFilter(TenantContext.TenantId, await Levels.TenantLevelIdAsync(cancellationToken)).Compile();
+        var belongs = WriteFilter(scope.ScopeId, scope.LevelId).Compile();
         return belongs(entity) ? entity : null;
     }
 
-    private async Task<Func<IQueryable<TEntity>, IQueryable<TEntity>>> ComposeAsync(
-        Func<IQueryable<TEntity>, IQueryable<TEntity>>? queryShaper, CancellationToken cancellationToken)
+    private Func<IQueryable<TEntity>, IQueryable<TEntity>> Compose(
+        Func<IQueryable<TEntity>, IQueryable<TEntity>>? queryShaper, ScopeRef scope)
     {
-        var filter = TenantFilter(TenantContext.TenantId, await Levels.TenantLevelIdAsync(cancellationToken));
+        var filter = TenantFilter(scope.ScopeId, scope.LevelId);
         return queryShaper is null
             ? q => q.Where(filter)
             : q => queryShaper(q.Where(filter));

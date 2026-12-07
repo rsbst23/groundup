@@ -7,6 +7,7 @@ using GroundUp.Auth.Services;
 using GroundUp.Auth.Services.Roles;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Results;
+using GroundUp.Tests.Unit.Auth.TestHelpers;
 using NSubstitute;
 
 namespace GroundUp.Tests.Unit.Auth.Roles;
@@ -29,7 +30,8 @@ public sealed class RoleGrantPolicyTests
         new(Guid.NewGuid(), "Editor", null, RoleType.Application, TenantA, false);
 
     private readonly IUserRoleRepository _userRoles = Substitute.For<IUserRoleRepository>();
-    private readonly IRoleRepository _roles = GroundUp.Tests.Unit.Auth.TestHelpers.RoleRepositoryStubs.WithoutGrants();
+    private readonly IRoleRepository _roles = GroundUp.Tests.Unit.Auth.TestHelpers.RoleRepositoryStubs.WithoutGrants()
+        .WithScopedRoles(SuperAdminRole, TenantAdminRole, EditorRole);
     private readonly IPermissionService _permissions = Substitute.For<IPermissionService>();
     private readonly ITenantContext _tenantContext = Substitute.For<ITenantContext>();
     private readonly List<IRoleAssignmentRule> _rules = [];
@@ -85,6 +87,7 @@ public sealed class RoleGrantPolicyTests
         // A TenantAdmin passes every permission check in their tenant; the SuperAdmin rule must not rely on it
         GivenCaller(Caller.TenantAdmin);
         _permissions.HasPermissionAsync(CallerId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        _permissions.HasPermissionAtScopeAsync(CallerId, Arg.Any<string>(), Arg.Any<GroundUp.Core.Scopes.ScopeRef>(), Arg.Any<CancellationToken>()).Returns(true);
 
         var result = await CreateSut().CheckAsync(CallerId, TargetId, SuperAdminRole, RoleChange.Assign, RoleAssignmentSource.Manual);
 
@@ -122,7 +125,7 @@ public sealed class RoleGrantPolicyTests
 
         result.Message.Should().Be("No self-assignment.");
         await rule.Received(1).EvaluateAsync(
-            new RoleAssignmentContext(CallerId, TargetId, EditorRole, TenantA, RoleChange.Assign, RoleAssignmentSource.Invitation),
+            new RoleAssignmentContext(CallerId, TargetId, EditorRole, TenantA, RoleChange.Assign, RoleAssignmentSource.Invitation, GroundUp.Tests.Unit.Auth.TestHelpers.PermissionServiceKit.Tenant(TenantA)),
             Arg.Any<CancellationToken>());
     }
 
@@ -155,7 +158,7 @@ public sealed class RoleGrantPolicyTests
         await rule.DidNotReceiveWithAnyArgs().EvaluateAsync(default!, default);
     }
 
-    private RoleGrantPolicy CreateSut() => new(_userRoles, _roles, _permissions, _tenantContext, _rules);
+    private RoleGrantPolicy CreateSut() => new(_userRoles, _roles, _permissions, ScopeStubs.Chains(), ScopeStubs.Registry(), _rules);
 
     // ── Escalation guard (GU-96) ──────────────────────────────────
 
@@ -266,13 +269,102 @@ public sealed class RoleGrantPolicyTests
         await rule.DidNotReceiveWithAnyArgs().EvaluateAsync(default!, default);
     }
 
+    // ── Scopes (GU-105 design §5.3) ───────────────────────────────
+
+    private static readonly Guid ChildOfA = Guid.NewGuid();
+    private static readonly RoleDto ChildEditor = new(Guid.NewGuid(), "Child editor", null, RoleType.Application, ChildOfA, false);
+
+    private RoleGrantPolicy CreateSutWithChild()
+        => new(_userRoles, _roles.WithScopedRoles(SuperAdminRole, TenantAdminRole, EditorRole, ChildEditor), _permissions,
+            ScopeStubs.Chains(new Dictionary<Guid, Guid> { [ChildOfA] = TenantA }), ScopeStubs.Registry(), _rules);
+
+    [Fact]
+    public async Task CheckAsync_RoleNotVisibleAtTheScope_NotFound()
+    {
+        GivenCaller(Caller.SuperAdmin);
+        var foreign = EditorRole with { Id = Guid.NewGuid(), TenantId = TenantB };
+
+        var result = await CreateSut().CheckAsync(CallerId, TargetId, foreign, PermissionServiceKit.Tenant(TenantA), RoleChange.Assign, RoleAssignmentSource.Manual);
+
+        result.StatusCode.Should().Be(404);
+    }
+
+    [Fact]
+    public async Task CheckAsync_TenantRoleAtSystem_NotAssignableHere()
+    {
+        GivenCaller(Caller.SuperAdmin);
+
+        var result = await CreateSut().CheckAsync(CallerId, TargetId, TenantAdminRole, PermissionServiceKit.SystemScope, RoleChange.Assign, RoleAssignmentSource.Manual);
+
+        result.StatusCode.Should().Be(400);
+        result.ErrorCode.Should().Be(AuthErrorCodes.RoleNotAssignableHere);
+    }
+
+    [Fact]
+    public async Task CheckAsync_ParentTenantAdmin_MayGrantTheChildsAdminAndRoles()
+    {
+        GivenTenantAdminOf(TenantA);
+        var sut = CreateSutWithChild();
+        var child = PermissionServiceKit.Tenant(ChildOfA);
+
+        (await sut.CheckAsync(CallerId, TargetId, ChildEditor, child, RoleChange.Assign, RoleAssignmentSource.Manual)).Success.Should().BeTrue();
+        (await sut.CheckAsync(CallerId, TargetId, TenantAdminRole, child, RoleChange.Assign, RoleAssignmentSource.Manual)).Success.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CheckAsync_ChildTenantAdmin_CannotGrantAtTheParent()
+    {
+        GivenTenantAdminOf(ChildOfA);
+
+        var result = await CreateSutWithChild().CheckAsync(
+            CallerId, TargetId, EditorRole, PermissionServiceKit.Tenant(TenantA), RoleChange.Assign, RoleAssignmentSource.Manual);
+
+        result.StatusCode.Should().Be(403);
+    }
+
+    [Fact]
+    public async Task CheckAsync_AssignRightAtTheParent_WithoutManageBelow_CannotGrantInTheChild()
+    {
+        // GU-105: a right held above counts below only with auth.scopes.manage-below there
+        ScopeStubs.GivenAssignRight(_permissions, CallerId, TenantA);
+
+        var result = await CreateSutWithChild().CheckAsync(
+            CallerId, TargetId, ChildEditor, PermissionServiceKit.Tenant(ChildOfA), RoleChange.Assign, RoleAssignmentSource.Manual);
+
+        result.StatusCode.Should().Be(403);
+    }
+
+    [Fact]
+    public async Task CheckAsync_AssignRightAndManageBelowAtTheParent_GrantsInTheChild_HoldCheckedAtTheParent()
+    {
+        ScopeStubs.GivenAssignRight(_permissions, CallerId, TenantA);
+        ScopeStubs.GivenManageBelow(_permissions, CallerId, TenantA);
+        GivenRoleGrants(ChildEditor, "docs.read");
+        GivenCallerHolds("docs.read");
+
+        var result = await CreateSutWithChild().CheckAsync(
+            CallerId, TargetId, ChildEditor, PermissionServiceKit.Tenant(ChildOfA), RoleChange.Assign, RoleAssignmentSource.Manual);
+
+        result.Success.Should().BeTrue();
+        await _permissions.Received(1).GetEffectivePermissionsAsync(CallerId, PermissionServiceKit.Tenant(TenantA), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CheckAsync_AssignRightAtTheChild_CannotGrantAtTheParent()
+    {
+        ScopeStubs.GivenAssignRight(_permissions, CallerId, ChildOfA);
+
+        var result = await CreateSutWithChild().CheckAsync(
+            CallerId, TargetId, EditorRole, PermissionServiceKit.Tenant(TenantA), RoleChange.Assign, RoleAssignmentSource.Manual);
+
+        result.StatusCode.Should().Be(403);
+    }
+
     private void GivenRoleGrants(RoleDto role, params string[] keys)
         => _roles.GetPermissionGrantsAsync(role.Id, Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<RoleGrantDto>>.Ok(keys.Select(k => new RoleGrantDto(k, Guid.NewGuid(), "Policy")).ToList()));
 
-    private void GivenCallerHolds(params string[] keys)
-        => _permissions.GetPermissionSummaryAsync(CallerId, Arg.Any<CancellationToken>())
-            .Returns(new PermissionSummaryDto(false, keys.ToList()));
+    private void GivenCallerHolds(params string[] keys) => ScopeStubs.GivenHolds(_permissions, CallerId, keys);
 
     private static RoleDto RoleFor(Kind kind) => kind switch
     {
@@ -295,19 +387,14 @@ public sealed class RoleGrantPolicyTests
                 GivenTenantAdminOf(TenantB);
                 break;
             case Caller.AssignPermission:
-                _permissions.HasPermissionAsync(CallerId, PermissionKeysAuth.RolesAssign, Arg.Any<CancellationToken>()).Returns(true);
+                ScopeStubs.GivenAssignRight(_permissions, CallerId, TenantA);
                 break;
             case Caller.AssignPermissionInOtherContext:
-                // Holds the permission, but the session is in another tenant than the role's
-                _tenantContext.TenantId.Returns(TenantB);
-                _permissions.HasPermissionAsync(CallerId, PermissionKeysAuth.RolesAssign, Arg.Any<CancellationToken>()).Returns(true);
+                // Holds the permission, but in another tenant than the role's (not in its chain)
+                ScopeStubs.GivenAssignRight(_permissions, CallerId, TenantB);
                 break;
         }
     }
 
-    // The built-in Tenant Admin's holders, as the repository finds them (by flag and level)
-    private void GivenTenantAdminOf(Guid tenantId)
-        => _userRoles.GetTenantAdminHoldersAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok(
-                [new UserRoleDto(Guid.NewGuid(), CallerId, TenantAdminRole.Id, tenantId, AuthRoleNames.TenantAdmin)]));
+    private void GivenTenantAdminOf(Guid tenantId) => ScopeStubs.GivenAdminAt(_userRoles, CallerId, tenantId);
 }

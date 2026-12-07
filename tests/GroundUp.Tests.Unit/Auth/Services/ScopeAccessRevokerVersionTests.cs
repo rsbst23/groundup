@@ -11,15 +11,15 @@ namespace GroundUp.Tests.Unit.Auth.Services;
 /// GU-103: ending a user's access also bumps their cache version, so hierarchy entries of the
 /// tenants below go stale too.
 /// </summary>
-public sealed class TenantAccessRevokerVersionTests
+public sealed class ScopeAccessRevokerVersionTests
 {
     [Fact]
     public void EvictPermissions_RemovesTheEntryAndBumpsTheUser()
     {
         var cache = new MemoryCache(new MemoryCacheOptions());
         var versions = new PermissionCacheVersions();
-        var sut = new TenantAccessRevoker(
-            Substitute.For<ITokenRevocationStore>(), cache, NullLogger<TenantAccessRevoker>.Instance, versions: versions);
+        var sut = new ScopeAccessRevoker(
+            Substitute.For<ITokenRevocationStore>(), cache, NullLogger<ScopeAccessRevoker>.Instance, versions: versions);
         var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         cache.Set(PermissionCacheKeys.For(userId, tenantId), "entry");
@@ -34,9 +34,9 @@ public sealed class TenantAccessRevokerVersionTests
     public async Task EndAccessAsync_BumpsTheUser()
     {
         var versions = new PermissionCacheVersions();
-        var sut = new TenantAccessRevoker(
+        var sut = new ScopeAccessRevoker(
             Substitute.For<ITokenRevocationStore>(), new MemoryCache(new MemoryCacheOptions()),
-            NullLogger<TenantAccessRevoker>.Instance, versions: versions);
+            NullLogger<ScopeAccessRevoker>.Instance, versions: versions);
         var userId = Guid.NewGuid();
 
         await sut.EndAccessAsync(userId, Guid.NewGuid());

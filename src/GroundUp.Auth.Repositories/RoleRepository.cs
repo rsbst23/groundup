@@ -34,10 +34,27 @@ public sealed class RoleRepository : TenantScopedRepository<Role, RoleDto>, IRol
     /// <param name="context">The EF Core database context.</param>
     /// <param name="tenantContext">Provides the current tenant identity for automatic filtering.</param>
     /// <param name="levels">The System and Tenant level ids.</param>
-    public RoleRepository(DbContext context, ITenantContext tenantContext, AuthScopeLevels levels)
+    /// <param name="currentScope">
+    /// The request's current scope (GU-105 task 8). Optional: without it (repositories built by hand)
+    /// the repository works at the current tenant.
+    /// </param>
+    public RoleRepository(DbContext context, ITenantContext tenantContext, AuthScopeLevels levels, ICurrentScope? currentScope = null)
         : base(context, tenantContext, levels, role => ToDto(role, tenantContext.TenantId), AuthRoleMapper.ToEntity)
     {
+        _currentScope = currentScope;
     }
+
+    private readonly ICurrentScope? _currentScope;
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// GU-105 task 8: the request's current scope (the session's scope, else its tenant, else System),
+    /// so roles are created, changed and deleted at System and at any level.
+    /// </remarks>
+    protected override async Task<ScopeRef?> CurrentScopeAsync(CancellationToken cancellationToken)
+        => _currentScope is null
+            ? await base.CurrentScopeAsync(cancellationToken)
+            : await _currentScope.GetAsync(cancellationToken);
 
     /// <inheritdoc />
     protected override IReadOnlyList<string> ScopeProperties => KeptOnUpdate;
@@ -119,7 +136,8 @@ public sealed class RoleRepository : TenantScopedRepository<Role, RoleDto>, IRol
                 memberships.Count(m => m.ScopeId == tenantId && m.Status == MembershipStatus.Active
                     && userRoles.Any(ur => ur.UserId == m.UserId && ur.ScopeId == tenantId && ur.RoleId == r.Id)),
                 memberships.Count(m => m.ScopeId == tenantId && m.Status == MembershipStatus.Pending
-                    && userRoles.Any(ur => ur.UserId == m.UserId && ur.ScopeId == tenantId && ur.RoleId == r.Id))),
+                    && userRoles.Any(ur => ur.UserId == m.UserId && ur.ScopeId == tenantId && ur.RoleId == r.Id)),
+                null, null, null, false, null),
             options,
             cancellationToken);
     }
@@ -163,18 +181,30 @@ public sealed class RoleRepository : TenantScopedRepository<Role, RoleDto>, IRol
         CancellationToken cancellationToken = default)
     {
         var roleResult = await GetByIdAsync(roleId, cancellationToken);
-
         if (!roleResult.Success)
             return OperationResult<List<PolicyDto>>.NotFound();
 
-        var policies = await Context.Set<RolePolicy>()
-            .AsNoTracking()
-            .Where(rp => rp.RoleId == roleId)
-            .Select(rp => rp.Policy)
-            .ToListAsync(cancellationToken);
+        return await PoliciesOfAsync(roleId, cancellationToken);
+    }
 
-        var dtos = policies.Select(AuthPolicyMapper.ToDto).ToList();
-        return OperationResult<List<PolicyDto>>.Ok(dtos);
+    /// <inheritdoc />
+    public async Task<OperationResult<List<PolicyDto>>> GetPoliciesForRoleAsync(
+        Guid roleId,
+        ScopeChain chain,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(chain);
+
+        // SYSTEM BYPASS (GU-105 task 8): a role owned above the current scope is visible here, so the
+        // check is against the chain's owner ids instead of the current tenant
+        var ownerIds = OwnerIds(chain);
+        var visible = await Context.Set<Role>()
+            .AsNoTracking()
+            .AnyAsync(r => r.Id == roleId && ownerIds.Contains(r.OwnerScopeId), cancellationToken);
+        if (!visible)
+            return OperationResult<List<PolicyDto>>.NotFound();
+
+        return await PoliciesOfAsync(roleId, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -188,11 +218,51 @@ public sealed class RoleRepository : TenantScopedRepository<Role, RoleDto>, IRol
         if (!roleResult.Success)
             return OperationResult<RolePolicyDto>.NotFound();
 
-        // Verify policy exists and belongs to the same tenant as the role
-        var roleTenantId = roleResult.Data!.TenantId;
+        // The policy belongs to the same tenant as the role
+        return await AssignPolicyCoreAsync(roleId, policyId, [roleResult.Data!.TenantId], cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<RolePolicyDto>> AssignPolicyAsync(
+        Guid roleId,
+        Guid policyId,
+        ScopeChain chain,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(chain);
+
+        // The role is owned at the current scope (or is a built-in Admin there)
+        var roleResult = await GetByIdAsync(roleId, cancellationToken);
+        if (!roleResult.Success)
+            return OperationResult<RolePolicyDto>.NotFound();
+
+        // SYSTEM BYPASS (GU-105 Requirement 4.3): the policy may be owned at the scope or above it
+        return await AssignPolicyCoreAsync(roleId, policyId, OwnerIds(chain), cancellationToken);
+    }
+
+    private static List<Guid> OwnerIds(ScopeChain chain) => chain.Nodes.Select(n => n.Scope.ScopeId).ToList();
+
+    private async Task<OperationResult<List<PolicyDto>>> PoliciesOfAsync(Guid roleId, CancellationToken cancellationToken)
+    {
+        var policies = await Context.Set<RolePolicy>()
+            .AsNoTracking()
+            .Where(rp => rp.RoleId == roleId)
+            .Select(rp => rp.Policy)
+            .ToListAsync(cancellationToken);
+
+        return OperationResult<List<PolicyDto>>.Ok(policies.Select(AuthPolicyMapper.ToDto).ToList());
+    }
+
+    /// <summary>Links the policy, which must be owned at one of <paramref name="policyOwnerIds"/>.</summary>
+    private async Task<OperationResult<RolePolicyDto>> AssignPolicyCoreAsync(
+        Guid roleId,
+        Guid policyId,
+        IReadOnlyCollection<Guid> policyOwnerIds,
+        CancellationToken cancellationToken)
+    {
         var policy = await Context.Set<Policy>()
             .AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == policyId && p.OwnerScopeId == roleTenantId, cancellationToken);
+            .FirstOrDefaultAsync(p => p.Id == policyId && policyOwnerIds.Contains(p.OwnerScopeId), cancellationToken);
 
         if (policy is null)
             return OperationResult<RolePolicyDto>.NotFound();

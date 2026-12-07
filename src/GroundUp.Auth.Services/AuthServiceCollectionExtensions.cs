@@ -166,7 +166,9 @@ public static class AuthServiceCollectionExtensions
         services.AddScoped<IFlowHandler, LoginFlowHandler>();
         services.AddScoped<IFlowHandler, SimpleSignupFlowHandler>();
         services.AddScoped<LastAdminGuard>();
-        services.AddScoped<TenantAccessRevoker>();
+        services.AddScoped<ScopeAccessRevoker>();
+        // Removing or leaving a membership ends the memberships below it (GU-105)
+        services.AddScoped<MembershipCascade>();
         services.AddScoped<IMembershipService, MembershipService>();
         services.AddScoped<IOrganizationProvisioningService, OrganizationProvisioningService>();
         // Role assignment (GU-68): one class behind the public, rule-checked IUserRoleService and the
