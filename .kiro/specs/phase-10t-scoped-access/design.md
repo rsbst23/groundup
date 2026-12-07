@@ -308,13 +308,19 @@ Flows that grant roles add the membership first (Requirement 6.3a): organization
 ```csharp
 public interface IScopeLifecycleService
 {
+    Task<OperationResult> CanCreateUnderAsync(ScopeRef parent, Guid creatorUserId, CancellationToken ct = default);
     Task<OperationResult> OnScopeCreatedAsync(ScopeRef scope, Guid creatorUserId, CancellationToken ct = default);
     Task<OperationResult> OnScopeDeletedAsync(ScopeRef scope, CancellationToken ct = default);
 }
 ```
 
-- `OnScopeCreatedAsync`: membership at the new scope for the creator (with the parent membership, or System Admin), then the level's built-in Admin role. Organization provisioning calls it for a new tenant; the sample's `WorkspaceService.AddAsync` calls it after the workspace is saved, in the same unit of work. A creator who is not a member of the parent scope (and not a System Admin) is refused before the workspace is saved.
-- `OnScopeDeletedAsync`: memberships and assignments at the scope and below are removed, roles and policies it owns are deleted (refused with 409 while any are in use elsewhere), caches evicted. The sample calls it from workspace delete; tenant deletion keeps its current path and calls it too.
+Agreed with Rob in task 9b:
+
+- **Who may create** (`CanCreateUnderAsync`): an Active member of the parent scope or a System Admin; directly under System anyone signed in (organization creation decides). Checked before the app saves anything (403).
+- **Created** (`OnScopeCreatedAsync`): in one auth transaction, the creator's membership at the new scope (under their membership of the parent; none directly under System), then the level's built-in Admin role (source Provisioning). A System Admin who is not a member of the parent gets neither: they can already enter and manage it. Organization provisioning runs the same steps inside its own transaction.
+- **Two contexts, no shared transaction**: the app's scope row and the auth rows may be in different databases. The app saves its row, calls `OnScopeCreatedAsync`, and deletes the row again if that fails (the sample's `WorkspaceService.AddAsync`).
+- **Deleted** (`OnScopeDeletedAsync`), called before the app deletes its row: in one auth transaction the memberships at the scope and every membership below them (deepest first), their assignments, and the roles and policies the scope owns are deleted (`IScopeCleanupRepository`). Access data has no meaning without its scope, so it is cascaded rather than blocking the delete; whether the scope's own business data blocks a delete is the app's rule. Refused with 409, nothing changed, while a role it owns is used elsewhere (assigned at another scope, offered by an invitation, a join link or another tenant's default role) or a policy it owns is attached to a role owned elsewhere. Then the chain cache is evicted, the owner version bumped and each member's access ended. If it fails, the app keeps its row.
+- There is no tenant deletion path yet; it calls `OnScopeDeletedAsync` when one is added. Setting values stored at a deleted scope are the settings module's to clean up (not done here; modules stay independent).
 
 ## 8. API and web (105c)
 

@@ -170,6 +170,9 @@ public static class AuthServiceCollectionExtensions
         // Removing or leaving a membership ends the memberships below it (GU-105)
         services.AddScoped<MembershipCascade>();
         services.AddScoped<IMembershipService, MembershipService>();
+        // Access when a scope is created or deleted (GU-105): the creator's membership and Admin role, cleanup
+        services.AddScoped<GroundUp.Auth.Services.Scopes.ScopeLifecycleService>();
+        services.AddScoped<GroundUp.Auth.Services.Scopes.IScopeLifecycleService>(sp => sp.GetRequiredService<GroundUp.Auth.Services.Scopes.ScopeLifecycleService>());
         services.AddScoped<IOrganizationProvisioningService, OrganizationProvisioningService>();
         // Role assignment (GU-68): one class behind the public, rule-checked IUserRoleService and the
         // internal system path IRoleGrantWriter. Applications add rules as IRoleAssignmentRule.

@@ -106,6 +106,11 @@ public static class AuthServiceCollectionExtensions
                 sp.GetRequiredService<IMembershipTreeQuery>()));
 
 
+        // A deleted scope's memberships, assignments, roles and policies (GU-105 scope lifecycle)
+        services.AddScoped<IScopeCleanupRepository>(sp =>
+            new ScopeCleanupRepository(
+                sp.GetRequiredService<AuthDbContext>(),
+                sp.GetRequiredService<IMembershipTreeQuery>()));
         // The Tenant level's scope hierarchy (GU-105); takes precedence over the settings module's stand-in
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IScopeHierarchy, TenantScopeHierarchy>(sp =>
             new TenantScopeHierarchy(sp.GetRequiredService<AuthDbContext>())));

@@ -209,6 +209,25 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
     }
 
     /// <inheritdoc />
+    public async Task<OperationResult<RoleGrantResult>> GrantAtAsync(
+        Guid userId,
+        RoleDto role,
+        ScopeRef scope,
+        RoleAssignmentSource source,
+        bool deferEvents = false,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+        var grant = await GrantInternalAsync(userId, role, scope, source, allowPending: true, cancellationToken);
+        if (grant.Success && !deferEvents)
+        {
+            await PublishGrantedAsync(grant.Data!, cancellationToken);
+        }
+
+        return grant;
+    }
+
+    /// <inheritdoc />
     public async Task PublishGrantedAsync(RoleGrantResult grant, CancellationToken cancellationToken = default)
     {
         if (!grant.Created)

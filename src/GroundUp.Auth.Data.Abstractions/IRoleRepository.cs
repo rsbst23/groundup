@@ -159,6 +159,15 @@ public interface IRoleRepository : IBaseRepository<RoleDto>
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The built-in Admin role of a level (GU-105 design §4.2): built in and assignable at
+    /// <paramref name="levelId"/>. SYSTEM BYPASS: one role, owned at System, for every scope of the level.
+    /// </summary>
+    /// <param name="levelId">The level.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The role (its <c>TenantId</c> is the owner scope), or NotFound before the seeders ran.</returns>
+    Task<OperationResult<RoleDto>> GetLevelAdminAsync(Guid levelId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// What uses a role of the current tenant (GU-95): its holders at every scope (GU-105 G8), pending
     /// invitations, active join links, and whether it is any tenant's default role. Checked before a delete.
     /// </summary>

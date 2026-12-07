@@ -5,12 +5,18 @@ using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Core.Validators;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services;
+using GroundUp.Auth.Services.Membership;
 using GroundUp.Auth.Services.Roles;
+using GroundUp.Auth.Services.Scopes;
 using GroundUp.Core;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
+using GroundUp.Tests.Unit.Auth.TestHelpers;
 using GroundUp.Data.Abstractions;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
 namespace GroundUp.Tests.Unit.Auth;
@@ -18,11 +24,10 @@ namespace GroundUp.Tests.Unit.Auth;
 public sealed class OrganizationProvisioningServiceTests
 {
     private readonly ITenantRepository _tenantRepository = Substitute.For<ITenantRepository>();
-    private readonly IUserTenantRepository _userTenantRepository = Substitute.For<IUserTenantRepository>();
+    private readonly IMembershipRepository _memberships = Substitute.For<IMembershipRepository>();
     private readonly IRoleRepository _roleRepository = Substitute.For<IRoleRepository>();
     private readonly IRoleGrantWriter _roleGrantWriter = Substitute.For<IRoleGrantWriter>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
-    private readonly TenantContext _tenantContext = new();
     private readonly ILogger<OrganizationProvisioningService> _logger =
         Substitute.For<ILogger<OrganizationProvisioningService>>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -38,13 +43,18 @@ public sealed class OrganizationProvisioningServiceTests
 
     public OrganizationProvisioningServiceTests()
     {
+        // The real scope lifecycle (GU-105) over substitutes: the creator's membership, then the Tenant Admin
+        var lifecycle = new ScopeLifecycleService(
+            ScopeStubs.Chains(), _memberships, _roleRepository, _userRepository, Substitute.For<IPermissionService>(),
+            _roleGrantWriter, Substitute.For<IScopeCleanupRepository>(), _unitOfWork,
+            new ScopeAccessRevoker(Substitute.For<GroundUp.Auth.Core.Abstractions.ITokenRevocationStore>(), new MemoryCache(new MemoryCacheOptions()), NullLogger<ScopeAccessRevoker>.Instance),
+            new PermissionCacheVersions(), NullLogger<ScopeLifecycleService>.Instance);
         _sut = new OrganizationProvisioningService(
             _tenantRepository,
-            _userTenantRepository,
-            _roleRepository,
+            lifecycle,
+            ScopeStubs.Registry(),
             _roleGrantWriter,
             _unitOfWork,
-            _tenantContext,
             _logger,
             _currentUser,
             _userRepository,
@@ -96,10 +106,12 @@ public sealed class OrganizationProvisioningServiceTests
         await _sut.ProvisionAsync(CreateRequest());
 
         // Assert
-        await _userTenantRepository.Received(1).AddAsync(
-            Arg.Is<UserTenantDto>(m =>
+        await _memberships.Received(1).AddAsync(
+            Arg.Is<MembershipDto>(m =>
                 m.UserId == TestUserId &&
-                m.TenantId == TestTenantId &&
+                m.ScopeId == TestTenantId &&
+                m.LevelId == PermissionServiceKit.TenantLevelId &&
+                m.ParentMembershipId == null &&
                 m.ExternalUserId == TestExternalUserId &&
                 m.IsActive),
             Arg.Any<CancellationToken>());
@@ -112,7 +124,7 @@ public sealed class OrganizationProvisioningServiceTests
         await _sut.ProvisionAsync(CreateRequest());
 
         // Assert: the built-in TenantAdmin is shared by every tenant (GU-105); no role is created
-        await _roleRepository.Received(1).GetByNameAsync(TestTenantId, AuthRoleNames.TenantAdmin, Arg.Any<CancellationToken>());
+        await _roleRepository.Received(1).GetLevelAdminAsync(PermissionServiceKit.TenantLevelId, Arg.Any<CancellationToken>());
         await _roleRepository.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
     }
 
@@ -123,9 +135,9 @@ public sealed class OrganizationProvisioningServiceTests
         await _sut.ProvisionAsync(CreateRequest());
 
         // Assert
-        await _roleGrantWriter.Received(1).GrantAsync(
-            TestUserId, TestRoleId, TestTenantId, RoleAssignmentSource.Provisioning,
-            true, Arg.Any<CancellationToken>());
+        await _roleGrantWriter.Received(1).GrantAtAsync(
+            TestUserId, Arg.Is<RoleDto>(r => r.Id == TestRoleId), Arg.Is<ScopeRef>(s => s.ScopeId == TestTenantId),
+            RoleAssignmentSource.Provisioning, true, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -181,76 +193,6 @@ public sealed class OrganizationProvisioningServiceTests
         // Assert
         result.Success.Should().BeTrue();
         result.Data!.Slug.Should().Be(expectedSlug);
-    }
-
-    #endregion
-
-    #region Tenant context
-
-    [Fact]
-    public async Task ProvisionAsync_ValidRequest_PointsTenantContextAtNewTenantWhileWritingTenantScopedRows()
-    {
-        // Arrange — capture the tenant context at the moment the role is written
-        Guid? contextDuringRoleWrite = null;
-        _roleRepository.GetByNameAsync(Arg.Any<Guid>(), AuthRoleNames.TenantAdmin, Arg.Any<CancellationToken>())
-            .Returns(callInfo =>
-            {
-                contextDuringRoleWrite = _tenantContext.TenantId;
-                return OperationResult<RoleDto>.Ok(BuiltInTenantAdmin(callInfo.ArgAt<Guid>(0)));
-            });
-
-        // Act
-        await _sut.ProvisionAsync(CreateRequest());
-
-        // Assert
-        contextDuringRoleWrite.Should().Be(TestTenantId);
-    }
-
-    [Fact]
-    public async Task ProvisionAsync_ValidRequest_RestoresPreviousTenantContext()
-    {
-        // Arrange — the caller was working inside some other tenant
-        var callerTenantId = Guid.NewGuid();
-        _tenantContext.TenantId = callerTenantId;
-
-        // Act
-        await _sut.ProvisionAsync(CreateRequest());
-
-        // Assert
-        _tenantContext.TenantId.Should().Be(callerTenantId);
-    }
-
-    [Fact]
-    public async Task ProvisionAsync_SlugExhaustion_RestoresPreviousTenantContext()
-    {
-        // Arrange
-        var callerTenantId = Guid.NewGuid();
-        _tenantContext.TenantId = callerTenantId;
-        _tenantRepository.AddAsync(Arg.Any<TenantDto>(), Arg.Any<CancellationToken>())
-            .Returns(OperationResult<TenantDto>.Fail("Unique constraint violation", 409));
-
-        // Act
-        await _sut.ProvisionAsync(CreateRequest());
-
-        // Assert
-        _tenantContext.TenantId.Should().Be(callerTenantId);
-    }
-
-    [Fact]
-    public async Task ProvisionAsync_UnexpectedFailure_RestoresPreviousTenantContext()
-    {
-        // Arrange
-        var callerTenantId = Guid.NewGuid();
-        _tenantContext.TenantId = callerTenantId;
-        _roleRepository.GetByNameAsync(Arg.Any<Guid>(), AuthRoleNames.TenantAdmin, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<RoleDto>.Fail("Database unavailable", 500));
-
-        // Act
-        Func<Task> act = () => _sut.ProvisionAsync(CreateRequest());
-        await act.Should().ThrowAsync<InvalidOperationException>();
-
-        // Assert
-        _tenantContext.TenantId.Should().Be(callerTenantId);
     }
 
     #endregion
@@ -356,10 +298,9 @@ public sealed class OrganizationProvisioningServiceTests
         await _sut.ProvisionAsync(CreateRequest());
 
         // Assert
-        await _userTenantRepository.DidNotReceive().AddAsync(
-            Arg.Any<UserTenantDto>(), Arg.Any<CancellationToken>());
-        await _roleRepository.DidNotReceiveWithAnyArgs().GetByNameAsync(default, default!, default);
-        await _roleGrantWriter.DidNotReceiveWithAnyArgs().GrantAsync(default, default, default, default, default, default);
+        await _memberships.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+        await _roleRepository.DidNotReceiveWithAnyArgs().GetLevelAdminAsync(default, default);
+        await _roleGrantWriter.DidNotReceiveWithAnyArgs().GrantAtAsync(default, default!, default, default, default, default);
     }
 
     #endregion
@@ -367,40 +308,25 @@ public sealed class OrganizationProvisioningServiceTests
     #region Unexpected failures roll back instead of reporting success
 
     [Fact]
-    public async Task ProvisionAsync_TenantAdminFoundIsNotBuiltIn_ThrowsSoTheTransactionRollsBack()
-    {
-        // Arrange: only the built-in role may be granted; a tenant role with the name is not it
-        _roleRepository.GetByNameAsync(Arg.Any<Guid>(), AuthRoleNames.TenantAdmin, Arg.Any<CancellationToken>())
-            .Returns(callInfo => OperationResult<RoleDto>.Ok(BuiltInTenantAdmin(callInfo.ArgAt<Guid>(0)) with { IsSystem = false }));
-
-        // Act
-        Func<Task> act = () => _sut.ProvisionAsync(CreateRequest());
-
-        // Assert
-        await act.Should().ThrowAsync<InvalidOperationException>();
-        await _roleGrantWriter.DidNotReceiveWithAnyArgs().GrantAsync(default, default, default, default, default, default);
-    }
-
-    [Fact]
     public async Task ProvisionAsync_MembershipCreationFails_ThrowsSoTheTransactionRollsBack()
     {
         // Arrange
-        _userTenantRepository.AddAsync(Arg.Any<UserTenantDto>(), Arg.Any<CancellationToken>())
-            .Returns(OperationResult<UserTenantDto>.Fail("Database unavailable", 500));
+        _memberships.AddAsync(Arg.Any<MembershipDto>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<MembershipDto>.Fail("Database unavailable", 500));
 
         // Act
         Func<Task> act = () => _sut.ProvisionAsync(CreateRequest());
 
         // Assert
         await act.Should().ThrowAsync<InvalidOperationException>();
-        await _roleRepository.DidNotReceiveWithAnyArgs().GetByNameAsync(default, default!, default);
+        await _roleRepository.DidNotReceiveWithAnyArgs().GetLevelAdminAsync(default, default);
     }
 
     [Fact]
     public async Task ProvisionAsync_RoleLookupFails_ThrowsSoTheTransactionRollsBack()
     {
         // Arrange
-        _roleRepository.GetByNameAsync(Arg.Any<Guid>(), AuthRoleNames.TenantAdmin, Arg.Any<CancellationToken>())
+        _roleRepository.GetLevelAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<RoleDto>.Fail("Database unavailable", 500));
 
         // Act
@@ -408,14 +334,14 @@ public sealed class OrganizationProvisioningServiceTests
 
         // Assert
         await act.Should().ThrowAsync<InvalidOperationException>();
-        await _roleGrantWriter.DidNotReceiveWithAnyArgs().GrantAsync(default, default, default, default, default, default);
+        await _roleGrantWriter.DidNotReceiveWithAnyArgs().GrantAtAsync(default, default!, default, default, default, default);
     }
 
     [Fact]
     public async Task ProvisionAsync_RoleAssignmentFails_ThrowsSoTheTransactionRollsBack()
     {
         // Arrange
-        _roleGrantWriter.GrantAsync(default, default, default, default, default, default)
+        _roleGrantWriter.GrantAtAsync(default, default!, default, default, default, default)
             .ReturnsForAnyArgs(OperationResult<RoleGrantResult>.Fail("Database unavailable", 500));
 
         // Act
@@ -429,7 +355,7 @@ public sealed class OrganizationProvisioningServiceTests
     public async Task ProvisionAsync_UnexpectedFailure_DoesNotRetryWithAnotherSlug()
     {
         // Arrange
-        _roleRepository.GetByNameAsync(Arg.Any<Guid>(), AuthRoleNames.TenantAdmin, Arg.Any<CancellationToken>())
+        _roleRepository.GetLevelAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<RoleDto>.Fail("Database unavailable", 500));
 
         // Act
@@ -527,8 +453,8 @@ public sealed class OrganizationProvisioningServiceTests
         result.Data!.Name.Should().Be("Acme Corp");
         await _tenantRepository.Received(1).AddAsync(
             Arg.Is<TenantDto>(t => t.Name == "Acme Corp" && t.Slug == "acme-corp"), Arg.Any<CancellationToken>());
-        await _userTenantRepository.Received(1).AddAsync(
-            Arg.Is<UserTenantDto>(m => m.UserId == TestUserId && m.ExternalUserId == TestExternalUserId),
+        await _memberships.Received(1).AddAsync(
+            Arg.Is<MembershipDto>(m => m.UserId == TestUserId && m.ExternalUserId == TestExternalUserId),
             Arg.Any<CancellationToken>());
     }
 
@@ -548,15 +474,17 @@ public sealed class OrganizationProvisioningServiceTests
             .Returns(callInfo =>
                 OperationResult<TenantDto>.Ok(callInfo.ArgAt<TenantDto>(0) with { Id = TestTenantId }));
 
-        _userTenantRepository.AddAsync(Arg.Any<UserTenantDto>(), Arg.Any<CancellationToken>())
-            .Returns(callInfo => OperationResult<UserTenantDto>.Ok(callInfo.ArgAt<UserTenantDto>(0)));
+        _memberships.GetAsync(Arg.Any<Guid>(), Arg.Any<ScopeRef>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<MembershipDto>.NotFound());
+        _memberships.AddAsync(Arg.Any<MembershipDto>(), Arg.Any<CancellationToken>())
+            .Returns(callInfo => OperationResult<MembershipDto>.Ok(callInfo.ArgAt<MembershipDto>(0) with { Id = Guid.NewGuid() }, statusCode: 201));
 
-        _roleRepository.GetByNameAsync(Arg.Any<Guid>(), AuthRoleNames.TenantAdmin, Arg.Any<CancellationToken>())
-            .Returns(callInfo => OperationResult<RoleDto>.Ok(BuiltInTenantAdmin(callInfo.ArgAt<Guid>(0))));
+        _roleRepository.GetLevelAdminAsync(PermissionServiceKit.TenantLevelId, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<RoleDto>.Ok(BuiltInTenantAdmin(ScopeIds.System)));
 
-        _roleGrantWriter.GrantAsync(default, default, default, default, default, default)
+        _roleGrantWriter.GrantAtAsync(default, default!, default, default, default, default)
             .ReturnsForAnyArgs(callInfo => OperationResult<RoleGrantResult>.Ok(new RoleGrantResult(
-                new UserRoleDto(Guid.NewGuid(), callInfo.ArgAt<Guid>(0), callInfo.ArgAt<Guid>(1), callInfo.ArgAt<Guid>(2),
+                new UserRoleDto(Guid.NewGuid(), callInfo.ArgAt<Guid>(0), callInfo.ArgAt<RoleDto>(1)?.Id ?? Guid.Empty, callInfo.ArgAt<ScopeRef>(2).ScopeId,
                     Source: callInfo.ArgAt<RoleAssignmentSource>(3)),
                 Created: true)));
     }
