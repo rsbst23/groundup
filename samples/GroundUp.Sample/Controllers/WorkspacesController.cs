@@ -7,17 +7,17 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace GroundUp.Sample.Controllers;
 
-public class ProjectsController : BaseController
+public class WorkspacesController : BaseController
 {
-    private readonly ProjectService _service;
+    private readonly WorkspaceService _service;
 
-    public ProjectsController(ProjectService service)
+    public WorkspacesController(WorkspaceService service)
     {
         _service = service;
     }
 
     [HttpGet]
-    public async Task<ActionResult<OperationResult<PaginatedData<ProjectDto>>>> GetAll(
+    public async Task<ActionResult<OperationResult<PaginatedData<WorkspaceDto>>>> GetAll(
         [FromQuery] FilterParams filterParams, CancellationToken ct = default)
     {
         var result = await _service.GetAllAsync(filterParams, ct);
@@ -27,7 +27,7 @@ public class ProjectsController : BaseController
     }
 
     [HttpGet("{id}")]
-    public async Task<ActionResult<OperationResult<ProjectDto>>> GetById(
+    public async Task<ActionResult<OperationResult<WorkspaceDto>>> GetById(
         Guid id, CancellationToken ct = default)
     {
         var result = await _service.GetByIdAsync(id, ct);
@@ -35,8 +35,8 @@ public class ProjectsController : BaseController
     }
 
     [HttpPost]
-    public async Task<ActionResult<OperationResult<ProjectDto>>> Create(
-        [FromBody] ProjectDto dto, CancellationToken ct = default)
+    public async Task<ActionResult<OperationResult<WorkspaceDto>>> Create(
+        [FromBody] WorkspaceDto dto, CancellationToken ct = default)
     {
         var result = await _service.AddAsync(dto, ct);
         if (result.Success && result.StatusCode == 201)
@@ -45,8 +45,8 @@ public class ProjectsController : BaseController
     }
 
     [HttpPut("{id}")]
-    public async Task<ActionResult<OperationResult<ProjectDto>>> Update(
-        Guid id, [FromBody] ProjectDto dto, CancellationToken ct = default)
+    public async Task<ActionResult<OperationResult<WorkspaceDto>>> Update(
+        Guid id, [FromBody] WorkspaceDto dto, CancellationToken ct = default)
     {
         var result = await _service.UpdateAsync(id, dto, ct);
         return ToActionResult(result);

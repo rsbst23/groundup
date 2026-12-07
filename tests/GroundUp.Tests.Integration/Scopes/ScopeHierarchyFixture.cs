@@ -22,7 +22,7 @@ namespace GroundUp.Tests.Integration.Scopes;
 /// <list type="bullet">
 ///   <item>tenants five deep: Top → Level1 → Level2 → Level3 → Leaf, plus <see cref="SiblingCount"/> siblings of Level1;</item>
 ///   <item>a soft-deleted tenant Gone under Top, with a child UnderGone;</item>
-///   <item><see cref="WorkspaceCount"/> workspaces (projects) under Leaf, and one project whose tenant does not exist;</item>
+///   <item><see cref="WorkspaceCount"/> workspaces under Leaf, and one workspace whose tenant does not exist;</item>
 ///   <item>the System, Tenant and Workspace levels, synced.</item>
 /// </list>
 /// </summary>
@@ -138,11 +138,11 @@ public sealed class ScopeHierarchyFixture : IAsyncLifetime
 
         await using var sample = CreateSampleContext();
         var workspaces = Enumerable.Range(0, WorkspaceCount)
-            .Select(i => new Project { Name = $"Case {i:D5}", TenantId = leaf.Id, CreatedAt = DateTime.UtcNow })
+            .Select(i => new Workspace { Name = $"Case {i:D5}", TenantId = leaf.Id, CreatedAt = DateTime.UtcNow })
             .ToList();
-        var orphan = new Project { Name = "Orphan", TenantId = Guid.NewGuid(), CreatedAt = DateTime.UtcNow };
-        sample.Projects.AddRange(workspaces);
-        sample.Projects.Add(orphan);
+        var orphan = new Workspace { Name = "Orphan", TenantId = Guid.NewGuid(), CreatedAt = DateTime.UtcNow };
+        sample.Workspaces.AddRange(workspaces);
+        sample.Workspaces.Add(orphan);
         await sample.SaveChangesAsync();
 
         Workspace = workspaces[1042].Id;

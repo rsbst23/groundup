@@ -36,7 +36,7 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
   - [x] 3.1 Core: `ScopeRef`, `ScopeNodeInfo`, `ScopeNode`, `ScopeChain` (with `OwningTenant`), `ScopeNodePages`, `IScopeHierarchy` (with `GetAncestorsAsync`), `IScopeChainService`, `ICurrentScope`
   - [x] 3.2 Services: `SystemScopeHierarchy`, `FlatTenantHierarchy`, `ScopeChainService` (level rules, nesting, depth 32, 15-minute cache, `Evict`, stand-in never wins), `DefaultCurrentScope`, `ScopeHierarchyStartupCheck`, `AddScopeHierarchy<T>()`
   - [x] 3.3 Auth: `TenantScopeHierarchy` in `GroundUp.Auth.Data.Postgres` (one recursive query with names; deleted tenants and the System tenant row are not scopes), registered by `AddGroundUpAuthPostgres`. The `tenant-chain:` cache moves to the chain service in task 7
-  - [x] 3.4 Sample: Workspace level (`InheritsRoles = false`) and `WorkspaceScopeHierarchy` over `Project`
+  - [x] 3.4 Sample: Workspace level (`InheritsRoles = false`) and `WorkspaceScopeHierarchy` over `Project` (renamed `Workspace` in task 9b)
   - [x] 3.5 `DefaultScopeChainProvider` built on `ICurrentScope` and the chain service (full chain; falls back to the scope and System)
   - [x] 3.6 Unit tests: chain rules, cache, hierarchy selection, current scope, settings chain, startup check; integration tests: Tenant and Workspace hierarchies, children paging and search (995 sibling tenants, 10,000 workspaces), chain query counts (2 cold, 0 warm from a workspace; 1 from a tenant)
   - [x] 3.7 Build, run all suites, commit, stop for review
@@ -100,9 +100,9 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
   - [x] 9.1 Membership at a scope, in `IMemberManagementService` (agreed with Rob; `IMembershipService` stays the user's own): add at a scope (parent gate, none directly under System), System members by email, remove and leave with cascade (one transaction, locks; grants lock the membership too), `ScopeAccessRevoker`
   - [x] 9.1a Set-scope and set-tenant use the final rule (design §6); the picker lists every child for someone who may manage below, else their memberships; `/auth/me` shows System to System Admins and members (G4)
   - [x] 9.1b `auth.scopes.manage-below` (agreed with Rob): a right found above S counts only with this key there; used by role grants (8a's `RoleGrantPolicy`), member add and remove, and entering a scope
-  - [ ] 9.2 `IScopeLifecycleService` (created: membership and Admin; deleted: cleanup); organization provisioning; sample `ProjectService` create and delete
+  - [ ] 9.2 `IScopeLifecycleService` (created: membership and Admin; deleted: cleanup); organization provisioning; sample `WorkspaceService` create and delete (the sample's `Project` renamed `Workspace` first, agreed with Rob)
   - [ ] 9.3 Flows add the membership first: invitations and join links (role rule G1, Pending rule G7), `DefaultRoleAssigner`, setup wizard and identity bootstrap (System membership, System Admin)
-  - [ ] 9.4 Unit and integration tests (parent gate, top-level direct add refused, cascade, first admin of a project, invitation with a System-owned role, rejoin keeps children Inactive, setup wizard first admin)
+  - [ ] 9.4 Unit and integration tests (parent gate, top-level direct add refused, cascade, first admin of a workspace, invitation with a System-owned role, rejoin keeps children Inactive, setup wizard first admin)
   - [ ] 9.5 Build, run all suites, run the reset script and the setup wizard by hand, commit, stop for review; PR 105b-3 info
   - _Requirements: 6, 7.4, 7.5; design §5.4, §7, G1, G7_
 

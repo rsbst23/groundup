@@ -7,12 +7,12 @@ using GroundUp.Services;
 
 namespace GroundUp.Sample.Services;
 
-public class ProjectService : BaseService
+public class WorkspaceService : BaseService
 {
-    private readonly IBaseRepository<ProjectDto> _repository;
+    private readonly IBaseRepository<WorkspaceDto> _repository;
 
-    public ProjectService(
-        IBaseRepository<ProjectDto> repository,
+    public WorkspaceService(
+        IBaseRepository<WorkspaceDto> repository,
         IEventBus eventBus,
         IServiceProvider serviceProvider)
         : base(eventBus, serviceProvider)
@@ -20,35 +20,35 @@ public class ProjectService : BaseService
         _repository = repository;
     }
 
-    public Task<OperationResult<PaginatedData<ProjectDto>>> GetAllAsync(
+    public Task<OperationResult<PaginatedData<WorkspaceDto>>> GetAllAsync(
         FilterParams filterParams, CancellationToken ct = default)
         => _repository.GetAllAsync(filterParams, ct);
 
-    public Task<OperationResult<ProjectDto>> GetByIdAsync(
+    public Task<OperationResult<WorkspaceDto>> GetByIdAsync(
         Guid id, CancellationToken ct = default)
         => _repository.GetByIdAsync(id, ct);
 
-    public async Task<OperationResult<ProjectDto>> AddAsync(
-        ProjectDto dto, CancellationToken ct = default)
+    public async Task<OperationResult<WorkspaceDto>> AddAsync(
+        WorkspaceDto dto, CancellationToken ct = default)
     {
         var error = await ValidateAsync(dto, ct);
         if (error is not null) return error;
 
         var result = await _repository.AddAsync(dto, ct);
         if (result.Success)
-            await PublishEventSafelyAsync(new EntityCreatedEvent<ProjectDto> { Entity = result.Data! }, ct);
+            await PublishEventSafelyAsync(new EntityCreatedEvent<WorkspaceDto> { Entity = result.Data! }, ct);
         return result;
     }
 
-    public async Task<OperationResult<ProjectDto>> UpdateAsync(
-        Guid id, ProjectDto dto, CancellationToken ct = default)
+    public async Task<OperationResult<WorkspaceDto>> UpdateAsync(
+        Guid id, WorkspaceDto dto, CancellationToken ct = default)
     {
         var error = await ValidateAsync(dto, ct);
         if (error is not null) return error;
 
         var result = await _repository.UpdateAsync(id, dto, ct);
         if (result.Success)
-            await PublishEventSafelyAsync(new EntityUpdatedEvent<ProjectDto> { Entity = result.Data! }, ct);
+            await PublishEventSafelyAsync(new EntityUpdatedEvent<WorkspaceDto> { Entity = result.Data! }, ct);
         return result;
     }
 
@@ -57,7 +57,7 @@ public class ProjectService : BaseService
     {
         var result = await _repository.DeleteAsync(id, ct);
         if (result.Success)
-            await PublishEventSafelyAsync(new EntityDeletedEvent<ProjectDto> { EntityId = id }, ct);
+            await PublishEventSafelyAsync(new EntityDeletedEvent<WorkspaceDto> { EntityId = id }, ct);
         return result;
     }
 }

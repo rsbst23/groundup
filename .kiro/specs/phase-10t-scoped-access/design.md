@@ -14,7 +14,7 @@ GroundUp.Services        ScopeLevelRegistry, ScopeChainService, ScopeLevelSeeder
                          DefaultCurrentScope, AddGroundUpScopes(...)
 GroundUp.Auth.*          TenantScopeHierarchy, JwtCurrentScope, Membership, scoped Role/Policy/UserRole,
                          PermissionService at a scope, set-scope, LevelAdminSeeder
-Sample                   Workspace level over Project (WorkspaceScopeHierarchy), first admin on create
+Sample                   Workspace level over the Workspace entity (WorkspaceScopeHierarchy; was Project), first admin on create
 ```
 
 **Rule: access is scope-based, isolation is tenant-based** (model §9a). Every access table, check, event and cache key uses a scope (`LevelId`, `ScopeId`) and never `TenantId`. Tenant stays the named isolation level: `ITenantEntity`, `BaseTenantRepository`, `ITenantContext`, `tid`, host resolution, realms, invitations, join links, the default role, rate limits and `IEvent.TenantId` keep `TenantId`. A tenant's scope id is its tenant id.
@@ -43,7 +43,7 @@ public sealed class ScopeLevel : BaseEntity, IAuditable
 ```
 
 - Table `ScopeLevels` in the app's database (`GroundUpDbContext` applies the configuration, as it does for settings today). Unique index on `Key`. `ParentLevelId` self-FK, `Restrict`.
-- Ids are UUID v7, created on first sync. Auth stores level ids without a foreign key (separate context, same database), as the sample's `Project.TenantId` does.
+- Ids are UUID v7, created on first sync. Auth stores level ids without a foreign key (separate context, same database), as the sample's `Workspace.TenantId` does.
 - Settings tables keep their FKs, now to `ScopeLevels` (`SettingDefinitionLevel.LevelId`, `SettingValue.LevelId`).
 
 ### 2.2 Registration and sync
@@ -119,7 +119,7 @@ public sealed record ScopeNodeInfo(Guid ScopeId, string Name, string? ParentLeve
 - Implementations:
   - `SystemScopeHierarchy` (Services): one node, `ScopeIds.System`, name "System", no parent; children: none of its own level.
   - `TenantScopeHierarchy` (Auth.Repositories over `AuthDbContext`): parent is `ParentTenantId` or System; soft-deleted tenants do not exist. Children of System are top-level tenants; children of a tenant are its child tenants.
-  - `WorkspaceScopeHierarchy` (sample, over `SampleDbContext`): a project's parent is its tenant (`Project.TenantId`); children of a tenant are its projects.
+  - `WorkspaceScopeHierarchy` (sample, over `SampleDbContext`): a workspace's parent is its tenant (`Workspace.TenantId`); children of a tenant are its workspaces.
   - `FlatTenantHierarchy` (Services, no auth module): see §2.2.
 
 ### 3.3 Chain service
@@ -132,9 +132,9 @@ public interface IScopeChainService
 }
 ```
 
-- Walks up level by level. Each step asks the hierarchy of the current node's parent level for one node; Tenant steps use `ITenantAncestryQuery` (one recursive CTE for the whole tenant part), so a chain Workspace → Tenant → Tenant → System costs **two queries** (project, tenant ancestry).
+- Walks up level by level. Each step asks the hierarchy of the current node's parent level for one node; Tenant steps use `ITenantAncestryQuery` (one recursive CTE for the whole tenant part), so a chain Workspace → Tenant → Tenant → System costs **two queries** (workspace, tenant ancestry).
 - Each parent must be of the registered parent level, or of the same level when `AllowsNesting`. Otherwise, or past depth 32, or for an unknown scope, the result is `null` and a warning is logged (Requirement 2.3). Callers treat `null` as "no permission" / "not found".
-- Cached in `IMemoryCache` under `scope-chain:{levelId}:{scopeId}` for 15 minutes (not 6 hours: chains carry the names users see, so a rename should show soon). Unknown or broken chains are not cached. Writes that change a parent (tenant reparenting, project delete) call `IScopeChainService.Evict(scope)`; deleting a scope also evicts. Chains of scopes below expire with the TTL, as does a stale chain on another instance (Redis later). The GU-103 `tenant-chain:` cache used by the permission check moves onto this service in task 7.
+- Cached in `IMemoryCache` under `scope-chain:{levelId}:{scopeId}` for 15 minutes (not 6 hours: chains carry the names users see, so a rename should show soon). Unknown or broken chains are not cached. Writes that change a parent (tenant reparenting, workspace delete) call `IScopeChainService.Evict(scope)`; deleting a scope also evicts. Chains of scopes below expire with the TTL, as does a stale chain on another instance (Redis later). The GU-103 `tenant-chain:` cache used by the permission check moves onto this service in task 7.
 
 ### 3.4 Current scope
 
@@ -294,7 +294,7 @@ Flows that grant roles add the membership first (Requirement 6.3a): organization
 - `JwtCurrentScope` parses `scp`; an unknown level key or a malformed value is ignored (falls back to the tenant) and logged.
 - **`POST /auth/set-scope`** (`AuthController` → `AuthSessionService.SetScopeAsync(userId, levelKey, scopeId, authTime)`):
   1. Resolve the level and the chain; unknown scope: 404.
-  2. Allowed when the caller is a System Admin, has an Active membership at the scope, holds a role counted there (an inherited Admin acting in a child tenant), or holds `auth.scopes.manage-below` above it (an Admin above entering a project; task 9). Otherwise 403. The System scope gives a tenantless session.
+  2. Allowed when the caller is a System Admin, has an Active membership at the scope, holds a role counted there (an inherited Admin acting in a child tenant), or holds `auth.scopes.manage-below` above it (an Admin above entering a workspace; task 9). Otherwise 403. The System scope gives a tenantless session.
   3. Absolute lifetime and session policy of the owning tenant, as set-tenant.
   4. Reissue with `tid` = owning tenant and `scp` = the scope; same cookie or body handling as set-tenant.
 - `POST /auth/set-tenant` clears `scp`. It also accepts a tenant where the caller holds an inherited role but no membership, using the same check (so a parent's Admin can enter a child tenant).
@@ -313,8 +313,8 @@ public interface IScopeLifecycleService
 }
 ```
 
-- `OnScopeCreatedAsync`: membership at the new scope for the creator (with the parent membership, or System Admin), then the level's built-in Admin role. Organization provisioning calls it for a new tenant; the sample's `ProjectService.CreateAsync` calls it after the project is saved, in the same unit of work. A creator who is not a member of the parent scope (and not a System Admin) is refused before the project is saved.
-- `OnScopeDeletedAsync`: memberships and assignments at the scope and below are removed, roles and policies it owns are deleted (refused with 409 while any are in use elsewhere), caches evicted. The sample calls it from project delete; tenant deletion keeps its current path and calls it too.
+- `OnScopeCreatedAsync`: membership at the new scope for the creator (with the parent membership, or System Admin), then the level's built-in Admin role. Organization provisioning calls it for a new tenant; the sample's `WorkspaceService.AddAsync` calls it after the workspace is saved, in the same unit of work. A creator who is not a member of the parent scope (and not a System Admin) is refused before the workspace is saved.
+- `OnScopeDeletedAsync`: memberships and assignments at the scope and below are removed, roles and policies it owns are deleted (refused with 409 while any are in use elsewhere), caches evicted. The sample calls it from workspace delete; tenant deletion keeps its current path and calls it too.
 
 ## 8. API and web (105c)
 
@@ -349,7 +349,7 @@ Error codes added: `NOT_A_MEMBER` (409). Everything else keeps its codes.
 ## 9. Testing
 
 - **Unit**: counted scopes (inherit on/off, nesting, broken chain); evaluator with scopes (Deny at own Admin scope, Deny from above); `RoleGrantPolicy` (assignable level, non-member, upward search, hold check at A); `LastAdminGuard` (System, top level, deeper); membership rules (parent gate, top-level direct add refused, cascade); `JwtCurrentScope` parsing; level registration validation; `ScopeLevelSeeder` sync.
-- **Integration (Postgres)**: Tenant and Workspace hierarchies; chains and caching; set-scope (member, inherited Admin, System Admin, refused); grants at a workspace; a parent tenant's Admin counting in a child tenant but not in a workspace until assigned; membership cascade; first admin on project create; the three setups of D3 (`WithoutTenantLevel`, tenants only, tenants and workspaces); migration guards.
+- **Integration (Postgres)**: Tenant and Workspace hierarchies; chains and caching; set-scope (member, inherited Admin, System Admin, refused); grants at a workspace; a parent tenant's Admin counting in a child tenant but not in a workspace until assigned; membership cascade; first admin on workspace create; the three setups of D3 (`WithoutTenantLevel`, tenants only, tenants and workspaces); migration guards.
 - **Query counts** (`QueryCounts` fixture): a check at a tenant is 3 queries cold (System Admin, chain, grants) and 1 warm (System Admin), whatever the tenant depth; at a workspace at tenant depth 4 (chain length 6) it is 4 cold (the chain takes one query per level: the workspace, then the tenant with its parents) and 1 warm (agreed with Rob in task 7); a member list page is a fixed number of queries with about 10,000 workspaces.
 - **Web**: picker, roles and members pages, permissions page scope selector.
 - All existing suites are updated for the renames and the scope model. Baselines: unit 2302, integration 738, sample 30, web 248.

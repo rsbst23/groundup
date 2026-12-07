@@ -2,7 +2,7 @@ using GroundUp.Core.Entities;
 
 namespace GroundUp.Sample.Entities;
 
-public class Project : BaseEntity, ITenantEntity, IAuditable
+public class Workspace : BaseEntity, ITenantEntity, IAuditable
 {
     public string Name { get; set; } = string.Empty;
     public string? Description { get; set; }

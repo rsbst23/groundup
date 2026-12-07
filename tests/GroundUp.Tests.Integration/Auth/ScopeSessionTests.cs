@@ -122,7 +122,7 @@ public sealed class ScopeSessionTests : AuthFlowTestBase
     [Fact]
     public async Task SetScope_TenantAdmin_EntersAWorkspaceWithoutAMembership()
     {
-        // An Admin above may manage below (auth.scopes.manage-below): they can enter the project
+        // An Admin above may manage below (auth.scopes.manage-below): they can enter the workspace
         var (userId, tenantId, token) = await SeedMemberAsync("Admin Scope Corp");
         var adminRoleId = await SeedRoleAsync(tenantId, GroundUp.Auth.Core.AuthRoleNames.TenantAdmin, isSystem: true);
         await AssignRoleToUserAsync(userId, adminRoleId, tenantId);
@@ -277,10 +277,10 @@ public sealed class ScopeSessionTests : AuthFlowTestBase
     {
         var options = new DbContextOptionsBuilder<SampleDbContext>().UseNpgsql(Fixture.ConnectionString).Options;
         await using var context = new SampleDbContext(options);
-        var project = new Project { Name = name, TenantId = tenantId, CreatedAt = DateTime.UtcNow };
-        context.Projects.Add(project);
+        var workspace = new Workspace { Name = name, TenantId = tenantId, CreatedAt = DateTime.UtcNow };
+        context.Workspaces.Add(workspace);
         await context.SaveChangesAsync();
-        return project.Id;
+        return workspace.Id;
     }
 
     /// <summary>The built-in System Admin role at System, through a System membership (GU-105).</summary>
