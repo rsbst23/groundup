@@ -1,7 +1,8 @@
 # Runs the setup wizard against the local dev environment: the five /setup calls of the API guide's
 # Part 1, so a fresh environment needs no manual setup. Keycloak needs nothing by hand either: the
 # realm comes from keycloak/realm.json, and the wizard's Keycloak step creates the app's admin client
-# (groundup-admin-client) with the Keycloak master login. See keycloak/keycloak.md.
+# (groundup-admin-client) with the Keycloak master login. It also gives the Keycloak console admin an
+# email address (KC_ADMIN_EMAIL or KC_SMTP_FROM from .env), for Test connection. See keycloak/keycloak.md.
 #
 # Usage, from anywhere, with the app running (F5):
 #   .\scripts\dev-setup.ps1
@@ -27,6 +28,46 @@ function Get-StatusCode($exception) {
     if ($exception.Response) { return [int]$exception.Response.StatusCode }
     return 0
 }
+
+# Reads KEY=VALUE lines from the repo's .env (the file docker compose uses). Comments and blanks are skipped.
+function Read-DotEnv {
+    $values = @{}
+    $path = Join-Path (Split-Path -Parent $PSScriptRoot) '.env'
+    if (-not (Test-Path $path)) { return $values }
+    foreach ($line in Get-Content $path) {
+        if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$') { $values[$Matches[1]] = $Matches[2].Trim('"', "'") }
+    }
+    return $values
+}
+
+# Gives the Keycloak console admin (master realm) an email address, so Realm settings > Email >
+# Test connection works. Keycloak's startup admin can't get one from environment variables.
+# The address: KC_ADMIN_EMAIL in .env, else KC_SMTP_FROM, else admin@groundup.local (Mailpit catches it).
+function Set-KeycloakAdminEmail {
+    $envValues = Read-DotEnv
+    $email = if ($envValues['KC_ADMIN_EMAIL']) { $envValues['KC_ADMIN_EMAIL'] }
+             elseif ($envValues['KC_SMTP_FROM']) { $envValues['KC_SMTP_FROM'] }
+             else { 'admin@groundup.local' }
+
+    Write-Host "=== Keycloak console admin email ($email) ===" -ForegroundColor Cyan
+    try {
+        $token = (Invoke-RestMethod -Method Post -Uri "$KeycloakUrl/realms/master/protocol/openid-connect/token" -Body @{
+            grant_type = 'password'; client_id = 'admin-cli'; username = $KeycloakAdminUsername; password = $KeycloakAdminPassword
+        }).access_token
+        $kcHeaders = @{ Authorization = "Bearer $token" }
+        $user = Invoke-RestMethod -Uri "$KeycloakUrl/admin/realms/master/users?username=$([uri]::EscapeDataString($KeycloakAdminUsername))&exact=true" -Headers $kcHeaders | Select-Object -First 1
+        if (-not $user) { throw "user '$KeycloakAdminUsername' not found in the master realm" }
+        if ($user.email -eq $email) { Write-Host 'Already set.'; return }
+        $body = @{ email = $email; emailVerified = $true; firstName = 'Keycloak'; lastName = 'Admin' } | ConvertTo-Json -Compress
+        Invoke-RestMethod -Method Put -Uri "$KeycloakUrl/admin/realms/master/users/$($user.id)" -Headers $kcHeaders -ContentType 'application/json' -Body $body | Out-Null
+    }
+    catch {
+        # Not needed by the app, so a failure here only warns.
+        Write-Warning "Could not set the Keycloak admin's email: $($_.Exception.Message). Set it by hand in the console (master realm > Users > admin) if you need Test connection."
+    }
+}
+
+Set-KeycloakAdminEmail
 
 Write-Host "=== Waiting for the app at $ApiBaseUrl ===" -ForegroundColor Cyan
 $deadline = (Get-Date).AddSeconds($WaitSeconds)
