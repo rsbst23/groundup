@@ -66,7 +66,7 @@ public sealed class LevelAdminSeederTests : IDisposable
         });
 
         var superAdmin = roles.Single(r => r.AssignableLevelId == System.Id);
-        Assert.Equal(AuthRoleNames.SuperAdmin, superAdmin.Name);
+        Assert.Equal(AuthRoleNames.SystemAdmin, superAdmin.Name);
         Assert.Equal(RoleType.System, superAdmin.RoleType);
         Assert.Equal(AuthRoleNames.TenantAdmin, roles.Single(r => r.AssignableLevelId == Tenant.Id).Name);
         Assert.Equal("Workspace Admin", roles.Single(r => r.AssignableLevelId == Workspace.Id).Name);

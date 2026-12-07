@@ -49,12 +49,11 @@ public sealed class MemberManagementServiceTests
         _roles.FindByIdAnyTenantAsync(TenantAdmin.Id, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(TenantAdmin));
 
         // The caller holds auth.roles.assign but is not an admin
-        _userRoles.GetSystemRolesForUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<List<UserRoleDto>>.Ok([]));
         _userRoles.GetByUserIdForTenantAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<List<UserRoleDto>>.Ok([]));
         _permissions.HasPermissionAsync(CallerId, PermissionKeysAuth.RolesAssign, Arg.Any<CancellationToken>()).Returns(true);
 
         _userRoles.GetTenantAdminHoldersAsync(TenantId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok([Row(CallerId, TenantAdmin), Row(Guid.NewGuid(), TenantAdmin)]));
+            .Returns(OperationResult<List<UserRoleDto>>.Ok([Row(Guid.NewGuid(), TenantAdmin), Row(Guid.NewGuid(), TenantAdmin)]));
         GivenMembership(MembershipStatus.Active);
         GivenRoles(Row(MemberId, Editor));
         _userTenants.DeactivateMembershipAsync(MemberId, TenantId, Arg.Any<CancellationToken>())
@@ -193,9 +192,8 @@ public sealed class MemberManagementServiceTests
     [Fact]
     public async Task RemoveMemberAsync_LastTenantAdmin_Conflict()
     {
-        // The caller is a TenantAdmin, and the member being removed is the tenant's only active TenantAdmin
-        _userRoles.GetByUserIdForTenantAsync(CallerId, TenantId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok([Row(CallerId, TenantAdmin)]));
+        // A System Admin removes the member, who is the tenant's only active Tenant Admin
+        _permissions.IsSystemAdminAsync(CallerId, Arg.Any<CancellationToken>()).Returns(true);
         _userRoles.GetTenantAdminHoldersAsync(TenantId, Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<UserRoleDto>>.Ok([Row(MemberId, TenantAdmin)]));
         GivenRoles(Row(MemberId, TenantAdmin));

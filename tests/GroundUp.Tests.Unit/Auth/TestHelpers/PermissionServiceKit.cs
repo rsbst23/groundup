@@ -42,8 +42,6 @@ internal sealed class PermissionServiceKit
         GivenCurrentScope(currentTenantId == Guid.Empty ? SystemScope : Tenant(currentTenantId));
         LevelRegistry.GetAllAsync(Arg.Any<CancellationToken>()).Returns(Levels);
         UserRoles.IsSystemAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(false);
-        UserRoles.GetSystemRolesForUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok([]));
         UserRoles.GetScopedGrantsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {

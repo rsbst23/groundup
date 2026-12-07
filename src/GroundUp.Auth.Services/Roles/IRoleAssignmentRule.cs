@@ -7,8 +7,8 @@ namespace GroundUp.Auth.Services.Roles;
 /// Register implementations in DI (<c>services.AddScoped&lt;IRoleAssignmentRule, MyRule&gt;()</c>);
 /// none are registered by default.
 /// <para>
-/// Every registered rule runs, in registration order, after the built-in rules (SuperAdmin only by a
-/// SuperAdmin, TenantAdmin only by a TenantAdmin or SuperAdmin, other roles by holders of
+/// Every registered rule runs, in registration order, after the built-in rules (System Admin only by a
+/// System Admin, Tenant Admin only by a Tenant Admin or System Admin, other roles by holders of
 /// <c>auth.roles.assign</c>). The first failure refuses the change and its message is returned to
 /// the caller. Rules run for every change a person makes (admin changes, invitation and join-link
 /// creation, and the re-check when one is accepted), not for system grants such as organization

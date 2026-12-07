@@ -129,7 +129,7 @@ internal sealed class MemberManagementService : IMemberManagementService
         }
 
         // Removing a member removes their roles, so the caller must be allowed to remove each of them.
-        // Without this a holder of auth.members.manage could remove a TenantAdmin.
+        // Without this a holder of auth.members.manage could remove a Tenant Admin.
         var rolesCheck = await CheckCanRemoveRolesAsync(userId, tenantId, cancellationToken);
         if (!rolesCheck.Success)
         {

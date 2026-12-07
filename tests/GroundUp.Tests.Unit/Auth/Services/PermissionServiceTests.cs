@@ -206,49 +206,20 @@ public sealed class PermissionServiceTests
     }
 
     [Fact]
-    public async Task HasSystemRoleAsync_UserHasRole_ReturnsTrue()
+    public async Task IsSystemAdminAsync_AsksTheRepository()
     {
-        GivenSystemRole("Admin");
+        _kit.GivenSystemAdmin(_userId);
 
-        Assert.True(await _sut.HasSystemRoleAsync(_userId, "Admin"));
+        Assert.True(await _sut.IsSystemAdminAsync(_userId));
+        Assert.False(await _sut.IsSystemAdminAsync(Guid.NewGuid()));
     }
 
     [Fact]
-    public async Task HasSystemRoleAsync_CaseInsensitiveComparison_ReturnsTrue()
+    public async Task IsSystemAdminAsync_NoUser_FalseWithoutReading()
     {
-        GivenSystemRole("Admin");
-
-        Assert.True(await _sut.HasSystemRoleAsync(_userId, "admin"));
+        Assert.False(await _sut.IsSystemAdminAsync(Guid.Empty));
+        await _kit.UserRoles.DidNotReceiveWithAnyArgs().IsSystemAdminAsync(default, default);
     }
-
-    [Fact]
-    public async Task HasSystemRoleAsync_UserLacksRole_ReturnsFalse()
-    {
-        Assert.False(await _sut.HasSystemRoleAsync(_userId, "Admin"));
-    }
-
-    [Fact]
-    public async Task HasAnySystemRoleAsync_UserHasOneOfMany_ReturnsTrue()
-    {
-        GivenSystemRole("Admin");
-
-        Assert.True(await _sut.HasAnySystemRoleAsync(_userId, ["Admin", "SuperAdmin"]));
-    }
-
-    [Fact]
-    public async Task HasAnySystemRoleAsync_CaseInsensitiveComparison_ReturnsTrue()
-    {
-        GivenSystemRole("Admin");
-
-        Assert.True(await _sut.HasAnySystemRoleAsync(_userId, ["ADMIN", "SUPERADMIN"]));
-    }
-
-    [Fact]
-    public async Task HasAnySystemRoleAsync_UserHasNone_ReturnsFalse()
-    {
-        Assert.False(await _sut.HasAnySystemRoleAsync(_userId, ["Admin", "SuperAdmin"]));
-    }
-
     [Fact]
     public async Task GetUserPermissionsAsync_GrantsReadFails_ReturnsEmptyAndDoesNotCache()
     {
@@ -286,8 +257,4 @@ public sealed class PermissionServiceTests
             new[] { "customers.read", "orders.read", "orders.write", "reports.view", "settings.read", "settings.write" },
             result.Order(StringComparer.Ordinal));
     }
-
-    private void GivenSystemRole(string roleName)
-        => _kit.UserRoles.GetSystemRolesForUserAsync(_userId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok([new UserRoleDto(Guid.NewGuid(), _userId, Guid.NewGuid(), Guid.Empty, roleName)]));
 }

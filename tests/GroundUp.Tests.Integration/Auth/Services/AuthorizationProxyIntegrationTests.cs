@@ -36,7 +36,7 @@ public sealed class AuthorizationProxyIntegrationTests : AuthIntegrationTestBase
         [RequiresPermission("orders.write", "orders.read")]
         Task<OperationResult<string>> CreateOrderAsync(string name, CancellationToken cancellationToken = default);
 
-        [RequiresRole("Admin")]
+        [RequiresSystemAdmin]
         Task<OperationResult<string>> DeleteAllOrdersAsync(CancellationToken cancellationToken = default);
 
         Task<OperationResult<string>> GetPublicDataAsync(CancellationToken cancellationToken = default);
@@ -146,18 +146,13 @@ public sealed class AuthorizationProxyIntegrationTests : AuthIntegrationTestBase
     }
 
     [Fact]
-    public async Task Proxy_RequiresRole_UserHasSystemRole_MethodInvoked()
+    public async Task Proxy_RequiresSystemAdmin_SystemAdmin_MethodInvoked()
     {
-        // Arrange — user has Admin system role
+        // Arrange — the user is a System Admin
         var tenantId = await SeedTenantAsync("Test Tenant", $"tenant-{Guid.NewGuid():N}");
         var userId = await SeedUserAsync($"ext-{Guid.NewGuid():N}", "proxy-admin@test.com");
 
-        var roleRepo = CreateRoleRepository(tenantId);
-        var userRoleRepo = CreateUserRoleRepository(tenantId);
-
-        var adminRole = await roleRepo.AddAsync(new RoleDto(Guid.Empty, "Admin", null, RoleType.System, tenantId, false));
-        await SeedMembershipAsync(userId, tenantId);
-        await userRoleRepo.AddAsync(new UserRoleDto(Guid.Empty, userId, adminRole.Data!.Id, tenantId));
+        await SeedSystemAdminAsync(userId);
 
         var proxy = CreateProxiedService(tenantId, userId);
 
@@ -170,7 +165,7 @@ public sealed class AuthorizationProxyIntegrationTests : AuthIntegrationTestBase
     }
 
     [Fact]
-    public async Task Proxy_RequiresRole_UserLacksSystemRole_ReturnsForbidden()
+    public async Task Proxy_RequiresSystemAdmin_NotASystemAdmin_ReturnsForbidden()
     {
         // Arrange — user has no system roles
         var tenantId = await SeedTenantAsync("Test Tenant", $"tenant-{Guid.NewGuid():N}");

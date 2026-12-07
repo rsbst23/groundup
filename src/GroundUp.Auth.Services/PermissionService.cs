@@ -179,32 +179,6 @@ public sealed class PermissionService : IPermissionService
             ? Task.FromResult(false)
             : _userRoleRepository.IsSystemAdminAsync(userId, cancellationToken);
 
-    /// <inheritdoc />
-    public async Task<bool> HasSystemRoleAsync(Guid userId, string roleName, CancellationToken cancellationToken = default)
-    {
-        var systemRolesResult = await _userRoleRepository.GetSystemRolesForUserAsync(userId, cancellationToken);
-        if (!systemRolesResult.Success || systemRolesResult.Data is null)
-        {
-            return false;
-        }
-
-        return systemRolesResult.Data.Any(r =>
-            string.Equals(r.RoleName, roleName, StringComparison.OrdinalIgnoreCase));
-    }
-
-    /// <inheritdoc />
-    public async Task<bool> HasAnySystemRoleAsync(Guid userId, IEnumerable<string> roleNames, CancellationToken cancellationToken = default)
-    {
-        var systemRolesResult = await _userRoleRepository.GetSystemRolesForUserAsync(userId, cancellationToken);
-        if (!systemRolesResult.Success || systemRolesResult.Data is null)
-        {
-            return false;
-        }
-
-        var roleNameSet = new HashSet<string>(roleNames, StringComparer.OrdinalIgnoreCase);
-        return systemRolesResult.Data.Any(r => r.RoleName is not null && roleNameSet.Contains(r.RoleName));
-    }
-
     /// <summary>
     /// The user's effective permissions at the current scope; nothing when there is no current scope
     /// (the levels are not synced yet).

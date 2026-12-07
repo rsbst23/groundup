@@ -74,24 +74,4 @@ public interface IPermissionService
     /// <param name="userId">The user identifier (<see cref="Guid.Empty"/> gives false).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task<bool> IsSystemAdminAsync(Guid userId, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Checks whether the user holds a specific system-level role (case-insensitive).
-    /// Only system roles (RoleType.System) are considered — tenant-scoped roles are not checked.
-    /// </summary>
-    /// <param name="userId">The user identifier.</param>
-    /// <param name="roleName">The role name to check.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>True if the user holds the specified system role; otherwise false.</returns>
-    Task<bool> HasSystemRoleAsync(Guid userId, string roleName, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Checks whether the user holds at least one of the specified system-level roles (case-insensitive).
-    /// Only system roles (RoleType.System) are considered — tenant-scoped roles are not checked.
-    /// </summary>
-    /// <param name="userId">The user identifier.</param>
-    /// <param name="roleNames">The role names to check.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>True if the user holds at least one of the specified system roles; otherwise false.</returns>
-    Task<bool> HasAnySystemRoleAsync(Guid userId, IEnumerable<string> roleNames, CancellationToken cancellationToken = default);
 }

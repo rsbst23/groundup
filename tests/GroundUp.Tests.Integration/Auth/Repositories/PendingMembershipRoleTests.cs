@@ -64,36 +64,21 @@ public sealed class PendingMembershipRoleTests : AuthIntegrationTestBase
     }
 
     [Fact]
-    public async Task GetSystemRolesForUserAsync_PendingMembership_ReturnsNoRoles()
-    {
-        var tenantId = await SeedTenantAsync("Sys", $"sys-{Guid.NewGuid():N}");
-        var userId = await SeedUserAsync($"ext-{Guid.NewGuid():N}", $"sys-{Guid.NewGuid():N}@test.com");
-        await SeedMembershipAsync(userId, tenantId, MembershipStatus.Pending);
-        var role = await CreateRoleRepository(tenantId).AddAsync(
-            new RoleDto(Guid.Empty, "Operator", null, RoleType.System, tenantId, false));
-        await CreateUserRoleRepository(tenantId).AddAsync(new UserRoleDto(Guid.Empty, userId, role.Data!.Id, tenantId));
-
-        var result = await CreateUserRoleRepository(tenantId).GetSystemRolesForUserAsync(userId);
-
-        result.Data.Should().BeEmpty();
-    }
-
-    [Fact]
     public async Task GetTenantAdminHoldersAsync_ExcludesPendingAdmins_AndCountsEachUserOnce()
     {
         var tenantId = await SeedTenantAsync("Org", $"org-{Guid.NewGuid():N}");
-        var adminRole = await CreateRoleRepository(tenantId).AddAsync(
-            new RoleDto(Guid.Empty, AuthRoleNames.TenantAdmin, null, RoleType.Application, tenantId, true));
+        // The built-in Tenant Admin, found by flag and level (GU-105)
+        var adminRoleId = await EnsureBuiltInAdminAsync(system: false);
         var userRoles = CreateUserRoleRepository(tenantId);
 
         var activeAdmin = await SeedUserAsync($"ext-{Guid.NewGuid():N}", $"a-{Guid.NewGuid():N}@test.com");
         await SeedMembershipAsync(activeAdmin, tenantId);
-        await userRoles.AddAsync(new UserRoleDto(Guid.Empty, activeAdmin, adminRole.Data!.Id, tenantId, Source: RoleAssignmentSource.Provisioning));
-        await userRoles.AddAsync(new UserRoleDto(Guid.Empty, activeAdmin, adminRole.Data!.Id, tenantId, Source: RoleAssignmentSource.Manual));
+        await userRoles.AddAsync(new UserRoleDto(Guid.Empty, activeAdmin, adminRoleId, tenantId, Source: RoleAssignmentSource.Provisioning));
+        await userRoles.AddAsync(new UserRoleDto(Guid.Empty, activeAdmin, adminRoleId, tenantId, Source: RoleAssignmentSource.Manual));
 
         var pendingAdmin = await SeedPendingUserAsync($"p-{Guid.NewGuid():N}@test.com");
         await SeedMembershipAsync(pendingAdmin, tenantId, MembershipStatus.Pending);
-        await userRoles.AddAsync(new UserRoleDto(Guid.Empty, pendingAdmin, adminRole.Data!.Id, tenantId, Source: RoleAssignmentSource.Invitation));
+        await userRoles.AddAsync(new UserRoleDto(Guid.Empty, pendingAdmin, adminRoleId, tenantId, Source: RoleAssignmentSource.Invitation));
 
         var result = await userRoles.GetTenantAdminHoldersAsync(tenantId);
 

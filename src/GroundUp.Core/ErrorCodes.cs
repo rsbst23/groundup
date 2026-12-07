@@ -33,8 +33,8 @@ public static class ErrorCodes
     public const string PermissionRequired = "PERMISSION_REQUIRED";
 
     /// <summary>
-    /// The caller has none of the system roles a <c>[RequiresRole]</c> method needs. <c>errors</c> holds
-    /// the listed roles (any one of them is enough).
+    /// The caller lacks the role a method needs: a <c>[RequiresSystemAdmin]</c> method and a caller who
+    /// is not a System Admin. <c>errors</c> holds the role ("System Admin").
     /// </summary>
     public const string RoleRequired = "ROLE_REQUIRED";
 

@@ -333,14 +333,14 @@ internal sealed class SetupWizardService : ISetupWizardService
         if (kcError is not null)
             return OperationResult<FirstAdminResultDto>.Fail(kcError, 412, "precondition_step_missing");
 
-        // The System level and the SuperAdmin role must exist
+        // The System level and the System Admin role must exist
         if (!await _identityBootstrapService.HasSystemLevelAsync(ct))
             return OperationResult<FirstAdminResultDto>.Fail(
                 "The System scope level is missing — verify the framework startup seeders have run successfully.", 500);
 
         if (!await _identityBootstrapService.HasSuperAdminRoleAsync(ct))
             return OperationResult<FirstAdminResultDto>.Fail(
-                "SuperAdmin role is missing — verify the auth seeders have run.", 500);
+                "The System Admin role is missing. Verify the auth seeders have run.", 500);
 
         // 2. Input validation
         var email = request.Email?.Trim() ?? string.Empty;
@@ -383,7 +383,7 @@ internal sealed class SetupWizardService : ISetupWizardService
             if (existingResult.StatusCode == 409)
             {
                 return OperationResult<FirstAdminResultDto>.Fail(
-                    "A super admin user already exists with conflicting attributes.", 409, "conflict");
+                    "A System Admin user already exists with conflicting attributes.", 409, "conflict");
             }
         }
 
@@ -475,7 +475,7 @@ internal sealed class SetupWizardService : ISetupWizardService
                     email, dbResult.Message);
 
                 return OperationResult<FirstAdminResultDto>.Fail(
-                    "Failed to complete super admin creation; partial state recorded for recovery.", 500);
+                    "Failed to complete System Admin creation; partial state recorded for recovery.", 500);
             }
 
             // 9. Update transaction log: completed
@@ -494,7 +494,7 @@ internal sealed class SetupWizardService : ISetupWizardService
 
             // Leave log at db-pending for recovery
             return OperationResult<FirstAdminResultDto>.Fail(
-                "Failed to complete super admin creation; partial state recorded for recovery.", 500);
+                "Failed to complete System Admin creation; partial state recorded for recovery.", 500);
         }
     }
 
@@ -521,7 +521,7 @@ internal sealed class SetupWizardService : ISetupWizardService
 
         if (!await _identityBootstrapService.HasSuperAdminAsync(ct))
             return OperationResult<StepResultDto>.Fail(
-                "First super admin must be created before completing setup.", 412, "precondition_step_missing");
+                "The first System Admin must be created before completing setup.", 412, "precondition_step_missing");
 
         // Check for pending transaction log rows
         var hasPending = await _transactionLogRepository.GetLatestUnfinishedFirstAdminIdAsync(ct) is not null;
@@ -535,7 +535,7 @@ internal sealed class SetupWizardService : ISetupWizardService
         var superAdminUserId = await _identityBootstrapService.GetSuperAdminUserIdAsync(ct);
         if (superAdminUserId is null)
             return OperationResult<StepResultDto>.Fail(
-                "First super admin must be created before completing setup.", 412, "precondition_step_missing");
+                "The first System Admin must be created before completing setup.", 412, "precondition_step_missing");
 
         // 4. Complete setup
         var completeResult = await _bootstrapStateService.CompleteSetupAsync(superAdminUserId.Value, ct);

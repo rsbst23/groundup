@@ -85,7 +85,7 @@ public sealed class IdentityBootstrapServiceIntegrationTests
 
             var role = await context.UserRoles.AsNoTracking().Include(ur => ur.Role)
                 .SingleAsync(ur => ur.UserId == userId);
-            role.Role.Name.Should().Be(AuthRoleNames.SuperAdmin);
+            role.Role.Name.Should().Be(AuthRoleNames.SystemAdmin);
             role.ScopeId.Should().Be(AuthRoleNames.SystemTenantId);
         }
 

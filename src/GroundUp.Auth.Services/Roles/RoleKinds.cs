@@ -1,46 +1,41 @@
-using GroundUp.Auth.Core;
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Core.Enums;
 
 namespace GroundUp.Auth.Services.Roles;
 
 /// <summary>
-/// The three kinds of role that the grant rules distinguish (GU-68 Requirement 1).
+/// The three kinds of role that the grant rules distinguish (GU-68 Requirement 1, GU-105 design §5.3).
 /// </summary>
 internal enum RoleKind
 {
-    /// <summary>A system role in the System tenant (SuperAdmin).</summary>
-    SuperAdmin,
+    /// <summary>The System level's built-in Admin (System Admin).</summary>
+    SystemAdmin,
 
-    /// <summary>The built-in per-tenant TenantAdmin role.</summary>
-    TenantAdmin,
+    /// <summary>The built-in Admin of another level (Tenant Admin).</summary>
+    LevelAdmin,
 
     /// <summary>Any other role, defined by the application or a tenant.</summary>
     Other
 }
 
 /// <summary>
-/// Classifies roles from existing data, with no stored role kind.
+/// Classifies roles from existing data, by flag, never by name.
 /// </summary>
 internal static class RoleKinds
 {
     /// <summary>
-    /// SuperAdmin: <see cref="RoleType.System"/> in the System tenant. Any system role there is
-    /// treated as SuperAdmin-level, which is the stricter choice. TenantAdmin: the built-in role
-    /// (<c>IsSystem</c>) named TenantAdmin. Everything else: Other.
+    /// Built-in roles (<c>IsSystem</c>, the tenant bridge's form of <c>IsBuiltIn</c>) are the level
+    /// Admins: the System one has <see cref="RoleType.System"/> (its assignable level is System), the
+    /// others are level Admins. Everything else, including a tenant's own role named like an Admin, is
+    /// Other.
     /// </summary>
     public static RoleKind Classify(RoleDto role)
     {
-        if (role.RoleType == RoleType.System && role.TenantId == AuthRoleNames.SystemTenantId)
+        if (!role.IsSystem)
         {
-            return RoleKind.SuperAdmin;
+            return RoleKind.Other;
         }
 
-        if (role.IsSystem && string.Equals(role.Name, AuthRoleNames.TenantAdmin, StringComparison.OrdinalIgnoreCase))
-        {
-            return RoleKind.TenantAdmin;
-        }
-
-        return RoleKind.Other;
+        return role.RoleType == RoleType.System ? RoleKind.SystemAdmin : RoleKind.LevelAdmin;
     }
 }

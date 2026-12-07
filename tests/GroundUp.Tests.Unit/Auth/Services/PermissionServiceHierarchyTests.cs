@@ -20,7 +20,7 @@ public sealed class PermissionServiceHierarchyTests
     private static readonly Guid AcmeWest = Guid.NewGuid();
     private static readonly Guid CaseTenant = Guid.NewGuid();
     private static readonly Guid Case1042 = Guid.NewGuid();
-    private const string Key = "settings.manage.tenant";
+    private const string Key = "settings.manage";
 
     private readonly PermissionServiceKit _kit = new(Acme);
     private readonly PermissionService _sut;

@@ -84,7 +84,7 @@ public sealed class SettingsAuthorizationDefaultsTests
         var keys = PermissionKeysAuth.All.Select(p => p.Key).ToList();
 
         Assert.Contains("settings.read", keys);
-        Assert.Contains("settings.manage.tenant", keys);
+        Assert.Contains("settings.manage", keys);
         Assert.DoesNotContain("settings.write", keys);
         Assert.DoesNotContain("settings.delete", keys);
         Assert.Equal(keys.Count, keys.Distinct().Count());

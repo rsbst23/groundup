@@ -37,8 +37,8 @@ public interface IMemberManagementService
     /// <summary>
     /// Removes a member from the current tenant, like leaving: the membership is deactivated, all the
     /// member's roles in the tenant are removed, and their existing tokens for the tenant stop working.
-    /// The caller must also be allowed to remove each role the member holds (so only a TenantAdmin or
-    /// SuperAdmin can remove a TenantAdmin), and the tenant's last active TenantAdmin cannot be removed.
+    /// The caller must also be allowed to remove each role the member holds (so only a Tenant Admin or
+    /// System Admin can remove a Tenant Admin), and the tenant's last active Tenant Admin cannot be removed.
     /// </summary>
     /// <returns>
     /// Success; 403 when a role the member holds may not be removed by the caller; 404 when the user

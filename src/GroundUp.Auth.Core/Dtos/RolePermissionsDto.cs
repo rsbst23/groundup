@@ -5,7 +5,7 @@
 /// </summary>
 /// <param name="RoleId">The role id.</param>
 /// <param name="AllPermissions">
-/// True for the built-in TenantAdmin role, which passes every permission check without policies.
+/// True for the built-in Tenant Admin role, which passes every permission check without policies.
 /// <paramref name="Permissions"/> is then empty.
 /// </param>
 /// <param name="Permissions">The permissions granted through the role's policies, sorted by key.</param>

@@ -95,9 +95,9 @@ public sealed class PermissionEvaluatorTests
     [Fact]
     public void Evaluate_ParentAdminWithDenyInTheChild_ChildDenyApplies()
     {
-        var result = PermissionEvaluator.Evaluate([TenantAdmin(Acme), Deny(AcmeWest, "settings.manage.tenant", role: "Member")]);
+        var result = PermissionEvaluator.Evaluate([TenantAdmin(Acme), Deny(AcmeWest, "settings.manage", role: "Member")]);
 
-        result.Holds("settings.manage.tenant").Should().BeFalse();
+        result.Holds("settings.manage").Should().BeFalse();
         result.Holds("docs.read").Should().BeTrue("the parent's admin rights still flow down for other keys");
     }
 

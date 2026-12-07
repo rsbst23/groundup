@@ -12,7 +12,7 @@ namespace GroundUp.Auth.Services.Roles;
 /// authorization proxy, so the permissions below are enforced for HTTP and SDK callers alike.
 /// Granting roles to members goes through <see cref="IUserRoleService"/>.
 /// <para>
-/// Roles of the System tenant (SuperAdmin) are never returned or changed: when the current tenant is
+/// Roles of the System tenant (System Admin) are never returned or changed: when the current tenant is
 /// the System tenant the list is empty and every role id is 404.
 /// </para>
 /// </summary>
@@ -48,7 +48,7 @@ public interface IRoleService
 
     /// <summary>
     /// Renames a role or changes its description. A built-in role keeps its name exactly (not even a
-    /// change of case), because code finds TenantAdmin by name; its description may change.
+    /// change of case), because code finds Tenant Admin by name; its description may change.
     /// </summary>
     /// <returns>
     /// The role; 400 <c>VALIDATION_FAILED</c>; 404; 409 <c>ROLE_NAME_TAKEN</c> or <c>ROLE_IS_BUILT_IN</c>.
@@ -95,7 +95,7 @@ public interface IRoleService
 
     /// <summary>
     /// The policies attached to a role of the current tenant, by name (GU-96). The built-in
-    /// TenantAdmin role has none: it passes every check without them.
+    /// Tenant Admin role has none: it passes every check without them.
     /// </summary>
     /// <returns>The policies; 404 when the role is not in the current tenant.</returns>
     [RequiresPermission(PermissionKeysAuth.RolesRead)]
@@ -103,7 +103,7 @@ public interface IRoleService
 
     /// <summary>
     /// Attaches a policy of the current tenant to a role (GU-96). Already attached is success (200).
-    /// The caller must hold every permission of the policy unless they are TenantAdmin or SuperAdmin.
+    /// The caller must hold every permission of the policy unless they are Tenant Admin or System Admin.
     /// Members holding the role get the policy's permissions on their next request.
     /// </summary>
     /// <returns>

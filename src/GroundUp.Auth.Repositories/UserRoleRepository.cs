@@ -89,28 +89,8 @@ public sealed class UserRoleRepository : TenantScopedRepository<UserRole, UserRo
 
     /// <inheritdoc />
     /// <remarks>
-    /// SYSTEM BYPASS: This method intentionally queries the DbContext directly,
-    /// bypassing the tenant-filtered DbSet. This is required for resolving system-level
-    /// roles that transcend tenant boundaries. Includes the Role navigation property
-    /// to populate RoleName in the DTO projection. System roles are assigned at the System scope,
-    /// where the SuperAdmin bootstrap creates an Active membership.
-    /// </remarks>
-    public async Task<OperationResult<List<UserRoleDto>>> GetSystemRolesForUserAsync(
-        Guid userId,
-        CancellationToken cancellationToken = default)
-    {
-        var dtos = await HeldThroughActiveMembership(Context.Set<UserRole>().AsNoTracking())
-            .Where(ur => ur.UserId == userId && ur.Role.RoleType == RoleType.System)
-            .Select(ur => new UserRoleDto(ur.Id, ur.UserId, ur.RoleId, ur.ScopeId, ur.Role.Name, ur.Source))
-            .ToListAsync(cancellationToken);
-
-        return OperationResult<List<UserRoleDto>>.Ok(dtos.DistinctBy(r => r.RoleId).ToList());
-    }
-
-    /// <inheritdoc />
-    /// <remarks>
     /// SYSTEM BYPASS: Queries the DbContext directly with an explicit tenant filter,
-    /// bypassing the tenant-scoped DbSet. Returns the users who hold the TenantAdmin
+    /// bypassing the tenant-scoped DbSet. Returns the users who hold the Tenant Admin
     /// role in the specified tenant AND have an Active membership there, used by
     /// the last-admin guard. Departed and pending admins do not count. One entry per user.
     /// </remarks>
@@ -118,9 +98,13 @@ public sealed class UserRoleRepository : TenantScopedRepository<UserRole, UserRo
         Guid tenantId,
         CancellationToken cancellationToken = default)
     {
+        // The built-in Tenant Admin, found by flag and level: a tenant's own role with the same name is
+        // an ordinary role (GU-105)
+        var tenantLevelId = await Levels.TenantLevelIdAsync(cancellationToken);
         var dtos = await HeldThroughActiveMembership(Context.Set<UserRole>().AsNoTracking())
             .Where(ur => ur.ScopeId == tenantId
-                && ur.Role.Name == Auth.Core.AuthRoleNames.TenantAdmin)
+                && ur.Role.IsBuiltIn
+                && ur.Role.AssignableLevelId == tenantLevelId)
             .Select(ur => new UserRoleDto(ur.Id, ur.UserId, ur.RoleId, ur.ScopeId, ur.Role.Name, ur.Source))
             .ToListAsync(cancellationToken);
 

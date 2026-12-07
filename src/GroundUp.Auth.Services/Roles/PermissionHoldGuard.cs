@@ -6,7 +6,7 @@ namespace GroundUp.Auth.Services.Roles;
 /// <summary>
 /// The escalation guard (GU-96): a caller may only grant permissions they hold themselves, whether
 /// by adding them to a policy, attaching a policy to a role, or granting a role to someone. A
-/// SuperAdmin and a TenantAdmin of the current tenant hold everything, so they always pass.
+/// System Admin and a Tenant Admin of the current tenant hold everything, so they always pass.
 /// "Holds" is measured in the current tenant.
 /// </summary>
 internal sealed class PermissionHoldGuard

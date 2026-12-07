@@ -4,7 +4,7 @@ namespace GroundUp.Core.Abstractions;
 /// Optional extension point for applications that add setting levels below Tenant (for example
 /// Group, Case or User). Maps a scope at such a level to the tenant that owns it, so the
 /// settings authorizer can apply the tenant rule to it. With no resolver registered, levels
-/// below Tenant can be changed by a SuperAdmin only.
+/// below Tenant can be changed by a System Admin only.
 /// </summary>
 public interface ISettingScopeOwnerResolver
 {

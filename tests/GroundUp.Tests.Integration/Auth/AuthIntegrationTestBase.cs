@@ -131,6 +131,43 @@ public abstract class AuthIntegrationTestBase
         Guid tenantId,
         MembershipStatus status = MembershipStatus.Active)
     {
+        return await SeedMembershipCoreAsync(userId, tenantId, status);
+    }
+
+    /// <summary>
+    /// The id of a built-in level Admin (GU-105): System Admin when <paramref name="system"/>, else
+    /// Tenant Admin. Created as <c>LevelAdminSeeder</c> would when the shared database has none yet.
+    /// </summary>
+    protected async Task<Guid> EnsureBuiltInAdminAsync(bool system)
+    {
+        var assignableLevelId = system ? GroundUp.Tests.Integration.Scopes.TestLevels.SystemId : GroundUp.Tests.Integration.Scopes.TestLevels.TenantId;
+        var existing = await DbContext.Roles
+            .Where(r => r.IsBuiltIn && r.AssignableLevelId == assignableLevelId)
+            .Select(r => (Guid?)r.Id)
+            .FirstOrDefaultAsync();
+        if (existing is not null)
+        {
+            return existing.Value;
+        }
+
+        var (systemAdmin, tenantAdmin) = GroundUp.Tests.Integration.Scopes.TestLevels.BuiltInAdmins();
+        var role = system ? systemAdmin : tenantAdmin;
+        DbContext.Roles.Add(role);
+        await DbContext.SaveChangesAsync();
+        return role.Id;
+    }
+
+    /// <summary>Makes the user a System Admin: an Active System membership and the built-in role there.</summary>
+    protected async Task SeedSystemAdminAsync(Guid userId)
+    {
+        var roleId = await EnsureBuiltInAdminAsync(system: true);
+        await SeedMembershipAsync(userId, GroundUp.Core.Scopes.ScopeIds.System);
+        DbContext.UserRoles.Add(GroundUp.Tests.Integration.Scopes.TestLevels.Assignment(userId, roleId, GroundUp.Core.Scopes.ScopeIds.System));
+        await DbContext.SaveChangesAsync();
+    }
+
+    private async Task<Guid> SeedMembershipCoreAsync(Guid userId, Guid tenantId, MembershipStatus status)
+    {
         // One membership per user and tenant: reuse an existing one (tests call this before each role)
         var existingId = await DbContext.Memberships
             .Where(ut => ut.UserId == userId && ut.ScopeId == tenantId)

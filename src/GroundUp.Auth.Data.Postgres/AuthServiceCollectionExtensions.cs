@@ -114,7 +114,7 @@ public static class AuthServiceCollectionExtensions
         // Provider-specific error detection, used by repositories that react to duplicates
         services.TryAddSingleton<IUniqueConstraintDetector, PostgresUniqueConstraintDetector>();
 
-        // First-run setup (system-level reads and the first SuperAdmin), used by IdentityBootstrapService
+        // First-run setup (system-level reads and the first System Admin), used by IdentityBootstrapService
         services.AddScoped<IIdentityBootstrapRepository>(sp =>
             new IdentityBootstrapRepository(
                 sp.GetRequiredService<AuthDbContext>(),

@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using GroundUp.Auth.Core;
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services.Configuration;
@@ -67,8 +68,8 @@ public sealed class TokenService : ITokenService
             ? tenantRolesResult.Data
             : new List<UserRoleDto>();
 
-        // 3. Resolve system roles
-        var systemRolesResult = await _userRoleRepository.GetSystemRolesForUserAsync(userId);
+        // 3. Resolve the roles held at the System scope (System Admin and other System roles)
+        var systemRolesResult = await _userRoleRepository.GetByUserIdForTenantAsync(userId, AuthRoleNames.SystemTenantId);
         var systemRoles = systemRolesResult.Success && systemRolesResult.Data is not null
             ? systemRolesResult.Data
             : new List<UserRoleDto>();

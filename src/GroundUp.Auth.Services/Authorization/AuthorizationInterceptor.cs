@@ -1,4 +1,5 @@
 using System.Reflection;
+using GroundUp.Auth.Core;
 using GroundUp.Core;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Attributes;
@@ -8,13 +9,13 @@ namespace GroundUp.Auth.Services.Authorization;
 
 /// <summary>
 /// DispatchProxy-based interceptor that enforces <see cref="RequiresPermissionAttribute"/> and
-/// <see cref="RequiresRoleAttribute"/> attributes on service interface methods.
+/// <see cref="RequiresSystemAdminAttribute"/> attributes on service interface methods.
 /// <para>
 /// Attributed methods must return <c>Task&lt;OperationResult&gt;</c> or <c>Task&lt;OperationResult&lt;T&gt;&gt;</c>
 /// (checked when the proxy is registered or created). A refusal is a 403 result:
 /// <list type="bullet">
 /// <item><c>PERMISSION_REQUIRED</c> with the permission keys the caller lacks in <c>errors</c>.</item>
-/// <item><c>ROLE_REQUIRED</c> with the listed roles in <c>errors</c> (any one is enough).</item>
+/// <item><c>ROLE_REQUIRED</c> with "System Admin" in <c>errors</c> for <c>[RequiresSystemAdmin]</c>.</item>
 /// <item><c>FORBIDDEN</c> for an unauthenticated caller.</item>
 /// </list>
 /// </para>
@@ -41,10 +42,10 @@ public class AuthorizationInterceptor<TInterface> : DispatchProxy
         // Read attributes from the INTERFACE method, not the implementation
         var interfaceMethod = GetInterfaceMethod(targetMethod);
         var requiresPermission = interfaceMethod?.GetCustomAttribute<RequiresPermissionAttribute>();
-        var requiresRole = interfaceMethod?.GetCustomAttribute<RequiresRoleAttribute>();
+        var requiresSystemAdmin = interfaceMethod?.GetCustomAttribute<RequiresSystemAdminAttribute>();
 
         // If neither attribute is present, pass through
-        if (requiresPermission is null && requiresRole is null)
+        if (requiresPermission is null && requiresSystemAdmin is null)
         {
             return targetMethod.Invoke(_target, args);
         }
@@ -61,10 +62,10 @@ public class AuthorizationInterceptor<TInterface> : DispatchProxy
                 .GetMethod(nameof(ExecuteGenericAsync), BindingFlags.NonPublic | BindingFlags.Instance)!
                 .MakeGenericMethod(innerType);
 
-            return helperMethod.Invoke(this, [targetMethod, args, requiresPermission, requiresRole])!;
+            return helperMethod.Invoke(this, [targetMethod, args, requiresPermission, requiresSystemAdmin])!;
         }
 
-        return ExecuteNonGenericAsync(targetMethod, args, requiresPermission, requiresRole);
+        return ExecuteNonGenericAsync(targetMethod, args, requiresPermission, requiresSystemAdmin);
     }
 
     /// <summary>
@@ -91,7 +92,7 @@ public class AuthorizationInterceptor<TInterface> : DispatchProxy
 
     /// <summary>
     /// Throws when a method of <typeparamref name="TInterface"/> has <see cref="RequiresPermissionAttribute"/>
-    /// or <see cref="RequiresRoleAttribute"/> but does not return <c>Task&lt;OperationResult&gt;</c> or
+    /// or <see cref="RequiresSystemAdminAttribute"/> but does not return <c>Task&lt;OperationResult&gt;</c> or
     /// <c>Task&lt;OperationResult&lt;T&gt;&gt;</c>: a refusal is reported as a result, never as an exception.
     /// </summary>
     /// <exception cref="InvalidOperationException">Such a method exists; the message names it.</exception>
@@ -100,7 +101,7 @@ public class AuthorizationInterceptor<TInterface> : DispatchProxy
         foreach (var method in typeof(TInterface).GetMethods())
         {
             var attributed = method.IsDefined(typeof(RequiresPermissionAttribute), inherit: false)
-                || method.IsDefined(typeof(RequiresRoleAttribute), inherit: false);
+                || method.IsDefined(typeof(RequiresSystemAdminAttribute), inherit: false);
             if (attributed && !TryGetOperationResultInfo(method.ReturnType, out _, out _))
             {
                 throw new InvalidOperationException(ReturnTypeMessage(method));
@@ -109,16 +110,16 @@ public class AuthorizationInterceptor<TInterface> : DispatchProxy
     }
 
     private static string ReturnTypeMessage(MethodInfo method)
-        => $"{typeof(TInterface).Name}.{method.Name} has [RequiresPermission] or [RequiresRole] but returns " +
+        => $"{typeof(TInterface).Name}.{method.Name} has [RequiresPermission] or [RequiresSystemAdmin] but returns " +
            $"{method.ReturnType.Name}; it must return Task<OperationResult> or Task<OperationResult<T>>.";
 
     private async Task<OperationResult<T>> ExecuteGenericAsync<T>(
         MethodInfo targetMethod,
         object?[]? args,
         RequiresPermissionAttribute? requiresPermission,
-        RequiresRoleAttribute? requiresRole)
+        RequiresSystemAdminAttribute? requiresSystemAdmin)
     {
-        var refusal = await CheckAsync(requiresPermission, requiresRole);
+        var refusal = await CheckAsync(requiresPermission, requiresSystemAdmin);
         if (refusal is not null)
         {
             return OperationResult<T>.Fail(refusal.Message, 403, refusal.ErrorCode, refusal.Errors);
@@ -137,9 +138,9 @@ public class AuthorizationInterceptor<TInterface> : DispatchProxy
         MethodInfo targetMethod,
         object?[]? args,
         RequiresPermissionAttribute? requiresPermission,
-        RequiresRoleAttribute? requiresRole)
+        RequiresSystemAdminAttribute? requiresSystemAdmin)
     {
-        var refusal = await CheckAsync(requiresPermission, requiresRole);
+        var refusal = await CheckAsync(requiresPermission, requiresSystemAdmin);
         if (refusal is not null)
         {
             return OperationResult.Fail(refusal.Message, 403, refusal.ErrorCode, refusal.Errors);
@@ -155,12 +156,12 @@ public class AuthorizationInterceptor<TInterface> : DispatchProxy
     }
 
     /// <summary>
-    /// The authorization checks, in order: authenticated, then <c>[RequiresRole]</c> (any of the roles,
-    /// system roles only), then <c>[RequiresPermission]</c> (all of the keys). Null when allowed.
+    /// The authorization checks, in order: authenticated, then <c>[RequiresSystemAdmin]</c>, then
+    /// <c>[RequiresPermission]</c> (all of the keys, at the current scope). Null when allowed.
     /// Every key is checked so the refusal names all the missing ones. <see cref="IPermissionService.HasPermissionAsync"/>
-    /// applies the SuperAdmin and TenantAdmin bypass, the same as everywhere else in the framework.
+    /// applies the System Admin and built-in Admin rules, the same as everywhere else in the framework.
     /// </summary>
-    private async Task<Refusal?> CheckAsync(RequiresPermissionAttribute? requiresPermission, RequiresRoleAttribute? requiresRole)
+    private async Task<Refusal?> CheckAsync(RequiresPermissionAttribute? requiresPermission, RequiresSystemAdminAttribute? requiresSystemAdmin)
     {
         var userId = _currentUser.UserId;
         if (userId == Guid.Empty)
@@ -168,13 +169,9 @@ public class AuthorizationInterceptor<TInterface> : DispatchProxy
             return new Refusal("Forbidden", ErrorCodes.Forbidden, null);
         }
 
-        if (requiresRole is not null && !await _permissionService.HasAnySystemRoleAsync(userId, requiresRole.Roles))
+        if (requiresSystemAdmin is not null && !await _permissionService.IsSystemAdminAsync(userId))
         {
-            var roles = requiresRole.Roles.ToList();
-            var message = roles.Count == 1
-                ? $"You need the role {roles[0]}."
-                : $"You need one of the roles {string.Join(", ", roles)}.";
-            return new Refusal(message, ErrorCodes.RoleRequired, roles);
+            return new Refusal($"You need the role {AuthRoleNames.SystemAdmin}.", ErrorCodes.RoleRequired, [AuthRoleNames.SystemAdmin]);
         }
 
         if (requiresPermission is not null)

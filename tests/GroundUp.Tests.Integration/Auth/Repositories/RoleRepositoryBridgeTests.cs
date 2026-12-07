@@ -131,7 +131,7 @@ public sealed class RoleRepositoryBridgeTests : IClassFixture<RoleRepositoryBrid
         await using var context = _db.CreateContext();
         var tenant = Guid.NewGuid();
 
-        var found = await Repository(context, Guid.Empty).GetByNameAsync(tenant, "tenantadmin");
+        var found = await Repository(context, Guid.Empty).GetByNameAsync(tenant, "tenant admin");
 
         found.Data.Should().NotBeNull();
         found.Data!.Id.Should().Be(_db.TenantAdminId);

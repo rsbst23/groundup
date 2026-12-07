@@ -57,7 +57,7 @@ public sealed class PoliciesController : BaseController
     /// <summary>
     /// Creates a policy, optionally with allowed (<c>permissionKeys</c>) and denied
     /// (<c>deniedPermissionKeys</c>) keys. Needs <c>auth.permissions.write</c>, and every allowed key
-    /// must be held by the caller (unless TenantAdmin or SuperAdmin); denied keys need no hold. A key
+    /// must be held by the caller (unless Tenant Admin or System Admin); denied keys need no hold. A key
     /// in both lists is 400.
     /// </summary>
     [HttpPost]
@@ -77,7 +77,7 @@ public sealed class PoliciesController : BaseController
     /// Replaces the policy's permissions: <c>permissionKeys</c> are allowed, the optional
     /// <c>deniedPermissionKeys</c> are denied (GU-103); a key in both lists is 400. Needs
     /// <c>auth.permissions.write</c>. The caller must hold every key that becomes allowed, and every
-    /// key whose Deny is removed or turned into an Allow (unless TenantAdmin or SuperAdmin).
+    /// key whose Deny is removed or turned into an Allow (unless Tenant Admin or System Admin).
     /// </summary>
     [HttpPut("{id:guid}/permissions")]
     public async Task<ActionResult<OperationResult<PolicyDetailDto>>> SetPermissions(

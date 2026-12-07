@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using GroundUp.Auth.Core;
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services;
@@ -781,8 +782,9 @@ public sealed class TokenServiceTests
 
     private void SetupSystemRoles(params (string RoleName, Guid RoleId)[] roles)
     {
-        var roleDtos = roles.Select(r => new UserRoleDto(Guid.NewGuid(), _userId, r.RoleId, Guid.Empty, r.RoleName)).ToList();
-        _userRoleRepository.GetSystemRolesForUserAsync(_userId, Arg.Any<CancellationToken>())
+        // The roles held at the System scope
+        var roleDtos = roles.Select(r => new UserRoleDto(Guid.NewGuid(), _userId, r.RoleId, AuthRoleNames.SystemTenantId, r.RoleName)).ToList();
+        _userRoleRepository.GetByUserIdForTenantAsync(_userId, AuthRoleNames.SystemTenantId, Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<UserRoleDto>>.Ok(roleDtos));
     }
 }

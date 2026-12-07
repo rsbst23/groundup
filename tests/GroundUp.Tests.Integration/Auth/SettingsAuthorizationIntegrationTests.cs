@@ -429,7 +429,7 @@ public sealed class SettingsAuthorizationIntegrationTests : AuthFlowTestBase, IA
         await using (var context = Fixture.CreateAuthDbContext())
         {
             var superAdminId = await context.Set<Role>()
-                .Where(r => r.IsBuiltIn && r.Name == AuthRoleNames.SuperAdmin)
+                .Where(r => r.IsBuiltIn && r.Name == AuthRoleNames.SystemAdmin)
                 .Select(r => r.Id)
                 .SingleAsync();
             context.Memberships.Add(GroundUp.Tests.Integration.Scopes.TestLevels.Membership(userId, ScopeIds.System));

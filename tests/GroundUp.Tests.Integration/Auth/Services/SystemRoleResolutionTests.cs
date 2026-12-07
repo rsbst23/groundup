@@ -10,7 +10,7 @@ namespace GroundUp.Tests.Integration.Auth.Services;
 
 /// <summary>
 /// Integration tests verifying that system-level roles are resolved correctly.
-/// System role assignments are found regardless of tenant context via GetSystemRolesForUserAsync.
+/// (GU-105: whether someone is a System Admin is covered by the IsSystemAdminAsync repository tests.)
 /// Policy resolution for system roles works when the role is accessible in the current tenant.
 /// </summary>
 [Collection("AuthPostgres")]
@@ -116,75 +116,6 @@ public sealed class SystemRoleResolutionTests : AuthIntegrationTestBase
         // Assert — system role permissions still resolved
         permissions.Should().NotBeEmpty();
         permissions.Should().Contain(p => p.StartsWith("global.access."));
-    }
-
-    [Fact]
-    public async Task GetSystemRolesForUserAsync_FoundRegardlessOfTenantContext()
-    {
-        // Arrange — system role assigned in tenant A, GetSystemRolesForUserAsync called from tenant B
-        var tenantAId = await SeedTenantAsync("Tenant A", $"tenant-a-{Guid.NewGuid():N}");
-        var tenantBId = await SeedTenantAsync("Tenant B", $"tenant-b-{Guid.NewGuid():N}");
-        var userId = await SeedUserAsync($"ext-{Guid.NewGuid():N}", "cross-tenant@test.com");
-
-        var roleRepoA = CreateRoleRepository(tenantAId);
-        var userRoleRepoA = CreateUserRoleRepository(tenantAId);
-
-        var sysRole = await roleRepoA.AddAsync(new RoleDto(Guid.Empty, "CrossTenantAdmin", null, RoleType.System, tenantAId, false));
-        await SeedMembershipAsync(userId, tenantAId);
-        await userRoleRepoA.AddAsync(new UserRoleDto(Guid.Empty, userId, sysRole.Data!.Id, tenantAId));
-
-        // Act — query system roles from tenant B context
-        var userRoleRepoB = CreateUserRoleRepository(tenantBId);
-        var result = await userRoleRepoB.GetSystemRolesForUserAsync(userId);
-
-        // Assert — system role is found regardless of tenant context
-        result.Success.Should().BeTrue();
-        result.Data.Should().HaveCount(1);
-        result.Data![0].RoleName.Should().Be("CrossTenantAdmin");
-    }
-
-    [Fact]
-    public async Task HasSystemRoleAsync_UserHasSystemRole_ReturnsTrue()
-    {
-        // Arrange
-        var tenantId = await SeedTenantAsync("Test Tenant", $"tenant-{Guid.NewGuid():N}");
-        var userId = await SeedUserAsync($"ext-{Guid.NewGuid():N}", "hassysrole@test.com");
-
-        var roleRepo = CreateRoleRepository(tenantId);
-        var userRoleRepo = CreateUserRoleRepository(tenantId);
-
-        var sysRole = await roleRepo.AddAsync(new RoleDto(Guid.Empty, "PlatformAdmin", null, RoleType.System, tenantId, false));
-        await SeedMembershipAsync(userId, tenantId);
-        await userRoleRepo.AddAsync(new UserRoleDto(Guid.Empty, userId, sysRole.Data!.Id, tenantId));
-
-        // Act
-        var permissionService = CreatePermissionService(tenantId);
-        var result = await permissionService.HasSystemRoleAsync(userId, "PlatformAdmin");
-
-        // Assert
-        result.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task HasSystemRoleAsync_CaseInsensitive_ReturnsTrue()
-    {
-        // Arrange
-        var tenantId = await SeedTenantAsync("Test Tenant", $"tenant-{Guid.NewGuid():N}");
-        var userId = await SeedUserAsync($"ext-{Guid.NewGuid():N}", "casetest@test.com");
-
-        var roleRepo = CreateRoleRepository(tenantId);
-        var userRoleRepo = CreateUserRoleRepository(tenantId);
-
-        var sysRole = await roleRepo.AddAsync(new RoleDto(Guid.Empty, "SuperAdmin", null, RoleType.System, tenantId, false));
-        await SeedMembershipAsync(userId, tenantId);
-        await userRoleRepo.AddAsync(new UserRoleDto(Guid.Empty, userId, sysRole.Data!.Id, tenantId));
-
-        // Act — check with different casing
-        var permissionService = CreatePermissionService(tenantId);
-        var result = await permissionService.HasSystemRoleAsync(userId, "superadmin");
-
-        // Assert
-        result.Should().BeTrue();
     }
 
     /// <summary>

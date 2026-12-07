@@ -69,7 +69,7 @@ public interface IRoleRepository : IBaseRepository<RoleDto>
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Finds a role by ID in any tenant. System-level bypass: the role service needs SuperAdmin,
+    /// Finds a role by ID in any tenant. System-level bypass: the role service needs System Admin,
     /// which lives in the System tenant, and checks the role's tenant itself.
     /// </summary>
     /// <param name="roleId">The role identifier.</param>

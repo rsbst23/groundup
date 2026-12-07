@@ -21,9 +21,9 @@ public sealed class SecurityAttributeTests
     }
 
     [Fact]
-    public void RequiresRoleAttribute_HasCorrectAttributeUsage()
+    public void RequiresSystemAdminAttribute_HasCorrectAttributeUsage()
     {
-        var usage = typeof(RequiresRoleAttribute)
+        var usage = typeof(RequiresSystemAdminAttribute)
             .GetCustomAttribute<AttributeUsageAttribute>();
 
         usage.Should().NotBeNull();
@@ -57,36 +57,6 @@ public sealed class SecurityAttributeTests
     public void RequiresPermissionAttribute_Permissions_IsIReadOnlyListOfString()
     {
         var property = typeof(RequiresPermissionAttribute).GetProperty(nameof(RequiresPermissionAttribute.Permissions));
-        property.Should().NotBeNull();
-        property!.PropertyType.Should().Be(typeof(IReadOnlyList<string>));
-    }
-
-    [Fact]
-    public void RequiresRoleAttribute_EmptyArray_StoresEmptyList()
-    {
-        var attr = new RequiresRoleAttribute();
-        attr.Roles.Should().NotBeNull().And.BeEmpty();
-    }
-
-    [Fact]
-    public void RequiresRoleAttribute_SingleRole_StoresCorrectly()
-    {
-        var attr = new RequiresRoleAttribute("Admin");
-        attr.Roles.Should().ContainSingle().Which.Should().Be("Admin");
-    }
-
-    [Fact]
-    public void RequiresRoleAttribute_MultipleRoles_StoresInOrder()
-    {
-        var attr = new RequiresRoleAttribute("Admin", "Manager", "User");
-        attr.Roles.Should().HaveCount(3);
-        attr.Roles.Should().ContainInOrder("Admin", "Manager", "User");
-    }
-
-    [Fact]
-    public void RequiresRoleAttribute_Roles_IsIReadOnlyListOfString()
-    {
-        var property = typeof(RequiresRoleAttribute).GetProperty(nameof(RequiresRoleAttribute.Roles));
         property.Should().NotBeNull();
         property!.PropertyType.Should().Be(typeof(IReadOnlyList<string>));
     }

@@ -13,12 +13,12 @@ namespace GroundUp.Auth.Services.Settings;
 ///   <item>While setup is incomplete, an allowlisted key at the System level is allowed without a user
 ///   (the setup wizard runs before any user exists).</item>
 ///   <item>No signed-in user: <see cref="SettingsAuthorizationResult.Unauthenticated"/>.</item>
-///   <item>SuperAdmin: allowed everywhere.</item>
-///   <item>Tenant level: allowed only for the current tenant, and only with <c>settings.manage.tenant</c>
-///   (TenantAdmin holds it through the permission bypass).</item>
+///   <item>System Admin: allowed everywhere.</item>
+///   <item>Tenant level: allowed only for the current tenant, and only with <c>settings.manage</c>
+///   (Tenant Admin holds it through the permission bypass).</item>
 ///   <item>Levels below Tenant: the owning tenant comes from <see cref="ISettingScopeOwnerResolver"/>,
 ///   then the Tenant rule applies. With no resolver, or no answer, the call is denied.</item>
-///   <item>System level and every other level: SuperAdmin only.</item>
+///   <item>System level and every other level: System Admin only.</item>
 /// </list>
 /// The method never logs a setting value.
 /// </summary>
@@ -90,8 +90,8 @@ public sealed class SettingsAuthorizer : ISettingsAuthorizer
             return SettingsAuthorizationResult.Unauthenticated;
         }
 
-        // 3. SuperAdmin may do everything
-        if (await _permissionService.HasSystemRoleAsync(userId, AuthRoleNames.SuperAdmin, cancellationToken))
+        // 3. A System Admin may do everything
+        if (await _permissionService.IsSystemAdminAsync(userId, cancellationToken))
         {
             return SettingsAuthorizationResult.Allowed;
         }
@@ -99,7 +99,7 @@ public sealed class SettingsAuthorizer : ISettingsAuthorizer
         // 4. Find the tenant that owns the scope (Tenant level: the scope itself)
         var ownerTenantId = await GetOwnerTenantIdAsync(levelId, levelKey, scopeId, cancellationToken);
 
-        // 5. Tenant rule: current tenant only, with settings.manage.tenant
+        // 5. Tenant rule: current tenant only, with settings.manage
         if (ownerTenantId is { } owner
             && owner != Guid.Empty
             && owner == _tenantContext.TenantId
@@ -123,8 +123,8 @@ public sealed class SettingsAuthorizer : ISettingsAuthorizer
     private Task<bool> HasManagePermissionAsync(
         Guid userId, Guid levelId, string? levelKey, Guid scopeId, CancellationToken cancellationToken)
         => levelKey == ScopeLevelKeys.Tenant
-            ? _permissionService.HasPermissionAtScopeAsync(userId, PermissionKeysAuth.SettingsManageTenant, new ScopeRef(levelId, scopeId), cancellationToken)
-            : _permissionService.HasPermissionAsync(userId, PermissionKeysAuth.SettingsManageTenant, cancellationToken);
+            ? _permissionService.HasPermissionAtScopeAsync(userId, PermissionKeysAuth.SettingsManage, new ScopeRef(levelId, scopeId), cancellationToken)
+            : _permissionService.HasPermissionAsync(userId, PermissionKeysAuth.SettingsManage, cancellationToken);
 
     private async Task<Guid?> GetOwnerTenantIdAsync(
         Guid levelId, string? levelKey, Guid scopeId, CancellationToken cancellationToken)

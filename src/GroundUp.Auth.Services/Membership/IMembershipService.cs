@@ -15,7 +15,7 @@ namespace GroundUp.Auth.Services.Membership;
 public interface IMembershipService
 {
     /// <summary>
-    /// The current user leaves <paramref name="tenantId"/>. The last active TenantAdmin cannot leave.
+    /// The current user leaves <paramref name="tenantId"/>. The last active Tenant Admin cannot leave.
     /// When the tenant was the session's current tenant, the session becomes tenantless (the user is
     /// not moved into another tenant) and a tenantless token is issued.
     /// </summary>
@@ -25,7 +25,7 @@ public interface IMembershipService
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>
     /// Ok with the session outcome; Unauthorized with no signed-in user; NotFound when the user has no
-    /// active membership in the tenant; Forbidden (with the guard's error code) for the last TenantAdmin;
+    /// active membership in the tenant; Forbidden (with the guard's error code) for the last Tenant Admin;
     /// the repository's failure (409) when the change cannot be saved.
     /// </returns>
     Task<OperationResult<LeaveTenantResult>> LeaveTenantAsync(

@@ -10,7 +10,7 @@ namespace GroundUp.Auth.Core.Dtos;
 /// <param name="Name">The permission's name.</param>
 /// <param name="Module">The module that defines it.</param>
 /// <param name="Effect">Allowed, Denied or NotGranted.</param>
-/// <param name="Reason">SuperAdmin, TenantAdmin, Policy or None.</param>
+/// <param name="Reason">System Admin, Tenant Admin, Policy or None.</param>
 /// <param name="Sources">The grants behind the outcome, by tenant then role then policy.</param>
 public sealed record EffectivePermissionDto(
     string Key,

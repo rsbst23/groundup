@@ -635,7 +635,7 @@ public sealed class AuthController : ControllerBase
 
     /// <summary>
     /// Creates an additional standard organization for the authenticated user, who becomes its
-    /// TenantAdmin. No identity-provider round-trip is made. The session stays scoped to the
+    /// Tenant Admin. No identity-provider round-trip is made. The session stays scoped to the
     /// current tenant (or lack of one); the user enters the new organization with <c>POST /auth/set-tenant</c>.
     /// </summary>
     /// <param name="request">The request body containing the organization name.</param>
@@ -693,7 +693,7 @@ public sealed class AuthController : ControllerBase
 
     /// <summary>
     /// Leaves a tenant. Deactivates the user's membership in the specified tenant.
-    /// If the user is the sole TenantAdmin, returns 403 (last-admin guard).
+    /// If the user is the sole Tenant Admin, returns 403 (last-admin guard).
     /// If the user was working in the left tenant, the session becomes tenantless (identity only);
     /// they are not moved into another tenant. Leaving a different tenant leaves the session unchanged.
     /// </summary>

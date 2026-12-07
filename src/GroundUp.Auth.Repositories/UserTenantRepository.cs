@@ -15,7 +15,7 @@ namespace GroundUp.Auth.Repositories;
 /// <summary>
 /// Repository for <see cref="Membership"/> rows, limited to the current tenant's memberships, with
 /// methods for querying a user's memberships across all scopes (system bypass). Until GU-105 task 6
-/// it serves Tenant-level memberships (and the System membership of a SuperAdmin) through
+/// it serves Tenant-level memberships (and the System membership of a System Admin) through
 /// <see cref="UserTenantDto"/>, whose <c>TenantId</c> is the membership's scope.
 /// </summary>
 public sealed class UserTenantRepository : TenantScopedRepository<Membership, UserTenantDto>, IUserTenantRepository
@@ -303,7 +303,7 @@ public sealed class UserTenantRepository : TenantScopedRepository<Membership, Us
         entity.Status = target;
 
         // Leaving also removes the user's role assignments in that tenant (every source), in the same
-        // save, so a later rejoin starts clean and a former TenantAdmin does not silently regain admin
+        // save, so a later rejoin starts clean and a former Tenant Admin does not silently regain admin
         // rights. The removed rows are returned so the caller can publish the role-removed events.
         List<UserRole> removedRoles = [];
         if (removeRoles)

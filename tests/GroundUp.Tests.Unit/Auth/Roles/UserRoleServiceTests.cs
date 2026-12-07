@@ -28,7 +28,7 @@ public sealed class UserRoleServiceTests
 
     private static readonly RoleDto Editor = new(Guid.NewGuid(), "Editor", null, RoleType.Application, TenantId, false);
     private static readonly RoleDto TenantAdmin = new(Guid.NewGuid(), AuthRoleNames.TenantAdmin, null, RoleType.Application, TenantId, true);
-    private static readonly RoleDto SuperAdmin = new(Guid.NewGuid(), AuthRoleNames.SuperAdmin, null, RoleType.System, AuthRoleNames.SystemTenantId, true);
+    private static readonly RoleDto SuperAdmin = new(Guid.NewGuid(), AuthRoleNames.SystemAdmin, null, RoleType.System, AuthRoleNames.SystemTenantId, true);
 
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ITenantContext _tenantContext = Substitute.For<ITenantContext>();
@@ -58,12 +58,10 @@ public sealed class UserRoleServiceTests
         _roles.FindByIdAnyTenantAsync(Arg.Is<Guid>(id => id != Editor.Id && id != TenantAdmin.Id && id != SuperAdmin.Id), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<RoleDto>.NotFound());
 
-        // The caller is TenantAdmin of the tenant by default
-        _userRoles.GetSystemRolesForUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok([]));
+        // The caller is Tenant Admin of the tenant by default (the built-in role's holders)
         _userRoles.GetByUserIdForTenantAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<UserRoleDto>>.Ok([]));
-        _userRoles.GetByUserIdForTenantAsync(CallerId, TenantId, Arg.Any<CancellationToken>())
+        _userRoles.GetTenantAdminHoldersAsync(TenantId, Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<UserRoleDto>>.Ok([Row(CallerId, TenantAdmin)]));
 
         GivenMembership(TargetId, TenantId, MembershipStatus.Active);
@@ -149,7 +147,7 @@ public sealed class UserRoleServiceTests
     public async Task AssignRoleAsync_RulesRefuse_ForbiddenAndNothingSaved()
     {
         // The caller is a plain member: no admin role, no auth.roles.assign
-        _userRoles.GetByUserIdForTenantAsync(CallerId, TenantId, Arg.Any<CancellationToken>())
+        _userRoles.GetTenantAdminHoldersAsync(TenantId, Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<UserRoleDto>>.Ok([]));
 
         var result = await _sut.AssignRoleAsync(TargetId, Editor.Id);
@@ -279,6 +277,8 @@ public sealed class UserRoleServiceTests
     [Fact]
     public async Task RemoveRoleAsync_LastTenantAdmin_ConflictAndNothingRemoved()
     {
+        // A System Admin removing the tenant's only Tenant Admin
+        GivenSuperAdminCaller();
         _userRoles.GetTenantAdminHoldersAsync(TenantId, Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<UserRoleDto>>.Ok([Row(TargetId, TenantAdmin)]));
 
@@ -388,6 +388,5 @@ public sealed class UserRoleServiceTests
             .Returns(OperationResult<List<UserRoleDto>>.Ok(rows.ToList()));
 
     private void GivenSuperAdminCaller()
-        => _userRoles.GetSystemRolesForUserAsync(CallerId, Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<UserRoleDto>>.Ok([Row(CallerId, SuperAdmin)]));
+        => _permissions.IsSystemAdminAsync(CallerId, Arg.Any<CancellationToken>()).Returns(true);
 }

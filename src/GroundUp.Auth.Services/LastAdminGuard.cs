@@ -6,9 +6,9 @@ using GroundUp.Core.Results;
 namespace GroundUp.Auth.Services;
 
 /// <summary>
-/// Guards against removing the last active TenantAdmin from a tenant, and the last active SuperAdmin.
-/// Before a TenantAdmin role assignment is removed, this guard checks how many
-/// active users hold TenantAdmin in the tenant. If exactly one remains, removal is rejected.
+/// Guards against removing the last active Tenant Admin from a tenant, and the last active System Admin.
+/// Before a Tenant Admin role assignment is removed, this guard checks how many
+/// active users hold Tenant Admin in the tenant. If exactly one remains, removal is rejected.
 /// </summary>
 public sealed class LastAdminGuard
 {
@@ -24,15 +24,15 @@ public sealed class LastAdminGuard
     }
 
     /// <summary>
-    /// Validates whether a TenantAdmin role assignment can be removed from the specified user
-    /// in the given tenant. Rejects removal if the user is the last active TenantAdmin.
+    /// Validates whether a Tenant Admin role assignment can be removed from the specified user
+    /// in the given tenant. Rejects removal if the user is the last active Tenant Admin.
     /// </summary>
-    /// <param name="userId">The user whose TenantAdmin assignment is being removed.</param>
-    /// <param name="tenantId">The tenant from which the TenantAdmin is being removed.</param>
+    /// <param name="userId">The user whose Tenant Admin assignment is being removed.</param>
+    /// <param name="tenantId">The tenant from which the Tenant Admin is being removed.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>
     /// A successful result with <c>true</c> if removal is permitted (2+ TenantAdmins exist),
-    /// or a 409 conflict result with error code "LAST_ADMIN" if this is the sole TenantAdmin.
+    /// or a 409 conflict result with error code "LAST_ADMIN" if this is the sole Tenant Admin.
     /// </returns>
     public async Task<OperationResult<bool>> CanRemoveTenantAdminAsync(
         Guid userId,
@@ -46,7 +46,7 @@ public sealed class LastAdminGuard
         {
             // If we can't determine the count, err on the side of safety
             return OperationResult<bool>.Fail(
-                "Unable to verify TenantAdmin count. Removal blocked for safety.", 409, AuthErrorCodes.LastAdmin);
+                "Unable to verify the Tenant Admin count. Removal blocked for safety.", 409, AuthErrorCodes.LastAdmin);
         }
 
         var adminUserIds = activeAdminsResult.Data
@@ -62,18 +62,18 @@ public sealed class LastAdminGuard
         if (adminUserIds.Count <= 1)
         {
             return OperationResult<bool>.Fail(
-                "Cannot remove the last TenantAdmin from the tenant. At least one TenantAdmin must remain.", 409, AuthErrorCodes.LastAdmin);
+                "Cannot remove the last Tenant Admin from the tenant. At least one Tenant Admin must remain.", 409, AuthErrorCodes.LastAdmin);
         }
 
         return OperationResult<bool>.Ok(true);
     }
 
     /// <summary>
-    /// Validates whether the SuperAdmin role can be removed from the specified user. Rejects removal
-    /// if the user is the last active SuperAdmin, including a SuperAdmin removing it from themself.
+    /// Validates whether the System Admin role can be removed from the specified user. Rejects removal
+    /// if the user is the last active System Admin, including a System Admin removing it from themself.
     /// </summary>
     /// <param name="userId">The user losing the role.</param>
-    /// <param name="superAdminRoleId">The SuperAdmin role.</param>
+    /// <param name="superAdminRoleId">The System Admin role.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>
     /// A successful result with <c>true</c> if removal is permitted, or a 409 conflict result with error
@@ -88,7 +88,7 @@ public sealed class LastAdminGuard
         if (!holdersResult.Success || holdersResult.Data is null)
         {
             return OperationResult<bool>.Fail(
-                "Unable to verify SuperAdmin count. Removal blocked for safety.", 409, AuthErrorCodes.LastSuperAdmin);
+                "Unable to verify the System Admin count. Removal blocked for safety.", 409, AuthErrorCodes.LastSuperAdmin);
         }
 
         if (!holdersResult.Data.Contains(userId))
@@ -99,23 +99,23 @@ public sealed class LastAdminGuard
         if (holdersResult.Data.Count <= 1)
         {
             return OperationResult<bool>.Fail(
-                "Cannot remove the last SuperAdmin. Grant SuperAdmin to another user first.", 409, AuthErrorCodes.LastSuperAdmin);
+                "Cannot remove the last System Admin. Grant System Admin to another user first.", 409, AuthErrorCodes.LastSuperAdmin);
         }
 
         return OperationResult<bool>.Ok(true);
     }
 
     /// <summary>
-    /// Validates whether a user may leave a tenant without leaving it with no TenantAdmin.
-    /// Members who are not TenantAdmins may always leave. A TenantAdmin may leave only if at
-    /// least one other active TenantAdmin remains in the tenant.
+    /// Validates whether a user may leave a tenant without leaving it with no Tenant Admin.
+    /// Members who are not Tenant Admins may always leave. A Tenant Admin may leave only if at
+    /// least one other active Tenant Admin remains in the tenant.
     /// </summary>
     /// <param name="userId">The user who wants to leave.</param>
     /// <param name="tenantId">The tenant being left.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>
     /// A successful result with <c>true</c> if the user may leave, or a 409 conflict result with
-    /// error code "LAST_ADMIN" if the user is the only active TenantAdmin (or the admin count
+    /// error code "LAST_ADMIN" if the user is the only active Tenant Admin (or the admin count
     /// cannot be determined).
     /// </returns>
     public async Task<OperationResult<bool>> CanLeaveTenantAsync(
@@ -130,14 +130,14 @@ public sealed class LastAdminGuard
         {
             // If we can't determine the admin set, err on the side of safety
             return OperationResult<bool>.Fail(
-                "Unable to verify TenantAdmin count. Leaving the tenant is blocked for safety.", 409, AuthErrorCodes.LastAdmin);
+                "Unable to verify the Tenant Admin count. Leaving the tenant is blocked for safety.", 409, AuthErrorCodes.LastAdmin);
         }
 
         var adminUserIds = activeAdminsResult.Data
             .Select(holder => holder.UserId)
             .ToHashSet();
 
-        // Regular members never affect the TenantAdmin count
+        // Regular members never affect the Tenant Admin count
         if (!adminUserIds.Contains(userId))
         {
             return OperationResult<bool>.Ok(true);
@@ -146,7 +146,7 @@ public sealed class LastAdminGuard
         if (adminUserIds.Count <= 1)
         {
             return OperationResult<bool>.Fail(
-                "You are the only TenantAdmin of this organization. Assign another TenantAdmin before leaving.", 409, AuthErrorCodes.LastAdmin);
+                "You are the only Tenant Admin of this organization. Assign another Tenant Admin before leaving.", 409, AuthErrorCodes.LastAdmin);
         }
 
         return OperationResult<bool>.Ok(true);

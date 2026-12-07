@@ -29,6 +29,8 @@ public sealed class DefaultPermissionSeeder : IDataSeeder
     /// <inheritdoc />
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
+        await RenameKeysAsync(cancellationToken);
+
         var existingKeys = await _dbContext.Permissions
             .AsNoTracking()
             .Select(p => p.Key)
@@ -50,6 +52,29 @@ public sealed class DefaultPermissionSeeder : IDataSeeder
         if (toAdd.Count > 0)
         {
             _dbContext.Permissions.AddRange(toAdd);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Renames a permission whose key changed (<see cref="PermissionKeysAuth.RenamedKeys"/>) in place,
+    /// so the policies that hold it keep it. Skipped when the new key already exists.
+    /// </summary>
+    private async Task RenameKeysAsync(CancellationToken cancellationToken)
+    {
+        foreach (var (oldKey, newKey) in PermissionKeysAuth.RenamedKeys)
+        {
+            var permission = await _dbContext.Permissions.FirstOrDefaultAsync(p => p.Key == oldKey, cancellationToken);
+            if (permission is null || await _dbContext.Permissions.AnyAsync(p => p.Key == newKey, cancellationToken))
+            {
+                continue;
+            }
+
+            var definition = PermissionKeysAuth.All.First(p => p.Key == newKey);
+            permission.Key = definition.Key;
+            permission.Name = definition.Name;
+            permission.Description = definition.Description;
+            permission.Module = definition.Module;
             await _dbContext.SaveChangesAsync(cancellationToken);
         }
     }

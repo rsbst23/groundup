@@ -173,7 +173,7 @@ public sealed class ScopedMembershipAndGrantRepositoryTests
     {
         var system = new ScopeRef(TestLevels.SystemId, ScopeIds.System);
         var (admin, inactive, impostor, tenantOnly) = (await _db.AddUserAsync(), await _db.AddUserAsync(), await _db.AddUserAsync(), await _db.AddUserAsync());
-        var lookalike = RoleAt(TenantScope(Guid.NewGuid()), GroundUp.Auth.Core.AuthRoleNames.SuperAdmin);
+        var lookalike = RoleAt(TenantScope(Guid.NewGuid()), GroundUp.Auth.Core.AuthRoleNames.SystemAdmin);
         lookalike.RoleType = RoleType.System;
         await _db.AddAsync(lookalike);
         await _db.AddAsync(

@@ -75,7 +75,7 @@ public interface IUserTenantRepository : IBaseRepository<UserTenantDto>
 
     /// <summary>
     /// Inserts a membership in the tenant named by <paramref name="membership"/> (not the current
-    /// tenant context). System-level bypass, used when granting SuperAdmin creates the System-tenant
+    /// tenant context). System-level bypass, used when granting System Admin creates the System-tenant
     /// membership.
     /// </summary>
     /// <param name="membership">The membership to insert. <c>Id</c> is ignored.</param>

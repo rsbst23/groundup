@@ -39,32 +39,20 @@ public interface IUserRoleRepository : IBaseRepository<UserRoleDto>
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Retrieves all system-level role assignments for a user, bypassing tenant filtering.
-    /// Returns UserRole records where the associated Role has RoleType == System.
-    /// Includes the Role name for direct comparison without additional lookups.
-    /// </summary>
-    /// <param name="userId">The user identifier.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A list of user-role DTOs for system roles, regardless of tenant context.</returns>
-    Task<OperationResult<List<UserRoleDto>>> GetSystemRolesForUserAsync(
-        Guid userId,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Retrieves all users who hold the TenantAdmin role in the specified tenant and still have
+    /// Retrieves all users who hold the Tenant Admin role in the specified tenant and still have
     /// an active membership in it (an admin who left the tenant is not counted).
-    /// Used by the last-admin guard to determine whether a TenantAdmin removal is safe.
+    /// Used by the last-admin guard to determine whether a Tenant Admin removal is safe.
     /// </summary>
-    /// <param name="tenantId">The tenant identifier to check for TenantAdmin holders.</param>
+    /// <param name="tenantId">The tenant identifier to check for Tenant Admin holders.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A list of user-role DTOs for users holding TenantAdmin in the specified tenant.</returns>
+    /// <returns>A list of user-role DTOs for users holding Tenant Admin in the specified tenant.</returns>
     Task<OperationResult<List<UserRoleDto>>> GetTenantAdminHoldersAsync(
         Guid tenantId,
         CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Returns the IDs of the users who hold <paramref name="roleId"/> through an Active membership
-    /// in the role's tenant, each once. Used by the last-SuperAdmin guard.
+    /// in the role's tenant, each once. Used by the last-System Admin guard.
     /// System-level bypass: ignores the current tenant context.
     /// </summary>
     /// <param name="roleId">The role identifier.</param>
@@ -147,7 +135,7 @@ public interface IUserRoleRepository : IBaseRepository<UserRoleDto>
 
     /// <summary>
     /// True when the user holds the System level's built-in Admin at the System scope through an
-    /// Active System membership (GU-105; replaces <see cref="GetSystemRolesForUserAsync"/> in task 7).
+    /// Active System membership (GU-105).
     /// One query. SYSTEM BYPASS.
     /// </summary>
     /// <param name="userId">The user.</param>
