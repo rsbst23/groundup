@@ -38,6 +38,25 @@ internal interface IRoleGrantWriter
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Saves an assignment of <paramref name="role"/> at <paramref name="scope"/> (any level, GU-105),
+    /// as <see cref="GrantAsync"/> does for a tenant. The caller has checked that the role may be
+    /// assigned there; the membership check (Active or Pending) and the lock still apply.
+    /// </summary>
+    /// <param name="userId">The user receiving the role.</param>
+    /// <param name="role">The role (its id and name are used).</param>
+    /// <param name="scope">The scope.</param>
+    /// <param name="source">Why the role is granted.</param>
+    /// <param name="deferEvents">True inside a caller's transaction; see <see cref="GrantAsync"/>.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<OperationResult<RoleGrantResult>> GrantAtAsync(
+        Guid userId,
+        RoleDto role,
+        GroundUp.Core.Scopes.ScopeRef scope,
+        RoleAssignmentSource source,
+        bool deferEvents = false,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Publishes the role-granted event and evicts cached permissions for a grant saved with
     /// <c>deferEvents</c>. Does nothing when the grant created nothing new.
     /// </summary>

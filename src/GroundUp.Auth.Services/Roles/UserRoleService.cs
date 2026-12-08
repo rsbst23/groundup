@@ -183,15 +183,11 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
         bool deferEvents = false,
         CancellationToken cancellationToken = default)
     {
-        var roleResult = await _roleRepository.FindByIdAnyTenantAsync(roleId, tenantId, cancellationToken);
+        // G1: a role of the tenant, of a tenant above it or of System, assignable at the Tenant level
+        var roleResult = await _policy.FindAssignableInTenantAsync(roleId, tenantId, cancellationToken);
         if (!roleResult.Success || roleResult.Data is null)
         {
-            return OperationResult<RoleGrantResult>.NotFound("Role not found.");
-        }
-
-        if (roleResult.Data.TenantId != tenantId)
-        {
-            return OperationResult<RoleGrantResult>.NotFound("Role not found in this tenant.");
+            return OperationResult<RoleGrantResult>.Fail(roleResult.Message, roleResult.StatusCode, roleResult.ErrorCode);
         }
 
         if (await AuthScopeRefs.ForTenantAsync(_levels, tenantId, cancellationToken) is not { } scope)
@@ -200,6 +196,25 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
         }
 
         var grant = await GrantInternalAsync(userId, roleResult.Data, scope, source, allowPending: true, cancellationToken);
+        if (grant.Success && !deferEvents)
+        {
+            await PublishGrantedAsync(grant.Data!, cancellationToken);
+        }
+
+        return grant;
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<RoleGrantResult>> GrantAtAsync(
+        Guid userId,
+        RoleDto role,
+        ScopeRef scope,
+        RoleAssignmentSource source,
+        bool deferEvents = false,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+        var grant = await GrantInternalAsync(userId, role, scope, source, allowPending: true, cancellationToken);
         if (grant.Success && !deferEvents)
         {
             await PublishGrantedAsync(grant.Data!, cancellationToken);

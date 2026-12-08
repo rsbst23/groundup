@@ -9,7 +9,7 @@ public class SampleDbContext : GroundUpDbContext
     public DbSet<TodoItem> TodoItems => Set<TodoItem>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Order> Orders => Set<Order>();
-    public DbSet<Project> Projects => Set<Project>();
+    public DbSet<Workspace> Workspaces => Set<Workspace>();
 
     public SampleDbContext(DbContextOptions<SampleDbContext> options) : base(options) { }
 
@@ -44,7 +44,7 @@ public class SampleDbContext : GroundUpDbContext
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
-        modelBuilder.Entity<Project>(entity =>
+        modelBuilder.Entity<Workspace>(entity =>
         {
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Name).IsRequired().HasMaxLength(200);

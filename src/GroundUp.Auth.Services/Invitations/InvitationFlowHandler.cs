@@ -33,7 +33,6 @@ internal sealed class InvitationFlowHandler : IFlowHandler
     private readonly CallbackSessionGuard _sessionGuard;
     private readonly IAuthFlowStateService _authFlowStateService;
     private readonly IInvitationRepository _invitationRepository;
-    private readonly IRoleRepository _roleRepository;
     private readonly IUserTenantRepository _userTenantRepository;
     private readonly SignInUserResolver _userResolver;
     private readonly RoleGrantPolicy _rolePolicy;
@@ -52,7 +51,6 @@ internal sealed class InvitationFlowHandler : IFlowHandler
         CallbackSessionGuard sessionGuard,
         IAuthFlowStateService authFlowStateService,
         IInvitationRepository invitationRepository,
-        IRoleRepository roleRepository,
         IUserTenantRepository userTenantRepository,
         SignInUserResolver userResolver,
         RoleGrantPolicy rolePolicy,
@@ -70,7 +68,6 @@ internal sealed class InvitationFlowHandler : IFlowHandler
         _sessionGuard = sessionGuard;
         _authFlowStateService = authFlowStateService;
         _invitationRepository = invitationRepository;
-        _roleRepository = roleRepository;
         _userTenantRepository = userTenantRepository;
         _userResolver = userResolver;
         _rolePolicy = rolePolicy;
@@ -163,7 +160,7 @@ internal sealed class InvitationFlowHandler : IFlowHandler
         }
 
         // 7. The creator must still be allowed to grant the role
-        var role = await _roleRepository.FindByIdAnyTenantAsync(invitation.RoleId, invitation.TenantId);
+        var role = await _rolePolicy.FindAssignableInTenantAsync(invitation.RoleId, invitation.TenantId);
         var grantCheck = role.Success && role.Data is not null
             ? await _rolePolicy.CheckAsync(invitation.CreatedByUserId, user.Id, role.Data, RoleChange.Assign, RoleAssignmentSource.Invitation)
             : OperationResult.NotFound();

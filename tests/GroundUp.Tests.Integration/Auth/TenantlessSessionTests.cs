@@ -177,8 +177,8 @@ public sealed class TenantlessSessionTests : AuthFlowTestBase
         var userId = await SeedUserAsync($"sub-tl-403-{suffix}", $"tl-403-{suffix}@example.com");
         var token = TenantlessToken(userId);
 
-        var readRequest = CreateBearerRequest(HttpMethod.Get, "/api/projects", token);
-        var writeRequest = CreateBearerRequest(HttpMethod.Post, "/api/projects", token);
+        var readRequest = CreateBearerRequest(HttpMethod.Get, "/api/workspaces", token);
+        var writeRequest = CreateBearerRequest(HttpMethod.Post, "/api/workspaces", token);
         writeRequest.Content = new StringContent(
             JsonSerializer.Serialize(new { name = $"Orphan {suffix}", description = "x" }), Encoding.UTF8, "application/json");
 

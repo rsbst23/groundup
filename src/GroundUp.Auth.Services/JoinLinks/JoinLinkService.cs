@@ -22,7 +22,6 @@ internal sealed class JoinLinkService : IJoinLinkService
     private readonly ICurrentUser _currentUser;
     private readonly ITenantContext _tenantContext;
     private readonly ITenantRepository _tenantRepository;
-    private readonly IRoleRepository _roleRepository;
     private readonly IJoinLinkRepository _joinLinkRepository;
     private readonly RoleGrantPolicy _rolePolicy;
     private readonly IValidator<CreateJoinLinkDto> _validator;
@@ -32,7 +31,6 @@ internal sealed class JoinLinkService : IJoinLinkService
         ICurrentUser currentUser,
         ITenantContext tenantContext,
         ITenantRepository tenantRepository,
-        IRoleRepository roleRepository,
         IJoinLinkRepository joinLinkRepository,
         RoleGrantPolicy rolePolicy,
         IValidator<CreateJoinLinkDto> validator,
@@ -41,7 +39,6 @@ internal sealed class JoinLinkService : IJoinLinkService
         _currentUser = currentUser;
         _tenantContext = tenantContext;
         _tenantRepository = tenantRepository;
-        _roleRepository = roleRepository;
         _joinLinkRepository = joinLinkRepository;
         _rolePolicy = rolePolicy;
         _validator = validator;
@@ -171,10 +168,11 @@ internal sealed class JoinLinkService : IJoinLinkService
 
     private async Task<OperationResult<RoleDto>> GetGrantableRoleAsync(Guid roleId, Guid tenantId, CancellationToken cancellationToken)
     {
-        var role = await _roleRepository.FindByIdAnyTenantAsync(roleId, tenantId, cancellationToken);
-        if (!role.Success || role.Data is null || role.Data.TenantId != tenantId)
+        // G1: a role of the tenant, of a tenant above it or of System, assignable at the Tenant level
+        var role = await _rolePolicy.FindAssignableInTenantAsync(roleId, tenantId, cancellationToken);
+        if (!role.Success || role.Data is null)
         {
-            return OperationResult<RoleDto>.NotFound("Role not found.");
+            return OperationResult<RoleDto>.Fail(role.Message, role.StatusCode, role.ErrorCode);
         }
 
         var check = await _rolePolicy.CheckAsync(

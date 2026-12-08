@@ -391,6 +391,21 @@ public sealed class RoleRepository : TenantScopedRepository<Role, RoleDto>, IRol
     }
 
     /// <inheritdoc />
+    public async Task<OperationResult<RoleDto>> GetLevelAdminAsync(Guid levelId, CancellationToken cancellationToken = default)
+    {
+        var role = await Context.Set<Role>()
+            .AsNoTracking()
+            .Where(r => r.IsBuiltIn && r.AssignableLevelId == levelId)
+            // The one owned at System (LevelAdminSeeder); older data may hold per-tenant copies
+            .OrderBy(r => r.OwnerScopeId == ScopeIds.System ? 0 : 1)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return role is null
+            ? OperationResult<RoleDto>.NotFound("The level's built-in Admin role was not found.")
+            : OperationResult<RoleDto>.Ok(AuthRoleMapper.ToDto(role));
+    }
+
+    /// <inheritdoc />
     /// <remarks>
     /// A role still referenced by a member's grant, an invitation, a join link or a tenant's default
     /// role cannot be deleted (the foreign keys restrict it). That rejection is returned as 409

@@ -75,8 +75,8 @@ public sealed class SwaggerEndpointTests
         paths.TryGetProperty("/api/Customers/{id}", out _).Should().BeTrue("Customers item endpoint should exist");
         paths.TryGetProperty("/api/Orders", out _).Should().BeTrue("Orders endpoint should exist");
         paths.TryGetProperty("/api/Orders/{id}", out _).Should().BeTrue("Orders item endpoint should exist");
-        paths.TryGetProperty("/api/Projects", out _).Should().BeTrue("Projects endpoint should exist");
-        paths.TryGetProperty("/api/Projects/{id}", out _).Should().BeTrue("Projects item endpoint should exist");
+        paths.TryGetProperty("/api/Workspaces", out _).Should().BeTrue("Workspaces endpoint should exist");
+        paths.TryGetProperty("/api/Workspaces/{id}", out _).Should().BeTrue("Workspaces item endpoint should exist");
     }
 
     [Theory]

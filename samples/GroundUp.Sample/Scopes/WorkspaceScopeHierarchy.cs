@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace GroundUp.Sample.Scopes;
 
 /// <summary>
-/// The sample's Workspace level (GU-105): each <c>Project</c> is a workspace whose parent is its
+/// The sample's Workspace level (GU-105): each <c>Workspace</c> is a workspace whose parent is its
 /// tenant. Workspaces do not nest. Shows how an application adds a level below Tenant:
 /// <code>
 /// services.AddGroundUpScopes(l => l.AddLevel(WorkspaceScopeHierarchy.Key, "Workspace", ScopeLevelKeys.Tenant, inheritsRoles: false));
@@ -47,13 +47,13 @@ public sealed class WorkspaceScopeHierarchy : IScopeHierarchy
             return [];
         }
 
-        var projects = await _context.Projects
+        var workspaces = await _context.Workspaces
             .AsNoTracking()
             .Where(p => ids.Contains(p.Id))
             .Select(p => new { p.Id, p.Name, p.TenantId })
             .ToListAsync(cancellationToken);
 
-        return projects.Select(p => ToInfo(p.Id, p.Name, p.TenantId)).ToList();
+        return workspaces.Select(p => ToInfo(p.Id, p.Name, p.TenantId)).ToList();
     }
 
     /// <inheritdoc />
@@ -65,7 +65,7 @@ public sealed class WorkspaceScopeHierarchy : IScopeHierarchy
             return ScopeNodePages.Empty(filter);
         }
 
-        var query = _context.Projects.AsNoTracking().Where(p => p.TenantId == parentScopeId);
+        var query = _context.Workspaces.AsNoTracking().Where(p => p.TenantId == parentScopeId);
         if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
         {
             var term = filter.SearchTerm.Trim().ToLower();

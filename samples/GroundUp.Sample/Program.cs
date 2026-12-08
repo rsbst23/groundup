@@ -28,11 +28,11 @@ builder.Services.AddGroundUpPostgres<SampleDbContext>(connectionString);
 builder.Services.AddGroundUpEvents();
 builder.Services.AddGroundUpServices(typeof(Program).Assembly);
 builder.Services.AddGroundUpApi();
-// Levels (GU-105): System and Tenant from GroundUp, plus the sample's Workspace (a project). Roles held
+// Levels (GU-105): System and Tenant from GroundUp, plus the sample's Workspace. Roles held
 // in the tenant do not count inside a workspace; access there is explicit.
 builder.Services.AddGroundUpScopes(levels => levels.AddLevel(
     WorkspaceScopeHierarchy.Key, "Workspace", ScopeLevelKeys.Tenant, inheritsRoles: false,
-    description: "A project; access is granted per workspace."));
+    description: "A workspace inside a tenant; access is granted per workspace."));
 builder.Services.AddScopeHierarchy<WorkspaceScopeHierarchy>();
 builder.Services.AddGroundUpSettings();
 builder.Services.AddGroundUpBootstrap(builder.Configuration);
@@ -69,9 +69,9 @@ builder.Services.AddScoped<OrderRepository>();
 builder.Services.AddScoped<IBaseRepository<OrderListDto>, OrderRepository>();
 builder.Services.AddAuthorized<IOrderService, OrderService>();
 
-// Project — tenant-scoped pattern: register repository interface + concrete service
-builder.Services.AddScoped<IBaseRepository<ProjectDto>, ProjectRepository>();
-builder.Services.AddScoped<ProjectService>();
+// Workspace — tenant-scoped pattern: register repository interface + concrete service
+builder.Services.AddScoped<IBaseRepository<WorkspaceDto>, WorkspaceRepository>();
+builder.Services.AddScoped<WorkspaceService>();
 
 // ASP.NET Core services
 builder.Services.AddControllers();

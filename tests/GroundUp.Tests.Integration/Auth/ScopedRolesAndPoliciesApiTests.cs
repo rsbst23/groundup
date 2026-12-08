@@ -112,6 +112,42 @@ public sealed class ScopedRolesAndPoliciesApiTests : AdminApiTestBase
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
+    // ── Invitations and join links offer roles owned above (GU-105 G1, task 9c) ──
+
+    [Fact]
+    public async Task ChildOrganization_InvitesWithTheParentsRole_PendingMemberHoldsItInTheChild()
+    {
+        var parent = await SeedOrganizationAsync();
+        var child = await SeedChildOrganizationAsync(parent.TenantId);
+        var parentRoleId = await SeedRoleAsync(parent.TenantId, "Auditor");
+        var email = $"invitee-{child.Suffix}@example.com";
+
+        var response = await SendAsync(HttpMethod.Post, "/api/invitations", child.AdminToken, new { email, roleId = parentRoleId });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        await using var context = Fixture.CreateAuthDbContext();
+        var invitee = await context.Users.SingleAsync(u => u.Email == email);
+        (await context.Memberships.SingleAsync(m => m.UserId == invitee.Id && m.ScopeId == child.TenantId))
+            .Status.Should().Be(MembershipStatus.Pending);
+        (await context.UserRoles.AnyAsync(ur => ur.UserId == invitee.Id && ur.RoleId == parentRoleId && ur.ScopeId == child.TenantId))
+            .Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ChildOrganization_JoinLinkWithTheParentsRole_Created_SiblingsRoleNotFound()
+    {
+        var parent = await SeedOrganizationAsync();
+        var child = await SeedChildOrganizationAsync(parent.TenantId);
+        var sibling = await SeedOrganizationAsync();
+        var parentRoleId = await SeedRoleAsync(parent.TenantId, "Visitor");
+        var siblingRoleId = await SeedRoleAsync(sibling.TenantId, "Visitor");
+
+        (await SendAsync(HttpMethod.Post, "/api/join-links", child.AdminToken, new { roleId = parentRoleId }))
+            .StatusCode.Should().Be(HttpStatusCode.Created);
+        (await SendAsync(HttpMethod.Post, "/api/join-links", child.AdminToken, new { roleId = siblingRoleId }))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
     // ── Helpers ───────────────────────────────────────────────────
 
     private async Task<Organization> SeedChildOrganizationAsync(Guid parentTenantId)

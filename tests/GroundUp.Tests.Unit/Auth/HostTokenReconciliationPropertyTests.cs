@@ -280,7 +280,7 @@ public static class ReconciliationArbitraries
     public static Arbitrary<MismatchOnDataPathInput> MismatchOnDataPathInputArb()
     {
         var dataPathGen = Gen.Elements(
-            "/api/projects",
+            "/api/workspaces",
             "/api/users",
             "/api/orders/123",
             "/dashboard",
@@ -346,7 +346,7 @@ public static class ReconciliationArbitraries
     public static Arbitrary<NullOrMatchingHostInput> NullOrMatchingHostInputArb()
     {
         var pathGen = Gen.Elements(
-            "/api/projects",
+            "/api/workspaces",
             "/api/users",
             "/dashboard",
             "/auth/me",

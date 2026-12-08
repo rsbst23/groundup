@@ -1,5 +1,12 @@
+using GroundUp.Auth.Services.Scopes;
+using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
+using GroundUp.Data.Abstractions;
 using GroundUp.Sample.Data;
 using GroundUp.Tests.Common.Fixtures;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Xunit;
 
 namespace GroundUp.Sample.Tests.Integration.Fixtures;
 
@@ -8,6 +15,40 @@ namespace GroundUp.Sample.Tests.Integration.Fixtures;
 /// GroundUpWebApplicationFactory with Program and SampleDbContext.
 /// Demonstrates the pattern consuming applications follow.
 /// </summary>
-public sealed class SampleApiFactory : GroundUpWebApplicationFactory<Program, SampleDbContext>
+public sealed class SampleApiFactory : GroundUpWebApplicationFactory<Program, SampleDbContext>, IAsyncLifetime
 {
+    /// <summary>
+    /// Starts the container and migrates (the base), then runs the scope level seeder: at startup it ran
+    /// before the migration created its table, and the workspace endpoints need the levels (GU-105).
+    /// </summary>
+    public new async Task InitializeAsync()
+    {
+        await base.InitializeAsync();
+        using var scope = Services.CreateScope();
+        await scope.ServiceProvider.GetServices<IDataSeeder>().OfType<GroundUp.Services.Scopes.ScopeLevelSeeder>().Single().SeedAsync();
+    }
+
+    /// <summary>
+    /// These tests cover the sample's CRUD and tenant isolation against the sample's own database
+    /// only; workspace access (GU-105 scope lifecycle) needs the auth database and is covered by the
+    /// framework's integration tests. So creating and deleting a workspace is always allowed here.
+    /// </summary>
+    protected override void ConfigureTestServices(IServiceCollection services)
+    {
+        services.RemoveAll<IScopeLifecycleService>();
+        services.AddScoped<IScopeLifecycleService, AllowAllScopeLifecycle>();
+    }
+
+    /// <summary>A scope lifecycle that allows everything and stores nothing.</summary>
+    private sealed class AllowAllScopeLifecycle : IScopeLifecycleService
+    {
+        public Task<OperationResult> CanCreateUnderAsync(ScopeRef parent, Guid creatorUserId, CancellationToken cancellationToken = default)
+            => Task.FromResult(OperationResult.Ok());
+
+        public Task<OperationResult> OnScopeCreatedAsync(ScopeRef scope, Guid creatorUserId, CancellationToken cancellationToken = default)
+            => Task.FromResult(OperationResult.Ok());
+
+        public Task<OperationResult> OnScopeDeletedAsync(ScopeRef scope, CancellationToken cancellationToken = default)
+            => Task.FromResult(OperationResult.Ok());
+    }
 }

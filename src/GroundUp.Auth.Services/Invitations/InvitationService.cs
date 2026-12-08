@@ -26,7 +26,6 @@ internal sealed class InvitationService : IInvitationService
     private readonly ICurrentUser _currentUser;
     private readonly ITenantContext _tenantContext;
     private readonly ITenantRepository _tenantRepository;
-    private readonly IRoleRepository _roleRepository;
     private readonly IUserRepository _userRepository;
     private readonly IUserTenantRepository _userTenantRepository;
     private readonly IInvitationRepository _invitationRepository;
@@ -43,7 +42,6 @@ internal sealed class InvitationService : IInvitationService
         ICurrentUser currentUser,
         ITenantContext tenantContext,
         ITenantRepository tenantRepository,
-        IRoleRepository roleRepository,
         IUserRepository userRepository,
         IUserTenantRepository userTenantRepository,
         IInvitationRepository invitationRepository,
@@ -59,7 +57,6 @@ internal sealed class InvitationService : IInvitationService
         _currentUser = currentUser;
         _tenantContext = tenantContext;
         _tenantRepository = tenantRepository;
-        _roleRepository = roleRepository;
         _userRepository = userRepository;
         _userTenantRepository = userTenantRepository;
         _invitationRepository = invitationRepository;
@@ -400,10 +397,11 @@ internal sealed class InvitationService : IInvitationService
     /// <summary>A role of the tenant that the caller may grant.</summary>
     private async Task<OperationResult<RoleDto>> GetGrantableRoleAsync(Guid roleId, Guid tenantId, CancellationToken cancellationToken)
     {
-        var role = await _roleRepository.FindByIdAnyTenantAsync(roleId, tenantId, cancellationToken);
-        if (!role.Success || role.Data is null || role.Data.TenantId != tenantId)
+        // G1: a role of the tenant, of a tenant above it or of System, assignable at the Tenant level
+        var role = await _rolePolicy.FindAssignableInTenantAsync(roleId, tenantId, cancellationToken);
+        if (!role.Success || role.Data is null)
         {
-            return OperationResult<RoleDto>.NotFound("Role not found.");
+            return OperationResult<RoleDto>.Fail(role.Message, role.StatusCode, role.ErrorCode);
         }
 
         var check = await _rolePolicy.CheckAsync(
