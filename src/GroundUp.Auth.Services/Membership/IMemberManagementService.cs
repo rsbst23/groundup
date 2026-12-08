@@ -100,4 +100,34 @@ public interface IMemberManagementService
         FilterParams filterParams,
         Guid? tenantId = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// As <see cref="GetEffectivePermissionsAsync(Guid, FilterParams, Guid?, CancellationToken)"/>, at
+    /// <paramref name="at"/>: the current scope when null, else any scope at or below it (GU-105, for
+    /// example a workspace of the current tenant).
+    /// </summary>
+    /// <returns>A page of rows; 404 when the user is not a member of the current scope, or the scope is not at or below it.</returns>
+    [RequiresPermission(PermissionKeysAuth.MembersRead, PermissionKeysAuth.PermissionsRead)]
+    Task<OperationResult<PaginatedData<EffectivePermissionDto>>> GetEffectivePermissionsAsync(
+        Guid userId,
+        FilterParams filterParams,
+        ScopeTargetDto? at,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The System members (GU-105 design §8.1), whatever the current scope, with their System roles.
+    /// Same sort, filter and search as <see cref="ListMembersAsync"/>.
+    /// </summary>
+    [RequiresSystemAdmin]
+    Task<OperationResult<PaginatedData<TenantMemberDto>>> ListSystemMembersAsync(
+        FilterParams filterParams,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Removes a System member, whatever the current scope: their System roles go, and the memberships
+    /// below it (none today). The last active System Admin cannot be removed.
+    /// </summary>
+    /// <returns>Success; 404 when the user is not a System member; 409 <c>LAST_SUPERADMIN</c>.</returns>
+    [RequiresSystemAdmin]
+    Task<OperationResult> RemoveSystemMemberAsync(Guid userId, CancellationToken cancellationToken = default);
 }

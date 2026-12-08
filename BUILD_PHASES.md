@@ -806,7 +806,7 @@ Adds two more flows plus member management. Spec: `.kiro/specs/phase-10d-invitat
 - Membership status (`Active`/`Inactive`/`Pending`) replaces `IsActive`; `ExternalUserId` is nullable so an invited person can exist before signing in; role grants record their `Source`.
 - Entities `Invitation` (Pending/Accepted/Expired/Revoked, invited email, role, hashed token, expiry) and `JoinLink` (role, hashed token, optional expiry, optional max uses), with EF configurations, migrations and repositories.
 - `IUserRoleService` holds the role-grant rules (SuperAdmin, TenantAdmin, `auth.roles.assign`, `IRoleAssignmentRule`) and the last-TenantAdmin and last-SuperAdmin guards. Every flow grants roles through the same rules.
-- `IMemberManagementService`, `IInvitationService`, `IJoinLinkService` and the acceptance services, in `GroundUp.Auth.Services`. `TenantAccessRevoker` ends access on every removal path.
+- `IMemberManagementService`, `IInvitationService`, `IJoinLinkService` and the acceptance services, in `GroundUp.Auth.Services`. `TenantAccessRevoker` (`ScopeAccessRevoker` since GU-105) ends access on every removal path.
 - `IInvitationEmailSender` with the default `LoggingInvitationEmailSender`. The swap to the Notifications module is tracked by GU-64.
 - Flow handlers: Invitation, Join Link. A pending user record is merged into the account that accepts.
 - Controllers: `MembersController`, `InvitationsController`, `JoinLinksController` (under `/api`), `InvitationAcceptanceController`, `JoinLinkAcceptanceController` (under `/auth`).
@@ -826,13 +826,27 @@ The auth flows are browser journeys that Swagger cannot follow, and the manual t
 
 Verification: every part of the manual testing guide runs from the console, except the steps deliberately done in the Keycloak admin console; a new role with a policy gives a member a permission without signing in again.
 
+#### Phase 10t — Scoped access (GU-105)
+
+Access moved from "tenant roles" to roles at **scopes**, so an application can grant access at any level it defines (a child organization, a workspace, a case) without new tables. Spec: `.kiro/specs/phase-10t-scoped-access`. Built in three parts: 105a (levels, hierarchies, chains, current scope), 105b (data model, permission check at a scope, granting, membership, scope lifecycle, flows), 105c (API, docs, then the web console).
+
+- **Levels** registered in code and synced to `ScopeLevels`; System and Tenant from GroundUp (Tenant optional), the app's own below. Each level has an `IScopeHierarchy`; `IScopeChainService` walks a scope up to System.
+- **Memberships, roles, policies and assignments** carry `(LevelId, ScopeId)`; one built-in Admin role per level (System Admin, Tenant Admin, ...). The System tenant row is gone.
+- **The check** at a scope counts the scope and the ancestors whose levels inherit roles; System Admins pass everything. `scp` claim and `POST /auth/set-scope` select the current scope.
+- **Granting** at a scope: visible and assignable roles, Active membership, Admins anywhere in the chain, `auth.roles.assign` at the scope or above with `auth.scopes.manage-below`; last-admin guard at System and top-level tenants only.
+- **Membership** below the top level hangs under the parent membership; removal cascades. **Scope lifecycle** gives a new scope's creator its Admin role and cleans up a deleted scope.
+- **API**: roles and policies at the current scope with owners; members added, removed and granted roles at a scope; System members; levels and children for pickers.
+- Renames: `UserTenant` to `Membership`, SuperAdmin to System Admin, TenantAdmin to Tenant Admin, `settings.manage.tenant` to `settings.manage`, `[RequiresRole]` to `[RequiresSystemAdmin]`; the sample's `Project` to `Workspace`.
+
+Verification: a parent tenant's Admin counts in a child tenant but not in a workspace until granted there; a workspace's creator is its Admin; removing a member ends their memberships below; the three setups (no Tenant level, tenants only, several levels) work; a check at a tenant is 3 queries cold and 1 warm whatever its depth.
+
 #### Phase 10e — Enterprise flows: realm provisioning, first admin, SSO auto-join (GU-69)
 
 Riskiest sub-phase. Closes out all 7 flows.
 
 - `EnterpriseSignupService` orchestrates: enterprise tenant creation, Keycloak realm creation, client configuration, optional default identity provider/SSO config.
 - First-admin guard: realm registration disabled after first admin signs up. Idempotent — second attempt returns 409.
-- SSO auto-join: enterprise realm callback → auto-create `UserTenant` membership with the tenant's configured default role. The realm itself is the access boundary; the realm admin controls who can authenticate (via federated IdP, manual provisioning). No email-domain allowlist needed.
+- SSO auto-join: enterprise realm callback → auto-create a Tenant membership with the tenant's configured default role. The realm itself is the access boundary; the realm admin controls who can authenticate (via federated IdP, manual provisioning). No email-domain allowlist needed.
 - Flow handlers: Enterprise First Admin, Enterprise SSO Auto-Join.
 - Tenant default role: `Tenant.DefaultRoleId` exists since GU-95 (set with `PUT /api/roles/{id}/default`, read by `DefaultRoleAssigner`); SSO auto-join reuses it.
 - Login on enterprise tenant subdomain hits `Tenant.RealmName`, never the general realm. No picker shown.

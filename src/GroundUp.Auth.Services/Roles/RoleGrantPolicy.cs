@@ -108,6 +108,31 @@ internal sealed class RoleGrantPolicy
     }
 
     /// <summary>
+    /// The scope a caller targets: the current one, or one they name at or below it (<see cref="ScopeTargets"/>).
+    /// </summary>
+    public Task<OperationResult<ScopeChain>> ResolveTargetAsync(
+        ScopeTargetDto? target, ICurrentScope currentScope, CancellationToken cancellationToken = default)
+        => ScopeTargets.ResolveAsync(target, currentScope, _chains, _levels, cancellationToken);
+
+    /// <summary>
+    /// A role visible on <paramref name="chain"/> (owned at its scope or above), with
+    /// <see cref="RoleDto.TenantId"/> set to the chain's scope; whether it may be assigned there is
+    /// <see cref="CheckAsync(Guid, Guid, RoleDto, ScopeRef, RoleChange, RoleAssignmentSource, CancellationToken)"/>'s question.
+    /// </summary>
+    public async Task<OperationResult<RoleDto>> FindVisibleAsync(Guid roleId, ScopeChain chain, CancellationToken cancellationToken = default)
+    {
+        var scoped = await _roleRepository.GetAtAsync(roleId, chain, cancellationToken);
+        if (scoped is not { Success: true, Data: not null })
+        {
+            return OperationResult<RoleDto>.NotFound("Role not found.");
+        }
+
+        var role = scoped.Data;
+        return OperationResult<RoleDto>.Ok(
+            new RoleDto(role.Id, role.Name, role.Description, role.RoleType, chain.Scope.Scope.ScopeId, role.IsBuiltIn));
+    }
+
+    /// <summary>
     /// <see cref="FindAssignableAsync(Guid, ScopeRef, CancellationToken)"/> at a tenant.
     /// </summary>
     public async Task<OperationResult<RoleDto>> FindAssignableInTenantAsync(Guid roleId, Guid tenantId, CancellationToken cancellationToken = default)

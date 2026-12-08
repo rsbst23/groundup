@@ -159,6 +159,16 @@ public interface IRoleRepository : IBaseRepository<RoleDto>
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Adds a role owned at the current scope and assignable at <paramref name="assignableLevelId"/>
+    /// (GU-105: the scope's level or one below it; the role service checks which). As
+    /// <c>AddAsync</c> otherwise: 409 <c>CONFLICT</c> for a taken name.
+    /// </summary>
+    /// <param name="role">The role (name, description, type).</param>
+    /// <param name="assignableLevelId">The level it is assigned at.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<OperationResult<RoleDto>> AddAssignableAtAsync(RoleDto role, Guid assignableLevelId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// The built-in Admin role of a level (GU-105 design §4.2): built in and assignable at
     /// <paramref name="levelId"/>. SYSTEM BYPASS: one role, owned at System, for every scope of the level.
     /// </summary>

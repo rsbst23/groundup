@@ -1,0 +1,57 @@
+using GroundUp.Api.Controllers;
+using GroundUp.Auth.Core.Dtos;
+using GroundUp.Auth.Services.Scopes;
+using GroundUp.Core.Dtos.Scopes;
+using GroundUp.Core.Models;
+using GroundUp.Core.Results;
+using Microsoft.AspNetCore.Mvc;
+
+namespace GroundUp.Auth.Api.Controllers;
+
+/// <summary>
+/// The scope levels and the scopes under a scope, for pickers and admin screens (GU-105 design �8.1).
+/// A thin HTTP adapter over <see cref="IScopeDirectoryService"/>, which limits what a caller sees to
+/// their reach.
+/// </summary>
+[Route("api/scopes")]
+public sealed class ScopesController : BaseController
+{
+    private readonly IScopeDirectoryService _directory;
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="ScopesController"/>.
+    /// </summary>
+    public ScopesController(IScopeDirectoryService directory)
+    {
+        _directory = directory;
+    }
+
+    /// <summary>The registered levels (key, name, parent, inherit and nesting flags), in display order.</summary>
+    [HttpGet("levels")]
+    public async Task<ActionResult<OperationResult<IReadOnlyList<ScopeLevelDto>>>> Levels(CancellationToken cancellationToken = default)
+        => ToActionResult(await _directory.ListLevelsAsync(cancellationToken));
+
+    /// <summary>
+    /// The scopes of one level directly under a scope, paged (<c>FilterParams</c>: page and
+    /// <c>searchTerm</c> on the name). <c>?level=</c> names the children's level; it may be left out when
+    /// only one level sits under the parent's. Everything for someone who may manage below the parent,
+    /// else the children the caller is a member of. Pagination metadata is also returned in the
+    /// X-Total-Count, X-Page-Number, X-Page-Size and X-Total-Pages headers.
+    /// </summary>
+    [HttpGet("{levelKey}/{scopeId:guid}/children")]
+    public async Task<ActionResult<OperationResult<PaginatedData<ScopeItemDto>>>> Children(
+        string levelKey,
+        Guid scopeId,
+        [FromQuery] FilterParams filterParams,
+        [FromQuery] string? level = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _directory.ListChildrenAsync(levelKey, scopeId, level, filterParams, cancellationToken);
+        if (result.Success && result.Data is not null)
+        {
+            AddPaginationHeaders(result.Data);
+        }
+
+        return ToActionResult(result);
+    }
+}

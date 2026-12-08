@@ -10,7 +10,7 @@ Agreed with Rob during the GU-91 backlog review (November 2026). Specs that buil
 - Levels form a tree, with System at the top. Example: System → Tenant → child Tenant → Workspace.
 - Every level below System is **optional**. An app may have no tenants (System only, or its own levels), tenants only, or several levels. Code never branches on "multi-tenant or not"; it walks whatever levels are registered.
 - **Levels are defined in code** (System, Tenant, Case); **scopes are data** (each tenant, each case is a row). Startup syncs the registered levels to the level table.
-- The app tells GroundUp each scope's parent and children through a **hierarchy** interface, one per level. GroundUp ships the Tenant hierarchy (`ParentTenantId`). The sample adds Workspace over `Project`.
+- The app tells GroundUp each scope's parent and children through a **hierarchy** interface, one per level. GroundUp ships the Tenant hierarchy (`ParentTenantId`). The sample adds Workspace over its `Workspace` entity (`Project` until GU-105 task 9b).
 - A level row carries a stable **key** (for example `workspace`) besides its display name.
 
 Example used below:
@@ -83,8 +83,8 @@ Services make this check (SDK-first). Controllers never do.
 
 ## 7. Managing the level below
 
-- A user who holds **`roles.assign`** counted at a scope may assign roles at that scope **and any scope below it**, including levels that do not inherit.
-- So a level can never be locked out: the level above can always repair it.
+- A user who holds **`roles.assign`** (or `members.manage`) counted at a scope may use it at that scope. Below it, where the level inherits, the right is counted there anyway. To use it in a scope below that does not count it (a workspace under a tenant), the user also needs **`auth.scopes.manage-below`** at the scope where the right is held (agreed with Rob in GU-105 task 9a). The same key lets them enter those scopes and see all their children in pickers.
+- Built-in Admin roles hold every key, so an Admin above can always manage below, and a level can never be locked out: the level above can always repair it.
 - **Trade-off:** with inheritance off, the wall is not absolute. A tenant admin cannot see inside Case 1042, but can assign themselves a role there. That is a deliberate, audited step. A level option that blocks assignment from above is possible later, but is not planned.
 - Creating scopes below (for example a workspace in a tenant) is a permission held at the parent scope.
 
@@ -102,7 +102,7 @@ Services make this check (SDK-first). Controllers never do.
   - The chain above is shown **read-only**.
   - The current scope and its subtree are shown, and each node is editable only where the user's `settings.manage` counts.
   - Siblings and other subtrees are **hidden** (from Acme West, Acme East is not shown).
-  - SuperAdmin roots at System.
+  - A System Admin roots at System.
 - Example, signed in at Acme West as its Admin: System and Acme are read-only, Acme West is editable, and Case 1042 is visible but read-only unless the user also holds `settings.manage` in Case 1042.
 
 ## 9a. Access versus isolation
@@ -136,7 +136,7 @@ Two different jobs, kept apart on purpose:
 - Blocking assignment from the level above.
 - Per-workspace databases.
 
-## 12. Today versus this model (checked November 2026)
+## 12. Before GU-105 versus this model (checked November 2026; GU-105 built the right-hand column)
 
 | Area | Today | Model |
 |---|---|---|

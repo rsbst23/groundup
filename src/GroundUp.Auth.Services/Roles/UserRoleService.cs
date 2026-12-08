@@ -67,8 +67,13 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
     // ── IUserRoleService (rule-checked, current user, current scope) ───────────────
 
     /// <inheritdoc />
-    public async Task<OperationResult<UserRoleDto>> AssignRoleAsync(
+    public Task<OperationResult<UserRoleDto>> AssignRoleAsync(
         Guid userId, Guid roleId, CancellationToken cancellationToken = default)
+        => AssignRoleAsync(userId, roleId, at: null, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<OperationResult<UserRoleDto>> AssignRoleAsync(
+        Guid userId, Guid roleId, ScopeTargetDto? at, CancellationToken cancellationToken = default)
     {
         var callerId = _currentUser.UserId;
         if (callerId == Guid.Empty)
@@ -76,7 +81,7 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
             return OperationResult<UserRoleDto>.Unauthorized();
         }
 
-        var target = await FindRoleAtCurrentScopeAsync(roleId, cancellationToken);
+        var target = await FindRoleAtAsync(roleId, at, cancellationToken);
         if (!target.Success)
         {
             return Fail<UserRoleDto, (RoleDto, ScopeRef)>(target);
@@ -100,8 +105,13 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
     }
 
     /// <inheritdoc />
-    public async Task<OperationResult> RemoveRoleAsync(
+    public Task<OperationResult> RemoveRoleAsync(
         Guid userId, Guid roleId, CancellationToken cancellationToken = default)
+        => RemoveRoleAsync(userId, roleId, at: null, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<OperationResult> RemoveRoleAsync(
+        Guid userId, Guid roleId, ScopeTargetDto? at, CancellationToken cancellationToken = default)
     {
         var callerId = _currentUser.UserId;
         if (callerId == Guid.Empty)
@@ -109,7 +119,7 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
             return OperationResult.Unauthorized();
         }
 
-        var target = await FindRoleAtCurrentScopeAsync(roleId, cancellationToken);
+        var target = await FindRoleAtAsync(roleId, at, cancellationToken);
         if (!target.Success)
         {
             return OperationResult.Fail(target.Message, target.StatusCode, target.ErrorCode);
@@ -155,13 +165,14 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
     /// <inheritdoc />
     public async Task<OperationResult<bool>> CanGrantRoleAsync(Guid roleId, CancellationToken cancellationToken = default)
     {
+        ScopeTargetDto? at = null;
         var callerId = _currentUser.UserId;
         if (callerId == Guid.Empty)
         {
             return OperationResult<bool>.Unauthorized();
         }
 
-        var target = await FindRoleAtCurrentScopeAsync(roleId, cancellationToken);
+        var target = await FindRoleAtAsync(roleId, at, cancellationToken);
         if (!target.Success)
         {
             return Fail<bool, (RoleDto, ScopeRef)>(target);
@@ -268,16 +279,18 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
     /// The role for a rule-checked call, at the current scope (the session's scope, else its tenant,
     /// else System). Whether the role may be assigned there is the grant policy's question.
     /// </summary>
-    private async Task<OperationResult<(RoleDto Role, ScopeRef Scope)>> FindRoleAtCurrentScopeAsync(Guid roleId, CancellationToken cancellationToken)
+    private async Task<OperationResult<(RoleDto Role, ScopeRef Scope)>> FindRoleAtAsync(
+        Guid roleId, ScopeTargetDto? at, CancellationToken cancellationToken)
     {
-        if (await _currentScope.GetAsync(cancellationToken) is not { } scope)
+        var chain = await _policy.ResolveTargetAsync(at, _currentScope, cancellationToken);
+        if (!chain.Success || chain.Data is null)
         {
-            return OperationResult<(RoleDto, ScopeRef)>.NotFound("Role not found.");
+            return OperationResult<(RoleDto, ScopeRef)>.Fail(chain.Message, chain.StatusCode, chain.ErrorCode);
         }
 
-        var roleResult = await _roleRepository.FindByIdAnyTenantAsync(roleId, scope.ScopeId, cancellationToken);
+        var roleResult = await _policy.FindVisibleAsync(roleId, chain.Data, cancellationToken);
         return roleResult is { Success: true, Data: not null }
-            ? OperationResult<(RoleDto, ScopeRef)>.Ok((roleResult.Data, scope))
+            ? OperationResult<(RoleDto, ScopeRef)>.Ok((roleResult.Data, chain.Data.Scope.Scope))
             : OperationResult<(RoleDto, ScopeRef)>.NotFound("Role not found.");
     }
 

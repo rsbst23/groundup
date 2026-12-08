@@ -173,6 +173,8 @@ public static class AuthServiceCollectionExtensions
         // Access when a scope is created or deleted (GU-105): the creator's membership and Admin role, cleanup
         services.AddScoped<GroundUp.Auth.Services.Scopes.ScopeLifecycleService>();
         services.AddScoped<GroundUp.Auth.Services.Scopes.IScopeLifecycleService>(sp => sp.GetRequiredService<GroundUp.Auth.Services.Scopes.ScopeLifecycleService>());
+        // The levels and the scopes under a scope, for pickers (GU-105 task 10)
+        services.AddScoped<GroundUp.Auth.Services.Scopes.IScopeDirectoryService, GroundUp.Auth.Services.Scopes.ScopeDirectoryService>();
         services.AddScoped<IOrganizationProvisioningService, OrganizationProvisioningService>();
         // Role assignment (GU-68): one class behind the public, rule-checked IUserRoleService and the
         // internal system path IRoleGrantWriter. Applications add rules as IRoleAssignmentRule.

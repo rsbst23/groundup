@@ -202,6 +202,34 @@ internal sealed class MemberManagementService : IMemberManagementService
             return OperationResult.Forbidden("You do not have permission to remove members here.");
         }
 
+        return await RemoveAtAsync(userId, chain, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<PaginatedData<TenantMemberDto>>> ListSystemMembersAsync(
+        FilterParams filterParams,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(filterParams);
+        return await _userTenantRepository.GetMembersAsync(ScopeIds.System, filterParams, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult> RemoveSystemMemberAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var systemLevel = await _levels.GetAsync(ScopeLevelKeys.System, cancellationToken);
+        var chain = systemLevel is null ? null : await _chains.GetChainAsync(new ScopeRef(systemLevel.Id, ScopeIds.System), cancellationToken);
+        return chain is null
+            ? OperationResult.NotFound("Scope not found.")
+            : await RemoveAtAsync(userId, chain, cancellationToken);
+    }
+
+    /// <summary>
+    /// Removes the member at the chain's scope once the caller's right to manage members was checked:
+    /// the per-role rules, the last-admin guard, then the cascade.
+    /// </summary>
+    private async Task<OperationResult> RemoveAtAsync(Guid userId, ScopeChain chain, CancellationToken cancellationToken)
+    {
         var scope = chain.Scope.Scope;
         var membership = await _membershipRepository.GetAsync(userId, scope, cancellationToken);
         if (membership is not { Success: true, Data.Status: MembershipStatus.Active or MembershipStatus.Pending })
@@ -250,6 +278,15 @@ internal sealed class MemberManagementService : IMemberManagementService
         FilterParams filterParams,
         Guid? tenantId = null,
         CancellationToken cancellationToken = default)
+        => await GetEffectivePermissionsAsync(
+            userId, filterParams, tenantId is { } id ? new ScopeTargetDto(ScopeLevelKeys.Tenant, id) : null, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<OperationResult<PaginatedData<EffectivePermissionDto>>> GetEffectivePermissionsAsync(
+        Guid userId,
+        FilterParams filterParams,
+        ScopeTargetDto? at,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(filterParams);
         if (_permissionRepository is null)
@@ -270,23 +307,17 @@ internal sealed class MemberManagementService : IMemberManagementService
             return OperationResult<PaginatedData<EffectivePermissionDto>>.Fail(member.Message, member.StatusCode, member.ErrorCode);
         }
 
-        // The target is the current scope, or a tenant at or below it: its chain must reach the current scope
-        var target = chain.Scope.Scope;
-        if (tenantId is { } tid)
+        // The target is the current scope, or a scope at or below it (agreed with Rob in task 10)
+        var target = await ScopeTargets.ResolveAsync(at, _currentScope, _chains, _levels, cancellationToken);
+        if (!target.Success || target.Data is null)
         {
-            var tenantLevel = await _levels.GetAsync(ScopeLevelKeys.Tenant, cancellationToken);
-            if (tenantLevel is null)
-            {
-                return OperationResult<PaginatedData<EffectivePermissionDto>>.NotFound("Tenant not found.");
-            }
-
-            target = new ScopeRef(tenantLevel.Id, tid);
+            return OperationResult<PaginatedData<EffectivePermissionDto>>.NotFound("Scope not found.");
         }
 
-        var report = await _permissionService.GetEffectivePermissionsAsync(userId, target, cancellationToken);
-        if (report.Chain is null || !report.Chain.Nodes.Any(n => n.Scope.ScopeId == currentScopeId))
+        var report = await _permissionService.GetEffectivePermissionsAsync(userId, target.Data.Scope.Scope, cancellationToken);
+        if (report.Chain is null)
         {
-            return OperationResult<PaginatedData<EffectivePermissionDto>>.NotFound("Tenant not found.");
+            return OperationResult<PaginatedData<EffectivePermissionDto>>.NotFound("Scope not found.");
         }
 
         var catalogue = await _permissionRepository.ListAllAsync(cancellationToken);

@@ -123,6 +123,34 @@ public sealed class RoleServiceTests
     }
 
     [Fact]
+    public async Task CreateAsync_AtSystem_AssignableAtTenant_StoredForTheLevelBelow()
+    {
+        // GU-105 task 10: a role created at a scope may be assigned at a level below it
+        GivenCurrentScope(GroundUp.Tests.Unit.Auth.TestHelpers.PermissionServiceKit.SystemScope);
+        _roles.AddAssignableAtAsync(Arg.Any<RoleDto>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(call => OperationResult<RoleDto>.Ok(call.Arg<RoleDto>() with { Id = Guid.NewGuid() }, "Created", 201));
+
+        var result = await _sut.CreateAsync(new CreateRoleDto("Reviewer", null, RoleType.Application, ScopeLevelKeys.Tenant));
+
+        result.StatusCode.Should().Be(201, result.Message);
+        result.Data!.AssignableLevelKey.Should().Be(ScopeLevelKeys.Tenant);
+        await _roles.Received(1).AddAssignableAtAsync(
+            Arg.Any<RoleDto>(), GroundUp.Tests.Unit.Auth.TestHelpers.PermissionServiceKit.TenantLevelId, Arg.Any<CancellationToken>());
+        await _roles.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+    }
+
+    [Theory]
+    [InlineData("system")]
+    [InlineData("galaxy")]
+    public async Task CreateAsync_AssignableAtALevelAboveOrUnknown_BadRequest(string levelKey)
+    {
+        var result = await _sut.CreateAsync(new CreateRoleDto("Reviewer", null, RoleType.Application, levelKey));
+
+        result.StatusCode.Should().Be(400);
+        await _roles.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+        await _roles.DidNotReceiveWithAnyArgs().AddAssignableAtAsync(default!, default, default);
+    }
+    [Fact]
     public async Task GetAsync_RoleOwnedByTheParent_VisibleAndInherited()
     {
         var result = await _sut.GetAsync(ParentRole.Id);
@@ -931,5 +959,5 @@ public sealed class RoleServiceTests
             new RoleGrantPolicy(_userRoles, GroundUp.Tests.Unit.Auth.TestHelpers.RoleRepositoryStubs.WithoutGrants(_roles), _permissions, GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Chains(new Dictionary<Guid, Guid> { [TenantId] = ParentId }), GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Registry(), rules ?? []),
             _unitOfWork, new CreateRoleDtoValidator(), new UpdateRoleDtoValidator(),
             _policies, _permissionCatalogue, new PermissionHoldGuard(_permissions), _cacheVersions,
-            NullLogger<RoleService>.Instance, withEventBus ? _eventBus : null);
+            NullLogger<RoleService>.Instance, withEventBus ? _eventBus : null, GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Registry());
 }
