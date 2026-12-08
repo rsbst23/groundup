@@ -116,9 +116,9 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
   - [x] 10.4 Build, run all suites, commit, stop for review
   - _Requirements: 9.1 to 9.4, 9.6; design §8.1_
 
-- [ ] 11. Docs
-  - [ ] 11.1 ARCHITECTURE.md (levels, hierarchy, access versus isolation, counted chain, granting, membership, cost, renames); API guide; BUILD_PHASES.md; model.md in step
-  - [ ] 11.2 Commit, stop for review; PR 105c-1 info
+- [x] 11. Docs
+  - [x] 11.1 ARCHITECTURE.md (levels, hierarchy, access versus isolation, counted chain, granting, membership, cost, renames); API guide (the Swagger reference, from the endpoints' XML docs); BUILD_PHASES.md; model.md in step
+  - [x] 11.2 Commit, stop for review; PR 105c-1 info
   - _Requirements: 11.5_
 
 ## 105c-2: Web console (new branch after 105c-1 merges)

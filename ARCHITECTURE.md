@@ -135,7 +135,7 @@ There are no exceptions (since GU-82). Services that need query shapes the gener
 
 2. **SDK-first.** All business logic and security enforcement lives in the service layer. Services work identically whether called from a REST controller or directly as an SDK. Controllers are disposable HTTP adapters.
 
-3. **Multi-tenancy at the repository layer.** `BaseTenantRepository` automatically filters all queries by the current tenant (from `ITenantContext`). Tenant isolation is enforced transparently — consuming code doesn't need to remember to filter.
+3. **Multi-tenancy at the repository layer.** `BaseTenantRepository` automatically filters all queries by the current tenant (from `ITenantContext`). Tenant isolation is enforced transparently — consuming code doesn't need to remember to filter. Access (who may do what) is a separate question, answered at scopes: see **Scoped Access** below.
 
 4. **OperationResult, not exceptions.** Business logic errors return `OperationResult.Fail(...)` instead of throwing exceptions. Exceptions are reserved for infrastructure/cross-cutting errors (e.g., `NotFoundException` for missing entities, mapped to HTTP status codes by middleware).
 
@@ -183,16 +183,16 @@ Settings are cached in memory. A change made through `ISettingsService` clears t
 - The session is counted from the identity provider's `auth_time` (when the user really authenticated), so a silent single sign-on does not restart it. Every login request carries `max_age` with the absolute lifetime, so Keycloak asks for credentials when its own session is older. When a session has reached the limit the API returns `401` with `errorCode: REAUTH_REQUIRED`; the client then starts `POST /auth/login?forceLogin=true`.
 - No token expires later than the user's last sign-in plus the absolute lifetime.
 - `GET /auth/me` returns `issuedAt`, `expiresAt` and `authTime` (UTC) from the current token, so a browser client can show the session's times without reading the HttpOnly cookie.
-- Only a SuperAdmin can change the System values. A TenantAdmin (or a user with `settings.manage.tenant`) can change their own current tenant's values. See **Settings authorization** below.
+- Only a System Admin can change the System values. A Tenant Admin (or a user with `settings.manage`) can change their own current tenant's values. See **Settings authorization** below.
 
 **Settings authorization (GU-77).** Enforced in the settings services, so it applies to the API and to SDK callers alike.
 
 | Operation | Rule | Mechanism |
 |---|---|---|
-| Write or delete a value at the System level (or any level above Tenant) | SuperAdmin | `ISettingsAuthorizer`, called inside `SettingsService` |
-| Write or delete a value at the Tenant level | SuperAdmin, or `settings.manage.tenant` in that tenant while it is the current tenant (TenantAdmin passes through the permission bypass) | `ISettingsAuthorizer` |
-| Write or delete a value at a level below Tenant (Group, Case, User) | SuperAdmin, or the Tenant rule for the tenant an `ISettingScopeOwnerResolver` reports; with no resolver, SuperAdmin only | `ISettingsAuthorizer` |
-| Create, update, delete levels, groups, definitions | SuperAdmin | `[RequiresRole]` on `ISettingsAdminService` |
+| Write or delete a value at the System level (or any level above Tenant) | System Admin | `ISettingsAuthorizer`, called inside `SettingsService` |
+| Write or delete a value at the Tenant level | System Admin, or `settings.manage` in that tenant while it is the current tenant (Tenant Admin holds every key) | `ISettingsAuthorizer` |
+| Write or delete a value at a level below Tenant (Group, Case, User) | System Admin, or the Tenant rule for the tenant an `ISettingScopeOwnerResolver` reports; with no resolver, System Admin only (GU-91 moves these rules onto the scope check) | `ISettingsAuthorizer` |
+| Create, update, delete groups, definitions | System Admin | `[RequiresSystemAdmin]` on `ISettingsAdminService` |
 | List settings, groups, definitions | `settings.read` | `[RequiresPermission]` on the interfaces |
 | Read one effective value over HTTP (`GetTypedValueAsync`, `GET /api/settings/{key}`) | `settings.read`; secrets masked | `[RequiresPermission]` on `ISettingsService` |
 | Read one effective value in code (`GetAsync<T>`), list levels, ensure a definition | open (login, seeders and the app read these with no user); `GetAsync<T>` returns the real value, secrets included | none |
@@ -210,7 +210,7 @@ Settings are cached in memory. A change made through `ISettingsService` clears t
 - The user's cached permissions for that tenant are evicted at the same time.
 - **Guarantee:** immediate on the application instance that handled the leave. Other instances accept such a token until it expires, at most the token lifetime (default 15 minutes, maximum 120), until the caching module (Phase 15, GU-47) replaces the in-memory `ITokenRevocationStore` with a shared one. A restart forgets revocations; the same token-lifetime bound applies.
 - **Production guard:** in the Production environment the app refuses to start with the in-memory store unless `GroundUp:Auth:AllowInMemoryTokenRevocationStore` is `true`. Set it only for a single-instance deployment.
-- Every path that ends access calls `TenantAccessRevoker` (`GroundUp.Auth.Services.Membership`) after the change is saved: leaving a tenant (`IMembershipService`), an admin removing a member or a role (`IMemberManagementService`, `IUserRoleService`), revoking an invitation, and merging a pending user record into the signed-in user. A new path that ends access must call it too. User deactivation is not built yet.
+- Every path that ends access calls `ScopeAccessRevoker` (`GroundUp.Auth.Services.Membership`; was `TenantAccessRevoker`) after the change is saved: leaving a tenant (`IMembershipService`), an admin removing a member or a role (`IMemberManagementService`, `IUserRoleService`), the membership cascade, deleting a scope, revoking an invitation, and merging a pending user record into the signed-in user. A new path that ends access must call it too. User deactivation is not built yet. Token cutoffs are per tenant (`tid`): ending a membership below a tenant evicts the user's cached permissions, and their next check reads the database.
 
 **Keycloak's own limits are the outer boundary.** The realm's **SSO Session Idle** and **SSO Session Max** (Realm settings → Sessions) apply to every user of the shared realm and cannot be set per tenant. They are the system administrator's responsibility in the Keycloak admin console, and they are the values a compliance reviewer will look at alongside the two settings above. `keycloak/realm.json` sets 30 minutes idle and 8 hours maximum for development, equal to the default absolute lifetime; the organization's own session policy decides the final numbers. If `auth.session.absolute-lifetime-minutes` is raised above the realm's SSO Session Max, Keycloak's limit becomes the real one. GroundUp does not read the realm values at startup to warn about this (that would need an admin API call at every start); keep the two in step by policy.
 
@@ -244,26 +244,66 @@ A single-label default domain such as `localhost` logs a warning: browsers drop 
 - **Identity-provider errors** mark the flow failed only when the request carries the matching state cookie and the flow is still pending, so a state token alone cannot end someone else's sign-in. The provider's `error` is passed on only if it matches `^[a-z_]{1,64}$`; `error_description` is logged (up to 200 characters) and never returned.
 - Logout is unchanged: it returns to `/`, because Keycloak needs each post-logout address registered.
 
+## Scoped Access (GU-105)
+
+Access is granted at **scopes**. A scope is one node of a **level**: System (one scope, `ScopeIds.System`), Tenant (each organization, nesting through `ParentTenantId`), and any level an application adds, such as the sample's Workspace under Tenant. Memberships, roles, policies and role assignments all store a `(LevelId, ScopeId)` pair, so a new level needs no new tables.
+
+**Levels and hierarchies.** Levels are registered in code (`AddGroundUpScopes(l => l.AddLevel(key, name, parentKey, inheritsRoles, allowsNesting))`) and synced to `ScopeLevels` at startup; every level below System is optional (`WithoutTenantLevel()`), and three setups are tested: no Tenant level, tenants only, several levels. Each level has an `IScopeHierarchy` that answers "what is this scope's parent, name and children" from the app's own table (`TenantScopeHierarchy` reads tenants; the sample's `WorkspaceScopeHierarchy` reads its workspaces). `IScopeChainService` walks a scope up to System (the **chain**) and caches it for 15 minutes under `scope-chain:{levelId}:{scopeId}`.
+
+**Access versus isolation.** Two different questions, kept apart:
+- *Isolation* is which rows a tenant's code can see. `BaseTenantRepository` still filters the app's own data by the current tenant; nothing in GU-105 changes that.
+- *Access* is what a user may do at a scope: memberships and roles at scopes, checked by the permission service. Roles and policies are owned at a scope and visible at that scope and below.
+
+**Current scope.** A session's current scope is the token's `scp` claim (`{levelKey}:{scopeId}`) when present, else its tenant (`tid`), else System (`JwtCurrentScope`; `FixedCurrentScope` for background jobs and SDK use). `POST /auth/set-scope` and `/auth/set-tenant` switch it. Entering a scope is allowed for a System Admin, an Active member there, a holder of a role counted there (a parent tenant's role in a child tenant), or someone holding `auth.scopes.manage-below` above it. `/auth/me` returns the scope and its chain; a tenantless session shows System only to System Admins and System members. The picker (`/auth/me/scopes`) and `GET /api/scopes/{levelKey}/{scopeId}/children` list every child to someone who may manage below the parent, else only the children they are a member of.
+
+**The check.** `HasPermissionAtScopeAsync(user, key, scope)`; `[RequiresPermission]` checks the current scope.
+1. A System Admin (the built-in role at System, held through an Active System membership) passes everything.
+2. Otherwise the user's grants are read at the **counted scopes**: the scope, then each ancestor for as long as the level below it inherits roles (`InheritsRoles`). Tenant inherits, so a parent tenant's roles count in a child tenant; the sample's Workspace does not, so a tenant role does not count inside a workspace until it is granted there.
+3. `PermissionEvaluator` applies the GU-103 rules with "tenant" read as "scope": a built-in Admin role makes every key allowed at its scope, a Deny wins, and a Deny at a scope does not restrict that scope's own Admins.
+
+**Built-in Admin roles.** One per level, owned at System and named `{Level} Admin` ("System Admin", "Tenant Admin", "Workspace Admin"), seeded by `LevelAdminSeeder`. Code identifies them by `IsBuiltIn` and the assignable level, never by name. They cannot be renamed, deleted, made default or given policies (`ROLE_IS_BUILT_IN`).
+
+**Roles and policies at a scope.** A role or policy is owned at a scope and listed at that scope and below, with `ownerLevelKey`, `ownerScopeId`, `ownerName` and `isInherited`. Inherited ones are read-only (403 naming the owner): they are changed at their owner scope. A role is assigned at one level (`assignableLevelKey`): the owner's level by default, or a level below it (a tenant's role for its workspaces). Policies owned above can be attached to a role. System-only keys (`PermissionKeysAuth.SystemOnly`) belong only in policies owned at System, attached to roles assigned at System.
+
+**Granting** (`RoleGrantPolicy`, at a scope S):
+1. The role must be visible at S (owned on its chain) and assignable at S's level (404, or 400 `ROLE_NOT_ASSIGNABLE_HERE`), and the person an Active member at S (409 `NOT_A_MEMBER`; invitations and join links grant to the Pending membership they create).
+2. The System Admin role: a System Admin only. A level's Admin role: a System Admin, or an Admin anywhere in S's chain. Any other role: also a holder of `auth.roles.assign` at S, or at an ancestor together with `auth.scopes.manage-below` (`ScopeRightFinder`); Admins hold every key, so an Admin above can always manage below.
+3. A holder of `auth.roles.assign` must hold the role's permissions where the right was found (the GU-96 escalation guard), and can lift its Denies there.
+4. Then the application's `IRoleAssignmentRule`s.
+
+The last active System Admin, and the last active Tenant Admin of a top-level tenant, cannot be removed or leave (`LAST_SUPERADMIN`, `LAST_ADMIN`). Deeper scopes have no guard: an Admin above can always repair them.
+
+**Membership.** A membership below the top level hangs under the user's membership of the parent scope (`ParentMembershipId`). `POST /api/members` adds an existing Active member of the parent scope; nobody is added directly to a top-level tenant (organizations are joined by creation, invitation or join link) or to System (`/api/system/members`, System Admins, by email of a user who has signed in). Removing a member or leaving ends that membership and every one below it, with their roles, in one transaction with row locks (`MembershipCascade`); adding the person again reactivates only the one membership. A role grant locks the membership row while it checks it, so a cascade cannot slip in between. `ScopeAccessRevoker` (was `TenantAccessRevoker`) then evicts caches and records the token revocation cutoff for a tenant.
+
+**Scope lifecycle.** An application that creates scopes of its own levels calls `IScopeLifecycleService`: `CanCreateUnderAsync` before saving (an Active member of the parent, or a System Admin), `OnScopeCreatedAsync` after (the creator's membership and the level's Admin role), and `OnScopeDeletedAsync` before deleting (memberships at the scope and below, their assignments, and the roles and policies the scope owns; 409 while one of those is used elsewhere). The app's rows and the auth rows may live in different databases, so the app undoes its save when the access step fails (the sample's `WorkspaceService`). Organization provisioning uses the same steps for a new tenant.
+
+**Cost.** A check at a tenant is 3 queries cold (System Admin, chain, grants) and 1 warm (System Admin), whatever the tenant depth; at a workspace under a tenant 4 deep, 4 cold and 1 warm. Cached permission entries carry the version of every scope of the full chain (`PermissionCacheVersions`, keyed by scope), so a change at a role's or policy's owner scope reloads every affected entry; assignments and memberships bump the user's version.
+
+**Renames.** `UserTenant` became `Membership` (`AuthMemberships`), SuperAdmin became System Admin (`AuthRoleNames.SystemAdmin`; the `LAST_SUPERADMIN` code is kept), TenantAdmin became Tenant Admin (`AuthRoleNames.AdminOf(levelName)`), `[RequiresRole]` became `[RequiresSystemAdmin]`, `settings.manage.tenant` became `settings.manage`, `HasPermissionForTenantAsync` became `HasPermissionAtScopeAsync`, and the System tenant row is gone (System is a scope).
+
 ## Members, Invitations and Join Links (GU-68)
 
-**Membership status.** `UserTenant.Status` is `Active`, `Inactive` or `Pending`. A pending membership is created when someone is invited; it becomes `Active` when they accept. Only roles held through an `Active` membership count for permissions. Each role grant records its `Source` (`Manual`, `Invitation`, `JoinLink`, `DefaultRole`, `Provisioning`), so the same role can be held for more than one reason and removing one grant leaves the others.
+**Membership status.** `Membership.Status` is `Active`, `Inactive` or `Pending`. A pending membership is created when someone is invited; it becomes `Active` when they accept. Only roles held through an `Active` membership at the role assignment's own scope count for permissions (GU-105: memberships exist at every level, see **Scoped Access**). Each role grant records its `Source` (`Manual`, `Invitation`, `JoinLink`, `DefaultRole`, `Provisioning`), so the same role can be held for more than one reason and removing one grant leaves the others.
 
 **Role assignment rules.** Every role grant and removal goes through `IUserRoleService` (or its internal writer, which the flows use after the same checks):
 
-| Role | Who can grant or remove it |
+| Role | Who can grant or remove it (at a scope S) |
 |---|---|
-| SuperAdmin | a SuperAdmin |
-| TenantAdmin | a TenantAdmin of that tenant, or a SuperAdmin |
-| Any other role | a TenantAdmin of that tenant or a SuperAdmin; or a holder of `auth.roles.assign`, while the current tenant is the role's tenant, who also holds every permission the role grants (GU-96, `PERMISSION_NOT_HELD`) |
+| System Admin | a System Admin |
+| A level's Admin (Tenant Admin, Workspace Admin) | an Admin at S or above it, or a System Admin |
+| Any other role | as above; or a holder of `auth.roles.assign` at S (or above it with `auth.scopes.manage-below`) who also holds every permission the role grants (GU-96, `PERMISSION_NOT_HELD`) |
 
-Applications can add rules with `IRoleAssignmentRule`. The last TenantAdmin of a tenant cannot be removed (`LAST_ADMIN`), and nor can the last SuperAdmin (`LAST_SUPERADMIN`). Removing a member needs the right to remove each role they hold.
+Applications can add rules with `IRoleAssignmentRule`. The last Tenant Admin of a top-level tenant cannot be removed (`LAST_ADMIN`), and nor can the last System Admin (`LAST_SUPERADMIN`). Removing a member needs the right to remove each role they hold. The full rules are in **Scoped Access**.
 
 **Admin endpoints** (under `/api`, so the host and token tenant must match):
 
 | Endpoint | Permission |
 |---|---|
-| `GET /api/members`, `DELETE /api/members/{userId}` | `auth.members.read`, `auth.members.manage` |
-| `POST`/`DELETE /api/members/{userId}/roles/{roleId}` | the role rules above |
+| `GET /api/members`, `DELETE /api/members/{userId}` (with the cascade) | `auth.members.read`, `auth.members.manage` (at the current scope, or above it with `auth.scopes.manage-below`) |
+| `POST /api/members` (`{ userId }`, GU-105: an Active member of the parent scope; refused at System and directly under it) | `auth.members.manage`, as above |
+| `POST`/`DELETE /api/members/{userId}/roles/{roleId}` (optional `?level=&scope=`, at or below the current scope) | the role rules above |
+| `GET`/`POST /api/system/members` (`{ email }`), `DELETE /api/system/members/{userId}` | System Admin |
+| `GET /api/scopes/levels`, `GET /api/scopes/{levelKey}/{scopeId}/children?level=` | signed in; children limited to the caller's reach |
 | `POST`/`GET /api/invitations`, `POST /api/invitations/{id}/resend`, `.../revoke` | `auth.invitations.send`, plus the right to grant the invitation's role |
 | `POST`/`GET /api/join-links`, `POST /api/join-links/{id}/regenerate`, `.../revoke` | `auth.joinlinks.manage`, plus the right to grant the link's role |
 
@@ -289,41 +329,41 @@ Applications can add rules with `IRoleAssignmentRule`. The last TenantAdmin of a
 
 ## Roles (GU-95)
 
-**Endpoints** (under `/api`, current tenant only; every role id of another tenant is `404`):
+**Endpoints** (under `/api`, at the current scope: roles owned there and above are listed, others are `404`; GU-105):
 
 | Endpoint | Permission |
 |---|---|
 | `GET /api/roles`, `GET /api/roles/{id}` | `auth.roles.read` |
-| `POST /api/roles` (`{ name, description, roleType }`), `PUT /api/roles/{id}` (`{ name, description }`) | `auth.roles.write` |
+| `POST /api/roles` (`{ name, description, roleType, assignableLevelKey? }`), `PUT /api/roles/{id}` (`{ name, description }`) | `auth.roles.write` |
 | `DELETE /api/roles/{id}` | `auth.roles.delete` |
 | `GET /api/roles/default` | `auth.roles.read` |
 | `PUT /api/roles/{id}/default`, `DELETE /api/roles/default` | `auth.roles.write`, plus the right to grant the role (set only) |
 
 Each role in a response has `isDefault`, `policyCount` (GU-97), `activeMemberCount` and `pendingMemberCount` (GU-97d). The list is ordered by name unless sorted (see "Lists and Permission Refusals") and has the usual pagination headers.
 
-**Member counts are counted on read.** The counts are distinct people holding the role from any source, by membership status (Pending counts open invitations to the role; Inactive is not counted). They are computed in the list query with the existing indexes (`UserRole.RoleId`, `UserTenant (UserId, TenantId)`), at most a page of roles at a time. No counter is stored on the role: about eight paths grant or remove roles, and every membership status change moves people between the counts, so a stored counter would drift. If it is ever measured slow, add a cache or a rebuildable summary table.
+**Member counts are counted on read.** The counts are distinct people holding the role from any source, by membership status (Pending counts open invitations to the role; Inactive is not counted). They are computed in the list query with the existing indexes (`UserRole.RoleId`, `Membership (ScopeId, Status)`), at most a page of roles at a time. No counter is stored on the role: about eight paths grant or remove roles, and every membership status change moves people between the counts, so a stored counter would drift. If it is ever measured slow, add a cache or a rebuildable summary table.
 
 **Role members.** `GET /api/roles/{id}/members` lists the Active and Pending members holding the role, with the members list's fields (`TenantMemberDto`). It needs `auth.members.read` and `auth.roles.read`; another tenant's role is `404`. Adding and removing use `POST`/`DELETE /api/members/{userId}/roles/{roleId}`.
 
 **Rules:**
 - Names are trimmed and unique within the tenant ignoring case (a unique index on `lower("Name")`, so two racing requests cannot both win): `409 ROLE_NAME_TAKEN`.
 - `roleType` is `Application` (the default) or `Workspace`. `System` is refused with `400`.
-- The built-in TenantAdmin role (`IsSystem`) keeps its name exactly, not even a change of case, and cannot be deleted or made the default role: `409 ROLE_IS_BUILT_IN`. Its description can change.
+- The built-in Admin roles (`IsSystem`, one per level, owned at System) cannot be renamed, changed, deleted or made the default role: `409 ROLE_IS_BUILT_IN`.
 - Only an unused role can be deleted: `409 ROLE_IN_USE`, with the reasons in `errors` (members hold it, pending or expired invitations or active join links grant it, or it is the default role). Revoke or reassign those first. A role's policy links go with it. A grant made while the delete runs makes the delete fail; the database refuses to delete a role that is still referenced.
-- Roles of the System tenant (SuperAdmin) are not reachable through this API.
+- A role owned above the current scope is listed with `isInherited: true` and is read-only here (403). The System Admin role is listed only at System.
 - Create, update, delete and default-role changes publish `EntityCreatedEvent`, `EntityUpdatedEvent` and `EntityDeletedEvent` of `RoleDto` when an event bus is registered.
 
-**Default role.** Each tenant can have one default role (`Tenant.DefaultRoleId`). People who join the default tenant by signing in or signing up, and former members who rejoin, get it with source `DefaultRole`. It replaces the `auth.application.default-role` setting, which held a role name; there is no System-wide default role any more.
+**Default role.** Each tenant can have one default role (`Tenant.DefaultRoleId`): one of its roles, a tenant above it or System's, assignable at the Tenant level (GU-105). It goes only to Active members. People who join the default tenant by signing in or signing up, and former members who rejoin, get it with source `DefaultRole`. It replaces the `auth.application.default-role` setting, which held a role name; there is no System-wide default role any more.
 
-**Check tenant roles by permission, not by name.** Roles can be renamed, so application code should check permissions (`[RequiresPermission]`, `IPermissionService`). Only the built-in names (`TenantAdmin`, `SuperAdmin`) are fixed.
+**Check tenant roles by permission, not by name.** Roles can be renamed, so application code should check permissions (`[RequiresPermission]`, `IPermissionService`). The built-in Admin roles are found by flag and level, not by name.
 
 `AddGroundUpAuth` registers `IRoleService` with `AddAuthorized`, like the services above.
 
 ## Policies and Permissions (GU-96)
 
-A role grants permissions through policies: Role → Policy → Permission. A **permission** is a key defined by the module that checks it (`auth.members.read`, `settings.read`); the catalogue is global and read-only from a tenant. A **policy** is a tenant's named set of permissions. A role can have several policies, and a policy can be used by several roles. TenantAdmin and SuperAdmin need no policies: they pass every permission check.
+A role grants permissions through policies: Role → Policy → Permission. A **permission** is a key defined by the module that checks it (`auth.members.read`, `settings.read`); the catalogue is global and read-only from a tenant. A **policy** is a named set of permissions owned at a scope, usable by roles at that scope and below (GU-105). A role can have several policies, and a policy can be used by several roles. The built-in Admin roles need no policies: they pass every permission check at their scope, and a System Admin everywhere.
 
-**Endpoints** (under `/api`, current tenant only; another tenant's policy or role is `404`):
+**Endpoints** (under `/api`, at the current scope; a policy or role not owned there or above is `404`):
 
 | Endpoint | Permission |
 |---|---|
@@ -334,23 +374,23 @@ A role grants permissions through policies: Role → Policy → Permission. A **
 | `GET /api/roles/{id}/policies`, `GET /api/roles/{id}/permissions` | `auth.roles.read` |
 | `POST /api/roles/{id}/policies/{policyId}` (201, or 200 when already attached), `DELETE /api/roles/{id}/policies/{policyId}` | `auth.roles.write` |
 
-`GET /api/roles/{id}/permissions` lists each key with the policies that allow it (`grantedBy`) and those that deny it (`deniedBy`, GU-103); for TenantAdmin it returns `allPermissions: true`. `GET /auth/me` also returns the caller's `permissions` in the token's tenant (denied keys left out), `deniedPermissions`, or `allPermissions: true` for a SuperAdmin or a TenantAdmin of that tenant. Clients use it to hide actions (a key is usable when it is not denied and is listed or `allPermissions` is true); the server still checks every request.
+`GET /api/roles/{id}/permissions` lists each key with the policies that allow it (`grantedBy`) and those that deny it (`deniedBy`, GU-103); for a built-in Admin role it returns `allPermissions: true`. `GET /auth/me` also returns the caller's `permissions` at the current scope (denied keys left out), `deniedPermissions`, or `allPermissions: true` for a System Admin or an Admin there. Clients use it to hide actions (a key is usable when it is not denied and is listed or `allPermissions` is true); the server still checks every request.
 
 **Rules:**
 - Policy names are trimmed and unique within the tenant ignoring case (`409 POLICY_NAME_TAKEN`, enforced by a unique index).
-- Keys must exist in the catalogue. **System-only keys** (`auth.roles.assign-system`, `auth.tenants.write`, `auth.tenants.delete`, in `PermissionKeysAuth.SystemOnly`) are not listed and cannot be added to a tenant policy. Both give `400`.
+- Keys must exist in the catalogue. **System-only keys** (`auth.roles.assign-system`, `auth.tenants.write`, `auth.tenants.delete`, in `PermissionKeysAuth.SystemOnly`) can be put only in a policy owned at System, and such a policy can be attached only to a role assigned at System. Both give `400`.
 - A policy used by a role cannot be deleted (`409 POLICY_IN_USE`, naming the roles). Detach it first. The database refuses the delete too, so a role attached while a delete runs makes it fail.
-- The built-in TenantAdmin role's policies cannot be changed (`409 ROLE_IS_BUILT_IN`).
+- The built-in Admin roles' policies cannot be changed (`409 ROLE_IS_BUILT_IN`).
 
-**Escalation guard.** A caller who is neither SuperAdmin nor TenantAdmin of the current tenant can only grant permissions they hold themselves, measured in the current tenant:
+**Escalation guard.** A caller who is neither a System Admin nor an Admin at or above the scope can only grant permissions they hold themselves, measured where their right was found (GU-105):
 - adding permissions to a policy (only the keys being added are checked; keeping or removing keys is not)
 - creating a policy with permissions
 - attaching a policy to a role (every allowed permission of the policy)
 - granting a role to a member, creating an invitation or join link for it, or making it the default role (every allowed permission of the role). The acceptance of an invitation or join link re-checks it for its creator.
 
-Lifting a Deny can grant again, so it is held to the same rule (GU-103): removing a Deny from a policy or turning it into an Allow, detaching a policy that denies keys, and removing a role (or a member) whose policies deny keys all need the caller to hold the denied keys. The check is conservative: a key denied elsewhere as well is still checked. Adding a Deny, removing an Allow, and deleting a role are never refused by the guard (a role that anyone holds cannot be deleted anyway). A refusal is `403 PERMISSION_NOT_HELD` with the missing keys in `errors`. Grants the system makes itself (the TenantAdmin of a new organization, the default role at sign-in) are not checked.
+Lifting a Deny can grant again, so it is held to the same rule (GU-103): removing a Deny from a policy or turning it into an Allow, detaching a policy that denies keys, and removing a role (or a member) whose policies deny keys all need the caller to hold the denied keys. The check is conservative: a key denied elsewhere as well is still checked. Adding a Deny, removing an Allow, and deleting a role are never refused by the guard (a role that anyone holds cannot be deleted anyway). A refusal is `403 PERMISSION_NOT_HELD` with the missing keys in `errors`. Grants the system makes itself (the Admin of a new organization or workspace, the default role at sign-in) are not checked.
 
-**Cache.** Resolved permissions are cached per user and tenant (`PermissionCacheTtlMinutes`). Every change to a policy's permissions, a role's policies, or a policy delete bumps the tenant's permission version (`PermissionCacheVersions`), so every user of the tenant gets the change on their next request, without signing in again. This does not need an event bus. Granting or removing a role, and a membership ending, evict that user's entry and bump the user's version, so their entries for other tenants reload too (GU-103). It holds for the instance that made the change; other instances see it when their cached entries expire, until the distributed cache (GroundUp.Caching with Redis, GU-47): a new Deny can take up to the TTL to apply on another instance.
+**Cache.** Resolved permissions are cached per user and scope (`PermissionCacheTtlMinutes`). Every change to a policy's permissions, a role's policies, or a policy delete bumps the owner scope's permission version (`PermissionCacheVersions`); entries carry the versions of their whole chain, so every user at the owner scope and below gets the change on their next request, without signing in again. This does not need an event bus. Granting or removing a role, and a membership ending, evict that user's entry and bump the user's version, so their entries for other tenants reload too (GU-103). It holds for the instance that made the change; other instances see it when their cached entries expire, until the distributed cache (GroundUp.Caching with Redis, GU-47): a new Deny can take up to the TTL to apply on another instance.
 
 Changes publish `EntityCreatedEvent`/`EntityUpdatedEvent`/`EntityDeletedEvent` of `PolicyDto`, created and deleted events of `RolePolicyDto`, and created, updated (effect changed) and deleted events of `PolicyPermissionDto`, when an event bus is registered.
 
@@ -358,23 +398,21 @@ Changes publish `EntityCreatedEvent`/`EntityUpdatedEvent`/`EntityDeletedEvent` o
 
 Each permission of a policy has an **effect**, Allow or Deny, as in an AWS IAM policy statement (`PolicyPermission.Effect`; JSON `0` Allow, `1` Deny). A policy has one effect per key. The rule, in `PermissionEvaluator` (the checks and the explanation use the same code):
 
-1. **SuperAdmin** is allowed everything and never restricted, like the AWS root user. It stays the way to repair a tenant.
+1. A **System Admin** is allowed everything and never restricted, like the AWS root user. It stays the way to repair a tenant.
 2. An explicit **Deny wins** over any Allow, from any policy or role.
-3. A **TenantAdmin** of a tenant is allowed every key that is not denied.
-4. A Deny in a tenant does **not restrict that tenant's own TenantAdmins**: they could remove it anyway. It does restrict everyone else, including a parent tenant's admin whose rights reach the tenant.
-5. Without an Allow (or TenantAdmin) the key is **not held** (implicit deny).
+3. A holder of a scope's built-in **Admin** role is allowed every key that is not denied at that scope.
+4. A Deny at a scope does **not restrict that scope's own Admins**: they could remove it anyway. It does restrict everyone else, including a parent tenant's Admin whose rights reach the scope.
+5. Without an Allow (or an Admin role) the key is **not held** (implicit deny).
 
-**Two checks.**
-- `HasPermissionAsync` (and `[RequiresPermission]`) works in the current tenant only, as before, now with Deny.
-- `HasPermissionForTenantAsync(user, key, tenant)` counts the tenant and all its parents (`ParentTenantId`). A Deny anywhere in that chain refuses, even when a child tenant allows (AWS precedence: a parent's Deny cannot be overridden below). Otherwise an Allow, or TenantAdmin, anywhere in the chain allows: a child with no grants inherits from its parent. Settings is its first user (GU-91). The finest level is the tenant; a workspace follows its tenant (per-workspace grants: GU-101).
+**The check at a scope (GU-105).** `HasPermissionAtScopeAsync(user, key, scope)` counts the scope and its ancestors for as long as each level inherits roles (see **Scoped Access**); `HasPermissionAsync` and `[RequiresPermission]` check the current scope. A Deny anywhere among the counted scopes refuses, even when a scope below allows (a parent's Deny cannot be overridden below). Otherwise an Allow, or an Admin role, at any counted scope allows. `HasPermissionForTenantAsync` is gone.
 
 **Cost.** A check costs the same whatever the number of tenants or workspaces; only the chain's depth matters, and not much:
-- The grants of a user over any set of tenants are read in one query (`IUserRoleRepository.GetGrantsAsync`: role, policy, key, effect). This replaced one query per role and per policy.
-- A tenant's chain of parents is read in one recursive query (`ITenantAncestryQuery`, Postgres, at most 32 levels; a cycle or a deeper chain refuses and logs a warning) and cached for 6 hours: `ParentTenantId` never changes once a tenant exists.
-- A cache miss is the SuperAdmin check plus one grants query (current tenant), or plus the chain and the grants (hierarchy); a hit is the SuperAdmin check. Query-count tests hold this at 1,000 tenants and a chain 5 deep.
-- Hierarchy entries carry the version of every tenant of their chain, so a change in a parent makes them reload without walking the children.
+- The grants of a user over the counted scopes are read in one query (`IUserRoleRepository.GetScopedGrantsAsync`: role, policy, key, effect).
+- A scope's chain is read through `IScopeChainService` (the tenant part in one recursive query, `ITenantAncestryQuery`; one query per other level) and cached for 15 minutes.
+- At a tenant: 3 queries cold (System Admin, chain, grants), 1 warm (System Admin), at any depth. At a workspace under a tenant 4 deep: 4 cold, 1 warm. Query-count tests hold this.
+- Entries carry the version of every scope of their chain, so a change in a parent makes them reload without walking the children.
 
-**Explaining the outcome.** `GET /api/members/{userId}/permissions` lists every catalogue permission (System-only keys left out) for a member of the current tenant: `effect` (Allowed 0, Denied 1, NotGranted 2), `reason` (SuperAdmin 0, TenantAdmin 1, Policy 2, None 3) and `sources` (tenant, role, policy, effect, and `applies`: false for a Deny that does not count because the user is TenantAdmin in its tenant). `?tenantId=` explains a tenant below the current one through the hierarchy check; any other tenant is `404`. The rows are built and paged in memory from one catalogue read, so a page costs a fixed number of queries. `GET /api/members/{userId}` returns one member (for the page header and a Pending member's notice: their roles have no effect until they accept).
+**Explaining the outcome.** `GET /api/members/{userId}/permissions` lists every catalogue permission (System-only keys left out) for a member of the current scope: `effect` (Allowed 0, Denied 1, NotGranted 2), `reason` (`SuperAdmin` 0 for a System Admin, `TenantAdmin` 1 for a scope's Admin, Policy 2, None 3; the names change with the web console in 105c-2) and `sources` (scope, role, policy, effect, and `applies`: false for a Deny that does not count because the user is Admin at its scope). `?level=&scope=` (or `?tenantId=`) explains a scope at or below the current one; any other scope is `404`. The rows are built and paged in memory from one catalogue read, so a page costs a fixed number of queries. `GET /api/members/{userId}` returns one member (for the page header and a Pending member's notice: their roles have no effect until they accept).
 
 `AddGroundUpAuth` registers `IPolicyService` with `AddAuthorized`, like the services above.
 
@@ -411,9 +449,9 @@ Enum values are accepted as the number or the name (`2` or `Revoked`). A value t
 | Refusal | `errorCode` | `errors` | Message |
 |---|---|---|---|
 | `[RequiresPermission]` keys not held | `PERMISSION_REQUIRED` | the missing keys (all are required) | "You need the permission auth.members.read." |
-| none of the `[RequiresRole]` roles | `ROLE_REQUIRED` | the listed roles (any one is enough) | "You need one of the roles ..." |
+| not a System Admin (`[RequiresSystemAdmin]`) | `ROLE_REQUIRED` | `System Admin` | "You need the role System Admin." |
 | not signed in | `FORBIDDEN` | none | "Forbidden" |
 
 Other 403s (refusals made in service code, such as the role rules) keep their own codes. Clients can show the missing permission instead of a bare 403; the sample web app does.
 
-**Attributed methods return `OperationResult`.** A method with `[RequiresPermission]` or `[RequiresRole]` must return `Task<OperationResult>` or `Task<OperationResult<T>>`, so a refusal is always a result, never an exception. `AddAuthorized` throws at registration (and `AuthorizationInterceptor.Create` when called directly) for an interface that breaks the rule, naming the method.
+**Attributed methods return `OperationResult`.** A method with `[RequiresPermission]` or `[RequiresSystemAdmin]` must return `Task<OperationResult>` or `Task<OperationResult<T>>`, so a refusal is always a result, never an exception. `AddAuthorized` throws at registration (and `AuthorizationInterceptor.Create` when called directly) for an interface that breaks the rule, naming the method.
