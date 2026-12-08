@@ -364,10 +364,45 @@ public sealed class MemberManagementServiceTests
     public void Interface_AddAndRemove_CheckedByTheService(string method)
         => typeof(IMemberManagementService).GetMethod(method)!.GetCustomAttribute<RequiresPermissionAttribute>().Should().BeNull();
 
-    [Fact]
-    public void Interface_AddSystemMember_SystemAdminOnly()
-        => typeof(IMemberManagementService).GetMethod(nameof(IMemberManagementService.AddSystemMemberAsync))!
+    [Theory]
+    [InlineData(nameof(IMemberManagementService.AddSystemMemberAsync))]
+    [InlineData(nameof(IMemberManagementService.ListSystemMembersAsync))]
+    [InlineData(nameof(IMemberManagementService.RemoveSystemMemberAsync))]
+    public void Interface_SystemMembers_SystemAdminOnly(string method)
+        => typeof(IMemberManagementService).GetMethod(method)!
             .GetCustomAttribute<RequiresSystemAdminAttribute>().Should().NotBeNull();
+
+    // ── System members (GU-105 task 10) ───────────────────────────
+
+    [Fact]
+    public async Task RemoveSystemMemberAsync_LastSystemAdmin_ConflictAndNothingEnded()
+    {
+        var systemAdminRole = Guid.NewGuid();
+        var systemMembership = _membership with { Id = Guid.NewGuid(), LevelId = PermissionServiceKit.SystemLevelId, ScopeId = ScopeIds.System };
+        GivenMembership(systemMembership);
+        GivenRoles(ScopeIds.System);
+        _userRoles.GetScopedGrantsAsync(MemberId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<List<ScopedGrantDto>>.Ok([
+                new ScopedGrantDto(PermissionServiceKit.SystemLevelId, ScopeIds.System, systemAdminRole, AuthRoleNames.SystemAdmin, true,
+                    PermissionServiceKit.SystemLevelId, null, null, null, null)
+            ]));
+        _userRoles.GetActiveHolderIdsAsync(systemAdminRole, Arg.Any<CancellationToken>()).Returns(OperationResult<List<Guid>>.Ok([MemberId]));
+
+        var result = await _sut.RemoveSystemMemberAsync(MemberId);
+
+        result.ErrorCode.Should().Be(AuthErrorCodes.LastSuperAdmin);
+        await _memberships.DidNotReceiveWithAnyArgs().SetStatusAsync(default, default, default);
+    }
+
+    [Fact]
+    public async Task ListSystemMembersAsync_ReadsTheSystemScope()
+    {
+        var page = new PaginatedData<TenantMemberDto> { Items = [], PageNumber = 1, PageSize = 10, TotalRecords = 0 };
+        _userTenants.GetMembersAsync(ScopeIds.System, Arg.Any<FilterParams>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<PaginatedData<TenantMemberDto>>.Ok(page));
+
+        (await _sut.ListSystemMembersAsync(new FilterParams())).Data.Should().BeSameAs(page);
+    }
 
     // ── Helpers ───────────────────────────────────────────────────
 

@@ -109,7 +109,8 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
 ## 105c-1: API and docs (new branch after 105b-3 merges)
 
 - [ ] 10. Endpoints
-  - [ ] 10.1 Roles and policies endpoints (§8.1 rows); members at the current scope (list, add, remove; assign and remove roles with `?level=&scope=`; permissions at a scope)
+  - Split with Rob into 10a (10.1) and 10b (10.2, 10.3), with a review after each
+  - [x] 10.1 Roles and policies endpoints (§8.1 rows); members at the current scope (list, add, remove; assign and remove roles with `?level=&scope=`; permissions at a scope)
   - [ ] 10.2 `api/system/members`; `api/scopes/levels`; `api/scopes/{levelKey}/{scopeId}/children`
   - [ ] 10.3 Sample integration tests over HTTP (the three setups of D3, role and member endpoints, error codes)
   - [ ] 10.4 Build, run all suites, commit, stop for review

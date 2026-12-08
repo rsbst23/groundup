@@ -9,8 +9,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace GroundUp.Auth.Api.Controllers;
 
 /// <summary>
-/// Member administration for the caller's current tenant (GU-68): list members, remove a member,
-/// grant and remove roles. A thin HTTP adapter: the permissions and role rules are enforced by
+/// Member administration for the caller's current scope (GU-68, GU-105): list, add and remove members,
+/// grant and remove roles (at the current scope or one below it, with `?level=&scope=`). A thin HTTP adapter: the permissions and role rules are enforced by
 /// <see cref="IMemberManagementService"/> and <see cref="IUserRoleService"/>, so SDK callers get the
 /// same checks. Under <c>/api</c>, so the host/token tenant check applies.
 /// </summary>
@@ -72,9 +72,14 @@ public sealed class MembersController : BaseController
         Guid userId,
         [FromQuery] FilterParams filterParams,
         [FromQuery] Guid? tenantId = null,
+        [FromQuery] string? level = null,
+        [FromQuery] Guid? scope = null,
         CancellationToken cancellationToken = default)
     {
-        var result = await _memberManagementService.GetEffectivePermissionsAsync(userId, filterParams, tenantId, cancellationToken);
+        var at = Target(level, scope);
+        var result = at is not null
+            ? await _memberManagementService.GetEffectivePermissionsAsync(userId, filterParams, at, cancellationToken)
+            : await _memberManagementService.GetEffectivePermissionsAsync(userId, filterParams, tenantId, cancellationToken);
         if (result.Success && result.Data is not null)
         {
             AddPaginationHeaders(result.Data);
@@ -84,26 +89,47 @@ public sealed class MembersController : BaseController
     }
 
     /// <summary>
-    /// Removes a member from the tenant. Needs <c>auth.members.manage</c>, and the right to remove
-    /// each role the member holds.
+    /// Adds an existing user as a member of the current scope (GU-105). The user must be an Active
+    /// member of the scope above; refused at System and directly under it (people join an organization
+    /// through invitations and join links). Needs <c>auth.members.manage</c> here, or above together with
+    /// <c>auth.scopes.manage-below</c>. 201 when added, 200 when already a member or reactivated; 409
+    /// <c>NOT_A_MEMBER</c>.
+    /// </summary>
+    [HttpPost]
+    public async Task<ActionResult<OperationResult<MembershipDto>>> Add(
+        [FromBody] AddMemberDto request, CancellationToken cancellationToken = default)
+        => ToActionResult(await _memberManagementService.AddMemberAsync(request.UserId, cancellationToken));
+
+    /// <summary>
+    /// Removes a member from the current scope, and from every scope below it. Needs
+    /// <c>auth.members.manage</c> here (or above with <c>auth.scopes.manage-below</c>), and the right to
+    /// remove each role the member holds here.
     /// </summary>
     [HttpDelete("{userId:guid}")]
     public async Task<ActionResult<OperationResult>> Remove(Guid userId, CancellationToken cancellationToken = default)
         => ToActionResult(await _memberManagementService.RemoveMemberAsync(userId, cancellationToken));
 
     /// <summary>
-    /// Grants a role to a member (source Manual).
+    /// Grants a role to a member (source Manual), at the current scope or at <c>?level=&amp;scope=</c>
+    /// (a scope at or below the current one; 404 otherwise).
     /// </summary>
     [HttpPost("{userId:guid}/roles/{roleId:guid}")]
     public async Task<ActionResult<OperationResult<UserRoleDto>>> AssignRole(
-        Guid userId, Guid roleId, CancellationToken cancellationToken = default)
-        => ToActionResult(await _userRoleService.AssignRoleAsync(userId, roleId, cancellationToken));
+        Guid userId, Guid roleId, [FromQuery] string? level = null, [FromQuery] Guid? scope = null,
+        CancellationToken cancellationToken = default)
+        => ToActionResult(await _userRoleService.AssignRoleAsync(userId, roleId, Target(level, scope), cancellationToken));
 
     /// <summary>
-    /// Removes a role from a member, whatever the source it was granted from.
+    /// Removes a role from a member, whatever the source it was granted from, at the current scope or
+    /// at <c>?level=&amp;scope=</c> (a scope at or below the current one; 404 otherwise).
     /// </summary>
     [HttpDelete("{userId:guid}/roles/{roleId:guid}")]
     public async Task<ActionResult<OperationResult>> RemoveRole(
-        Guid userId, Guid roleId, CancellationToken cancellationToken = default)
-        => ToActionResult(await _userRoleService.RemoveRoleAsync(userId, roleId, cancellationToken));
+        Guid userId, Guid roleId, [FromQuery] string? level = null, [FromQuery] Guid? scope = null,
+        CancellationToken cancellationToken = default)
+        => ToActionResult(await _userRoleService.RemoveRoleAsync(userId, roleId, Target(level, scope), cancellationToken));
+
+    /// <summary>The scope named by <c>?level=&amp;scope=</c>, or null for the current scope.</summary>
+    private static ScopeTargetDto? Target(string? level, Guid? scope)
+        => level is null && scope is null ? null : new ScopeTargetDto(level ?? string.Empty, scope ?? Guid.Empty);
 }

@@ -391,6 +391,32 @@ public sealed class RoleRepository : TenantScopedRepository<Role, RoleDto>, IRol
     }
 
     /// <inheritdoc />
+    public async Task<OperationResult<RoleDto>> AddAssignableAtAsync(
+        RoleDto role, Guid assignableLevelId, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+        if (await CurrentScopeAsync(cancellationToken) is not { } scope)
+        {
+            return OperationResult<RoleDto>.Fail("A tenant must be selected.", 403, ErrorCodes.TenantRequired);
+        }
+
+        var entity = MapToEntity(role);
+        StampScope(entity, scope.ScopeId, scope.LevelId);
+        entity.AssignableLevelId = assignableLevelId;
+        try
+        {
+            DbSet.Add(entity);
+            await Context.SaveChangesAsync(cancellationToken);
+            return OperationResult<RoleDto>.Ok(MapToDto(entity), "Created", 201);
+        }
+        catch (DbUpdateException)
+        {
+            DiscardRejectedChanges(entity);
+            return OperationResult<RoleDto>.Fail("A conflict occurred while saving the entity.", 409, ErrorCodes.Conflict);
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<OperationResult<RoleDto>> GetLevelAdminAsync(Guid levelId, CancellationToken cancellationToken = default)
     {
         var role = await Context.Set<Role>()

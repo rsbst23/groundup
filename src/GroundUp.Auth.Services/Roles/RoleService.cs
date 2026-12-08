@@ -31,6 +31,7 @@ internal sealed class RoleService : IRoleService
 {
     private readonly ICurrentUser _currentUser;
     private readonly ICurrentScope _currentScope;
+    private readonly IScopeLevelRegistry? _levels;
     private readonly IScopeChainService _chains;
     private readonly IRoleRepository _roleRepository;
     private readonly ITenantRepository _tenantRepository;
@@ -64,8 +65,10 @@ internal sealed class RoleService : IRoleService
         PermissionHoldGuard holdGuard,
         PermissionCacheVersions cacheVersions,
         ILogger<RoleService> logger,
-        IEventBus? eventBus = null)
+        IEventBus? eventBus = null,
+        IScopeLevelRegistry? levels = null)
     {
+        _levels = levels;
         _currentUser = currentUser;
         _currentScope = currentScope;
         _chains = chains;
@@ -145,11 +148,19 @@ internal sealed class RoleService : IRoleService
             return OperationResult<TenantRoleDto>.BadRequest("A role's type must be Application or Workspace.");
         }
 
-        // The repository makes the current scope the owner, and the role assignable at its level
+        // The repository makes the current scope the owner; the role is assigned at its level, or at a
+        // level below it when asked (GU-105, agreed with Rob in task 10)
         var scope = chain.Data!.Scope;
-        var added = await _roleRepository.AddAsync(
-            new RoleDto(Guid.Empty, request.Name, request.Description, request.RoleType, scope.Scope.ScopeId, IsSystem: false),
-            cancellationToken);
+        var assignable = await AssignableLevelAsync(request.AssignableLevelKey, scope, cancellationToken);
+        if (!assignable.Success || assignable.Data is null)
+        {
+            return OperationResult<TenantRoleDto>.Fail(assignable.Message, assignable.StatusCode, assignable.ErrorCode);
+        }
+
+        var newRole = new RoleDto(Guid.Empty, request.Name, request.Description, request.RoleType, scope.Scope.ScopeId, IsSystem: false);
+        var added = assignable.Data.Id == scope.Scope.LevelId
+            ? await _roleRepository.AddAsync(newRole, cancellationToken)
+            : await _roleRepository.AddAssignableAtAsync(newRole, assignable.Data.Id, cancellationToken);
         if (!added.Success || added.Data is null)
         {
             return added.StatusCode == 409
@@ -165,7 +176,7 @@ internal sealed class RoleService : IRoleService
                 OwnerLevelKey = scope.LevelKey,
                 OwnerScopeId = scope.Scope.ScopeId,
                 OwnerName = scope.Name,
-                AssignableLevelKey = scope.LevelKey
+                AssignableLevelKey = assignable.Data.Key
             },
             "Created", 201);
     }
@@ -600,6 +611,41 @@ internal sealed class RoleService : IRoleService
 
     /// <summary>A role that may be changed at the current scope, with the scope's chain and the scoped view.</summary>
     private sealed record WritableRole(ScopeChain Chain, ScopedRoleDto Scoped, RoleDto Role);
+
+    /// <summary>
+    /// The level a new role is assigned at: <paramref name="levelKey"/> when given (the scope's level
+    /// or a level below it), else the scope's own level; 400 for an unknown level or one not below.
+    /// </summary>
+    private async Task<OperationResult<GroundUp.Core.Dtos.Scopes.ScopeLevelDto>> AssignableLevelAsync(
+        string? levelKey, ScopeNode scope, CancellationToken cancellationToken)
+    {
+        var own = new GroundUp.Core.Dtos.Scopes.ScopeLevelDto(scope.Scope.LevelId, scope.LevelKey, scope.LevelKey, null, null, false, false, 0);
+        if (string.IsNullOrWhiteSpace(levelKey) || levelKey.Trim() == scope.LevelKey)
+        {
+            return OperationResult<GroundUp.Core.Dtos.Scopes.ScopeLevelDto>.Ok(own);
+        }
+
+        var level = _levels is null ? null : await _levels.GetAsync(levelKey.Trim(), cancellationToken);
+        if (level is null)
+        {
+            return OperationResult<GroundUp.Core.Dtos.Scopes.ScopeLevelDto>.BadRequest($"Unknown level '{levelKey.Trim()}'.");
+        }
+
+        // Walk up the level tree from the requested level; the scope's level must be above it
+        var parentId = level.ParentLevelId;
+        for (var depth = 0; parentId is { } id && depth < 32; depth++)
+        {
+            if (id == scope.Scope.LevelId)
+            {
+                return OperationResult<GroundUp.Core.Dtos.Scopes.ScopeLevelDto>.Ok(level);
+            }
+
+            parentId = (await _levels!.GetAsync(id, cancellationToken))?.ParentLevelId;
+        }
+
+        return OperationResult<GroundUp.Core.Dtos.Scopes.ScopeLevelDto>.BadRequest(
+            $"A role created here is assigned at the {scope.LevelKey} level or a level below it, not at '{level.Key}'.");
+    }
 
     /// <summary>The current scope's chain; 404 when there is no current scope (levels not synced) or it does not exist.</summary>
     private async Task<OperationResult<ScopeChain>> CurrentChainAsync(CancellationToken cancellationToken)

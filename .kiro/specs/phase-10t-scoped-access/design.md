@@ -329,17 +329,17 @@ Agreed with Rob in task 9b:
 | Endpoint | Change |
 |---|---|
 | `GET /api/roles`, `GET /api/policies` | list at the current scope: owned here and above, with `ownerLevelKey`, `ownerScopeId`, `ownerName`, `isInherited`; filters `ownerLevel`, `assignableLevel` |
-| `POST /api/roles` | `assignableLevelKey` (default: the current scope's level); owner = current scope |
+| `POST /api/roles` | `assignableLevelKey` (default: the current scope's level; else a level below it, 400 otherwise, agreed with Rob in task 10); owner = current scope |
 | `POST /api/policies` | owner = current scope |
-| writes to an inherited role or policy | 403 unless the caller manages the owner scope (checked at the owner scope) |
+| writes to an inherited role or policy | 403: inherited roles and policies are read-only and changed at their owner scope (agreed with Rob in task 8b, kept in task 10) |
 | `GET /api/members` | members of the current scope, paged |
 | `POST /api/members` | body `{ userId }`: add at the current scope (§5.4) |
 | `DELETE /api/members/{userId}` | remove at the current scope, with cascade |
-| `POST/DELETE /api/members/{userId}/roles/{roleId}` | optional `?level=&scope=` (default: the current scope) |
-| `GET /api/members/{userId}/permissions` | optional `?level=&scope=` |
+| `POST/DELETE /api/members/{userId}/roles/{roleId}` | optional `?level=&scope=` (default: the current scope); the scope must be the current one or below it, else 404 (agreed with Rob in task 10) |
+| `GET /api/members/{userId}/permissions` | optional `?level=&scope=` (at or below the current scope; `?tenantId=` still works) |
 | `GET /api/system/members`, `POST /api/system/members` (body `{ email }`), `DELETE /api/system/members/{userId}` | System Admin only; System members, add an existing user, remove (last System Admin protected) |
 | `GET /api/scopes/levels` | registered levels (key, name, parent, inherit, nesting) |
-| `GET /api/scopes/{levelKey}/{scopeId}/children?level=` | paged children of one level (FilterParams), only within the caller's reach |
+| `GET /api/scopes/{levelKey}/{scopeId}/children?level=` | paged children of one level (FilterParams), only within the caller's reach: every child for someone who may manage below the parent, else the children they are a member of (the picker's rule, agreed with Rob in task 10) |
 
 Error codes added: `NOT_A_MEMBER` (409). Everything else keeps its codes.
 

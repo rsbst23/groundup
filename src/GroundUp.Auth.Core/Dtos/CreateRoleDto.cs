@@ -10,7 +10,12 @@ namespace GroundUp.Auth.Core.Dtos;
 /// <param name="RoleType">
 /// Application (the default when omitted) or Workspace. The roles API refuses System (GU-95).
 /// </param>
+/// <param name="AssignableLevelKey">
+/// The level the role is assigned at (GU-105): the current scope's level when omitted, or a level
+/// below it (a tenant's role for its workspaces, for example).
+/// </param>
 public record CreateRoleDto(
     string Name,
     string? Description,
-    RoleType RoleType = RoleType.Application);
+    RoleType RoleType = RoleType.Application,
+    string? AssignableLevelKey = null);
