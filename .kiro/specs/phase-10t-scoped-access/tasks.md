@@ -95,7 +95,7 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
   - [ ] 8.5 Build, run all suites, commit, stop for review
   - _Requirements: 4.3, 4.5, 4.6, 7.1 to 7.3; design §5.3, §5.6, G3_
 
-- [ ] 9. Membership, lifecycle and flows
+- [x] 9. Membership, lifecycle and flows
   - Split with Rob into 9a (9.1, 9.1a, 9.1b), 9b (9.2) and 9c (9.3 to 9.5), with a review after each
   - [x] 9.1 Membership at a scope, in `IMemberManagementService` (agreed with Rob; `IMembershipService` stays the user's own): add at a scope (parent gate, none directly under System), System members by email, remove and leave with cascade (one transaction, locks; grants lock the membership too), `ScopeAccessRevoker`
   - [x] 9.1a Set-scope and set-tenant use the final rule (design §6); the picker lists every child for someone who may manage below, else their memberships; `/auth/me` shows System to System Admins and members (G4)
@@ -103,7 +103,7 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
   - [x] 9.2 `IScopeLifecycleService` (created: membership and Admin; deleted: cleanup); organization provisioning; sample `WorkspaceService` create and delete (the sample's `Project` renamed `Workspace` first, agreed with Rob)
   - [x] 9.3 Flows add the membership first: invitations and join links (role rule G1, Pending rule G7), `DefaultRoleAssigner`, setup wizard and identity bootstrap (System membership, System Admin)
   - [x] 9.4 Unit and integration tests (parent gate, top-level direct add refused, cascade, first admin of a workspace, invitation with a System-owned role, rejoin keeps children Inactive, setup wizard first admin)
-  - [ ] 9.5 Build, run all suites, run the reset script and the setup wizard by hand, commit, stop for review; PR 105b-3 info
+  - [x] 9.5 Build, run all suites, run the reset script and the setup wizard by hand, commit, stop for review; PR 105b-3 info
   - _Requirements: 6, 7.4, 7.5; design §5.4, §7, G1, G7_
 
 ## 105c-1: API and docs (new branch after 105b-3 merges)
