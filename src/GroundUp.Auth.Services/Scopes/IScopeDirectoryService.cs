@@ -1,0 +1,38 @@
+using GroundUp.Auth.Core.Dtos;
+using GroundUp.Core.Dtos.Scopes;
+using GroundUp.Core.Models;
+using GroundUp.Core.Results;
+
+namespace GroundUp.Auth.Services.Scopes;
+
+/// <summary>
+/// The scope levels and the scopes under a scope, for pickers and admin screens (GU-105 design §8.1:
+/// <c>GET /api/scopes/levels</c> and <c>GET /api/scopes/{levelKey}/{scopeId}/children</c>). Checked in
+/// code for a signed-in user; what a caller sees under a scope is limited to their reach.
+/// </summary>
+public interface IScopeDirectoryService
+{
+    /// <summary>The registered levels: keys, names, parents, inherit and nesting flags, in display order.</summary>
+    /// <returns>The levels; 401 without a signed-in user.</returns>
+    Task<OperationResult<IReadOnlyList<ScopeLevelDto>>> ListLevelsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// A page of the scopes of one level directly under a parent scope. Every child for someone who may
+    /// manage below the parent (a System Admin, an Admin at or above it, <c>auth.scopes.manage-below</c>);
+    /// otherwise the children where the caller is an Active member (agreed with Rob in task 10, the
+    /// picker's rule). <paramref name="childLevelKey"/> may be left out when only one level sits under
+    /// the parent's level.
+    /// </summary>
+    /// <param name="parentLevelKey">The parent's level, for example <c>tenant</c>.</param>
+    /// <param name="parentScopeId">The parent scope.</param>
+    /// <param name="childLevelKey">The children's level: a level under the parent's, or the parent's own when it nests.</param>
+    /// <param name="filter">Paging and search by name.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The page; 400 for a level that is not under the parent's (or when it must be named); 401; 404 for an unknown level or parent.</returns>
+    Task<OperationResult<PaginatedData<ScopeItemDto>>> ListChildrenAsync(
+        string parentLevelKey,
+        Guid parentScopeId,
+        string? childLevelKey,
+        FilterParams filter,
+        CancellationToken cancellationToken = default);
+}
