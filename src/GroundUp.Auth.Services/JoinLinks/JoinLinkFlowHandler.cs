@@ -30,7 +30,6 @@ internal sealed class JoinLinkFlowHandler : IFlowHandler
     private readonly CallbackSessionGuard _sessionGuard;
     private readonly IAuthFlowStateService _authFlowStateService;
     private readonly IJoinLinkRepository _joinLinkRepository;
-    private readonly IRoleRepository _roleRepository;
     private readonly IUserTenantRepository _userTenantRepository;
     private readonly SignInUserResolver _userResolver;
     private readonly RoleGrantPolicy _rolePolicy;
@@ -49,7 +48,6 @@ internal sealed class JoinLinkFlowHandler : IFlowHandler
         CallbackSessionGuard sessionGuard,
         IAuthFlowStateService authFlowStateService,
         IJoinLinkRepository joinLinkRepository,
-        IRoleRepository roleRepository,
         IUserTenantRepository userTenantRepository,
         SignInUserResolver userResolver,
         RoleGrantPolicy rolePolicy,
@@ -67,7 +65,6 @@ internal sealed class JoinLinkFlowHandler : IFlowHandler
         _sessionGuard = sessionGuard;
         _authFlowStateService = authFlowStateService;
         _joinLinkRepository = joinLinkRepository;
-        _roleRepository = roleRepository;
         _userTenantRepository = userTenantRepository;
         _userResolver = userResolver;
         _rolePolicy = rolePolicy;
@@ -138,7 +135,7 @@ internal sealed class JoinLinkFlowHandler : IFlowHandler
         }
 
         // 5. The creator must still be allowed to grant the role
-        var role = await _roleRepository.FindByIdAnyTenantAsync(link.RoleId, link.TenantId);
+        var role = await _rolePolicy.FindAssignableInTenantAsync(link.RoleId, link.TenantId);
         var grantCheck = role.Success && role.Data is not null
             ? await _rolePolicy.CheckAsync(link.CreatedByUserId, user.Id, role.Data, RoleChange.Assign, RoleAssignmentSource.JoinLink)
             : OperationResult.NotFound();

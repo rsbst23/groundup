@@ -57,9 +57,12 @@ internal static class FlowHandlerTestDoubles
                 .Returns(OperationResult<Guid?>.Ok(null));
         }
 
+        var roles = roleRepository ?? Substitute.For<IRoleRepository>();
         return new DefaultRoleAssigner(
             tenantRepository,
-            roleRepository ?? Substitute.For<IRoleRepository>(),
+            Substitute.For<IMembershipRepository>(),
+            ScopeStubs.Registry(),
+            new RoleGrantPolicy(Substitute.For<IUserRoleRepository>(), roles, Substitute.For<GroundUp.Auth.Services.IPermissionService>(), ScopeStubs.Chains(), ScopeStubs.Registry(), []),
             roleGrantWriter ?? Substitute.For<IRoleGrantWriter>(),
             NullLogger<DefaultRoleAssigner>.Instance);
     }

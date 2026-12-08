@@ -1,5 +1,6 @@
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Abstractions;
+using GroundUp.Core.Abstractions;
 using Microsoft.Extensions.Logging;
 
 namespace GroundUp.Auth.Services.Roles;
@@ -7,31 +8,39 @@ namespace GroundUp.Auth.Services.Roles;
 /// <summary>
 /// Grants the tenant's default role (<c>Tenant.DefaultRoleId</c>, set through the roles API) when a
 /// sign-in joins (or rejoins) the default tenant (GU-68 Requirement 5.7, GU-95 Requirement 5). A
-/// tenant without a default role grants nothing; a default role that is not one of the tenant's
-/// roles (only possible with hand-edited data) is logged and skipped.
+/// tenant without a default role grants nothing. GU-105: the role may be owned by the tenant, a tenant
+/// above it or System (G1), and is granted only to an Active member of the tenant (the membership comes
+/// first). A default role that cannot be given there (only possible with hand-edited data) is logged
+/// and skipped.
 /// </summary>
 internal sealed class DefaultRoleAssigner
 {
     private readonly ITenantRepository _tenantRepository;
-    private readonly IRoleRepository _roleRepository;
+    private readonly IMembershipRepository _membershipRepository;
+    private readonly IScopeLevelRegistry _levels;
+    private readonly RoleGrantPolicy _rolePolicy;
     private readonly IRoleGrantWriter _roleGrantWriter;
     private readonly ILogger<DefaultRoleAssigner> _logger;
 
     public DefaultRoleAssigner(
         ITenantRepository tenantRepository,
-        IRoleRepository roleRepository,
+        IMembershipRepository membershipRepository,
+        IScopeLevelRegistry levels,
+        RoleGrantPolicy rolePolicy,
         IRoleGrantWriter roleGrantWriter,
         ILogger<DefaultRoleAssigner> logger)
     {
         _tenantRepository = tenantRepository;
-        _roleRepository = roleRepository;
+        _membershipRepository = membershipRepository;
+        _levels = levels;
+        _rolePolicy = rolePolicy;
         _roleGrantWriter = roleGrantWriter;
         _logger = logger;
     }
 
     /// <summary>
     /// Grants the default role to <paramref name="userId"/> in <paramref name="tenantId"/> (source
-    /// DefaultRole), if the tenant has one. Never fails the sign-in.
+    /// DefaultRole), if the tenant has one and the user is an Active member there. Never fails the sign-in.
     /// </summary>
     public async Task AssignAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken = default)
     {
@@ -54,13 +63,21 @@ internal sealed class DefaultRoleAssigner
             return;
         }
 
-        // System-level read: the callback runs before a tenant is selected, so the role's tenant is checked here
-        var role = await _roleRepository.FindByIdAnyTenantAsync(roleId.Value, tenantId, cancellationToken);
-        if (!role.Success || role.Data is null || role.Data.TenantId != tenantId)
+        // System-level read: the callback runs before a tenant is selected, so the role is checked here
+        var role = await _rolePolicy.FindAssignableInTenantAsync(roleId.Value, tenantId, cancellationToken);
+        if (!role.Success || role.Data is null)
         {
             _logger.LogWarning(
-                "Default role {RoleId} of tenant {TenantId} is not one of its roles; no role assigned to user {UserId}",
+                "Default role {RoleId} of tenant {TenantId} cannot be given there; no role assigned to user {UserId}",
                 roleId, tenantId, userId);
+            return;
+        }
+
+        var tenantScope = await AuthScopeRefs.ForTenantAsync(_levels, tenantId, cancellationToken);
+        var membership = tenantScope is { } scope ? await _membershipRepository.GetAsync(userId, scope, cancellationToken) : null;
+        if (membership is not { Success: true, Data.IsActive: true })
+        {
+            _logger.LogDebug("User {UserId} is not an active member of tenant {TenantId}; no default role", userId, tenantId);
             return;
         }
 

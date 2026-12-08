@@ -101,8 +101,8 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
   - [x] 9.1a Set-scope and set-tenant use the final rule (design §6); the picker lists every child for someone who may manage below, else their memberships; `/auth/me` shows System to System Admins and members (G4)
   - [x] 9.1b `auth.scopes.manage-below` (agreed with Rob): a right found above S counts only with this key there; used by role grants (8a's `RoleGrantPolicy`), member add and remove, and entering a scope
   - [x] 9.2 `IScopeLifecycleService` (created: membership and Admin; deleted: cleanup); organization provisioning; sample `WorkspaceService` create and delete (the sample's `Project` renamed `Workspace` first, agreed with Rob)
-  - [ ] 9.3 Flows add the membership first: invitations and join links (role rule G1, Pending rule G7), `DefaultRoleAssigner`, setup wizard and identity bootstrap (System membership, System Admin)
-  - [ ] 9.4 Unit and integration tests (parent gate, top-level direct add refused, cascade, first admin of a workspace, invitation with a System-owned role, rejoin keeps children Inactive, setup wizard first admin)
+  - [x] 9.3 Flows add the membership first: invitations and join links (role rule G1, Pending rule G7), `DefaultRoleAssigner`, setup wizard and identity bootstrap (System membership, System Admin)
+  - [x] 9.4 Unit and integration tests (parent gate, top-level direct add refused, cascade, first admin of a workspace, invitation with a System-owned role, rejoin keeps children Inactive, setup wizard first admin)
   - [ ] 9.5 Build, run all suites, run the reset script and the setup wizard by hand, commit, stop for review; PR 105b-3 info
   - _Requirements: 6, 7.4, 7.5; design §5.4, §7, G1, G7_
 

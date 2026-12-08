@@ -76,6 +76,46 @@ internal sealed class RoleGrantPolicy
     }
 
     /// <summary>
+    /// A role that can be given at <paramref name="scope"/> (GU-105 G1): visible there (owned at the
+    /// scope or above it, so a parent's or a System-owned role qualifies) and assignable at its level.
+    /// For invitations, join links and the default role, which offer a role before anyone holds it.
+    /// </summary>
+    /// <param name="roleId">The role.</param>
+    /// <param name="scope">Where it would be assigned.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>
+    /// The role, with <see cref="RoleDto.TenantId"/> set to <paramref name="scope"/> (where it is used);
+    /// 404 when it is not visible there or the scope is unknown; 400 <c>ROLE_NOT_ASSIGNABLE_HERE</c> for another level.
+    /// </returns>
+    public async Task<OperationResult<RoleDto>> FindAssignableAsync(Guid roleId, ScopeRef scope, CancellationToken cancellationToken = default)
+    {
+        var chain = await _chains.GetChainAsync(scope, cancellationToken);
+        var scoped = chain is null ? null : await _roleRepository.GetAtAsync(roleId, chain, cancellationToken);
+        if (scoped is not { Success: true, Data: not null })
+        {
+            return OperationResult<RoleDto>.NotFound("Role not found.");
+        }
+
+        var role = scoped.Data;
+        if (role.AssignableLevelKey != chain!.Scope.LevelKey)
+        {
+            return OperationResult<RoleDto>.Fail(
+                $"The role '{role.Name}' is assigned at the {role.AssignableLevelKey} level, not here.",
+                400, AuthErrorCodes.RoleNotAssignableHere);
+        }
+
+        return OperationResult<RoleDto>.Ok(new RoleDto(role.Id, role.Name, role.Description, role.RoleType, scope.ScopeId, role.IsBuiltIn));
+    }
+
+    /// <summary>
+    /// <see cref="FindAssignableAsync(Guid, ScopeRef, CancellationToken)"/> at a tenant.
+    /// </summary>
+    public async Task<OperationResult<RoleDto>> FindAssignableInTenantAsync(Guid roleId, Guid tenantId, CancellationToken cancellationToken = default)
+        => await AuthScopeRefs.ForTenantAsync(_levels, tenantId, cancellationToken) is { } scope
+            ? await FindAssignableAsync(roleId, scope, cancellationToken)
+            : OperationResult<RoleDto>.NotFound("Role not found.");
+
+    /// <summary>
     /// Checks the built-in rules at <paramref name="scope"/>, then every registered <see cref="IRoleAssignmentRule"/>.
     /// </summary>
     /// <param name="callerUserId">Who is making the change.</param>

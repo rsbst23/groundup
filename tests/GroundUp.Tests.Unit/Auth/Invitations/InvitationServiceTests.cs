@@ -83,7 +83,7 @@ public sealed class InvitationServiceTests
             .Returns(ci => OperationResult<InvitationDto>.Ok(ci.ArgAt<InvitationDto>(0) with { Id = Guid.NewGuid() }, statusCode: 201));
 
         _sut = new InvitationService(
-            _currentUser, _tenantContext, _tenants, _roles, _users, _userTenants, _invitations, _writer,
+            _currentUser, _tenantContext, _tenants, _users, _userTenants, _invitations, _writer,
             new RoleGrantPolicy(_userRoles, GroundUp.Tests.Unit.Auth.TestHelpers.RoleRepositoryStubs.WithoutGrants(_roles).WithScopedRoles(Editor, TenantAdmin), _permissions, GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Chains(), GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Registry(), []),
             new ScopeAccessRevoker(Substitute.For<ITokenRevocationStore>(), new MemoryCache(new MemoryCacheOptions()), NullLogger<ScopeAccessRevoker>.Instance),
             _unitOfWork, _settings, _emailSender, new CreateInvitationDtoValidator(), NullLogger<InvitationService>.Instance);
@@ -134,6 +134,20 @@ public sealed class InvitationServiceTests
 
         (await _sut.CreateAsync(Request(foreign.Id))).StatusCode.Should().Be(404);
         await AssertNothingWrittenAsync();
+    }
+
+    [Fact]
+    public async Task CreateAsync_RoleOwnedAtSystem_Offered()
+    {
+        // GU-105 G1: a role owned above the tenant (here at System) and assignable at Tenant can be offered
+        var platform = new RoleDto(Guid.NewGuid(), "Reviewer", null, RoleType.Application, GroundUp.Core.Scopes.ScopeIds.System, false);
+        _roles.WithScopedRoles(Editor, TenantAdmin, platform);
+
+        var result = await _sut.CreateAsync(Request(platform.Id));
+
+        result.StatusCode.Should().Be(201, result.Message);
+        await _writer.Received(1).GrantAsync(
+            Arg.Any<Guid>(), platform.Id, TenantId, RoleAssignmentSource.Invitation, true, Arg.Any<CancellationToken>());
     }
 
     [Fact]
