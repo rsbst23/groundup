@@ -135,6 +135,7 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
   - [ ] 13.2 Roles and policies pages (owner, inherited, assignable level); members page (add, roles at this scope); System members page; permissions page scope selector; renames in the UI
   - 13.2a done: roles and policies pages show "Defined in" and "For" (with header help); rows defined above are read-only (actions disabled with the reason); the create dialog asks "Who is this role for?"; the Application/Workspace type is gone from the UI; `PolicyDetailDto.OwnerScopeId` lets the policy editor show an inherited policy read-only
   - 13.2b done: members page with a details panel (roles here, add or remove a role given at this level, permissions, remove), a notice for levels that do not inherit roles, and bulk add (candidates from the scopes the level rule accepts, select all, optional role, who failed and why)
+  - Agreed with Rob (13.2b): reads and other checks stay at the scope itself. `auth.scopes.manage-below` lets a holder above enter a scope below and add or remove its members and grant roles there, nothing more; other rights below need a role given there, or new explicit "below" permissions added later if wanted
   - [ ] 13.3 Web tests; `npx tsc -b --noEmit`, `npm run lint`, `npm test`, `npm run build`
   - [ ] 13.4 TESTING.md part for scoped access (child tenant, workspace, inherited Admin, explicit workspace access, System members), run by hand with Rob
   - [ ] 13.5 Build, run all suites, commit, stop for review; PR 105c-2 info
