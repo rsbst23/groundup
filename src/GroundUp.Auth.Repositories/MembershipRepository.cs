@@ -155,6 +155,28 @@ public sealed class MembershipRepository : IMembershipRepository
     }
 
     /// <inheritdoc />
+    public async Task<OperationResult> SetParentAsync(Guid membershipId, Guid? parentMembershipId, CancellationToken cancellationToken = default)
+    {
+        var membership = await Memberships.AsNoTracking().FirstOrDefaultAsync(m => m.Id == membershipId, cancellationToken);
+        if (membership is null)
+        {
+            return OperationResult.NotFound("Membership not found.");
+        }
+        if (parentMembershipId is { } parentId
+            && (parentId == membershipId
+                || !await Memberships.AnyAsync(m => m.Id == parentId && m.UserId == membership.UserId, cancellationToken)))
+        {
+            return OperationResult.BadRequest("The parent membership is not this user's.");
+        }
+        await Memberships
+            .Where(m => m.Id == membershipId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(m => m.ParentMembershipId, parentMembershipId)
+                .SetProperty(m => m.UpdatedAt, DateTime.UtcNow), cancellationToken);
+        return OperationResult.Ok();
+    }
+
+    /// <inheritdoc />
     public async Task<OperationResult<List<MembershipDto>>> GetSubtreeAsync(
         Guid userId, Guid membershipId, CancellationToken cancellationToken = default)
     {

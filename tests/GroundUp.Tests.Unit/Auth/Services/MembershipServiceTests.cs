@@ -53,7 +53,9 @@ public sealed class MembershipServiceTests
             _currentUser, _tenantContext, _userTenants, new LastAdminGuard(_userRoles),
             _sessions, _tenants, NullLogger<MembershipService>.Instance,
             _memberships, GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Registry(),
-            new MembershipCascade(_memberships, _userRoles, _unitOfWork, revoker));
+            new MembershipCascade(_memberships, _userRoles, _unitOfWork, revoker,
+                GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Chains(new Dictionary<Guid, Guid>()),
+                GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Registry()));
     }
 
     // ── Arrange helpers ───────────────────────────────────────────

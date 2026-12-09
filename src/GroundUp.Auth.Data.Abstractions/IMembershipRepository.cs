@@ -8,8 +8,8 @@ namespace GroundUp.Auth.Data.Abstractions;
 
 /// <summary>
 /// Memberships at any scope (GU-105 design §4.3). SYSTEM BYPASS: every method names its scope or
-/// membership; none reads the current tenant. The membership rules (the parent gate, no direct add
-/// under System, the cascade) are the membership service's; this repository stores and reads.
+/// membership; none reads the current tenant. The membership rules (the level's membership rule, no direct
+/// add under System, the cascade) are the membership service's; this repository stores and reads.
 /// </summary>
 public interface IMembershipRepository
 {
@@ -50,6 +50,15 @@ public interface IMembershipRepository
     /// <param name="status">The new status.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task<OperationResult> SetStatusAsync(Guid membershipId, MembershipStatus status, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Hangs a membership under another membership of the same user, or under none (the membership
+    /// rule of its level decides which; the caller checks it). NotFound for an unknown membership.
+    /// </summary>
+    /// <param name="membershipId">The membership.</param>
+    /// <param name="parentMembershipId">The new parent membership, or null.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<OperationResult> SetParentAsync(Guid membershipId, Guid? parentMembershipId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// The membership and every membership below it, top down (the cascade of a remove or leave).

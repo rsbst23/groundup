@@ -188,7 +188,7 @@ public sealed class PermissionQueryCountTests
             new InvitationRepository(context),
             new RoleGrantPolicy(userRoles, roles, permissions, chains, GroundUp.Tests.Integration.Scopes.TestLevels.Registry, []),
             new LastAdminGuard(userRoles),
-            new MembershipCascade(memberships, userRoles, unitOfWork, revoker),
+            new MembershipCascade(memberships, userRoles, unitOfWork, revoker, chains, GroundUp.Tests.Integration.Scopes.TestLevels.Registry),
             revoker, unitOfWork, permissions,
             NullLogger<MemberManagementService>.Instance,
             new PermissionRepository(context));

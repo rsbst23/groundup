@@ -58,7 +58,8 @@ public sealed class ScopeLevelOptionsTests
     {
         var options = new ScopeLevelOptions();
         new ScopeLevelBuilder(options)
-            .AddLevel("workspace", "Workspace", ScopeLevelKeys.Tenant, inheritsRoles: false, allowsNesting: true, description: "A project");
+            .AddLevel("workspace", "Workspace", ScopeLevelKeys.Tenant, inheritsRoles: false, allowsNesting: true, description: "A project",
+                membershipRule: MembershipRule.Parent);
 
         var workspace = options.GetDefinitions().Single(d => d.Key == "workspace");
 
@@ -67,6 +68,16 @@ public sealed class ScopeLevelOptionsTests
         workspace.InheritsRoles.Should().BeFalse();
         workspace.AllowsNesting.Should().BeTrue();
         workspace.Description.Should().Be("A project");
+        workspace.MembershipRule.Should().Be(MembershipRule.Parent);
+    }
+
+    [Fact]
+    public void GetDefinitions_MembershipRuleNotGiven_AnyAncestor()
+    {
+        var options = new ScopeLevelOptions();
+        new ScopeLevelBuilder(options).AddLevel("workspace", "Workspace", ScopeLevelKeys.Tenant, inheritsRoles: false);
+
+        options.GetDefinitions().Should().OnlyContain(d => d.MembershipRule == MembershipRule.AnyAncestor);
     }
 
     [Fact]

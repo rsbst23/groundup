@@ -156,13 +156,22 @@ internal sealed class MemberManagementService : IMemberManagementService
             return OperationResult<MembershipDto>.Forbidden("You do not have permission to add members here.");
         }
 
-        var parent = await _membershipRepository.GetAsync(userId, chain.Nodes[1].Scope, cancellationToken);
-        if (parent is not { Success: true, Data.Status: MembershipStatus.Active })
+        // The level's membership rule (task 13): who may be added, and under which membership above
+        var level = await _levels.GetAsync(chain.Scope.Scope.LevelId, cancellationToken);
+        var rule = level?.MembershipRule ?? MembershipRule.AnyAncestor;
+        if (rule == MembershipRule.None)
         {
-            return NotAMember<MembershipDto>(chain.Nodes[1].Name);
+            return OperationResult<MembershipDto>.Fail(
+                $"People join {chain.Scope.Name} by invitation, not by being added directly.", 400, AuthErrorCodes.InvitationRequired);
         }
 
-        return await AddOrReactivateAsync(userId, chain.Scope.Scope, parent.Data, cancellationToken);
+        var parent = await FindParentMembershipAsync(userId, chain, rule, cancellationToken);
+        if (parent is null)
+        {
+            return NotAMember<MembershipDto>(RequiredScopesText(chain, rule));
+        }
+
+        return await AddOrReactivateAsync(userId, chain.Scope.Scope, parent, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -373,11 +382,21 @@ internal sealed class MemberManagementService : IMemberManagementService
                     return;
                 }
 
-                // G7: children of an earlier membership stay Inactive; only this one comes back
+                // G7: children of an earlier membership stay Inactive; only this one comes back, under
+                // the parent found now (it may differ from the earlier one under AnyAncestor)
+                if (existing.Data.ParentMembershipId != parent?.Id)
+                {
+                    var moved = await _membershipRepository.SetParentAsync(existing.Data.Id, parent?.Id, ct);
+                    if (!moved.Success)
+                    {
+                        outcome = OperationResult<MembershipDto>.Fail(moved.Message, moved.StatusCode, moved.ErrorCode);
+                        return;
+                    }
+                }
                 var reactivated = await _membershipRepository.SetStatusAsync(existing.Data.Id, MembershipStatus.Active, ct);
                 changed = reactivated.Success;
                 outcome = reactivated.Success
-                    ? OperationResult<MembershipDto>.Ok(existing.Data with { Status = MembershipStatus.Active })
+                    ? OperationResult<MembershipDto>.Ok(existing.Data with { Status = MembershipStatus.Active, ParentMembershipId = parent?.Id })
                     : OperationResult<MembershipDto>.Fail(reactivated.Message, reactivated.StatusCode, reactivated.ErrorCode);
                 return;
             }
@@ -452,6 +471,41 @@ internal sealed class MemberManagementService : IMemberManagementService
         }
 
         return OperationResult.Ok();
+    }
+
+    /// <summary>
+    /// The membership a new membership at the chain's scope hangs under: the user's Active membership
+    /// at the parent scope (<see cref="MembershipRule.Parent"/>), or at the nearest scope above that
+    /// has one (<see cref="MembershipRule.AnyAncestor"/>, up to System). Null when there is none.
+    /// </summary>
+    private async Task<MembershipDto?> FindParentMembershipAsync(
+        Guid userId, ScopeChain chain, MembershipRule rule, CancellationToken cancellationToken)
+    {
+        if (rule == MembershipRule.Parent)
+        {
+            var parent = await _membershipRepository.GetAsync(userId, chain.Nodes[1].Scope, cancellationToken);
+            return parent is { Success: true, Data.Status: MembershipStatus.Active } ? parent.Data : null;
+        }
+        var all = await _membershipRepository.GetForUserAsync(userId, cancellationToken: cancellationToken);
+        if (!all.Success || all.Data is null)
+        {
+            return null;
+        }
+        return chain.Nodes.Skip(1)
+            .Select(node => all.Data.FirstOrDefault(m =>
+                m.LevelId == node.Scope.LevelId && m.ScopeId == node.Scope.ScopeId && m.Status == MembershipStatus.Active))
+            .FirstOrDefault(m => m is not null);
+    }
+
+    /// <summary>The scopes named in a NOT_A_MEMBER message: "Acme West", or "Acme West, Acme or System".</summary>
+    private static string RequiredScopesText(ScopeChain chain, MembershipRule rule)
+    {
+        if (rule == MembershipRule.Parent)
+        {
+            return chain.Nodes[1].Name;
+        }
+        var names = chain.Nodes.Skip(1).Select(n => n.Name).ToList();
+        return names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} or {names[^1]}";
     }
 
     private static OperationResult<T> ScopeNotFound<T>() => OperationResult<T>.NotFound("Scope not found.");
