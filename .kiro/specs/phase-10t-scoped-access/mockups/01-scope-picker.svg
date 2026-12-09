@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" font-family="Roboto, Arial, sans-serif" font-size="14">
+  <title>GU-105 mockup 1: scope picker in the top bar (path plus a tree)</title>
+  <rect width="1200" height="720" fill="#f5f5f5"/>
+
+  <!-- App bar -->
+  <rect width="1200" height="64" fill="#1976d2"/>
+  <text x="24" y="40" fill="#fff" font-size="20" font-weight="500">GroundUp Sample</text>
+  <!-- Path: each part is a link that enters that scope -->
+  <rect x="230" y="16" width="430" height="32" rx="16" fill="#1565c0" stroke="#90caf9"/>
+  <text x="248" y="37" fill="#e3f2fd" text-decoration="underline">Acme</text>
+  <text x="290" y="37" fill="#90caf9">›</text>
+  <text x="304" y="37" fill="#e3f2fd" text-decoration="underline">Acme West</text>
+  <text x="378" y="37" fill="#90caf9">›</text>
+  <text x="392" y="37" fill="#fff" font-weight="500">Case 1042</text>
+  <text x="575" y="37" fill="#fff" font-weight="500">CHANGE ▾</text>
+  <text x="820" y="38" fill="#e3f2fd" font-size="13">acme.groundup.test</text>
+  <rect x="960" y="18" width="110" height="28" rx="4" fill="none" stroke="#fff"/>
+  <text x="980" y="37" fill="#fff" font-size="13">sam@acme.test</text>
+  <rect x="1086" y="18" width="90" height="28" rx="4" fill="none" stroke="#fff"/>
+  <text x="1102" y="37" fill="#fff" font-size="13">REQUESTS</text>
+
+  <!-- Nav -->
+  <rect y="64" width="200" height="656" fill="#fff" stroke="#e0e0e0"/>
+  <g fill="#424242">
+    <text x="24" y="100">Home</text><text x="24" y="136">Session</text>
+    <text x="24" y="172">Members</text><text x="24" y="208">Roles</text>
+    <text x="24" y="244">Policies</text><text x="24" y="280">System members</text>
+  </g>
+
+  <!-- Page behind, dimmed -->
+  <rect x="200" y="64" width="1000" height="656" fill="#000" opacity="0.32"/>
+
+  <!-- Dialog -->
+  <rect x="330" y="100" width="640" height="560" rx="6" fill="#fff"/>
+  <text x="356" y="140" font-size="20" font-weight="500">Change scope</text>
+  <rect x="356" y="158" width="588" height="38" rx="4" fill="#fff" stroke="#1976d2" stroke-width="2"/>
+  <text x="372" y="182" fill="#9e9e9e">Search by name</text>
+
+  <!-- Tree: every scope the caller may enter. ▾ open, ▸ closed. -->
+  <g font-size="14">
+    <text x="364" y="232" fill="#757575">▾</text><text x="384" y="232">System</text>
+    <text x="384" y="264" fill="#757575">▾</text><text x="404" y="264">Acme</text><text x="460" y="264" fill="#9e9e9e" font-size="12">Tenant</text>
+    <text x="404" y="296" fill="#757575">▾</text><text x="424" y="296">Acme West</text><text x="502" y="296" fill="#9e9e9e" font-size="12">Tenant</text>
+    <rect x="356" y="306" width="588" height="30" fill="#e3f2fd"/>
+    <text x="444" y="326" font-weight="500">Case 1042</text><text x="520" y="326" fill="#9e9e9e" font-size="12">Workspace</text><text x="860" y="326" fill="#1976d2" font-size="12">CURRENT</text>
+    <text x="444" y="360">Case 1043</text><text x="520" y="360" fill="#9e9e9e" font-size="12">Workspace</text>
+    <text x="404" y="392" fill="#757575">▸</text><text x="424" y="392">Acme East</text><text x="496" y="392" fill="#9e9e9e" font-size="12">Tenant</text>
+    <text x="424" y="424">Case 2001</text><text x="500" y="424" fill="#9e9e9e" font-size="12">Workspace</text>
+    <text x="384" y="456" fill="#757575">▸</text><text x="404" y="456">Globex</text><text x="456" y="456" fill="#9e9e9e" font-size="12">Tenant</text>
+  </g>
+  <line x1="356" y1="476" x2="944" y2="476" stroke="#eeeeee"/>
+
+  <text x="356" y="504" fill="#757575" font-size="12">Click a name to enter it (POST /auth/set-scope, then the session reloads). ▸ opens a branch (loaded on open).</text>
+  <text x="356" y="522" fill="#757575" font-size="12">The tree opens on the path to the current scope. Searching shows matches with the branches that lead to them.</text>
+  <text x="356" y="540" fill="#757575" font-size="12">Names you may not enter but that lead to ones you may are grey and not clickable.</text>
+  <text x="356" y="558" fill="#757575" font-size="12">Kinds (Tenant, Workspace) are the app's level names.</text>
+  <text x="880" y="640" fill="#1976d2" font-weight="500">CLOSE</text>
+</svg>

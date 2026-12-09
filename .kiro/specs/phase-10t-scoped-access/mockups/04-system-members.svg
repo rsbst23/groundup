@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" font-family="Roboto, Arial, sans-serif" font-size="14">
+  <title>GU-105 mockup 4: System members (System Admins only)</title>
+  <rect width="1200" height="640" fill="#f5f5f5"/>
+  <rect width="1200" height="64" fill="#1976d2"/>
+  <text x="24" y="40" fill="#fff" font-size="20" font-weight="500">GroundUp Sample</text>
+  <rect x="230" y="16" width="200" height="32" rx="16" fill="#1565c0" stroke="#90caf9"/>
+  <text x="248" y="37" fill="#fff" font-weight="500">System</text><text x="345" y="37" fill="#fff" font-weight="500">CHANGE ▾</text>
+  <rect y="64" width="200" height="576" fill="#fff" stroke="#e0e0e0"/>
+  <g fill="#424242"><text x="24" y="100">Home</text><text x="24" y="136">Members</text><text x="24" y="172">Roles</text><text x="24" y="208">Policies</text>
+  <text x="24" y="244" fill="#1976d2" font-weight="500">System members</text></g>
+
+  <text x="232" y="110" font-size="24">System members</text>
+  <text x="232" y="134" fill="#757575" font-size="13">People who administer the whole installation. Shown to System Admins whatever the current scope.</text>
+
+  <!-- Add by email -->
+  <rect x="232" y="150" width="420" height="38" rx="4" fill="#fff" stroke="#bdbdbd"/><text x="246" y="174" fill="#9e9e9e">Email of someone who has signed in</text>
+  <rect x="664" y="150" width="90" height="38" rx="4" fill="#1976d2"/><text x="690" y="174" fill="#fff" font-weight="500">ADD</text>
+  <text x="770" y="174" fill="#757575" font-size="12">404: "No user with this email address has signed in yet."</text>
+
+  <rect x="232" y="206" width="938" height="210" fill="#fff" stroke="#e0e0e0"/>
+  <g font-weight="500" font-size="13" fill="#424242">
+    <text x="248" y="234">Name</text><text x="430" y="234">Email</text><text x="680" y="234">System roles</text><text x="990" y="234">Actions</text>
+  </g>
+  <line x1="232" y1="246" x2="1170" y2="246" stroke="#e0e0e0"/>
+  <g font-size="13">
+    <text x="248" y="278">Sam Admin</text><text x="430" y="278">admin@example.com</text>
+    <rect x="680" y="264" width="98" height="22" rx="11" fill="#fff3e0"/><text x="692" y="279" font-size="12" fill="#e65100">System Admin</text>
+    <text x="990" y="278" fill="#9e9e9e">+ ROLE · REMOVE</text>
+    <text x="248" y="296" fill="#9e9e9e" font-size="11">the last System Admin cannot be removed</text>
+    <line x1="232" y1="310" x2="1170" y2="310" stroke="#eeeeee"/>
+    <text x="248" y="342">Ops Person</text><text x="430" y="342">ops@example.com</text>
+    <text x="680" y="342" fill="#9e9e9e" font-size="12">no roles yet</text>
+    <text x="990" y="342" fill="#1976d2">+ ROLE · REMOVE</text>
+  </g>
+  <text x="248" y="396" fill="#757575" font-size="12">"+ Role" offers roles assignable at System (System Admin and roles created at System). It posts to /api/members/{userId}/roles/{roleId}?level=system&amp;scope=…</text>
+
+  <rect x="232" y="440" width="938" height="150" rx="4" fill="#fff" stroke="#e0e0e0"/>
+  <text x="252" y="470" font-weight="500">Notes</text>
+  <text x="252" y="496" fill="#616161" font-size="13">• Not in the menu for anyone else; the API answers 403 ROLE_REQUIRED.</text>
+  <text x="252" y="520" fill="#616161" font-size="13">• Adding makes them a System member only; giving System Admin is the separate "+ Role" step.</text>
+  <text x="252" y="544" fill="#616161" font-size="13">• Removing ends their System membership and System roles (409 LAST_SUPERADMIN for the last System Admin).</text>
+  <text x="252" y="568" fill="#616161" font-size="13">• Renames across the console: SuperAdmin → System Admin, TenantAdmin → Tenant Admin.</text>
+</svg>
