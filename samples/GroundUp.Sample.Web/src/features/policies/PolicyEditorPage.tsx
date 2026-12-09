@@ -108,7 +108,12 @@ interface PolicyContentProps {
 
 function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
   const { me } = useSession();
-  const canWrite = can(me, PermissionKeys.PermissionsWrite);
+  // GU-105: a policy defined above the current scope is read-only here
+  const readOnly =
+    policy.ownerScopeId && me?.scope && policy.ownerScopeId !== me.scope.scopeId
+      ? 'This policy is defined in a scope above this one. Change it there.'
+      : null;
+  const canWrite = can(me, PermissionKeys.PermissionsWrite) && !readOnly;
   const navigate = useNavigate({ from: '/policies/$policyId' });
   const search = useSearch({ from: '/policies/$policyId' });
   const actions = usePolicyActions();
@@ -184,7 +189,7 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
             In policy
           </Typography>
         ) : (
-          <PermissionButton permission={PermissionKeys.PermissionsWrite} size="small" onClick={() => add([p])}>
+          <PermissionButton permission={PermissionKeys.PermissionsWrite} blockedReason={readOnly} size="small" onClick={() => add([p])}>
             Add ›
           </PermissionButton>
         ),
@@ -228,7 +233,7 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
         <Typography variant="h5">{policy.name}</Typography>
         <span style={{ flexGrow: 1 }} />
         <PermissionButton
-          permission={PermissionKeys.PermissionsWrite}
+          permission={PermissionKeys.PermissionsWrite} blockedReason={readOnly}
           size="small"
           onClick={() => {
             actions.update.reset();
@@ -238,7 +243,7 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
           Edit
         </PermissionButton>
         <PermissionButton
-          permission={PermissionKeys.PermissionsWrite}
+          permission={PermissionKeys.PermissionsWrite} blockedReason={readOnly}
           size="small"
           color="error"
           onClick={() => {
@@ -250,6 +255,11 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
         </PermissionButton>
       </Stack>
       {policy.description && <Typography color="text.secondary">{policy.description}</Typography>}
+      {readOnly && (
+        <Alert severity="info" sx={{ my: 2 }}>
+          {readOnly} It can still be attached to roles here.
+        </Alert>
+      )}
       <Typography variant="body2" color="text.secondary" gutterBottom>
         {policy.roles.length === 0 ? 'No role uses this policy.' : 'Used by: '}
         {policy.roles.map((role, index) => (
@@ -366,12 +376,12 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
                   <TableRow key={row.key}>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
                       {removed ? (
-                        <PermissionButton permission={PermissionKeys.PermissionsWrite} size="small" onClick={() => setWs((set) => undoRemoval(set, row.key))}>
+                        <PermissionButton permission={PermissionKeys.PermissionsWrite} blockedReason={readOnly} size="small" onClick={() => setWs((set) => undoRemoval(set, row.key))}>
                           Undo
                         </PermissionButton>
                       ) : (
                         <PermissionButton
-                          permission={PermissionKeys.PermissionsWrite}
+                          permission={PermissionKeys.PermissionsWrite} blockedReason={readOnly}
                           size="small"
                           color="error"
                           onClick={() => setWs((set) => removeKey(set, row.key))}

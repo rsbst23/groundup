@@ -5,7 +5,6 @@ import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
-import { roleTypeLabel } from '../../api/labels';
 import type { TenantRoleDto } from '../../api/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { RouterLink } from '../../components/RouterLink';
@@ -15,15 +14,20 @@ import { RequirePermission } from '../access/RequirePermission';
 import { RequireTenant } from '../access/RequireTenant';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { toListSearch } from '../list/listSearch';
+import { useScopeLevels } from '../scopes/useScopeLevels';
 import { ListTable, type ListColumn } from '../list/ListTable';
 import { useListView, usePageBack } from '../list/useListView';
 import { useSession } from '../session/sessionQuery';
 import { CreateRoleDialog } from './CreateRoleDialog';
 import { DefaultRoleBox } from './DefaultRoleBox';
 import { policiesText } from './roleText';
+import { DEFINED_IN_HELP, definedInText, FOR_HELP, forText, inheritedReason, roleTargetChoices } from './roleScope';
 import { rolePageQueryOptions, useRoleActions } from './rolesQuery';
 
-/** The current organization's roles: create, delete, the default role; a role opens its page. */
+/**
+ * The roles at the current scope (GU-105): its own and those defined above it, which are read-only
+ * here. Create, delete, the default role; a role opens its page.
+ */
 export function RolesPage() {
   return (
     <RequireTenant purpose="manage its roles">
@@ -37,7 +41,8 @@ export function RolesPage() {
 function RolesTable() {
   const { me, currentTenant } = useSession();
   const tenantId = me!.tenantId!;
-  const organizationName = currentTenant?.name ?? 'this organization';
+  const scope = me!.scope ?? { levelKey: 'tenant', scopeId: tenantId, name: currentTenant?.name ?? 'this organization', chain: [] };
+  const levels = useScopeLevels();
   const navigate = useNavigate({ from: '/roles/' });
   const view = useListView(useSearch({ from: '/roles/' }), (search, replace) => void navigate({ search, replace }));
   const [creating, setCreating] = useState(false);
@@ -59,12 +64,13 @@ function RolesTable() {
           <RouterLink to="/roles/$roleId" params={{ roleId: role.id }} search={listSearch}>
             {role.name}
           </RouterLink>
-          {role.isSystem && <Chip size="small" label="built-in" />}
+          {role.isSystem && <Chip size="small" color="warning" variant="outlined" label="Built-in" />}
           {role.isDefault && <Chip size="small" color="info" variant="outlined" label="default" />}
         </Stack>
       ),
     },
-    { label: 'Type', sortField: 'roleType', render: (role) => roleTypeLabel(role.roleType) },
+    { label: 'Defined in', help: DEFINED_IN_HELP, render: (role) => definedInText(role) },
+    { label: 'For', help: FOR_HELP, render: (role) => forText(role.assignableLevelKey, scope.levelKey, levels) },
     { label: 'Policies', sortField: 'policyCount', render: policiesText },
     { label: 'Active', sortField: 'activeMemberCount', render: (role) => role.activeMemberCount },
     { label: 'Pending', sortField: 'pendingMemberCount', render: (role) => role.pendingMemberCount },
@@ -83,6 +89,7 @@ function RolesTable() {
         !role.isSystem && (
           <PermissionButton
             permission={PermissionKeys.RolesDelete}
+            blockedReason={inheritedReason(role)}
             size="small"
             color="error"
             disabled={actions.remove.isPending}
@@ -100,7 +107,7 @@ function RolesTable() {
   return (
     <Paper sx={{ p: 3 }}>
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-        <Typography variant="h5">Roles of {organizationName}</Typography>
+        <Typography variant="h5">Roles at {scope.name}</Typography>
         <PermissionButton
           permission={PermissionKeys.RolesWrite}
           variant="contained"
@@ -114,7 +121,8 @@ function RolesTable() {
         </PermissionButton>
       </Stack>
       <Typography color="text.secondary" gutterBottom>
-        A role grants the permissions of its policies. TenantAdmin is built in and has every permission.
+        A role grants the permissions of its policies. Built-in Admin roles have every permission. Roles defined
+        above this scope can be given out here but are changed where they are defined.
       </Typography>
 
       <DefaultRoleBox tenantId={tenantId} />
@@ -143,6 +151,7 @@ function RolesTable() {
       <CreateRoleDialog
         key={dialogKey}
         open={creating}
+        choices={roleTargetChoices(scope, levels)}
         busy={actions.create.isPending}
         error={actions.create.error}
         onClose={() => setCreating(false)}

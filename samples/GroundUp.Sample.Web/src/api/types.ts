@@ -184,6 +184,14 @@ export interface TenantRoleDto {
   activeMemberCount: number;
   /** Distinct pending members holding it: open invitations to the role (GU-97d). */
   pendingMemberCount: number;
+  /** The scope that owns the role (GU-105): its level, id and name. Missing from older servers. */
+  ownerLevelKey?: string | null;
+  ownerScopeId?: string | null;
+  ownerName?: string | null;
+  /** True when the role is defined above the current scope: it can be given out here, but changed only where it is defined. */
+  isInherited?: boolean;
+  /** The level where people receive the role (GU-105). */
+  assignableLevelKey?: string | null;
 }
 
 /** A role–policy link (attach). */
@@ -193,11 +201,14 @@ export interface RolePolicyLink {
   policyId: string;
 }
 
-/** POST /api/roles. `roleType` is a RoleType (Application by default; System is refused). */
+/**
+ * POST /api/roles. The role is defined at the current scope; `assignableLevelKey` is the level where
+ * people receive it: the current scope's level (the default) or a level below it (GU-105).
+ */
 export interface CreateRoleRequest {
   name: string;
   description?: string | null;
-  roleType?: number;
+  assignableLevelKey?: string | null;
 }
 
 /** PUT /api/roles/{id}. TenantAdmin's name cannot change (its description can). */
@@ -228,6 +239,12 @@ export interface TenantPolicyDto {
   roleCount: number;
   /** The keys the policy denies (GU-103). */
   deniedPermissionKeys: string[];
+  /** The scope that owns the policy (GU-105). Missing from older servers. */
+  ownerLevelKey?: string | null;
+  ownerScopeId?: string | null;
+  ownerName?: string | null;
+  /** True when the policy is defined above the current scope: read-only here. */
+  isInherited?: boolean;
 }
 
 /** A permission of a policy with the policy's effect on it (GU-103). */
@@ -242,6 +259,8 @@ export interface PolicyDetailDto {
   description: string | null;
   permissions: PolicyPermissionEntryDto[];
   roles: EntityRefDto[];
+  /** The scope that owns the policy (GU-105); a policy owned above the current scope is read-only here. */
+  ownerScopeId?: string | null;
 }
 
 /** POST /api/policies. Keys must be in the catalogue; System-only keys are refused; a key cannot be in both lists. */

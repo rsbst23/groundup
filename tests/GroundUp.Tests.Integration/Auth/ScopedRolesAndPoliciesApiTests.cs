@@ -34,6 +34,9 @@ public sealed class ScopedRolesAndPoliciesApiTests : AdminApiTestBase
         var listed = list.GetProperty("items").EnumerateArray().Single(p => p.GetProperty("id").GetGuid() == shared);
         listed.GetProperty("isInherited").GetBoolean().Should().BeTrue();
         listed.GetProperty("ownerScopeId").GetGuid().Should().Be(parent.TenantId);
+        // The detail names its owner too, so the policy editor can show it read-only (GU-105 task 13)
+        var detail = await DataAsync(await SendAsync(HttpMethod.Get, $"/api/policies/{shared}", child.AdminToken));
+        detail.GetProperty("ownerScopeId").GetGuid().Should().Be(parent.TenantId);
 
         (await SendAsync(HttpMethod.Post, $"/api/roles/{roleId}/policies/{shared}", child.AdminToken))
             .StatusCode.Should().Be(HttpStatusCode.Created);

@@ -12,7 +12,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import { ApiError } from '../../api/errors';
-import { roleTypeLabel } from '../../api/labels';
 import type { PolicyDto, TenantRoleDto } from '../../api/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { RouterLink } from '../../components/RouterLink';
@@ -22,7 +21,9 @@ import { RequirePermission } from '../access/RequirePermission';
 import { RequireTenant } from '../access/RequireTenant';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import type { ListSearch } from '../list/listSearch';
+import { useScopeLevels } from '../scopes/useScopeLevels';
 import { useSession } from '../session/sessionQuery';
+import { definedInText, forText, inheritedReason } from './roleScope';
 import { AttachPolicyDialog } from './AttachPolicyDialog';
 import { RoleMembersSection } from './RoleMembersSection';
 import { policyCountsText, policyEffectCounts } from './rolePermissionCounts';
@@ -104,17 +105,22 @@ function RoleContent({ role, tenantId, back, listSearch }: RoleContentProps) {
   const policies = useQuery(rolePoliciesQueryOptions(tenantId, role.id, !role.isSystem));
   const allPolicies = useQuery(allPoliciesQueryOptions(tenantId, !role.isSystem && canReadPolicies && attaching));
   const permissions = useQuery(rolePermissionsQueryOptions(tenantId, role.id));
+  const levels = useScopeLevels();
+  // GU-105: a role defined above this scope (built-in Admins included) is read-only here
+  const blocked = inheritedReason(role);
+  const forLabel = forText(role.assignableLevelKey, me?.scope?.levelKey ?? 'tenant', levels);
 
   return (
     <Paper sx={{ p: 3 }}>
       {back}
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 1 }}>
         <Typography variant="h5">{role.name}</Typography>
-        {role.isSystem && <Chip size="small" label="built-in" />}
+        {role.isSystem && <Chip size="small" color="warning" variant="outlined" label="Built-in" />}
         {role.isDefault && <Chip size="small" color="info" variant="outlined" label="default" />}
         <span style={{ flexGrow: 1 }} />
         <PermissionButton
           permission={PermissionKeys.RolesWrite}
+          blockedReason={blocked}
           size="small"
           onClick={() => {
             actions.update.reset();
@@ -127,6 +133,7 @@ function RoleContent({ role, tenantId, back, listSearch }: RoleContentProps) {
         {!role.isSystem && (
           <PermissionButton
             permission={PermissionKeys.RolesDelete}
+            blockedReason={blocked}
             size="small"
             color="error"
             onClick={() => {
@@ -139,8 +146,13 @@ function RoleContent({ role, tenantId, back, listSearch }: RoleContentProps) {
         )}
       </Stack>
       <Typography color="text.secondary" gutterBottom>
-        {[role.description, roleTypeLabel(role.roleType)].filter(Boolean).join(' · ')}
+        {[role.description, `Defined in ${definedInText(role)}`, `For: ${forLabel.toLowerCase()}`].filter(Boolean).join(' · ')}
       </Typography>
+      {blocked && !role.isSystem && (
+        <Alert severity="info" sx={{ my: 2 }}>
+          {blocked} It can still be given to people here.
+        </Alert>
+      )}
 
       {actionError && (
         <Stack sx={{ my: 2 }}>
@@ -150,7 +162,8 @@ function RoleContent({ role, tenantId, back, listSearch }: RoleContentProps) {
 
       {role.isSystem ? (
         <Alert severity="info" sx={{ my: 2 }}>
-          {role.name} has all permissions in this organization. It needs no policies, and none can be attached.
+          {role.name} is built in and has every permission where it is given. It needs no policies, none can be
+          attached, and it cannot be changed.
         </Alert>
       ) : (
         <>
@@ -159,6 +172,7 @@ function RoleContent({ role, tenantId, back, listSearch }: RoleContentProps) {
             <PermissionButton
               // Attaching needs auth.roles.write; listing the policies to pick from needs auth.permissions.read
               permission={can(me, PermissionKeys.RolesWrite) ? PermissionKeys.PermissionsRead : PermissionKeys.RolesWrite}
+              blockedReason={blocked}
               size="small"
               variant="contained"
               onClick={() => {
@@ -201,6 +215,7 @@ function RoleContent({ role, tenantId, back, listSearch }: RoleContentProps) {
                     <TableCell align="right">
                       <PermissionButton
                         permission={PermissionKeys.RolesWrite}
+                        blockedReason={blocked}
                         size="small"
                         color="error"
                         disabled={actions.detach.isPending}

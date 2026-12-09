@@ -18,9 +18,13 @@ import { ListTable, type ListColumn } from '../list/ListTable';
 import { useListView, usePageBack } from '../list/useListView';
 import { useSession } from '../session/sessionQuery';
 import { policyPageQueryOptions, usePolicyActions } from './policiesQuery';
+import { definedInText, inheritedReason } from '../roles/roleScope';
 import { PolicyInfoDialog } from './PolicyInfoDialog';
 
-/** The current organization's policies: named sets of permissions that roles grant (GU-96, GU-97). */
+/**
+ * The policies at the current scope (GU-96, GU-97, GU-105): named sets of permissions that roles grant.
+ * Policies defined above this scope are listed read-only.
+ */
 export function PoliciesPage() {
   return (
     <RequireTenant purpose="manage its policies">
@@ -34,7 +38,7 @@ export function PoliciesPage() {
 function PoliciesTable() {
   const { me, currentTenant } = useSession();
   const tenantId = me!.tenantId!;
-  const organizationName = currentTenant?.name ?? 'this organization';
+  const scopeName = me!.scope?.name ?? currentTenant?.name ?? 'this organization';
   const navigate = useNavigate({ from: '/policies/' });
   const view = useListView(useSearch({ from: '/policies/' }), (search, replace) => void navigate({ search, replace }));
   const [creating, setCreating] = useState(false);
@@ -56,6 +60,11 @@ function PoliciesTable() {
           {policy.name}
         </RouterLink>
       ),
+    },
+    {
+      label: 'Defined in',
+      help: 'Where the policy was created. Policies from scopes above can be attached to roles here, but only edited where they were created.',
+      render: (policy) => definedInText(policy),
     },
     {
       label: 'Description',
@@ -81,6 +90,7 @@ function PoliciesTable() {
       render: (policy) => (
         <PermissionButton
           permission={PermissionKeys.PermissionsWrite}
+          blockedReason={inheritedReason(policy)}
           size="small"
           color="error"
           disabled={actions.remove.isPending}
@@ -98,7 +108,7 @@ function PoliciesTable() {
   return (
     <Paper sx={{ p: 3 }}>
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-        <Typography variant="h5">Policies of {organizationName}</Typography>
+        <Typography variant="h5">Policies at {scopeName}</Typography>
         <PermissionButton
           permission={PermissionKeys.PermissionsWrite}
           variant="contained"

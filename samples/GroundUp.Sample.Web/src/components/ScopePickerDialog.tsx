@@ -16,7 +16,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { getScopeLevels, getScopeTree, listScopeChildren, searchScopeTree } from '../api/scopes';
+import { getScopeTree, listScopeChildren, searchScopeTree } from '../api/scopes';
 import type { ScopeLevelDto, ScopeTreeNodeDto } from '../api/types';
 import { SEARCH_DEBOUNCE_MS, useDebouncedCallback } from '../features/list/debounce';
 import { closeScopePicker, isScopePickerOpen, subscribeScopePicker } from '../features/scopes/scopePickerRequest';
@@ -29,6 +29,7 @@ import {
   visibleRows,
   type TreeRow,
 } from '../features/scopes/scopeTree';
+import { scopeLevelsQueryOptions } from '../features/scopes/useScopeLevels';
 import { useSession } from '../features/session/sessionQuery';
 import { useSessionActions } from '../features/session/useSessionActions';
 import { ErrorPanel } from './ErrorPanel';
@@ -51,7 +52,7 @@ export function ScopePickerDialog() {
 function PickerContent({ currentKey }: { currentKey: string | null }) {
   const { switchScope } = useSessionActions();
   const tree = useQuery({ queryKey: ['scopes', 'tree'], queryFn: ({ signal }) => getScopeTree(signal) });
-  const levels = useQuery({ queryKey: ['scopes', 'levels'], queryFn: ({ signal }) => getScopeLevels(signal) });
+  const levels = useQuery(scopeLevelsQueryOptions);
   const branches = useBranches(tree.data, levels.data ?? [], currentKey);
 
   const [text, setText] = useState('');

@@ -9,7 +9,9 @@ import TablePagination from '@mui/material/TablePagination';
 import TableRow from '@mui/material/TableRow';
 import TableSortLabel from '@mui/material/TableSortLabel';
 import TextField from '@mui/material/TextField';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import SearchIcon from '@mui/icons-material/Search';
+import Tooltip from '@mui/material/Tooltip';
 import { useState, type ReactNode } from 'react';
 import { PAGE_SIZE } from '../../api/paging';
 import { SEARCH_DEBOUNCE_MS, useDebouncedCallback } from './debounce';
@@ -18,6 +20,8 @@ import { nextSort, parseSort, type ListState } from './listSearch';
 /** A column. With `sortField` (the API's field name) its header sorts the list. */
 export interface ListColumn<T> {
   label: string;
+  /** What the column means, shown in a tooltip on an info icon next to the header. */
+  help?: string;
   render: (row: T) => ReactNode;
   sortField?: string;
   align?: 'left' | 'right';
@@ -155,6 +159,15 @@ export function ListTable<T>({
                     </TableSortLabel>
                   ) : (
                     column.label
+                  )}
+                  {column.help && (
+                    <Tooltip title={column.help}>
+                      <InfoOutlinedIcon
+                        fontSize="inherit"
+                        aria-label={`About ${column.label}`}
+                        sx={{ ml: 0.5, verticalAlign: 'middle', color: 'text.secondary' }}
+                      />
+                    </Tooltip>
                   )}
                 </TableCell>
               );
