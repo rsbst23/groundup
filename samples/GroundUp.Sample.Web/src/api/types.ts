@@ -8,6 +8,11 @@ export interface MeDto {
   displayName: string | null;
   /** Null when the session has no current tenant. */
   tenantId: string | null;
+  /**
+   * Where the session is (GU-105): the current scope with the scopes above it. Null for a session
+   * with nowhere to be (no tenant and not allowed at System). Missing from older servers.
+   */
+  scope?: SessionScopeDto | null;
   roles: string[];
   /** True for a SuperAdmin and for a TenantAdmin of the current tenant: they pass every permission check (GU-96). */
   allPermissions: boolean;
@@ -18,6 +23,64 @@ export interface MeDto {
   issuedAt: string | null;
   expiresAt: string | null;
   authTime: string | null;
+}
+
+/** One scope as the session and scope endpoints show it (GU-105). */
+export interface ScopeItemDto {
+  levelKey: string;
+  scopeId: string;
+  name: string;
+}
+
+/** The session's current scope in GET /auth/me: the scope, and the scopes above it, most specific first, ending at System. */
+export interface SessionScopeDto extends ScopeItemDto {
+  chain: ScopeItemDto[];
+}
+
+/** Who may become a member of a scope of a level (GU-105 task 13); the API sends the number. */
+export const MembershipRule = { AnyAncestor: 0, Parent: 1, None: 2 } as const;
+export type MembershipRule = (typeof MembershipRule)[keyof typeof MembershipRule];
+
+/** GET /api/scopes/levels: one registered level. */
+export interface ScopeLevelDto {
+  id: string;
+  key: string;
+  name: string;
+  description: string | null;
+  parentLevelId: string | null;
+  inheritsRoles: boolean;
+  allowsNesting: boolean;
+  displayOrder: number;
+  membershipRule: MembershipRule;
+}
+
+/**
+ * GET /api/scopes/tree and /api/scopes/tree/search: one scope of the picker's tree, with its parent.
+ * `canEnter` is false for a scope shown only because it leads to one the caller may enter.
+ */
+export interface ScopeTreeNodeDto extends ScopeItemDto {
+  parentLevelKey: string | null;
+  parentScopeId: string | null;
+  canEnter: boolean;
+}
+
+/** GET /api/members/candidates: a person who could be added here, with the nearest scope above where they are a member. */
+export interface AddableMemberDto {
+  userId: string;
+  email: string;
+  displayName: string;
+  memberOfLevelKey: string;
+  memberOfScopeId: string;
+  memberOfName: string;
+}
+
+/** POST /api/members/bulk: what happened to one person. `roleGiven` is null when no role was asked for or they were not added. */
+export interface AddMemberOutcomeDto {
+  userId: string;
+  added: boolean;
+  roleGiven: boolean | null;
+  errorCode: string | null;
+  message: string | null;
 }
 
 /** One entry of GET /auth/me/tenants. Standard tenants carry `current`; enterprise tenants carry `subdomain`. */

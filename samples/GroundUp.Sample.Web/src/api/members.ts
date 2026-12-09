@@ -2,7 +2,7 @@ import { apiFetch } from './client';
 import type { ListState } from '../features/list/listSearch';
 import { listPath, type PaginatedData } from './paging';
 import { segment } from './query';
-import type { EffectivePermissionDto, TenantMemberDto, UserRoleDto } from './types';
+import type { AddableMemberDto, AddMemberOutcomeDto, EffectivePermissionDto, TenantMemberDto, UserRoleDto } from './types';
 
 /**
  * GET /api/members: the current tenant's Active and Pending members (by email unless sorted). Sort:
@@ -18,6 +18,25 @@ export async function listMembers(state: ListState, signal?: AbortSignal): Promi
  */
 export async function removeMember(userId: string): Promise<void> {
   await apiFetch<unknown>(`/api/members/${segment(userId)}`, { method: 'DELETE' });
+}
+
+/**
+ * GET /api/members/candidates (GU-105): people who meet the level's membership rule and are not
+ * members here yet, by email unless sorted. Sort: email, displayName; search: email and display name.
+ * Same rights as adding members.
+ */
+export async function listMemberCandidates(state: ListState, signal?: AbortSignal): Promise<PaginatedData<AddableMemberDto>> {
+  return (await apiFetch<PaginatedData<AddableMemberDto>>(listPath('/api/members/candidates', state), { signal })).data;
+}
+
+/**
+ * POST /api/members/bulk (GU-105): adds up to 100 people at the current scope, optionally giving each
+ * a role there. Those who can be added are; the answer reports every person.
+ */
+export async function addMembers(userIds: string[], roleId?: string): Promise<AddMemberOutcomeDto[]> {
+  return (
+    await apiFetch<AddMemberOutcomeDto[]>('/api/members/bulk', { method: 'POST', body: { userIds, roleId: roleId ?? null } })
+  ).data;
 }
 
 /** GET /api/members/{userId}: one Active or Pending member (GU-103). 404 for someone who is not a member. Needs auth.members.read. */

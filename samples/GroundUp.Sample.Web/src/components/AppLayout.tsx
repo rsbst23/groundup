@@ -8,6 +8,8 @@ import Typography from '@mui/material/Typography';
 import { useState, type ReactNode } from 'react';
 import { NavMenu } from './NavMenu';
 import { RequestInspector } from './RequestInspector';
+import { ScopePath } from './ScopePath';
+import { ScopePickerDialog } from './ScopePickerDialog';
 import { SessionButton } from './SessionButton';
 import { TenantPickerDialog } from './TenantPickerDialog';
 import { useInspectorEntries } from './useInspectorEntries';
@@ -19,7 +21,7 @@ interface AppLayoutProps {
   children: ReactNode;
 }
 
-/** App bar, navigation on the left, the session banner and the page on the right, the request inspector below. */
+/** App bar (with the current scope and the scope picker), navigation on the left, the session banner and the page on the right, the request inspector below. */
 export function AppLayout({ children }: AppLayoutProps) {
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const requestCount = useInspectorEntries().length;
@@ -28,9 +30,11 @@ export function AppLayout({ children }: AppLayoutProps) {
     <Box sx={{ display: 'flex' }}>
       <AppBar position="fixed" sx={{ zIndex: (theme) => theme.zIndex.drawer + 1 }}>
         <Toolbar>
-          <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
+          <Typography variant="h6" component="div" sx={{ mr: 3 }}>
             GroundUp Sample
           </Typography>
+          <ScopePath />
+          <Box sx={{ flexGrow: 1 }} />
           <Typography variant="body2" title="The host this app is served from" sx={{ mr: 2 }}>
             {window.location.host}
           </Typography>
@@ -62,6 +66,7 @@ export function AppLayout({ children }: AppLayoutProps) {
       </Box>
       <RequestInspector open={inspectorOpen} onClose={() => setInspectorOpen(false)} />
       <TenantPickerDialog />
+      <ScopePickerDialog />
     </Box>
   );
 }
