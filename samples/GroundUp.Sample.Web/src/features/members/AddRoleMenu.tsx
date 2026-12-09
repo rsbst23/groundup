@@ -15,19 +15,22 @@ interface AddRoleMenuProps {
   /** Why the roles are missing, when they could not be loaded. */
   rolesUnavailable: string | null;
   busy: boolean;
+  /** The current scope's level: only roles given at this level are offered (GU-105). */
+  levelKey?: string | null;
   onAdd: (role: TenantRoleDto) => void;
 }
 
-/** "Add role": a menu of the tenant's roles the member does not hold yet. */
-export function AddRoleMenu({ member, roles, rolesUnavailable, busy, onAdd }: AddRoleMenuProps) {
+/** "Add role": a menu of the roles given at this scope that the member does not hold yet. */
+export function AddRoleMenu({ member, roles, rolesUnavailable, busy, levelKey, onAdd }: AddRoleMenuProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const choices = roles ? rolesToAdd(roles, member) : [];
+  const choices = roles ? rolesToAdd(roles, member, levelKey) : [];
 
   return (
     <>
       <PermissionButton
         permission={PermissionKeys.RolesAssign}
         size="small"
+        variant="outlined"
         startIcon={<AddIcon />}
         disabled={busy}
         onClick={(event) => setAnchor(event.currentTarget)}
@@ -42,7 +45,7 @@ export function AddRoleMenu({ member, roles, rolesUnavailable, busy, onAdd }: Ad
         )}
         {!rolesUnavailable && roles === undefined && <MenuItem disabled>Loading roles…</MenuItem>}
         {!rolesUnavailable && roles !== undefined && choices.length === 0 && (
-          <MenuItem disabled>The member holds every role</MenuItem>
+          <MenuItem disabled>No other role can be given here</MenuItem>
         )}
         {choices.map((role) => (
           <MenuItem
