@@ -91,7 +91,73 @@ public sealed class ScopesApiTests : AdminApiTestBase
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
+    [Fact]
+    public async Task Tree_Member_TheirScopesWithThePathAbove_GreyWhereTheyMayNotEnter()
+    {
+        // Task 13: the member is in the tenant and one of its two workspaces
+        var org = await SeedOrganizationAsync();
+        var first = await CreateWorkspaceAsync(org.AdminToken, $"Alpha {org.Suffix}");
+        var second = await CreateWorkspaceAsync(org.AdminToken, $"Beta {org.Suffix}");
+        await AddWorkspaceMemberAsync(org, first);
+
+        var nodes = (await DataAsync(await SendAsync(HttpMethod.Get, "/api/scopes/tree", org.MemberToken))).EnumerateArray().ToList();
+
+        nodes.Select(n => n.GetProperty("scopeId").GetGuid()).Should().Equal(ScopeIds.System, org.TenantId, first);
+        nodes.Select(n => n.GetProperty("canEnter").GetBoolean()).Should().Equal(false, true, true);
+        var workspace = nodes[2];
+        workspace.GetProperty("levelKey").GetString().Should().Be("workspace");
+        workspace.GetProperty("parentLevelKey").GetString().Should().Be("tenant");
+        workspace.GetProperty("parentScopeId").GetGuid().Should().Be(org.TenantId);
+        nodes.Should().NotContain(n => n.GetProperty("scopeId").GetGuid() == second);
+    }
+
+    [Fact]
+    public async Task Tree_SystemAdmin_StartsAtSystem()
+    {
+        var token = await SystemAdminTokenAsync();
+
+        var nodes = (await DataAsync(await SendAsync(HttpMethod.Get, "/api/scopes/tree", token))).EnumerateArray().ToList();
+
+        nodes.Should().ContainSingle(n => n.GetProperty("scopeId").GetGuid() == ScopeIds.System && n.GetProperty("canEnter").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Search_ScopesTheCallerMayEnter_WithThePathAbove()
+    {
+        var org = await SeedOrganizationAsync();
+        var first = await CreateWorkspaceAsync(org.AdminToken, $"Alpha {org.Suffix}");
+        var second = await CreateWorkspaceAsync(org.AdminToken, $"Beta {org.Suffix}");
+        await AddWorkspaceMemberAsync(org, first);
+
+        var memberAlpha = await SearchIdsAsync($"Alpha {org.Suffix}", org.MemberToken);
+        var memberBeta = await SearchIdsAsync($"Beta {org.Suffix}", org.MemberToken);
+        var adminBeta = await SearchIdsAsync($"Beta {org.Suffix}", org.AdminToken);
+
+        var memberOrg = await SearchIdsAsync($"Admin Org {org.Suffix}", org.MemberToken);
+        var otherOrg = await SearchIdsAsync($"Admin Org {org.Suffix}", (await SeedOrganizationAsync()).MemberToken);
+
+        memberAlpha.Should().Equal(ScopeIds.System, org.TenantId, first);
+        memberBeta.Should().BeEmpty();
+        adminBeta.Should().Equal(ScopeIds.System, org.TenantId, second);
+        memberOrg.Should().Equal(ScopeIds.System, org.TenantId);
+        otherOrg.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Search_TooShortOrSignedOut_BadRequestOrUnauthorized()
+    {
+        var org = await SeedOrganizationAsync();
+
+        (await SendAsync(HttpMethod.Get, "/api/scopes/tree/search?q=a", org.MemberToken)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Client.SendAsync(new HttpRequestMessage(HttpMethod.Get, "/api/scopes/tree/search?q=abc")))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
     // ── Helpers ───────────────────────────────────────────────────
+
+    private async Task<List<Guid>> SearchIdsAsync(string term, string token)
+        => (await DataAsync(await SendAsync(HttpMethod.Get, $"/api/scopes/tree/search?q={Uri.EscapeDataString(term)}", token)))
+            .EnumerateArray().Select(n => n.GetProperty("scopeId").GetGuid()).ToList();
 
     private static List<Guid> Ids(System.Text.Json.JsonElement page)
         => page.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("scopeId").GetGuid()).ToList();

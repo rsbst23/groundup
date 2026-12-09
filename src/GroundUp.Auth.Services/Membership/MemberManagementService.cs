@@ -40,10 +40,12 @@ internal sealed class MemberManagementService : IMemberManagementService
     private readonly ScopeRightFinder _rightFinder;
     private readonly ILogger<MemberManagementService> _logger;
     private readonly IPermissionRepository? _permissionRepository;
+    private readonly IUserRoleService? _userRoleService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="MemberManagementService"/>. The permission repository
-    /// is used by the explanation (GU-103) only; registered by <c>AddGroundUpAuth</c>.
+    /// is used by the explanation (GU-103) only, the user role service by the bulk add's role (task 13);
+    /// both registered by <c>AddGroundUpAuth</c>.
     /// </summary>
     public MemberManagementService(
         ICurrentUser currentUser,
@@ -63,7 +65,8 @@ internal sealed class MemberManagementService : IMemberManagementService
         IUnitOfWork unitOfWork,
         IPermissionService permissionService,
         ILogger<MemberManagementService> logger,
-        IPermissionRepository? permissionRepository = null)
+        IPermissionRepository? permissionRepository = null,
+        IUserRoleService? userRoleService = null)
     {
         _currentUser = currentUser;
         _currentScope = currentScope;
@@ -84,6 +87,7 @@ internal sealed class MemberManagementService : IMemberManagementService
         _rightFinder = new ScopeRightFinder(permissionService);
         _logger = logger;
         _permissionRepository = permissionRepository;
+        _userRoleService = userRoleService;
     }
 
     /// <inheritdoc />
@@ -133,47 +137,115 @@ internal sealed class MemberManagementService : IMemberManagementService
     /// <inheritdoc />
     public async Task<OperationResult<MembershipDto>> AddMemberAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        var chain = await CurrentChainAsync(cancellationToken);
-        if (chain is null)
-        {
-            return ScopeNotFound<MembershipDto>();
-        }
-
-        // D2: nobody is added to System here, nor straight into a top-level scope without consent
-        if (chain.Scope.LevelKey == ScopeLevelKeys.System)
-        {
-            return OperationResult<MembershipDto>.BadRequest("System members are added by email by a System Admin.");
-        }
-
-        if (chain.Nodes.Count < 2 || chain.Nodes[1].LevelKey == ScopeLevelKeys.System)
-        {
-            return OperationResult<MembershipDto>.BadRequest(
-                "People join an organization through an invitation or a join link, not by being added directly.");
-        }
-
-        if (await _rightFinder.FindAsync(_currentUser.UserId, PermissionKeysAuth.MembersManage, chain, cancellationToken) is null)
-        {
-            return OperationResult<MembershipDto>.Forbidden("You do not have permission to add members here.");
-        }
-
-        // The level's membership rule (task 13): who may be added, and under which membership above
-        var level = await _levels.GetAsync(chain.Scope.Scope.LevelId, cancellationToken);
-        var rule = level?.MembershipRule ?? MembershipRule.AnyAncestor;
-        if (rule == MembershipRule.None)
-        {
-            return OperationResult<MembershipDto>.Fail(
-                $"People join {chain.Scope.Name} by invitation, not by being added directly.", 400, AuthErrorCodes.InvitationRequired);
-        }
-
-        var parent = await FindParentMembershipAsync(userId, chain, rule, cancellationToken);
-        if (parent is null)
-        {
-            return NotAMember<MembershipDto>(RequiredScopesText(chain, rule));
-        }
-
-        return await AddOrReactivateAsync(userId, chain.Scope.Scope, parent, cancellationToken);
+        var here = await CheckAddHereAsync(cancellationToken);
+        return here.Success && here.Data is { } target
+            ? await AddCheckedAsync(userId, target, cancellationToken)
+            : OperationResult<MembershipDto>.Fail(here.Message, here.StatusCode, here.ErrorCode);
     }
 
+    /// <inheritdoc />
+    public async Task<OperationResult<IReadOnlyList<AddMemberOutcomeDto>>> AddMembersAsync(
+        AddMembersDto request, CancellationToken cancellationToken = default)
+    {
+        const int maxPeople = 100;
+        var userIds = (request?.UserIds ?? []).Where(id => id != Guid.Empty).Distinct().ToList();
+        if (userIds.Count == 0)
+        {
+            return OperationResult<IReadOnlyList<AddMemberOutcomeDto>>.BadRequest("Pick at least one person to add.");
+        }
+
+        if (userIds.Count > maxPeople)
+        {
+            return OperationResult<IReadOnlyList<AddMemberOutcomeDto>>.BadRequest($"Add at most {maxPeople} people at a time.");
+        }
+
+        var here = await CheckAddHereAsync(cancellationToken);
+        if (!here.Success || here.Data is not { } target)
+        {
+            return OperationResult<IReadOnlyList<AddMemberOutcomeDto>>.Fail(here.Message, here.StatusCode, here.ErrorCode);
+        }
+
+        // The role is checked once for the caller, before anyone is added
+        var roleId = request!.RoleId;
+        if (roleId is { } role)
+        {
+            if (_userRoleService is null)
+            {
+                return OperationResult<IReadOnlyList<AddMemberOutcomeDto>>.BadRequest("Roles cannot be given while adding members here.");
+            }
+
+            var canGrant = await _userRoleService.CanGrantRoleAsync(role, cancellationToken);
+            if (!canGrant.Success)
+            {
+                return OperationResult<IReadOnlyList<AddMemberOutcomeDto>>.Fail(canGrant.Message, canGrant.StatusCode, canGrant.ErrorCode);
+            }
+
+            if (!canGrant.Data)
+            {
+                return OperationResult<IReadOnlyList<AddMemberOutcomeDto>>.Forbidden("You cannot give this role here.");
+            }
+        }
+
+        // Each person on their own: those who can be added are, the others are reported
+        var outcomes = new List<AddMemberOutcomeDto>();
+        foreach (var userId in userIds)
+        {
+            var added = await AddCheckedAsync(userId, target, cancellationToken);
+            if (!added.Success)
+            {
+                outcomes.Add(new AddMemberOutcomeDto(userId, false, null, added.ErrorCode, added.Message));
+                continue;
+            }
+
+            if (roleId is not { } given)
+            {
+                outcomes.Add(new AddMemberOutcomeDto(userId, true, null, null, null));
+                continue;
+            }
+
+            var granted = await _userRoleService!.AssignRoleAsync(userId, given, cancellationToken);
+            outcomes.Add(granted.Success
+                ? new AddMemberOutcomeDto(userId, true, true, null, null)
+                : new AddMemberOutcomeDto(userId, true, false, granted.ErrorCode, granted.Message));
+        }
+
+        return OperationResult<IReadOnlyList<AddMemberOutcomeDto>>.Ok(outcomes);
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<PaginatedData<AddableMemberDto>>> ListAddableMembersAsync(
+        FilterParams filterParams, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(filterParams);
+        var here = await CheckAddHereAsync(cancellationToken);
+        if (!here.Success || here.Data is not { } target)
+        {
+            return OperationResult<PaginatedData<AddableMemberDto>>.Fail(here.Message, here.StatusCode, here.ErrorCode);
+        }
+
+        var above = target.Rule == MembershipRule.Parent
+            ? [target.Chain.Nodes[1]]
+            : target.Chain.Nodes.Skip(1).ToList();
+        var page = await _membershipRepository.ListCandidatesAsync(
+            above.Select(n => n.Scope).ToList(), target.Chain.Scope.Scope, filterParams, cancellationToken);
+        if (!page.Success || page.Data is null)
+        {
+            return OperationResult<PaginatedData<AddableMemberDto>>.Fail(page.Message, page.StatusCode, page.ErrorCode);
+        }
+
+        return OperationResult<PaginatedData<AddableMemberDto>>.Ok(new PaginatedData<AddableMemberDto>
+        {
+            // The nearest scope above where they are a member: the chain is most specific first
+            Items = page.Data.Items
+                .Select(c => (Candidate: c, Node: above.First(n => c.MemberOfScopeIds.Contains(n.Scope.ScopeId))))
+                .Select(x => new AddableMemberDto(
+                    x.Candidate.UserId, x.Candidate.Email, x.Candidate.DisplayName, x.Node.LevelKey, x.Node.Scope.ScopeId, x.Node.Name))
+                .ToList(),
+            PageNumber = page.Data.PageNumber,
+            PageSize = page.Data.PageSize,
+            TotalRecords = page.Data.TotalRecords
+        });
+    }
     /// <inheritdoc />
     public async Task<OperationResult<MembershipDto>> AddSystemMemberAsync(string email, CancellationToken cancellationToken = default)
     {
@@ -473,6 +545,62 @@ internal sealed class MemberManagementService : IMemberManagementService
         return OperationResult.Ok();
     }
 
+    /// <summary>The current scope's chain and its level's membership rule, once adding there is allowed.</summary>
+    private sealed record AddTarget(ScopeChain Chain, MembershipRule Rule);
+
+    /// <summary>
+    /// Whether the caller may add members at the current scope at all: not at System nor directly under
+    /// it (D2), with <c>auth.members.manage</c> (<see cref="ScopeRightFinder"/>), and not at a level with
+    /// rule <see cref="MembershipRule.None"/> (task 13).
+    /// </summary>
+    private async Task<OperationResult<AddTarget>> CheckAddHereAsync(CancellationToken cancellationToken)
+    {
+        var chain = await CurrentChainAsync(cancellationToken);
+        if (chain is null)
+        {
+            return ScopeNotFound<AddTarget>();
+        }
+
+        // D2: nobody is added to System here, nor straight into a top-level scope without consent
+        if (chain.Scope.LevelKey == ScopeLevelKeys.System)
+        {
+            return OperationResult<AddTarget>.BadRequest("System members are added by email by a System Admin.");
+        }
+
+        if (chain.Nodes.Count < 2 || chain.Nodes[1].LevelKey == ScopeLevelKeys.System)
+        {
+            return OperationResult<AddTarget>.BadRequest(
+                "People join an organization through an invitation or a join link, not by being added directly.");
+        }
+
+        if (await _rightFinder.FindAsync(_currentUser.UserId, PermissionKeysAuth.MembersManage, chain, cancellationToken) is null)
+        {
+            return OperationResult<AddTarget>.Forbidden("You do not have permission to add members here.");
+        }
+
+        // The level's membership rule (task 13): who may be added, and under which membership above
+        var level = await _levels.GetAsync(chain.Scope.Scope.LevelId, cancellationToken);
+        var rule = level?.MembershipRule ?? MembershipRule.AnyAncestor;
+        if (rule == MembershipRule.None)
+        {
+            return OperationResult<AddTarget>.Fail(
+                $"People join {chain.Scope.Name} by invitation, not by being added directly.", 400, AuthErrorCodes.InvitationRequired);
+        }
+
+        return OperationResult<AddTarget>.Ok(new AddTarget(chain, rule));
+    }
+
+    /// <summary>Adds one person at an allowed target: they must meet the rule (409 <c>NOT_A_MEMBER</c>).</summary>
+    private async Task<OperationResult<MembershipDto>> AddCheckedAsync(Guid userId, AddTarget target, CancellationToken cancellationToken)
+    {
+        var parent = await FindParentMembershipAsync(userId, target.Chain, target.Rule, cancellationToken);
+        if (parent is null)
+        {
+            return NotAMember<MembershipDto>(RequiredScopesText(target.Chain, target.Rule));
+        }
+
+        return await AddOrReactivateAsync(userId, target.Chain.Scope.Scope, parent, cancellationToken);
+    }
     /// <summary>
     /// The membership a new membership at the chain's scope hangs under: the user's Active membership
     /// at the parent scope (<see cref="MembershipRule.Parent"/>), or at the nearest scope above that
@@ -487,7 +615,7 @@ internal sealed class MemberManagementService : IMemberManagementService
             return parent is { Success: true, Data.Status: MembershipStatus.Active } ? parent.Data : null;
         }
         var all = await _membershipRepository.GetForUserAsync(userId, cancellationToken: cancellationToken);
-        if (!all.Success || all.Data is null)
+        if (all is not { Success: true, Data: not null })
         {
             return null;
         }

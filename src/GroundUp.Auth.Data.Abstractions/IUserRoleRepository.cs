@@ -103,6 +103,19 @@ public interface IUserRoleRepository : IBaseRepository<UserRoleDto>
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// As <see cref="AddForTenantAsync"/>, at a scope of any level (GU-105): the assignment is stored
+    /// with <paramref name="scope"/>'s level and id, whatever <c>assignment.TenantId</c> says.
+    /// </summary>
+    /// <param name="assignment">The assignment to insert. <c>Id</c> and <c>TenantId</c> are ignored.</param>
+    /// <param name="scope">The scope it is granted at.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The saved assignment, or a 409 conflict when the same role and source already exist.</returns>
+    Task<OperationResult<UserRoleDto>> AddAtAsync(
+        UserRoleDto assignment,
+        ScopeRef scope,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Deletes the user's assignments of <paramref name="roleId"/> in <paramref name="tenantId"/>,
     /// either from every source or from <paramref name="source"/> only.
     /// System-level bypass: targets the tenant explicitly.

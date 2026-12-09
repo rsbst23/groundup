@@ -50,6 +50,7 @@ public sealed class MemberManagementServiceTests
     private readonly ITokenRevocationStore _store = Substitute.For<ITokenRevocationStore>();
     private readonly MembershipDto _membership = new(Guid.NewGuid(), MemberId, PermissionServiceKit.TenantLevelId, TenantId, null, "ext", MembershipStatus.Active);
     private readonly IScopeLevelRegistry _registry = ScopeStubs.Registry();
+    private readonly IUserRoleService _userRoleService = Substitute.For<IUserRoleService>();
     private readonly List<MembershipDto> _known = [];
     private readonly MemberManagementService _sut;
 
@@ -68,7 +69,7 @@ public sealed class MemberManagementServiceTests
         _memberships.GetAsync(Arg.Any<Guid>(), Arg.Any<ScopeRef>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<MembershipDto>.NotFound());
         _memberships.GetForUserAsync(MemberId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(_ => OperationResult<List<MembershipDto>>.Ok(_known.ToList()));
+            .Returns(_ => OperationResult<List<MembershipDto>>.Ok(_known.Where(m => m.UserId == MemberId).ToList()));
         _memberships.SetParentAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(OperationResult.Ok());
         GivenMembership(_membership);
         GivenRoles(TenantId, Row(MemberId, Editor));
@@ -90,7 +91,7 @@ public sealed class MemberManagementServiceTests
             new RoleGrantPolicy(_userRoles, RoleRepositoryStubs.WithoutGrants(_roles), _permissions, chains, _registry, []),
             new LastAdminGuard(_userRoles),
             new MembershipCascade(_memberships, _userRoles, _unitOfWork, revoker, chains, _registry),
-            revoker, _unitOfWork, _permissions, NullLogger<MemberManagementService>.Instance);
+            revoker, _unitOfWork, _permissions, NullLogger<MemberManagementService>.Instance, userRoleService: _userRoleService);
     }
 
     // ── Reads ─────────────────────────────────────────────────────
@@ -486,6 +487,114 @@ public sealed class MemberManagementServiceTests
         result.Data!.ParentMembershipId.Should().Be(system.Id);
         await _memberships.Received(1).SetParentAsync(earlier.Id, system.Id, Arg.Any<CancellationToken>());
         await _memberships.Received(1).SetStatusAsync(earlier.Id, MembershipStatus.Active, Arg.Any<CancellationToken>());
+    }
+
+    // ── Bulk add and candidates (task 13) ──────────────────────────
+
+    [Fact]
+    public async Task AddMembersAsync_NoPeopleOrMoreThan100_BadRequest()
+    {
+        GivenCurrentScope(PermissionServiceKit.Tenant(ChildId));
+
+        (await _sut.AddMembersAsync(new AddMembersDto([]))).StatusCode.Should().Be(400);
+        (await _sut.AddMembersAsync(new AddMembersDto(Enumerable.Range(0, 101).Select(_ => Guid.NewGuid()).ToList()))).StatusCode.Should().Be(400);
+        await _memberships.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task AddMembersAsync_SomeDoNotMeetTheRule_OthersAddedAndEachReported()
+    {
+        GivenCurrentScope(PermissionServiceKit.Tenant(ChildId));
+        var outsider = Guid.NewGuid();
+
+        var result = await _sut.AddMembersAsync(new AddMembersDto([MemberId, outsider, MemberId]));
+
+        result.StatusCode.Should().Be(200, result.Message);
+        result.Data.Should().HaveCount(2);
+        result.Data![0].Should().Be(new AddMemberOutcomeDto(MemberId, true, null, null, null));
+        result.Data[1].UserId.Should().Be(outsider);
+        result.Data[1].Added.Should().BeFalse();
+        result.Data[1].ErrorCode.Should().Be(AuthErrorCodes.NotAMember);
+        await _memberships.Received(1).AddAsync(Arg.Is<MembershipDto>(m => m.UserId == MemberId), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AddMembersAsync_RoleTheCallerCannotGive_ForbiddenAndNobodyAdded()
+    {
+        GivenCurrentScope(PermissionServiceKit.Tenant(ChildId));
+        _userRoleService.CanGrantRoleAsync(Editor.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<bool>.Ok(false));
+
+        var result = await _sut.AddMembersAsync(new AddMembersDto([MemberId], Editor.Id));
+
+        result.StatusCode.Should().Be(403);
+        await _memberships.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task AddMembersAsync_WithRole_GivesItToEachAdded_AndReportsARoleThatFailed()
+    {
+        GivenCurrentScope(PermissionServiceKit.Tenant(ChildId));
+        var second = Guid.NewGuid();
+        var secondsTenantMembership = _membership with { Id = Guid.NewGuid(), UserId = second };
+        _known.Add(secondsTenantMembership);
+        _memberships.GetAsync(second, Arg.Is<ScopeRef>(s => s.ScopeId == TenantId), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<MembershipDto>.Ok(secondsTenantMembership));
+        _memberships.GetForUserAsync(second, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(_ => OperationResult<List<MembershipDto>>.Ok(_known.Where(m => m.UserId == second).ToList()));
+        _userRoleService.CanGrantRoleAsync(Editor.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<bool>.Ok(true));
+        _userRoleService.AssignRoleAsync(MemberId, Editor.Id, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<UserRoleDto>.Ok(Row(MemberId, Editor)));
+        _userRoleService.AssignRoleAsync(second, Editor.Id, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<UserRoleDto>.Fail("Denied.", 403, AuthErrorCodes.PermissionNotHeld));
+
+        var result = await _sut.AddMembersAsync(new AddMembersDto([MemberId, second], Editor.Id));
+
+        result.Data.Should().Equal(
+            new AddMemberOutcomeDto(MemberId, true, true, null, null),
+            new AddMemberOutcomeDto(second, true, false, AuthErrorCodes.PermissionNotHeld, "Denied."));
+    }
+
+    [Fact]
+    public async Task AddMembersAsync_AtTheTopLevel_BadRequestBeforeAnyone()
+    {
+        var result = await _sut.AddMembersAsync(new AddMembersDto([MemberId]));
+
+        result.StatusCode.Should().Be(400);
+        await _memberships.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+    }
+
+    [Theory]
+    [InlineData(MembershipRule.AnyAncestor, 2)]
+    [InlineData(MembershipRule.Parent, 1)]
+    public async Task ListAddableMembersAsync_AsksForTheScopesTheRuleAccepts(MembershipRule rule, int scopes)
+    {
+        GivenTenantRule(rule);
+        GivenCurrentScope(PermissionServiceKit.Tenant(ChildId));
+        _memberships.ListCandidatesAsync(default!, default, default!, default).ReturnsForAnyArgs(
+            OperationResult<PaginatedData<MemberCandidateDto>>.Ok(new PaginatedData<MemberCandidateDto>
+            {
+                Items = [new MemberCandidateDto(MemberId, "m@test", "M", [ScopeIds.System, TenantId])],
+                PageNumber = 1,
+                PageSize = 10,
+                TotalRecords = 1
+            }));
+
+        var result = await _sut.ListAddableMembersAsync(new FilterParams());
+
+        await _memberships.Received(1).ListCandidatesAsync(
+            Arg.Is<IReadOnlyCollection<ScopeRef>>(s => s.Count == scopes && s.First().ScopeId == TenantId),
+            PermissionServiceKit.Tenant(ChildId), Arg.Any<FilterParams>(), Arg.Any<CancellationToken>());
+        // The nearest scope above where they are a member
+        result.Data!.Items.Should().ContainSingle().Which.MemberOfScopeId.Should().Be(TenantId);
+    }
+
+    [Fact]
+    public async Task ListAddableMembersAsync_WithoutMembersManage_Forbidden()
+    {
+        GivenCurrentScope(PermissionServiceKit.Tenant(ChildId));
+        GivenNoMembersManage();
+
+        (await _sut.ListAddableMembersAsync(new FilterParams())).StatusCode.Should().Be(403);
     }
 
     [Fact]

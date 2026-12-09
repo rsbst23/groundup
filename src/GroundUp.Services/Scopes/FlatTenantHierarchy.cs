@@ -28,6 +28,11 @@ public sealed class FlatTenantHierarchy : IScopeHierarchy
         string parentLevelKey, Guid parentScopeId, FilterParams filter, CancellationToken cancellationToken = default)
         => Task.FromResult(ScopeNodePages.Empty(filter));
 
+    /// <inheritdoc />
+    /// <remarks>Stand-in tenants are only ids, known to no list, so nothing is found.</remarks>
+    public Task<IReadOnlyList<ScopeNodeInfo>> SearchAsync(string term, int limit, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<ScopeNodeInfo>>([]);
+
     private static bool IsTenant(Guid scopeId) => scopeId != Guid.Empty && scopeId != ScopeIds.System;
 
     private static ScopeNodeInfo Node(Guid scopeId)

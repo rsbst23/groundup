@@ -89,8 +89,9 @@ public sealed class MembersController : BaseController
     }
 
     /// <summary>
-    /// Adds an existing user as a member of the current scope (GU-105). The user must be an Active
-    /// member of the scope above; refused at System and directly under it (people join an organization
+    /// Adds an existing user as a member of the current scope (GU-105). The user must meet the level's
+    /// membership rule (an Active member of the scope above, or of any scope above; 400
+    /// <c>INVITATION_REQUIRED</c> under rule None); refused at System and directly under it (people join an organization
     /// through invitations and join links). Needs <c>auth.members.manage</c> here, or above together with
     /// <c>auth.scopes.manage-below</c>. 201 when added, 200 when already a member or reactivated; 409
     /// <c>NOT_A_MEMBER</c>.
@@ -99,6 +100,38 @@ public sealed class MembersController : BaseController
     public async Task<ActionResult<OperationResult<MembershipDto>>> Add(
         [FromBody] AddMemberDto request, CancellationToken cancellationToken = default)
         => ToActionResult(await _memberManagementService.AddMemberAsync(request.UserId, cancellationToken));
+
+    /// <summary>
+    /// The people who could be added at the current scope (GU-105 task 13): members of the scope above,
+    /// or of any scope above, depending on the level's membership rule, who are not members here yet,
+    /// each with the nearest scope above where they are a member. Same rights as adding. Accepts
+    /// <c>FilterParams</c>: <c>sortBy</c> (email, displayName), <c>searchTerm</c> (email, display name).
+    /// Pagination metadata is also returned in the X-Total-Count, X-Page-Number, X-Page-Size and
+    /// X-Total-Pages headers.
+    /// </summary>
+    [HttpGet("candidates")]
+    public async Task<ActionResult<OperationResult<PaginatedData<AddableMemberDto>>>> Candidates(
+        [FromQuery] FilterParams filterParams, CancellationToken cancellationToken = default)
+    {
+        var result = await _memberManagementService.ListAddableMembersAsync(filterParams, cancellationToken);
+        if (result.Success && result.Data is not null)
+        {
+            AddPaginationHeaders(result.Data);
+        }
+
+        return ToActionResult(result);
+    }
+
+    /// <summary>
+    /// Adds up to 100 people at the current scope, optionally giving each a role there (GU-105 task 13).
+    /// The people who can be added are; the response lists every person with what happened
+    /// (<c>added</c>, <c>roleGiven</c>, and the error of the step that failed). 400, 403 or 404 when
+    /// nobody can be added here or the role cannot be given, before anyone is added.
+    /// </summary>
+    [HttpPost("bulk")]
+    public async Task<ActionResult<OperationResult<IReadOnlyList<AddMemberOutcomeDto>>>> AddMany(
+        [FromBody] AddMembersDto request, CancellationToken cancellationToken = default)
+        => ToActionResult(await _memberManagementService.AddMembersAsync(request, cancellationToken));
 
     /// <summary>
     /// Removes a member from the current scope, and from every scope below it. Needs

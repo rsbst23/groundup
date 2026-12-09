@@ -130,7 +130,7 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
   - _Requirements: 9.5_
 
 - [ ] 13. Web pages
-  - [ ] 13.0 Backend for the agreed pages: a membership rule per level (`Parent`, `AnyAncestor` default, `None`) set at level registration, used by the add check and by the cascade (under AnyAncestor a membership below ends only when no Active membership remains above); a tree of the scopes the caller may enter, loaded a branch at a time, with search; the people who can be added at the current scope; bulk add with an optional role, returning who was added and who failed and why; tests
+  - [x] 13.0 Backend for the agreed pages: a membership rule per level (`Parent`, `AnyAncestor` default, `None`) set at level registration, used by the add check and by the cascade (under AnyAncestor a membership below ends only when no Active membership remains above); a tree of the scopes the caller may enter, loaded a branch at a time, with search; the people who can be added at the current scope; bulk add with an optional role, returning who was added and who failed and why; tests. Also fixed: a role granted at a workspace was stored with the Tenant level id (`IUserRoleRepository.AddAtAsync` now writes the scope's own level)
   - [ ] 13.1 API types and functions; session `scope`; scope picker in the top bar
   - [ ] 13.2 Roles and policies pages (owner, inherited, assignable level); members page (add, roles at this scope); System members page; permissions page scope selector; renames in the UI
   - [ ] 13.3 Web tests; `npx tsc -b --noEmit`, `npm run lint`, `npm test`, `npm run build`

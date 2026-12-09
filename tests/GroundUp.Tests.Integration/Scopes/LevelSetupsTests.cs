@@ -186,5 +186,13 @@ public sealed class LevelSetupsTests : AuthIntegrationTestBase
                     : [],
                 _names.Count,
                 filter));
+
+        public Task<IReadOnlyList<ScopeNodeInfo>> SearchAsync(string term, int limit, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<ScopeNodeInfo>>(_names
+                .Where(n => n.Value.Contains(term, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(n => n.Value, StringComparer.OrdinalIgnoreCase)
+                .Take(limit)
+                .Select(n => new ScopeNodeInfo(n.Key, n.Value, parentLevelKey, parentScopeId))
+                .ToList());
     }
 }

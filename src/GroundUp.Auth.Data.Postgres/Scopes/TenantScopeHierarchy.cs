@@ -122,6 +122,25 @@ public sealed class TenantScopeHierarchy : IScopeHierarchy
         return ScopeNodePages.From(page.Select(t => ToInfo(t.Id, t.Name, t.ParentTenantId)).ToList(), total, filter);
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ScopeNodeInfo>> SearchAsync(string term, int limit, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(term) || limit <= 0)
+        {
+            return [];
+        }
+        var pattern = $"%{EscapeLike(term.Trim())}%";
+        var tenants = await _context.Tenants
+            .AsNoTracking()
+            .Where(t => t.Id != AuthRoleNames.SystemTenantId && EF.Functions.ILike(t.Name, pattern, "\\"))
+            .OrderBy(t => t.Name)
+            .ThenBy(t => t.Id)
+            .Take(limit)
+            .Select(t => new { t.Id, t.Name, t.ParentTenantId })
+            .ToListAsync(cancellationToken);
+        return tenants.Select(t => ToInfo(t.Id, t.Name, t.ParentTenantId)).ToList();
+    }
+
     private static ScopeNodeInfo ToInfo(Guid id, string name, Guid? parentTenantId)
         => parentTenantId is { } parent && parent != AuthRoleNames.SystemTenantId
             ? new ScopeNodeInfo(id, name, ScopeLevelKeys.Tenant, parent)

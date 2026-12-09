@@ -248,7 +248,7 @@ A single-label default domain such as `localhost` logs a warning: browsers drop 
 
 Access is granted at **scopes**. A scope is one node of a **level**: System (one scope, `ScopeIds.System`), Tenant (each organization, nesting through `ParentTenantId`), and any level an application adds, such as the sample's Workspace under Tenant. Memberships, roles, policies and role assignments all store a `(LevelId, ScopeId)` pair, so a new level needs no new tables.
 
-**Levels and hierarchies.** Levels are registered in code (`AddGroundUpScopes(l => l.AddLevel(key, name, parentKey, inheritsRoles, allowsNesting))`) and synced to `ScopeLevels` at startup; every level below System is optional (`WithoutTenantLevel()`), and three setups are tested: no Tenant level, tenants only, several levels. Each level has an `IScopeHierarchy` that answers "what is this scope's parent, name and children" from the app's own table (`TenantScopeHierarchy` reads tenants; the sample's `WorkspaceScopeHierarchy` reads its workspaces). `IScopeChainService` walks a scope up to System (the **chain**) and caches it for 15 minutes under `scope-chain:{levelId}:{scopeId}`.
+**Levels and hierarchies.** Levels are registered in code (`AddGroundUpScopes(l => l.AddLevel(key, name, parentKey, inheritsRoles, allowsNesting))`) and synced to `ScopeLevels` at startup; every level below System is optional (`WithoutTenantLevel()`), and three setups are tested: no Tenant level, tenants only, several levels. Each level has an `IScopeHierarchy` that answers "what is this scope's parent, name and children" (and finds scopes by name, for the scope picker's search) from the app's own table (`TenantScopeHierarchy` reads tenants; the sample's `WorkspaceScopeHierarchy` reads its workspaces). `IScopeChainService` walks a scope up to System (the **chain**) and caches it for 15 minutes under `scope-chain:{levelId}:{scopeId}`.
 
 **Access versus isolation.** Two different questions, kept apart:
 - *Isolation* is which rows a tenant's code can see. `BaseTenantRepository` still filters the app's own data by the current tenant; nothing in GU-105 changes that.
@@ -301,9 +301,10 @@ Applications can add rules with `IRoleAssignmentRule`. The last Tenant Admin of 
 |---|---|
 | `GET /api/members`, `DELETE /api/members/{userId}` (with the cascade) | `auth.members.read`, `auth.members.manage` (at the current scope, or above it with `auth.scopes.manage-below`) |
 | `POST /api/members` (`{ userId }`, GU-105: someone who meets the level's membership rule; refused at System, directly under it, and at a level with rule `None`) | `auth.members.manage`, as above |
+| `GET /api/members/candidates` (people who meet the rule and are not members yet, with the nearest scope above where they are), `POST /api/members/bulk` (`{ userIds, roleId? }`, up to 100; those who can be added are, each person reported with what happened) | `auth.members.manage`, as above; the role is checked once for the caller before anyone is added |
 | `POST`/`DELETE /api/members/{userId}/roles/{roleId}` (optional `?level=&scope=`, at or below the current scope) | the role rules above |
 | `GET`/`POST /api/system/members` (`{ email }`), `DELETE /api/system/members/{userId}` | System Admin |
-| `GET /api/scopes/levels`, `GET /api/scopes/{levelKey}/{scopeId}/children?level=` | signed in; children limited to the caller's reach |
+| `GET /api/scopes/levels`, `GET /api/scopes/{levelKey}/{scopeId}/children?level=`, `GET /api/scopes/tree` (the caller's scopes and the scopes above them, with `canEnter`), `GET /api/scopes/tree/search?q=` (matches the caller may enter, at most 20, with the scopes above them) | signed in; limited to the caller's reach (the entry rule of set-scope, `ScopeEntryRule`) |
 | `POST`/`GET /api/invitations`, `POST /api/invitations/{id}/resend`, `.../revoke` | `auth.invitations.send`, plus the right to grant the invitation's role |
 | `POST`/`GET /api/join-links`, `POST /api/join-links/{id}/regenerate`, `.../revoke` | `auth.joinlinks.manage`, plus the right to grant the link's role |
 

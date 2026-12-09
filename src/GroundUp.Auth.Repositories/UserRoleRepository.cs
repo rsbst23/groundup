@@ -164,13 +164,25 @@ public sealed class UserRoleRepository : TenantScopedRepository<UserRole, UserRo
     public async Task<OperationResult<UserRoleDto>> AddForTenantAsync(
         UserRoleDto assignment,
         CancellationToken cancellationToken = default)
+        => await AddAtAsync(
+            assignment,
+            new ScopeRef(await Levels.LevelIdForAsync(assignment.TenantId, cancellationToken), assignment.TenantId),
+            cancellationToken);
+
+    /// <inheritdoc />
+    /// <remarks>SYSTEM BYPASS: writes at the scope given, not the current tenant context.</remarks>
+    public async Task<OperationResult<UserRoleDto>> AddAtAsync(
+        UserRoleDto assignment,
+        ScopeRef scope,
+        CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(assignment);
         var entity = new UserRole
         {
             UserId = assignment.UserId,
             RoleId = assignment.RoleId,
-            LevelId = await Levels.LevelIdForAsync(assignment.TenantId, cancellationToken),
-            ScopeId = assignment.TenantId,
+            LevelId = scope.LevelId,
+            ScopeId = scope.ScopeId,
             Source = assignment.Source
         };
         Context.Set<UserRole>().Add(entity);

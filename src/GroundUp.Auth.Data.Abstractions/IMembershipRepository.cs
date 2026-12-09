@@ -37,6 +37,19 @@ public interface IMembershipRepository
         ScopeRef scope, FilterParams filterParams, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The people who could be added at <paramref name="target"/> (GU-105 task 13): active users with an
+    /// Active membership at one of <paramref name="from"/> and no Active or Pending one at the target
+    /// (an Inactive one is reactivated by adding). Paged; sort: <c>email</c>, <c>displayName</c>; search:
+    /// email and display name. Each comes with the scopes of <paramref name="from"/> where they are a member.
+    /// </summary>
+    /// <param name="from">The scopes whose members qualify.</param>
+    /// <param name="target">The scope they would be added to.</param>
+    /// <param name="filterParams">Paging, sorting and search.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<OperationResult<PaginatedData<MemberCandidateDto>>> ListCandidatesAsync(
+        IReadOnlyCollection<ScopeRef> from, ScopeRef target, FilterParams filterParams, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Adds a membership. 400 when the parent membership is not the same user's; 409
     /// <c>CONFLICT</c> when the user already has a membership at the scope.
     /// </summary>

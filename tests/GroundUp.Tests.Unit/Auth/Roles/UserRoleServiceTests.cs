@@ -67,7 +67,7 @@ public sealed class UserRoleServiceTests
 
         GivenMembership(TargetId, TenantId, MembershipStatus.Active);
         GivenAssignments(TargetId, Editor);
-        _userRoles.AddForTenantAsync(Arg.Any<UserRoleDto>(), Arg.Any<CancellationToken>())
+        _userRoles.AddAtAsync(Arg.Any<UserRoleDto>(), Arg.Any<ScopeRef>(), Arg.Any<CancellationToken>())
             .Returns(ci => OperationResult<UserRoleDto>.Ok(ci.ArgAt<UserRoleDto>(0) with { Id = Guid.NewGuid() }, statusCode: 201));
 
         _sut = new UserRoleService(
@@ -145,7 +145,7 @@ public sealed class UserRoleServiceTests
 
         result.StatusCode.Should().Be(409);
         result.ErrorCode.Should().Be(AuthErrorCodes.NotAMember);
-        await _userRoles.DidNotReceiveWithAnyArgs().AddForTenantAsync(default!, default);
+        await _userRoles.DidNotReceiveWithAnyArgs().AddAtAsync(default!, default, default);
         await _memberships.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
     }
 
@@ -155,8 +155,9 @@ public sealed class UserRoleServiceTests
         var result = await _sut.AssignRoleAsync(TargetId, Editor.Id);
 
         result.StatusCode.Should().Be(201);
-        await _userRoles.Received(1).AddForTenantAsync(
-            Arg.Is<UserRoleDto>(r => r.UserId == TargetId && r.RoleId == Editor.Id && r.TenantId == TenantId && r.Source == RoleAssignmentSource.Manual),
+        await _userRoles.Received(1).AddAtAsync(
+            Arg.Is<UserRoleDto>(r => r.UserId == TargetId && r.RoleId == Editor.Id && r.Source == RoleAssignmentSource.Manual),
+            PermissionServiceKit.Tenant(TenantId),
             Arg.Any<CancellationToken>());
     }
 
@@ -170,7 +171,7 @@ public sealed class UserRoleServiceTests
         var result = await _sut.AssignRoleAsync(TargetId, Editor.Id);
 
         result.StatusCode.Should().Be(403);
-        await _userRoles.DidNotReceiveWithAnyArgs().AddForTenantAsync(default!, default);
+        await _userRoles.DidNotReceiveWithAnyArgs().AddAtAsync(default!, default, default);
     }
 
     [Fact]
@@ -196,7 +197,7 @@ public sealed class UserRoleServiceTests
         var result = await _sut.AssignRoleAsync(TargetId, Editor.Id);
 
         result.StatusCode.Should().Be(200);
-        await _userRoles.DidNotReceiveWithAnyArgs().AddForTenantAsync(default!, default);
+        await _userRoles.DidNotReceiveWithAnyArgs().AddAtAsync(default!, default, default);
         await _eventBus.DidNotReceiveWithAnyArgs().PublishAsync<EntityCreatedEvent<UserRoleDto>>(default!, default);
     }
 
@@ -216,7 +217,7 @@ public sealed class UserRoleServiceTests
         var existing = Row(TargetId, Editor, RoleAssignmentSource.Manual);
         _userRoles.GetAssignmentsAsync(TargetId, Editor.Id, TenantId, Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<UserRoleDto>>.Ok([]), OperationResult<List<UserRoleDto>>.Ok([existing]));
-        _userRoles.AddForTenantAsync(Arg.Any<UserRoleDto>(), Arg.Any<CancellationToken>())
+        _userRoles.AddAtAsync(Arg.Any<UserRoleDto>(), Arg.Any<ScopeRef>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<UserRoleDto>.Fail("exists", 409));
 
         var result = await _sut.AssignRoleAsync(TargetId, Editor.Id);
@@ -237,8 +238,8 @@ public sealed class UserRoleServiceTests
         var result = await _sut.AssignRoleAsync(TargetId, SuperAdmin.Id);
 
         result.StatusCode.Should().Be(201);
-        await _userRoles.Received(1).AddForTenantAsync(
-            Arg.Is<UserRoleDto>(r => r.RoleId == SuperAdmin.Id && r.TenantId == ScopeIds.System), Arg.Any<CancellationToken>());
+        await _userRoles.Received(1).AddAtAsync(
+            Arg.Is<UserRoleDto>(r => r.RoleId == SuperAdmin.Id), PermissionServiceKit.SystemScope, Arg.Any<CancellationToken>());
     }
 
     [Fact]

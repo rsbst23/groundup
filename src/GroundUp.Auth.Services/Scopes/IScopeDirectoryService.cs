@@ -35,4 +35,24 @@ public interface IScopeDirectoryService
         string? childLevelKey,
         FilterParams filter,
         CancellationToken cancellationToken = default);
-}
+
+    /// <summary>
+    /// The scope picker's tree as far as it is known without loading branches (task 13): every scope the
+    /// caller is an Active member of and the current scope, each with the scopes above it. A System
+    /// Admin gets the System scope and the current scope's chain. Scopes shown only because they lead to
+    /// one the caller may enter have <see cref="ScopeTreeNodeDto.CanEnter"/> false. Ordered from System
+    /// down, then by name.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The nodes; 401 without a signed-in user.</returns>
+    Task<OperationResult<IReadOnlyList<ScopeTreeNodeDto>>> GetTreeAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Scopes at any level whose name contains <paramref name="term"/> and that the caller may enter, at
+    /// most 20, each with the scopes above it (so the picker can show the branches leading to them).
+    /// Same node shape and order as <see cref="GetTreeAsync"/>.
+    /// </summary>
+    /// <param name="term">At least 2 characters.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The nodes; 400 for a shorter term; 401 without a signed-in user.</returns>
+    Task<OperationResult<IReadOnlyList<ScopeTreeNodeDto>>> SearchAsync(string? term, CancellationToken cancellationToken = default);}
