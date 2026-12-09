@@ -8,8 +8,8 @@ namespace GroundUp.Auth.Data.Abstractions;
 
 /// <summary>
 /// Memberships at any scope (GU-105 design §4.3). SYSTEM BYPASS: every method names its scope or
-/// membership; none reads the current tenant. The membership rules (the parent gate, no direct add
-/// under System, the cascade) are the membership service's; this repository stores and reads.
+/// membership; none reads the current tenant. The membership rules (the level's membership rule, no direct
+/// add under System, the cascade) are the membership service's; this repository stores and reads.
 /// </summary>
 public interface IMembershipRepository
 {
@@ -37,6 +37,19 @@ public interface IMembershipRepository
         ScopeRef scope, FilterParams filterParams, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The people who could be added at <paramref name="target"/> (GU-105 task 13): active users with an
+    /// Active membership at one of <paramref name="from"/> and no Active or Pending one at the target
+    /// (an Inactive one is reactivated by adding). Paged; sort: <c>email</c>, <c>displayName</c>; search:
+    /// email and display name. Each comes with the scopes of <paramref name="from"/> where they are a member.
+    /// </summary>
+    /// <param name="from">The scopes whose members qualify.</param>
+    /// <param name="target">The scope they would be added to.</param>
+    /// <param name="filterParams">Paging, sorting and search.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<OperationResult<PaginatedData<MemberCandidateDto>>> ListCandidatesAsync(
+        IReadOnlyCollection<ScopeRef> from, ScopeRef target, FilterParams filterParams, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Adds a membership. 400 when the parent membership is not the same user's; 409
     /// <c>CONFLICT</c> when the user already has a membership at the scope.
     /// </summary>
@@ -50,6 +63,15 @@ public interface IMembershipRepository
     /// <param name="status">The new status.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task<OperationResult> SetStatusAsync(Guid membershipId, MembershipStatus status, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Hangs a membership under another membership of the same user, or under none (the membership
+    /// rule of its level decides which; the caller checks it). NotFound for an unknown membership.
+    /// </summary>
+    /// <param name="membershipId">The membership.</param>
+    /// <param name="parentMembershipId">The new parent membership, or null.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<OperationResult> SetParentAsync(Guid membershipId, Guid? parentMembershipId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// The membership and every membership below it, top down (the cascade of a remove or leave).

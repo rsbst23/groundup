@@ -90,6 +90,7 @@ public sealed class ScopeLevelRepository : IScopeLevelRepository
                     ParentLevelId = parentId,
                     InheritsRoles = definition.InheritsRoles,
                     AllowsNesting = definition.AllowsNesting,
+                    MembershipRule = definition.MembershipRule,
                     DisplayOrder = definition.DisplayOrder,
                     CreatedAt = DateTime.UtcNow
                 };
@@ -107,6 +108,7 @@ public sealed class ScopeLevelRepository : IScopeLevelRepository
                 || level.ParentLevelId != parentId
                 || level.InheritsRoles != definition.InheritsRoles
                 || level.AllowsNesting != definition.AllowsNesting
+                || level.MembershipRule != definition.MembershipRule
                 || level.DisplayOrder != definition.DisplayOrder)
             {
                 level.Name = definition.Name;
@@ -114,6 +116,7 @@ public sealed class ScopeLevelRepository : IScopeLevelRepository
                 level.ParentLevelId = parentId;
                 level.InheritsRoles = definition.InheritsRoles;
                 level.AllowsNesting = definition.AllowsNesting;
+                level.MembershipRule = definition.MembershipRule;
                 level.DisplayOrder = definition.DisplayOrder;
                 level.UpdatedAt = DateTime.UtcNow;
                 updated.Add(level.Key);

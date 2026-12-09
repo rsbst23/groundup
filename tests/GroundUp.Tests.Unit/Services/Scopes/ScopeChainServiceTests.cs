@@ -263,5 +263,8 @@ public sealed class ScopeChainServiceTests
         public Task<PaginatedData<ScopeNodeInfo>> GetChildrenAsync(
             string parentLevelKey, Guid parentScopeId, FilterParams filter, CancellationToken cancellationToken = default)
             => Task.FromResult(ScopeNodePages.Empty(filter));
+
+        public Task<IReadOnlyList<ScopeNodeInfo>> SearchAsync(string term, int limit, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<ScopeNodeInfo>>([]);
     }
 }

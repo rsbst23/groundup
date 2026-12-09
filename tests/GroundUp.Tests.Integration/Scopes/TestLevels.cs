@@ -32,6 +32,11 @@ public static class TestLevels
     /// <summary>A registry with the System and Tenant levels, for code built without a host.</summary>
     public static IScopeLevelRegistry Registry { get; } = new FixedRegistry([System, Tenant]);
 
+    /// <summary>A registry like <see cref="Registry"/> whose Tenant level has another membership rule.</summary>
+    /// <param name="tenantRule">The Tenant level's membership rule.</param>
+    public static IScopeLevelRegistry RegistryWith(MembershipRule tenantRule)
+        => new FixedRegistry([System, Tenant with { MembershipRule = tenantRule }]);
+
     /// <summary>The auth repositories' level ids, for repositories built without a host.</summary>
     public static AuthScopeLevels Auth { get; } = new(Registry);
 

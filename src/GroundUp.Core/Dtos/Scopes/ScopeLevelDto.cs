@@ -1,3 +1,5 @@
+using GroundUp.Core.Scopes;
+
 namespace GroundUp.Core.Dtos.Scopes;
 
 /// <summary>
@@ -11,6 +13,7 @@ namespace GroundUp.Core.Dtos.Scopes;
 /// <param name="InheritsRoles">Whether roles held at the parent scope also count at this level.</param>
 /// <param name="AllowsNesting">Whether a scope's parent may be of the same level.</param>
 /// <param name="DisplayOrder">Display ordering for UI rendering.</param>
+/// <param name="MembershipRule">Who may become a member of a scope of this level; ignored for System.</param>
 public sealed record ScopeLevelDto(
     Guid Id,
     string Key,
@@ -19,4 +22,5 @@ public sealed record ScopeLevelDto(
     Guid? ParentLevelId,
     bool InheritsRoles,
     bool AllowsNesting,
-    int DisplayOrder);
+    int DisplayOrder,
+    MembershipRule MembershipRule = MembershipRule.AnyAncestor);

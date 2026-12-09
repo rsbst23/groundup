@@ -43,4 +43,14 @@ public interface IScopeHierarchy
     /// <param name="cancellationToken">Cancellation token.</param>
     Task<PaginatedData<ScopeNodeInfo>> GetChildrenAsync(
         string parentLevelKey, Guid parentScopeId, FilterParams filter, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// This level's scopes whose name contains <paramref name="term"/> (case-insensitive), ordered by
+    /// name, at most <paramref name="limit"/> (GU-105 task 13: the scope picker's search). Callers filter
+    /// the matches by what the user may enter.
+    /// </summary>
+    /// <param name="term">The text to find in the name; not empty.</param>
+    /// <param name="limit">The most matches to return.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<IReadOnlyList<ScopeNodeInfo>> SearchAsync(string term, int limit, CancellationToken cancellationToken = default);
 }

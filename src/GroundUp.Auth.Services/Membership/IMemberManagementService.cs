@@ -41,7 +41,8 @@ public interface IMemberManagementService
     /// <summary>
     /// Adds a member to the current scope (GU-105 design §5.4). The caller holds
     /// <c>auth.members.manage</c> at the scope, or above it together with
-    /// <c>auth.scopes.manage-below</c>. The person must be an Active member of the scope above. Not
+    /// <c>auth.scopes.manage-below</c>. The person must meet the level's membership rule (task 13: an
+    /// Active member of the scope above, or of any scope above; nobody under rule None). Not
     /// allowed at System (see <see cref="AddSystemMemberAsync"/>) nor directly under System: people
     /// join an organization through organization creation, invitations and join links. An Inactive
     /// membership is reactivated; the memberships below it stay Inactive (G7).
@@ -49,9 +50,33 @@ public interface IMemberManagementService
     /// <returns>
     /// The membership (201 when new, 200 when it was there or reactivated); 400 at System or directly
     /// under it; 403 without the right; 404 when there is no current scope; 409 <c>NOT_A_MEMBER</c>
-    /// when the person is not an Active member of the scope above.
+    /// when the person does not meet the rule; 400 <c>INVITATION_REQUIRED</c> under rule None.
     /// </returns>
     Task<OperationResult<MembershipDto>> AddMemberAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Adds several people at the current scope (GU-105 task 13), each as <see cref="AddMemberAsync"/>
+    /// would, and gives each the role when one is named. Each person is handled on their own: those who
+    /// can be added are, and the others are reported with the reason. The scope and the role are
+    /// checked once first; when either fails nobody is added.
+    /// </summary>
+    /// <returns>
+    /// One outcome per person (200); 400 for no people, more than 100, or a scope where nobody can be
+    /// added; 403 without the right to add here or to give the role; 404 for no current scope or an
+    /// unknown role.
+    /// </returns>
+    Task<OperationResult<IReadOnlyList<AddMemberOutcomeDto>>> AddMembersAsync(AddMembersDto request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The people who could be added at the current scope (GU-105 task 13): Active members of the scope
+    /// directly above (rule <see cref="GroundUp.Core.Scopes.MembershipRule.Parent"/>) or of any scope
+    /// above (<see cref="GroundUp.Core.Scopes.MembershipRule.AnyAncestor"/>), who are not members here
+    /// yet, each with the nearest of those scopes. Same checks as <see cref="AddMemberAsync"/>.
+    /// Sort: <c>email</c>, <c>displayName</c>; search: email and display name.
+    /// </summary>
+    /// <returns>The page; 400, 403 and 404 as for <see cref="AddMemberAsync"/>.</returns>
+    Task<OperationResult<PaginatedData<AddableMemberDto>>> ListAddableMembersAsync(
+        FilterParams filterParams, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Adds a System member by email (GU-105 design §5.4), whatever the current scope. The person must

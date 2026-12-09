@@ -343,8 +343,8 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
             return OperationResult<RoleGrantResult>.Ok(new RoleGrantResult(existing, Created: false));
         }
 
-        var added = await _userRoleRepository.AddForTenantAsync(
-            new UserRoleDto(Guid.Empty, userId, role.Id, scope.ScopeId, role.Name, source), cancellationToken);
+        var added = await _userRoleRepository.AddAtAsync(
+            new UserRoleDto(Guid.Empty, userId, role.Id, scope.ScopeId, role.Name, source), scope, cancellationToken);
         if (added.Success && added.Data is not null)
         {
             return OperationResult<RoleGrantResult>.Ok(new RoleGrantResult(added.Data, Created: true));

@@ -443,38 +443,9 @@ public sealed class AuthSessionService : IAuthSessionService
         return chain?.OwningTenant?.Scope.ScopeId == tenantId ? chain : null;
     }
 
-    /// <summary>
-    /// Whether the user may make the scope their current one (design §6): a System Admin, an Active
-    /// member there, a holder of a role counted there (a parent tenant's role in a child tenant), or
-    /// someone who may manage it from above (<see cref="CanManageBelowAsync"/> at its parent).
-    /// </summary>
-    private async Task<bool> CanEnterAsync(Guid userId, ScopeChain chain, CancellationToken cancellationToken)
-    {
-        if (userId == Guid.Empty)
-        {
-            return false;
-        }
-
-        if (await _permissions.IsSystemAdminAsync(userId, cancellationToken))
-        {
-            return true;
-        }
-
-        var membership = await _memberships.GetAsync(userId, chain.Scope.Scope, cancellationToken);
-        if (membership is { Success: true, Data.IsActive: true })
-        {
-            return true;
-        }
-
-        var report = await _permissions.GetEffectivePermissionsAsync(userId, chain.Scope.Scope, cancellationToken);
-        if (report.Permissions.Grants.Count > 0)
-        {
-            return true;
-        }
-
-        return chain.Nodes.Count > 1
-            && await CanManageBelowAsync(userId, new ScopeChain(chain.Nodes.Skip(1).ToList()), cancellationToken);
-    }
+    /// <summary>Whether the user may make the scope their current one (<see cref="ScopeEntryRule"/>, design §6).</summary>
+    private Task<bool> CanEnterAsync(Guid userId, ScopeChain chain, CancellationToken cancellationToken)
+        => new ScopeEntryRule(_permissions, _memberships).CanEnterAsync(userId, chain, cancellationToken);
 
     /// <summary>The tenant's chain, then <see cref="CanEnterAsync"/>; false for an unknown tenant.</summary>
     private async Task<bool> CanEnterTenantAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken = default)
@@ -486,13 +457,9 @@ public sealed class AuthSessionService : IAuthSessionService
         return chain is not null && await CanEnterAsync(userId, chain, cancellationToken);
     }
 
-    /// <summary>
-    /// Whether the user may manage the scopes below the chain's scope: <c>auth.scopes.manage-below</c>
-    /// there or above (<see cref="ScopeRightFinder"/>). System Admins and Admins hold it.
-    /// </summary>
-    private async Task<bool> CanManageBelowAsync(Guid userId, ScopeChain chain, CancellationToken cancellationToken)
-        => await new ScopeRightFinder(_permissions).FindAsync(
-            userId, GroundUp.Auth.Core.PermissionKeysAuth.ScopesManageBelow, chain, cancellationToken) is not null;
+    /// <summary>Whether the user may manage the scopes below the chain's scope (<see cref="ScopeEntryRule"/>).</summary>
+    private Task<bool> CanManageBelowAsync(Guid userId, ScopeChain chain, CancellationToken cancellationToken)
+        => new ScopeEntryRule(_permissions, _memberships).CanManageBelowAsync(userId, chain, cancellationToken);
 
     /// <summary>
     /// The children of <paramref name="parentScopeId"/> at <paramref name="level"/> where the user has an

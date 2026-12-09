@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1180" viewBox="0 0 1200 1180" font-family="Roboto, Arial, sans-serif" font-size="14">
+  <title>GU-105 mockup 3: members of a workspace, details panel, bulk add</title>
+  <rect width="1200" height="1180" fill="#f5f5f5"/>
+  <rect width="1200" height="64" fill="#1976d2"/>
+  <text x="24" y="40" fill="#fff" font-size="20" font-weight="500">GroundUp Sample</text>
+  <rect x="230" y="16" width="430" height="32" rx="16" fill="#1565c0" stroke="#90caf9"/>
+  <text x="248" y="37" fill="#e3f2fd">Acme</text><text x="290" y="37" fill="#90caf9">›</text><text x="304" y="37" fill="#e3f2fd">Acme West</text>
+  <text x="378" y="37" fill="#90caf9">›</text><text x="392" y="37" fill="#fff" font-weight="500">Case 1042</text><text x="575" y="37" fill="#fff" font-weight="500">CHANGE ▾</text>
+  <rect y="64" width="200" height="1116" fill="#fff" stroke="#e0e0e0"/>
+  <g fill="#424242"><text x="24" y="100">Home</text><text x="24" y="136" fill="#1976d2" font-weight="500">Members</text><text x="24" y="172">Roles</text><text x="24" y="208">Policies</text></g>
+
+  <!-- ============ Part 1: list with the details panel open ============ -->
+  <text x="232" y="110" font-size="24">Members of Case 1042</text>
+  <rect x="660" y="88" width="150" height="36" rx="4" fill="#1976d2"/><text x="683" y="111" fill="#fff" font-weight="500">ADD MEMBERS</text>
+  <rect x="232" y="140" width="578" height="56" rx="4" fill="#e3f2fd"/>
+  <text x="248" y="162" fill="#0d47a1" font-size="13">Workspace does not inherit roles: roles held in Acme West do not</text>
+  <text x="248" y="182" fill="#0d47a1" font-size="13">count here. Give people roles in this workspace.</text>
+
+  <rect x="232" y="208" width="578" height="200" fill="#fff" stroke="#e0e0e0"/>
+  <g font-weight="500" font-size="13" fill="#424242"><text x="248" y="236">Name</text><text x="380" y="236">Email</text><text x="560" y="236">Status</text><text x="640" y="236">Roles here</text></g>
+  <line x1="232" y1="248" x2="810" y2="248" stroke="#e0e0e0"/>
+  <g font-size="13">
+    <text x="248" y="278">Sam Lee</text><text x="380" y="278">sam@acme.test</text><text x="560" y="278">Active</text><text x="640" y="278">Workspace Admin</text>
+    <line x1="232" y1="292" x2="810" y2="292" stroke="#eeeeee"/>
+    <rect x="233" y="293" width="576" height="44" fill="#e3f2fd"/>
+    <text x="248" y="320" font-weight="500">Ana Diaz</text><text x="380" y="320">ana@acme.test</text><text x="560" y="320">Active</text><text x="640" y="320">Case Reviewer</text>
+    <line x1="232" y1="337" x2="810" y2="337" stroke="#eeeeee"/>
+    <text x="248" y="366">Kim Park</text><text x="380" y="366">kim@acme.test</text><text x="560" y="366">Active</text><text x="640" y="366" fill="#9e9e9e">none</text>
+  </g>
+  <text x="248" y="398" fill="#757575" font-size="12">Click a row to open the person's details.</text>
+
+  <!-- Details slide-out -->
+  <rect x="830" y="64" width="370" height="560" fill="#fff" stroke="#e0e0e0"/>
+  <text x="850" y="104" font-size="20" font-weight="500">Ana Diaz</text><text x="1168" y="102" fill="#757575" font-size="18">✕</text>
+  <text x="850" y="128" fill="#616161" font-size="13">ana@acme.test</text>
+  <g font-size="13">
+    <text x="850" y="166" fill="#757575">Status</text><text x="960" y="166">Active</text>
+    <text x="850" y="190" fill="#757575">Member since</text><text x="960" y="190">2026-11-02</text>
+    <text x="850" y="214" fill="#757575">Also in</text><text x="960" y="214">Acme West, Acme</text>
+  </g>
+  <line x1="850" y1="232" x2="1180" y2="232" stroke="#eeeeee"/>
+  <text x="850" y="260" font-weight="500">Roles here</text>
+  <rect x="850" y="274" width="130" height="26" rx="13" fill="#eeeeee"/><text x="864" y="292" font-size="13">Case Reviewer ✕</text>
+  <rect x="850" y="312" width="110" height="32" rx="4" fill="none" stroke="#1976d2"/><text x="866" y="333" fill="#1976d2" font-size="13" font-weight="500">+ ADD ROLE</text>
+  <text x="850" y="366" fill="#757575" font-size="12">Offers only roles you may give here.</text>
+  <line x1="850" y1="384" x2="1180" y2="384" stroke="#eeeeee"/>
+  <text x="850" y="412" font-weight="500">Permissions</text>
+  <text x="850" y="436" fill="#1976d2" font-size="13">VIEW EFFECTIVE PERMISSIONS →</text>
+  <line x1="850" y1="460" x2="1180" y2="460" stroke="#eeeeee"/>
+  <rect x="850" y="480" width="200" height="34" rx="4" fill="none" stroke="#d32f2f"/><text x="866" y="502" fill="#d32f2f" font-size="13" font-weight="500">REMOVE FROM CASE 1042</text>
+  <text x="850" y="536" fill="#757575" font-size="12">Also removes them from scopes below,</text>
+  <text x="850" y="552" fill="#757575" font-size="12">unless they are still a member above.</text>
+  <text x="850" y="576" fill="#757575" font-size="12">Disabled with a reason when not allowed</text>
+  <text x="850" y="592" fill="#757575" font-size="12">(for example the last Admin).</text>
+
+  <!-- ============ Part 2: bulk add dialog ============ -->
+  <text x="232" y="672" font-size="16" font-weight="500" fill="#424242">Add members (dialog)</text>
+  <rect x="232" y="688" width="740" height="470" rx="6" fill="#fff" stroke="#bdbdbd"/>
+  <text x="252" y="722" font-weight="500" font-size="18">Add members to Case 1042</text>
+  <text x="252" y="746" fill="#757575" font-size="12">Pick people who are members of a scope above (System, Acme, Acme West) and not here yet.</text>
+  <rect x="252" y="760" width="700" height="34" rx="4" fill="#fff" stroke="#bdbdbd"/><text x="264" y="782" fill="#9e9e9e" font-size="13">Search by name or email</text>
+  <g font-size="13">
+    <rect x="252" y="806" width="700" height="30" fill="#fafafa"/>
+    <rect x="262" y="813" width="16" height="16" rx="2" fill="none" stroke="#757575"/><text x="290" y="826" font-weight="500">Select all (5)</text>
+    <rect x="262" y="847" width="16" height="16" rx="2" fill="#1976d2"/><text x="265" y="860" fill="#fff" font-size="12">✓</text><text x="290" y="860">Lee Wong · lee@acme.test</text><text x="700" y="860" fill="#757575" font-size="12">Acme West</text>
+    <rect x="262" y="877" width="16" height="16" rx="2" fill="#1976d2"/><text x="265" y="890" fill="#fff" font-size="12">✓</text><text x="290" y="890">Maya Roth · maya@acme.test</text><text x="700" y="890" fill="#757575" font-size="12">Acme</text>
+    <rect x="262" y="907" width="16" height="16" rx="2" fill="none" stroke="#757575"/><text x="290" y="920">Raj Patel · raj@vendor.test</text><text x="700" y="920" fill="#757575" font-size="12">System</text>
+    <rect x="262" y="937" width="16" height="16" rx="2" fill="none" stroke="#757575"/><text x="290" y="950">Tom Ng · tom@acme.test</text><text x="700" y="950" fill="#757575" font-size="12">Acme West</text>
+    <rect x="262" y="967" width="16" height="16" rx="2" fill="none" stroke="#757575"/><text x="290" y="980">Eve Hall · eve@acme.test</text><text x="700" y="980" fill="#757575" font-size="12">Acme</text>
+  </g>
+  <line x1="252" y1="996" x2="952" y2="996" stroke="#eeeeee"/>
+  <text x="252" y="1024" font-size="13">Give them a role (optional):</text>
+  <rect x="430" y="1006" width="240" height="30" rx="4" fill="#fff" stroke="#bdbdbd"/><text x="442" y="1026" font-size="13">Case Reviewer ▾</text>
+  <text x="252" y="1066" fill="#757575" font-size="12">One request adds everyone selected. If some cannot be added, the others are still added and the dialog lists</text>
+  <text x="252" y="1082" fill="#757575" font-size="12">who failed and why. Rule Parent lists only Acme West; rule None adds by invitation (GU-109). Hidden at the top level.</text>
+  <text x="720" y="1132" fill="#1976d2" font-weight="500">CANCEL</text>
+  <rect x="806" y="1110" width="146" height="34" rx="4" fill="#1976d2"/><text x="826" y="1132" fill="#fff" font-weight="500">ADD 2 PEOPLE</text>
+</svg>

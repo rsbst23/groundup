@@ -123,11 +123,14 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
 
 ## 105c-2: Web console (new branch after 105c-1 merges)
 
-- [ ] 12. Mockups
-  - [ ] 12.1 SVG mockups: scope picker, roles list with owners, members page with add member, System members page; review with Rob before building
+- [x] 12. Mockups
+  - [x] 12.1 SVG mockups: scope picker, roles list with owners, members page with add member, System members page; review with Rob before building
+  - Agreed with Rob: the picker is a tree with search, and each part of the top-bar path enters that scope; roles show "Defined in" and "For" (people here, or each level below), and the create dialog asks "Who is this role for?"; the Application/Workspace type leaves the UI; members open a slide-out panel (details, roles here, permissions, remove); Add members is a bulk add with an optional role, where the people who can be added are added and the dialog lists who failed and why
+  - Follow-up stories: GU-108 (code-defined roles), GU-109 (invitations for levels with membership rule None)
   - _Requirements: 9.5_
 
 - [ ] 13. Web pages
+  - [x] 13.0 Backend for the agreed pages: a membership rule per level (`Parent`, `AnyAncestor` default, `None`) set at level registration, used by the add check and by the cascade (under AnyAncestor a membership below ends only when no Active membership remains above); a tree of the scopes the caller may enter, loaded a branch at a time, with search; the people who can be added at the current scope; bulk add with an optional role, returning who was added and who failed and why; tests. Also fixed: a role granted at a workspace was stored with the Tenant level id (`IUserRoleRepository.AddAtAsync` now writes the scope's own level)
   - [ ] 13.1 API types and functions; session `scope`; scope picker in the top bar
   - [ ] 13.2 Roles and policies pages (owner, inherited, assignable level); members page (add, roles at this scope); System members page; permissions page scope selector; renames in the UI
   - [ ] 13.3 Web tests; `npx tsc -b --noEmit`, `npm run lint`, `npm test`, `npm run build`

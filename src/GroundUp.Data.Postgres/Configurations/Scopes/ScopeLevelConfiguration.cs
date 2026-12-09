@@ -33,6 +33,9 @@ public class ScopeLevelConfiguration : IEntityTypeConfiguration<ScopeLevel>
             .HasForeignKey(e => e.ParentLevelId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.Property(e => e.MembershipRule)
+            .HasConversion<int>();
+
         builder.Property(e => e.DisplayOrder)
             .HasDefaultValue(0);
     }

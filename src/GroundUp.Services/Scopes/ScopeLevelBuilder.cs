@@ -23,6 +23,7 @@ public sealed class ScopeLevelBuilder
     /// <param name="inheritsRoles">Whether roles held at the parent scope also count at this level.</param>
     /// <param name="allowsNesting">Whether a scope's parent may be a scope of this same level.</param>
     /// <param name="description">Optional description.</param>
+    /// <param name="membershipRule">Who may become a member of a scope of this level (default: a member of any scope above).</param>
     /// <returns>The builder, for chaining.</returns>
     public ScopeLevelBuilder AddLevel(
         string key,
@@ -30,10 +31,11 @@ public sealed class ScopeLevelBuilder
         string parentKey,
         bool inheritsRoles,
         bool allowsNesting = false,
-        string? description = null)
+        string? description = null,
+        MembershipRule membershipRule = MembershipRule.AnyAncestor)
     {
         _options.ApplicationLevels.Add(new ScopeLevelDefinition(
-            key, name, parentKey, inheritsRoles, allowsNesting, DisplayOrder: 0, description));
+            key, name, parentKey, inheritsRoles, allowsNesting, DisplayOrder: 0, description, membershipRule));
         return this;
     }
 

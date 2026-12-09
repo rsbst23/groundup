@@ -78,7 +78,8 @@ public sealed class ScopeLevelRepositoryTests : IDisposable
         var idsBefore = await GetIdsAsync();
         var changed = new ScopeLevelOptions();
         new ScopeLevelBuilder(changed).AddLevel(
-            "workspace", "Case", ScopeLevelKeys.Tenant, inheritsRoles: true, allowsNesting: true, description: "A case");
+            "workspace", "Case", ScopeLevelKeys.Tenant, inheritsRoles: true, allowsNesting: true, description: "A case",
+            membershipRule: MembershipRule.None);
 
         // Act
         var result = await SyncAsync(changed.GetDefinitions());
@@ -92,6 +93,7 @@ public sealed class ScopeLevelRepositoryTests : IDisposable
         workspace.Description.Should().Be("A case");
         workspace.InheritsRoles.Should().BeTrue();
         workspace.AllowsNesting.Should().BeTrue();
+        workspace.MembershipRule.Should().Be(MembershipRule.None);
     }
 
     [Fact]

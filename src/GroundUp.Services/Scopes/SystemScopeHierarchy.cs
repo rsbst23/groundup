@@ -27,4 +27,9 @@ public sealed class SystemScopeHierarchy : IScopeHierarchy
     public Task<PaginatedData<ScopeNodeInfo>> GetChildrenAsync(
         string parentLevelKey, Guid parentScopeId, FilterParams filter, CancellationToken cancellationToken = default)
         => Task.FromResult(ScopeNodePages.Empty(filter));
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ScopeNodeInfo>> SearchAsync(string term, int limit, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<ScopeNodeInfo>>(
+            limit > 0 && SystemNode.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ? [SystemNode] : []);
 }

@@ -18,7 +18,10 @@ internal sealed class ScopeDirectoryService : IScopeDirectoryService
     private readonly IScopeChainService _chains;
     private readonly IReadOnlyDictionary<string, IScopeHierarchy> _hierarchies;
     private readonly IMembershipRepository _memberships;
+    private readonly IPermissionService _permissions;
+    private readonly ICurrentScope _currentScope;
     private readonly ScopeRightFinder _rightFinder;
+    private readonly ScopeEntryRule _entryRule;
 
     public ScopeDirectoryService(
         ICurrentUser currentUser,
@@ -26,14 +29,18 @@ internal sealed class ScopeDirectoryService : IScopeDirectoryService
         IScopeChainService chains,
         IEnumerable<IScopeHierarchy> hierarchies,
         IMembershipRepository memberships,
-        IPermissionService permissions)
+        IPermissionService permissions,
+        ICurrentScope currentScope)
     {
         _currentUser = currentUser;
         _levels = levels;
         _chains = chains;
         _hierarchies = ScopeChainService.SelectHierarchies(hierarchies);
         _memberships = memberships;
+        _permissions = permissions;
+        _currentScope = currentScope;
         _rightFinder = new ScopeRightFinder(permissions);
+        _entryRule = new ScopeEntryRule(permissions, memberships);
     }
 
     /// <inheritdoc />
@@ -98,6 +105,128 @@ internal sealed class ScopeDirectoryService : IScopeDirectoryService
         }
 
         return OperationResult<PaginatedData<ScopeItemDto>>.Ok(await MemberChildrenAsync(userId, level, parentScopeId, filter, cancellationToken));
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<IReadOnlyList<ScopeTreeNodeDto>>> GetTreeAsync(CancellationToken cancellationToken = default)
+    {
+        var userId = _currentUser.UserId;
+        if (userId == Guid.Empty)
+        {
+            return OperationResult<IReadOnlyList<ScopeTreeNodeDto>>.Unauthorized();
+        }
+
+        var anchors = new List<ScopeRef>();
+        if (await _currentScope.GetAsync(cancellationToken) is { } current)
+        {
+            anchors.Add(current);
+        }
+
+        if (await _permissions.IsSystemAdminAsync(userId, cancellationToken))
+        {
+            // Everything opens from System, a branch at a time
+            if (await _levels.GetAsync(ScopeLevelKeys.System, cancellationToken) is { } system)
+            {
+                anchors.Add(new ScopeRef(system.Id, ScopeIds.System));
+            }
+        }
+        else
+        {
+            var memberships = await _memberships.GetForUserAsync(userId, cancellationToken: cancellationToken);
+            anchors.AddRange((memberships.Data ?? []).Where(m => m.IsActive).Select(m => new ScopeRef(m.LevelId, m.ScopeId)));
+        }
+
+        var tree = new TreeBuilder(this, userId);
+        foreach (var anchor in anchors.Distinct())
+        {
+            if (await _chains.GetChainAsync(anchor, cancellationToken) is { } chain)
+            {
+                await tree.AddAsync(chain, cancellationToken);
+            }
+        }
+
+        return OperationResult<IReadOnlyList<ScopeTreeNodeDto>>.Ok(tree.Nodes());
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<IReadOnlyList<ScopeTreeNodeDto>>> SearchAsync(string? term, CancellationToken cancellationToken = default)
+    {
+        const int maxMatches = 20;
+        const int perLevel = 50;
+        var userId = _currentUser.UserId;
+        if (userId == Guid.Empty)
+        {
+            return OperationResult<IReadOnlyList<ScopeTreeNodeDto>>.Unauthorized();
+        }
+
+        var text = term?.Trim() ?? string.Empty;
+        if (text.Length < 2)
+        {
+            return OperationResult<IReadOnlyList<ScopeTreeNodeDto>>.BadRequest("Type at least 2 characters to search.");
+        }
+
+        // Each level's matches, kept when the caller may enter them; a level's first 50 by name are read
+        var tree = new TreeBuilder(this, userId);
+        var found = 0;
+        foreach (var level in (await _levels.GetAllAsync(cancellationToken)).OrderBy(l => l.DisplayOrder))
+        {
+            if (!_hierarchies.TryGetValue(level.Key, out var hierarchy))
+            {
+                continue;
+            }
+
+            foreach (var match in await hierarchy.SearchAsync(text, perLevel, cancellationToken))
+            {
+                if (found == maxMatches)
+                {
+                    break;
+                }
+
+                var chain = await _chains.GetChainAsync(new ScopeRef(level.Id, match.ScopeId), cancellationToken);
+                if (chain is not null && await _entryRule.CanEnterAsync(userId, chain, cancellationToken))
+                {
+                    await tree.AddAsync(chain, cancellationToken);
+                    found++;
+                }
+            }
+        }
+
+        return OperationResult<IReadOnlyList<ScopeTreeNodeDto>>.Ok(tree.Nodes());
+    }
+
+    /// <summary>
+    /// Collects chains into tree nodes, once per scope, with whether the caller may enter each (asked
+    /// once per scope; the permission checks behind it are cached).
+    /// </summary>
+    private sealed class TreeBuilder(ScopeDirectoryService directory, Guid userId)
+    {
+        private readonly Dictionary<ScopeRef, (ScopeTreeNodeDto Node, int Depth)> _nodes = [];
+
+        public async Task AddAsync(ScopeChain chain, CancellationToken cancellationToken)
+        {
+            for (var i = chain.Nodes.Count - 1; i >= 0; i--)
+            {
+                var node = chain.Nodes[i];
+                if (_nodes.ContainsKey(node.Scope))
+                {
+                    continue;
+                }
+
+                var parentLevel = node.Parent is { } parent ? await directory._levels.GetAsync(parent.LevelId, cancellationToken) : null;
+                var canEnter = await directory._entryRule.CanEnterAsync(userId, new ScopeChain(chain.Nodes.Skip(i).ToList()), cancellationToken);
+                _nodes[node.Scope] = (
+                    new ScopeTreeNodeDto(node.LevelKey, node.Scope.ScopeId, node.Name, parentLevel?.Key, node.Parent?.ScopeId, canEnter),
+                    chain.Nodes.Count - 1 - i);
+            }
+        }
+
+        public IReadOnlyList<ScopeTreeNodeDto> Nodes()
+            => _nodes.Values
+                .OrderBy(n => n.Depth)
+                .ThenBy(n => n.Node.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(n => n.Node.ScopeId)
+                .Select(n => n.Node)
+                .ToList();
     }
 
     /// <summary>

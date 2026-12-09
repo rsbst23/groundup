@@ -116,6 +116,54 @@ public sealed class MembershipRepository : IMembershipRepository
     }
 
     /// <inheritdoc />
+    public async Task<OperationResult<PaginatedData<MemberCandidateDto>>> ListCandidatesAsync(
+        IReadOnlyCollection<ScopeRef> from, ScopeRef target, FilterParams filterParams, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        ArgumentNullException.ThrowIfNull(filterParams);
+        var fromScopes = from.ToHashSet();
+        var fromIds = fromScopes.Select(s => s.ScopeId).Distinct().ToList();
+        var targetLevel = target.LevelId;
+        var targetScope = target.ScopeId;
+        var present = Memberships
+            .Where(m => m.LevelId == targetLevel && m.ScopeId == targetScope && m.Status != MembershipStatus.Inactive)
+            .Select(m => m.UserId);
+        // Scope ids are unique across levels, so the id alone picks the scope; the pair is checked below
+        var eligible = Memberships
+            .Where(m => fromIds.Contains(m.ScopeId) && m.Status == MembershipStatus.Active)
+            .Select(m => m.UserId);
+        var options = new ListQueryOptions<User>
+        {
+            Fields = new ListFieldMap<User>()
+                .Sort("email", u => u.Email)
+                .Sort("displayName", u => u.DisplayName)
+                .Search(u => u.Email, u => u.DisplayName),
+            DefaultOrder = q => q.OrderBy(u => u.Email),
+            TieBreaker = u => u.Id
+        };
+        var paged = await _context.Set<User>().AsNoTracking()
+            .Where(u => u.IsActive && u.MergedIntoUserId == null && eligible.Contains(u.Id) && !present.Contains(u.Id))
+            .ToPagedListAsync(filterParams, u => new { u.Id, u.Email, u.DisplayName }, options, cancellationToken);
+        var userIds = paged.Items.Select(u => u.Id).ToList();
+        var memberOf = (await Memberships.AsNoTracking()
+                .Where(m => userIds.Contains(m.UserId) && fromIds.Contains(m.ScopeId) && m.Status == MembershipStatus.Active)
+                .Select(m => new { m.UserId, m.LevelId, m.ScopeId })
+                .ToListAsync(cancellationToken))
+            .Where(m => fromScopes.Contains(new ScopeRef(m.LevelId, m.ScopeId)))
+            .ToList();
+        return OperationResult<PaginatedData<MemberCandidateDto>>.Ok(new PaginatedData<MemberCandidateDto>
+        {
+            Items = paged.Items
+                .Select(u => new MemberCandidateDto(
+                    u.Id, u.Email, u.DisplayName, memberOf.Where(m => m.UserId == u.Id).Select(m => m.ScopeId).ToList()))
+                .ToList(),
+            PageNumber = paged.PageNumber,
+            PageSize = paged.PageSize,
+            TotalRecords = paged.TotalRecords
+        });
+    }
+
+    /// <inheritdoc />
     public async Task<OperationResult<MembershipDto>> AddAsync(MembershipDto membership, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(membership);
@@ -152,6 +200,28 @@ public sealed class MembershipRepository : IMembershipRepository
                 .SetProperty(m => m.UpdatedAt, DateTime.UtcNow), cancellationToken);
 
         return updated == 0 ? OperationResult.NotFound("Membership not found.") : OperationResult.Ok();
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult> SetParentAsync(Guid membershipId, Guid? parentMembershipId, CancellationToken cancellationToken = default)
+    {
+        var membership = await Memberships.AsNoTracking().FirstOrDefaultAsync(m => m.Id == membershipId, cancellationToken);
+        if (membership is null)
+        {
+            return OperationResult.NotFound("Membership not found.");
+        }
+        if (parentMembershipId is { } parentId
+            && (parentId == membershipId
+                || !await Memberships.AnyAsync(m => m.Id == parentId && m.UserId == membership.UserId, cancellationToken)))
+        {
+            return OperationResult.BadRequest("The parent membership is not this user's.");
+        }
+        await Memberships
+            .Where(m => m.Id == membershipId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(m => m.ParentMembershipId, parentMembershipId)
+                .SetProperty(m => m.UpdatedAt, DateTime.UtcNow), cancellationToken);
+        return OperationResult.Ok();
     }
 
     /// <inheritdoc />

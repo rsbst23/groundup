@@ -85,6 +85,12 @@ public static class AuthErrorCodes
     public const string NotAMember = "NOT_A_MEMBER";
 
     /// <summary>
+    /// People cannot be added directly at this scope: its level's membership rule is None, so they join
+    /// by invitation (400, GU-105 task 13; invitations to any scope are GU-109).
+    /// </summary>
+    public const string InvitationRequired = "INVITATION_REQUIRED";
+
+    /// <summary>
     /// The role cannot be assigned at this scope: its level is another level (for example a Workspace
     /// role at a tenant) (400, GU-105).
     /// </summary>

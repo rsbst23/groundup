@@ -9,6 +9,7 @@ using GroundUp.Auth.Services.Membership;
 using GroundUp.Auth.Services.Revocation;
 using GroundUp.Auth.Services.Roles;
 using GroundUp.Core.Abstractions;
+using GroundUp.Core.Scopes;
 using GroundUp.Data.Postgres;
 using GroundUp.Tests.Integration.Scopes;
 using Microsoft.EntityFrameworkCore;
@@ -73,17 +74,17 @@ public sealed class MemberManagementServiceIntegrationTests : AuthIntegrationTes
     }
 
     [Fact]
-    public async Task AddMemberAsync_AfterRemoval_ReactivatesOnly_TheMembershipsBelowStayInactive()
+    public async Task AddMemberAsync_ParentRule_AfterRemoval_ReactivatesOnly_TheMembershipsBelowStayInactive()
     {
         var org = await SeedTreeAsync();
         await using (var context = Fixture.CreateContext())
         {
-            (await CreateService(context, org.AdminId, org.ChildId).RemoveMemberAsync(org.MemberId)).Success.Should().BeTrue();
+            (await CreateService(context, org.AdminId, org.ChildId, MembershipRule.Parent).RemoveMemberAsync(org.MemberId)).Success.Should().BeTrue();
         }
 
         await using (var context = Fixture.CreateContext())
         {
-            var again = await CreateService(context, org.AdminId, org.ChildId).AddMemberAsync(org.MemberId);
+            var again = await CreateService(context, org.AdminId, org.ChildId, MembershipRule.Parent).AddMemberAsync(org.MemberId);
             again.StatusCode.Should().Be(200, again.Message);
         }
 
@@ -92,6 +93,71 @@ public sealed class MemberManagementServiceIntegrationTests : AuthIntegrationTes
         byScope[org.ParentId].Status.Should().Be(MembershipStatus.Active);
         byScope[org.ChildId].Status.Should().Be(MembershipStatus.Active);
         byScope[org.GrandchildId].Status.Should().Be(MembershipStatus.Inactive);
+    }
+
+    [Fact]
+    public async Task RemoveMemberAsync_AnyAncestor_AtTheChild_TheGrandchildMovesUnderTheParentMembershipAndKeepsItsRole()
+    {
+        // Task 13: the member is still in the parent tenant, so the grandchild membership stays
+        var org = await SeedTreeAsync();
+        await using (var context = Fixture.CreateContext())
+        {
+            var result = await CreateService(context, org.AdminId, org.ChildId).RemoveMemberAsync(org.MemberId);
+            result.Success.Should().BeTrue(result.Message);
+        }
+
+        await using var verify = Fixture.CreateContext();
+        var byScope = await verify.Memberships.AsNoTracking().Where(m => m.UserId == org.MemberId).ToDictionaryAsync(m => m.ScopeId);
+        byScope[org.ChildId].Status.Should().Be(MembershipStatus.Inactive);
+        byScope[org.GrandchildId].Status.Should().Be(MembershipStatus.Active);
+        byScope[org.GrandchildId].ParentMembershipId.Should().Be(byScope[org.ParentId].Id);
+        (await verify.UserRoles.AnyAsync(ur => ur.UserId == org.MemberId && ur.ScopeId == org.GrandchildId)).Should().BeTrue();
+        (await verify.UserRoles.AnyAsync(ur => ur.UserId == org.MemberId && ur.ScopeId == org.ChildId)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task RemoveMemberAsync_ParentRule_AtTheChild_EndsTheGrandchildToo()
+    {
+        var org = await SeedTreeAsync();
+        await using (var context = Fixture.CreateContext())
+        {
+            var result = await CreateService(context, org.AdminId, org.ChildId, MembershipRule.Parent).RemoveMemberAsync(org.MemberId);
+            result.Success.Should().BeTrue(result.Message);
+        }
+
+        await using var verify = Fixture.CreateContext();
+        var byScope = await verify.Memberships.AsNoTracking().Where(m => m.UserId == org.MemberId).ToDictionaryAsync(m => m.ScopeId);
+        byScope[org.ParentId].Status.Should().Be(MembershipStatus.Active);
+        byScope[org.ChildId].Status.Should().Be(MembershipStatus.Inactive);
+        byScope[org.GrandchildId].Status.Should().Be(MembershipStatus.Inactive);
+    }
+
+    [Fact]
+    public async Task AddMemberAsync_AnyAncestor_OnlyASystemMember_AddedUnderTheSystemMembership()
+    {
+        var org = await SeedTreeAsync();
+        var staff = await SeedUserAsync($"ext-{Guid.NewGuid():N}", $"s-{Guid.NewGuid():N}@test.com");
+        var systemMembership = await SeedMembershipAsync(staff, ScopeIds.System);
+        await using var context = Fixture.CreateContext();
+
+        var result = await CreateService(context, org.AdminId, org.ChildId).AddMemberAsync(staff);
+
+        result.StatusCode.Should().Be(201, result.Message);
+        result.Data!.ParentMembershipId.Should().Be(systemMembership);
+    }
+
+    [Fact]
+    public async Task AddMemberAsync_ParentRule_OnlyASystemMember_NotAMember()
+    {
+        var org = await SeedTreeAsync();
+        var staff = await SeedUserAsync($"ext-{Guid.NewGuid():N}", $"s-{Guid.NewGuid():N}@test.com");
+        await SeedMembershipAsync(staff, ScopeIds.System);
+        await using var context = Fixture.CreateContext();
+
+        var result = await CreateService(context, org.AdminId, org.ChildId, MembershipRule.Parent).AddMemberAsync(staff);
+
+        result.ErrorCode.Should().Be(AuthErrorCodes.NotAMember);
+        (await context.Memberships.AnyAsync(m => m.UserId == staff && m.ScopeId == org.ChildId)).Should().BeFalse();
     }
 
     // ── Helpers ───────────────────────────────────────────────────
@@ -134,12 +200,13 @@ public sealed class MemberManagementServiceIntegrationTests : AuthIntegrationTes
         return new Tree(parentId, childId, grandchildId, adminId, memberId);
     }
 
-    private MemberManagementService CreateService(AuthDbContext context, Guid callerId, Guid currentTenantId)
+    private MemberManagementService CreateService(
+        AuthDbContext context, Guid callerId, Guid currentTenantId, MembershipRule tenantRule = MembershipRule.AnyAncestor)
     {
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.UserId.Returns(callerId);
         var tenantContext = CreateTenantContext(currentTenantId);
-        var levels = TestLevels.Registry;
+        var levels = TestLevels.RegistryWith(tenantRule);
         var cache = new MemoryCache(new MemoryCacheOptions());
         var chains = TestPermissionServices.Chains(context, cache);
         var userRoles = new UserRoleRepository(context, tenantContext, TestLevels.Auth);
@@ -162,7 +229,7 @@ public sealed class MemberManagementServiceIntegrationTests : AuthIntegrationTes
             new InvitationRepository(context),
             new RoleGrantPolicy(userRoles, roles, permissions, chains, levels, []),
             new LastAdminGuard(userRoles, chains, levels),
-            new MembershipCascade(memberships, userRoles, unitOfWork, revoker),
+            new MembershipCascade(memberships, userRoles, unitOfWork, revoker, chains, levels),
             revoker,
             unitOfWork,
             permissions,

@@ -10,6 +10,7 @@ namespace GroundUp.Core.Scopes;
 /// <param name="AllowsNesting">Whether a scope's parent may be of the same level.</param>
 /// <param name="DisplayOrder">Display ordering for UI rendering.</param>
 /// <param name="Description">Optional description.</param>
+/// <param name="MembershipRule">Who may become a member of a scope of this level (default: a member of any scope above).</param>
 public sealed record ScopeLevelDefinition(
     string Key,
     string Name,
@@ -17,4 +18,5 @@ public sealed record ScopeLevelDefinition(
     bool InheritsRoles,
     bool AllowsNesting,
     int DisplayOrder,
-    string? Description = null);
+    string? Description = null,
+    MembershipRule MembershipRule = MembershipRule.AnyAncestor);

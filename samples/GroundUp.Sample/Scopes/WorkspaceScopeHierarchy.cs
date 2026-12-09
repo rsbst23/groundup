@@ -84,6 +84,25 @@ public sealed class WorkspaceScopeHierarchy : IScopeHierarchy
         return ScopeNodePages.From(page.Select(p => ToInfo(p.Id, p.Name, p.TenantId)).ToList(), total, filter);
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ScopeNodeInfo>> SearchAsync(string term, int limit, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(term) || limit <= 0)
+        {
+            return [];
+        }
+        var lower = term.Trim().ToLower();
+        var workspaces = await _context.Workspaces
+            .AsNoTracking()
+            .Where(p => p.Name.ToLower().Contains(lower))
+            .OrderBy(p => p.Name)
+            .ThenBy(p => p.Id)
+            .Take(limit)
+            .Select(p => new { p.Id, p.Name, p.TenantId })
+            .ToListAsync(cancellationToken);
+        return workspaces.Select(p => ToInfo(p.Id, p.Name, p.TenantId)).ToList();
+    }
+
     private static ScopeNodeInfo ToInfo(Guid id, string name, Guid tenantId)
         => new(id, name, ScopeLevelKeys.Tenant, tenantId);
 }

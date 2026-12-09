@@ -1,3 +1,5 @@
+using GroundUp.Core.Scopes;
+
 namespace GroundUp.Core.Entities.Scopes;
 
 /// <summary>
@@ -30,6 +32,12 @@ public sealed class ScopeLevel : BaseEntity, IAuditable
 
     /// <summary>Whether a scope's parent may be a scope of the same level (a child tenant under a tenant).</summary>
     public bool AllowsNesting { get; set; }
+
+    /// <summary>
+    /// Who may become a member of a scope of this level, and what ends that membership (see
+    /// <see cref="GroundUp.Core.Scopes.MembershipRule"/>). Ignored for System.
+    /// </summary>
+    public MembershipRule MembershipRule { get; set; }
 
     /// <summary>Display ordering for UI rendering.</summary>
     public int DisplayOrder { get; set; }

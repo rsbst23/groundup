@@ -32,6 +32,25 @@ public sealed class ScopesController : BaseController
         => ToActionResult(await _directory.ListLevelsAsync(cancellationToken));
 
     /// <summary>
+    /// The scope picker's tree as far as it is known without loading branches (GU-105 task 13): the
+    /// scopes the caller is a member of and the current scope, with the scopes above them; a System
+    /// Admin gets System. Each node has its parent and <c>canEnter</c> (false for a scope shown only
+    /// because it leads to one the caller may enter). Branches load with the children endpoint.
+    /// </summary>
+    [HttpGet("tree")]
+    public async Task<ActionResult<OperationResult<IReadOnlyList<ScopeTreeNodeDto>>>> Tree(CancellationToken cancellationToken = default)
+        => ToActionResult(await _directory.GetTreeAsync(cancellationToken));
+
+    /// <summary>
+    /// Scopes at any level whose name contains <c>q</c> (at least 2 characters) and that the caller may
+    /// enter, at most 20, with the scopes above them, in the same shape as the tree.
+    /// </summary>
+    [HttpGet("tree/search")]
+    public async Task<ActionResult<OperationResult<IReadOnlyList<ScopeTreeNodeDto>>>> SearchTree(
+        [FromQuery] string? q = null, CancellationToken cancellationToken = default)
+        => ToActionResult(await _directory.SearchAsync(q, cancellationToken));
+
+    /// <summary>
     /// The scopes of one level directly under a scope, paged (<c>FilterParams</c>: page and
     /// <c>searchTerm</c> on the name). <c>?level=</c> names the children's level; it may be left out when
     /// only one level sits under the parent's. Everything for someone who may manage below the parent,

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" font-family="Roboto, Arial, sans-serif" font-size="14">
+  <title>GU-105 mockup 2: roles at the current scope, with Defined in and For</title>
+  <rect width="1200" height="760" fill="#f5f5f5"/>
+  <rect width="1200" height="64" fill="#1976d2"/>
+  <text x="24" y="40" fill="#fff" font-size="20" font-weight="500">GroundUp Sample</text>
+  <rect x="230" y="16" width="300" height="32" rx="16" fill="#1565c0" stroke="#90caf9"/>
+  <text x="248" y="37" fill="#e3f2fd">Acme</text><text x="290" y="37" fill="#90caf9">›</text>
+  <text x="304" y="37" fill="#fff" font-weight="500">Acme West</text><text x="445" y="37" fill="#fff" font-weight="500">CHANGE ▾</text>
+  <rect y="64" width="200" height="696" fill="#fff" stroke="#e0e0e0"/>
+  <g fill="#424242"><text x="24" y="100">Home</text><text x="24" y="136">Members</text><text x="24" y="172" fill="#1976d2" font-weight="500">Roles</text><text x="24" y="208">Policies</text></g>
+
+  <text x="232" y="110" font-size="24">Roles at Acme West</text>
+  <rect x="1020" y="88" width="150" height="36" rx="4" fill="#1976d2"/>
+  <text x="1046" y="111" fill="#fff" font-weight="500">CREATE ROLE</text>
+
+  <!-- Filters -->
+  <rect x="232" y="150" width="260" height="36" rx="4" fill="#fff" stroke="#bdbdbd"/><text x="246" y="173" fill="#9e9e9e">Search</text>
+  <rect x="508" y="150" width="200" height="36" rx="4" fill="#fff" stroke="#bdbdbd"/><text x="520" y="173">Defined in: All ▾</text>
+  <rect x="724" y="150" width="210" height="36" rx="4" fill="#fff" stroke="#bdbdbd"/><text x="736" y="173">For: All ▾</text>
+
+  <!-- Table -->
+  <rect x="232" y="200" width="938" height="330" fill="#fff" stroke="#e0e0e0"/>
+  <g font-weight="500" font-size="13" fill="#424242">
+    <text x="248" y="228">Name</text>
+    <text x="460" y="228">Defined in</text>
+    <text x="640" y="228">For</text>
+    <text x="770" y="228">Policies</text><text x="850" y="228">Active</text><text x="912" y="228">Pending</text><text x="990" y="228">Actions</text>
+  </g>
+  <line x1="232" y1="240" x2="1170" y2="240" stroke="#e0e0e0"/>
+  <g font-size="13">
+    <text x="248" y="272">Editor</text><rect x="300" y="258" width="64" height="20" rx="10" fill="#e8f5e9"/><text x="310" y="272" font-size="11" fill="#2e7d32">Default</text>
+    <text x="460" y="272">here</text><text x="640" y="272">People here</text><text x="770" y="272">2</text><text x="850" y="272">5</text><text x="912" y="272">1</text>
+    <text x="990" y="272" fill="#1976d2">OPEN · EDIT · DELETE</text>
+    <line x1="232" y1="290" x2="1170" y2="290" stroke="#eeeeee"/>
+    <text x="248" y="322">Case Reviewer</text>
+    <text x="460" y="322">here</text><text x="640" y="322">Each workspace</text><text x="770" y="322">1</text><text x="850" y="322">0</text><text x="912" y="322">0</text>
+    <text x="990" y="322" fill="#1976d2">OPEN · EDIT · DELETE</text>
+    <line x1="232" y1="340" x2="1170" y2="340" stroke="#eeeeee"/>
+    <text x="248" y="372" fill="#616161">Auditor</text>
+    <text x="460" y="372" fill="#616161">Acme</text><text x="640" y="372" fill="#616161">People here</text><text x="770" y="372" fill="#616161">1</text><text x="850" y="372" fill="#616161">2</text><text x="912" y="372" fill="#616161">0</text>
+    <text x="990" y="372" fill="#1976d2">OPEN</text><text x="1036" y="372" fill="#9e9e9e">read-only</text>
+    <line x1="232" y1="390" x2="1170" y2="390" stroke="#eeeeee"/>
+    <text x="248" y="422" fill="#616161">Tenant Admin</text><rect x="346" y="408" width="62" height="20" rx="10" fill="#fff3e0"/><text x="356" y="422" font-size="11" fill="#e65100">Built-in</text>
+    <text x="460" y="422" fill="#616161">System</text><text x="640" y="422" fill="#616161">People here</text><text x="770" y="422" fill="#616161">all</text><text x="850" y="422" fill="#616161">1</text><text x="912" y="422" fill="#616161">0</text>
+    <text x="990" y="422" fill="#1976d2">OPEN</text>
+    <line x1="232" y1="440" x2="1170" y2="440" stroke="#eeeeee"/>
+    <text x="248" y="472" fill="#616161">Workspace Admin</text><rect x="368" y="458" width="62" height="20" rx="10" fill="#fff3e0"/><text x="378" y="472" font-size="11" fill="#e65100">Built-in</text>
+    <text x="460" y="472" fill="#616161">System</text><text x="640" y="472" fill="#616161">Each workspace</text><text x="770" y="472" fill="#616161">all</text><text x="850" y="472" fill="#616161">0</text><text x="912" y="472" fill="#616161">0</text>
+    <text x="990" y="472" fill="#1976d2">OPEN</text>
+  </g>
+  <text x="248" y="512" fill="#757575" font-size="12">Rows defined above this scope are read-only here; hovering "read-only" says "Defined in Acme. Change it there."</text>
+
+  <text x="232" y="546" fill="#757575" font-size="12">"For" says who can be given the role: people in this scope, or people in each workspace below it.</text>
+
+  <!-- Create dialog sketch -->
+  <rect x="232" y="562" width="620" height="186" rx="6" fill="#fff" stroke="#bdbdbd"/>
+  <text x="252" y="586" font-weight="500" font-size="16">Create role (dialog)</text>
+  <rect x="252" y="600" width="580" height="34" rx="4" fill="#fff" stroke="#bdbdbd"/><text x="262" y="622" fill="#9e9e9e">Name</text>
+  <text x="252" y="662" font-weight="500" font-size="13">Who is this role for?</text>
+  <circle cx="262" cy="684" r="7" fill="none" stroke="#1976d2" stroke-width="2"/><circle cx="262" cy="684" r="3.5" fill="#1976d2"/>
+  <text x="278" y="689" font-size="13">People in Acme West</text>
+  <circle cx="262" cy="710" r="7" fill="none" stroke="#757575" stroke-width="2"/>
+  <text x="278" y="715" font-size="13">People in each workspace under Acme West (define it once, give it out in every workspace)</text>
+  <text x="252" y="734" fill="#757575" font-size="11">Only shown when the scope has levels below it. The Type field (Application / Workspace) is gone.</text>
+</svg>
