@@ -129,7 +129,7 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
   - Follow-up stories: GU-108 (code-defined roles), GU-109 (invitations for levels with membership rule None)
   - _Requirements: 9.5_
 
-- [ ] 13. Web pages
+- [x] 13. Web pages
   - [x] 13.0 Backend for the agreed pages: a membership rule per level (`Parent`, `AnyAncestor` default, `None`) set at level registration, used by the add check and by the cascade (under AnyAncestor a membership below ends only when no Active membership remains above); a tree of the scopes the caller may enter, loaded a branch at a time, with search; the people who can be added at the current scope; bulk add with an optional role, returning who was added and who failed and why; tests. Also fixed: a role granted at a workspace was stored with the Tenant level id (`IUserRoleRepository.AddAtAsync` now writes the scope's own level)
   - [x] 13.1 API types and functions; session `scope`; scope picker in the top bar (the path with links, CHANGE opens a tree with search; branches load on open)
   - [x] 13.2 Roles and policies pages (owner, inherited, assignable level); members page (add, roles at this scope); System members page; permissions page scope selector; renames in the UI
@@ -141,10 +141,12 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
   - [x] 13.3 Web tests; `npx tsc -b --noEmit`, `npm run lint`, `npm test`, `npm run build`
   - [x] 13.4 TESTING.md part for scoped access (child tenant, workspace, inherited Admin, explicit workspace access, System members), run by hand with Rob
   - 13.4 done as TESTING.md Part 7 and a Playwright script of it (agreed with Rob): `samples/GroundUp.Sample.Web/e2e/scoped-access.spec.ts`, 11 steps in a real browser against the dev stack (`npm run e2e`). The tests create verified Keycloak accounts through the admin API and never register through Keycloak's form, so no email is sent (the dev .env points Keycloak at real SMTP). Found and fixed on the way: the picker opened only the path to the current scope, so a person's own workspace stayed hidden under a closed branch; open branches now always load their children; `/auth/me` gains `isSystemAdmin` (a System session's token has no role claims). The scope picker gets New workspace; `scripts/dev-add-child-org.ps1` adds a child organization
-  - [ ] 13.5 Build, run all suites, commit, stop for review; PR 105c-2 info
+  - [x] 13.5 Build, run all suites, commit, stop for review; PR 105c-2 info (merged as PR #84 and PR #85)
   - _Requirements: 9.5, 11.4, 11.5; design §8.2_
 
 ## After GU-105
 
 - Revise the GU-91 requirements (`.kiro/specs/phase-10t-web-settings/requirements.md`, uncommitted) against GU-105: hierarchy and current scope come from GU-105; settings authorization moves onto `HasPermissionAtScopeAsync`; the System row uses the fixed id.
 - Jira: GU-105 Done; comment on GU-101 that scoped grants are built centrally and case databases remain its question.
+- Jira (unreachable when GU-105 merged): create the two stories in `follow-up-stories.md` under GU-85, then delete that file; GU-108 and GU-109 exist.
+- CLAUDE.md: checked, no old role names left (done).
