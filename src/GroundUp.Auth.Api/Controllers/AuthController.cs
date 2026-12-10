@@ -225,6 +225,8 @@ public sealed class AuthController : ControllerBase
     /// Also returns the caller's permissions in the token's tenant (GU-96): <c>allPermissions</c> is
     /// true for a SuperAdmin and for a TenantAdmin of that tenant, otherwise <c>permissions</c> lists
     /// the keys, sorted. Clients use it to hide actions; the server still checks every request.
+    /// <c>isSystemAdmin</c> (GU-105) is read from the database, because a tenantless (System) token
+    /// carries no role claims.
     /// </returns>
     [HttpGet("me")]
     public async Task<IActionResult> Me(CancellationToken cancellationToken = default)
@@ -265,6 +267,9 @@ public sealed class AuthController : ControllerBase
         var access = userId is { } knownUserId
             ? await _permissionService.GetPermissionSummaryAsync(knownUserId, cancellationToken)
             : new PermissionSummaryDto(false, []);
+        // Read from the database, not the token: a tenantless token carries no role claims (GU-105)
+        var isSystemAdmin = userId is { } adminCandidate
+            && await _permissionService.IsSystemAdminAsync(adminCandidate, cancellationToken);
 
         // Where the session is (GU-105): the scp scope, else the tenant; without a tenant, System for
         // whoever may be there (G4), else null
@@ -280,6 +285,7 @@ public sealed class AuthController : ControllerBase
             tenantId,
             scope,
             roles,
+            isSystemAdmin,
             allPermissions = access.AllPermissions,
             permissions = access.Permissions,
             deniedPermissions = access.DeniedPermissions,

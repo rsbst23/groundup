@@ -10,7 +10,7 @@ import { useSessionActions } from '../useSessionActions';
 
 const MAX_NAME_LENGTH = 200;
 
-/** Creates an organization with the user as its TenantAdmin. The current tenant does not change. */
+/** Creates an organization with the user as its Tenant Admin. The current tenant does not change. */
 export function CreateOrganizationForm() {
   const { createOrganization, switchTenant } = useSessionActions();
   const [name, setName] = useState('');
@@ -31,7 +31,7 @@ export function CreateOrganizationForm() {
             value={name}
             onChange={(event) => setName(event.target.value)}
             error={tooLong}
-            helperText={tooLong ? `At most ${MAX_NAME_LENGTH} characters.` : 'You become its TenantAdmin.'}
+            helperText={tooLong ? `At most ${MAX_NAME_LENGTH} characters.` : 'You become its Tenant Admin.'}
             sx={{ flexGrow: 1 }}
           />
           <Button

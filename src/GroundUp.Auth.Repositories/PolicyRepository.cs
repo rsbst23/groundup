@@ -285,7 +285,8 @@ public sealed class PolicyRepository : TenantScopedRepository<Policy, PolicyDto>
             policy.Name,
             policy.Description,
             permissions,
-            roles.Select(r => new EntityRefDto(r.Id, r.Name)).ToList()));
+            roles.Select(r => new EntityRefDto(r.Id, r.Name)).ToList(),
+            policy.OwnerScopeId));
     }
 
     /// <inheritdoc />

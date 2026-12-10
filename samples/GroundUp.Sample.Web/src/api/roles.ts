@@ -30,7 +30,7 @@ export async function createRole(request: CreateRoleRequest): Promise<TenantRole
   return (await apiFetch<TenantRoleDto>('/api/roles', { method: 'POST', body: request })).data;
 }
 
-/** PUT /api/roles/{id}: name and description. 409 ROLE_IS_BUILT_IN when TenantAdmin's name changes. */
+/** PUT /api/roles/{id}: name and description. 409 ROLE_IS_BUILT_IN when Tenant Admin's name changes. */
 export async function updateRole(roleId: string, request: UpdateRoleRequest): Promise<TenantRoleDto> {
   return (await apiFetch<TenantRoleDto>(`/api/roles/${segment(roleId)}`, { method: 'PUT', body: request })).data;
 }

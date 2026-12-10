@@ -15,7 +15,7 @@ interface RemoveMemberDialogProps {
   onClose: () => void;
 }
 
-/** Asks before removing a member: their roles go and their sessions for the organization end. */
+/** Asks before removing a member from the current scope: their roles there go. */
 export function RemoveMemberDialog({ member, organizationName, busy, onConfirm, onClose }: RemoveMemberDialogProps) {
   return (
     <Dialog open={member !== null} onClose={busy ? undefined : onClose}>
@@ -24,8 +24,9 @@ export function RemoveMemberDialog({ member, organizationName, busy, onConfirm, 
         <DialogContentText>
           {member && (
             <>
-              Remove <strong>{memberName(member)}</strong> ({member.email}) from {organizationName}? Their roles are
-              removed and their sessions for the organization end.
+              Remove <strong>{memberName(member)}</strong> ({member.email}) from {organizationName}? Their roles here are
+              removed. Memberships below end unless the person is still a member of a scope above (each level's
+              rule decides).
             </>
           )}
         </DialogContentText>

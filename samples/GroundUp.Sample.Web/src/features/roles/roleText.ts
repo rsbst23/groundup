@@ -4,12 +4,12 @@ import type { TenantRoleDto } from '../../api/types';
 export const ROLE_NAME_MAX = 200;
 export const ROLE_DESCRIPTION_MAX = 1000;
 
-/** The roles that can be the default: every role except the built-in TenantAdmin, by name. */
+/** The roles that can be the default: every role except the built-in Tenant Admin, by name. */
 export function defaultRoleChoices(roles: TenantRoleDto[]): TenantRoleDto[] {
   return roles.filter((r) => !r.isSystem).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** The Policies column: "All" for TenantAdmin (it needs none), otherwise the count. */
+/** The Policies column: "All" for Tenant Admin (it needs none), otherwise the count. */
 export function policiesText(role: TenantRoleDto): string {
   return role.isSystem ? 'All' : String(role.policyCount);
 }

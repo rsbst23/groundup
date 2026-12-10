@@ -2,7 +2,30 @@ import { apiFetch } from './client';
 import type { ListState } from '../features/list/listSearch';
 import { listPath, type PaginatedData } from './paging';
 import { segment } from './query';
-import type { EffectivePermissionDto, TenantMemberDto, UserRoleDto } from './types';
+import type {
+  AddableMemberDto,
+  AddMemberOutcomeDto,
+  EffectivePermissionDto,
+  EntityRefDto,
+  MembershipDto,
+  TenantMemberDto,
+  UserRoleDto,
+} from './types';
+
+/** A scope named by ?level=&scope= (GU-105): the current scope or one below it. */
+export interface ScopeTarget {
+  levelKey: string;
+  scopeId: string;
+}
+
+/** &level=…&scope=… for a target, or nothing for the current scope. */
+function targetQuery(at: ScopeTarget | undefined, first: boolean): string {
+  if (!at) {
+    return '';
+  }
+  const query = new URLSearchParams({ level: at.levelKey, scope: at.scopeId }).toString();
+  return `${first ? '?' : '&'}${query}`;
+}
 
 /**
  * GET /api/members: the current tenant's Active and Pending members (by email unless sorted). Sort:
@@ -18,6 +41,33 @@ export async function listMembers(state: ListState, signal?: AbortSignal): Promi
  */
 export async function removeMember(userId: string): Promise<void> {
   await apiFetch<unknown>(`/api/members/${segment(userId)}`, { method: 'DELETE' });
+}
+
+/**
+ * GET /api/members/candidates (GU-105): people who meet the level's membership rule and are not
+ * members here yet, by email unless sorted. Sort: email, displayName; search: email and display name.
+ * Same rights as adding members.
+ */
+export async function listMemberCandidates(state: ListState, signal?: AbortSignal): Promise<PaginatedData<AddableMemberDto>> {
+  return (await apiFetch<PaginatedData<AddableMemberDto>>(listPath('/api/members/candidates', state), { signal })).data;
+}
+
+/**
+ * GET /api/members/grantable-roles (GU-105): the roles the caller may give at the current scope, by
+ * name. Needs no read permission (someone managing members from above sees what they may give).
+ */
+export async function listGrantableRoles(signal?: AbortSignal): Promise<EntityRefDto[]> {
+  return (await apiFetch<EntityRefDto[]>('/api/members/grantable-roles', { signal })).data ?? [];
+}
+
+/**
+ * POST /api/members/bulk (GU-105): adds up to 100 people at the current scope, optionally giving each
+ * a role there. Those who can be added are; the answer reports every person.
+ */
+export async function addMembers(userIds: string[], roleId?: string): Promise<AddMemberOutcomeDto[]> {
+  return (
+    await apiFetch<AddMemberOutcomeDto[]>('/api/members/bulk', { method: 'POST', body: { userIds, roleId: roleId ?? null } })
+  ).data;
 }
 
 /** GET /api/members/{userId}: one Active or Pending member (GU-103). 404 for someone who is not a member. Needs auth.members.read. */
@@ -39,6 +89,7 @@ export async function getMemberPermissions(
   userId: string,
   state: MemberPermissionsState,
   signal?: AbortSignal,
+  at?: ScopeTarget,
 ): Promise<PaginatedData<EffectivePermissionDto>> {
   const base = listPath(`/api/members/${segment(userId)}/permissions`, { page: state.page, sort: state.sort, q: state.q });
   const filters = new URLSearchParams();
@@ -48,16 +99,32 @@ export async function getMemberPermissions(
   if (state.module) {
     filters.set('filters[module]', state.module);
   }
-  const path = filters.size > 0 ? `${base}&${filters}` : base;
+  const path = (filters.size > 0 ? `${base}&${filters}` : base) + targetQuery(at, false);
   return (await apiFetch<PaginatedData<EffectivePermissionDto>>(path, { signal })).data;
 }
 
-/** POST /api/members/{userId}/roles/{roleId}: grants the role (source Manual). */
-export async function addMemberRole(userId: string, roleId: string): Promise<UserRoleDto> {
-  return (await apiFetch<UserRoleDto>(`/api/members/${segment(userId)}/roles/${segment(roleId)}`, { method: 'POST' })).data;
+/** POST /api/members/{userId}/roles/{roleId}: grants the role (source Manual), here or at `at`. */
+export async function addMemberRole(userId: string, roleId: string, at?: ScopeTarget): Promise<UserRoleDto> {
+  const path = `/api/members/${segment(userId)}/roles/${segment(roleId)}${targetQuery(at, true)}`;
+  return (await apiFetch<UserRoleDto>(path, { method: 'POST' })).data;
 }
 
-/** DELETE /api/members/{userId}/roles/{roleId}: removes the role, whatever its sources. */
-export async function removeMemberRole(userId: string, roleId: string): Promise<void> {
-  await apiFetch<unknown>(`/api/members/${segment(userId)}/roles/${segment(roleId)}`, { method: 'DELETE' });
+/** DELETE /api/members/{userId}/roles/{roleId}: removes the role, whatever its sources, here or at `at`. */
+export async function removeMemberRole(userId: string, roleId: string, at?: ScopeTarget): Promise<void> {
+  await apiFetch<unknown>(`/api/members/${segment(userId)}/roles/${segment(roleId)}${targetQuery(at, true)}`, { method: 'DELETE' });
+}
+
+/** GET /api/system/members (GU-105): the System members with their System roles. System Admins only. */
+export async function listSystemMembers(state: ListState, signal?: AbortSignal): Promise<PaginatedData<TenantMemberDto>> {
+  return (await apiFetch<PaginatedData<TenantMemberDto>>(listPath('/api/system/members', state), { signal })).data;
+}
+
+/** POST /api/system/members: adds a user who has signed in at least once, by email. 404 for an unknown email. */
+export async function addSystemMember(email: string): Promise<MembershipDto> {
+  return (await apiFetch<MembershipDto>('/api/system/members', { method: 'POST', body: { email } })).data;
+}
+
+/** DELETE /api/system/members/{userId}: 409 LAST_SUPERADMIN for the last active System Admin. */
+export async function removeSystemMember(userId: string): Promise<void> {
+  await apiFetch<unknown>(`/api/system/members/${segment(userId)}`, { method: 'DELETE' });
 }

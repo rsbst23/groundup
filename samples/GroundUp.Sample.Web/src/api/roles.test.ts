@@ -4,7 +4,6 @@ import { roleDetailSearchSchema, rolesListSearch } from '../features/roles/roleS
 import { defaultRoleChoices, defaultRoleText, policiesText } from '../features/roles/roleText';
 import { clearCsrfToken } from './csrf';
 import { clearInspector } from './inspector';
-import { roleTypeLabel } from './labels';
 import { listAllPolicies } from './policies';
 import {
   attachPolicy,
@@ -74,11 +73,11 @@ describe('roles API', () => {
     });
 
     expect((await getRole('r/1')).name).toBe('Member');
-    await createRole({ name: 'Member', description: null, roleType: 2 });
+    await createRole({ name: 'Member', description: null, assignableLevelKey: 'workspace' });
     expect((await updateRole('r/1', { name: 'Members', description: 'All' })).name).toBe('Members');
     await deleteRole('r/1');
 
-    expect(callTo(mock, '/api/roles', 'POST').body).toBe('{"name":"Member","description":null,"roleType":2}');
+    expect(callTo(mock, '/api/roles', 'POST').body).toBe('{"name":"Member","description":null,"assignableLevelKey":"workspace"}');
     expect(callTo(mock, '/api/roles/r%2F1', 'PUT').body).toBe('{"name":"Members","description":"All"}');
     callTo(mock, '/api/roles/r%2F1', 'DELETE');
   });
@@ -207,11 +206,6 @@ describe('attachablePolicies', () => {
 });
 
 describe('role texts', () => {
-  it('labels the role types', () => {
-    expect(roleTypeLabel(0)).toBe('Built-in');
-    expect(roleTypeLabel(1)).toBe('Application');
-    expect(roleTypeLabel(2)).toBe('Workspace');
-  });
 
   it('shows All policies for TenantAdmin, otherwise the count', () => {
     expect(policiesText(role({ isSystem: true, policyCount: 0 }))).toBe('All');

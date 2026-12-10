@@ -153,7 +153,29 @@ public sealed class ScopesApiTests : AdminApiTestBase
             .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
+    [Fact]
+    public async Task Me_IsSystemAdmin_ReadFromTheDatabase_EvenInATenantlessSession()
+    {
+        // A tenantless (System) token carries no role claims, so the flag cannot come from the token
+        var org = await SeedOrganizationAsync();
+        var systemToken = await SystemAdminTokenAsync();
+
+        var systemMe = await DataOrBodyAsync(await SendAsync(HttpMethod.Get, "/auth/me", systemToken));
+        var memberMe = await DataOrBodyAsync(await SendAsync(HttpMethod.Get, "/auth/me", org.AdminToken));
+
+        systemMe.GetProperty("isSystemAdmin").GetBoolean().Should().BeTrue();
+        systemMe.GetProperty("roles").GetArrayLength().Should().Be(0);
+        memberMe.GetProperty("isSystemAdmin").GetBoolean().Should().BeFalse();
+    }
+
     // ── Helpers ───────────────────────────────────────────────────
+
+    /// <summary>The response's JSON: <c>/auth/me</c> answers a plain object, not an OperationResult.</summary>
+    private static async Task<System.Text.Json.JsonElement> DataOrBodyAsync(HttpResponseMessage response)
+    {
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        return System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+    }
 
     private async Task<List<Guid>> SearchIdsAsync(string term, string token)
         => (await DataAsync(await SendAsync(HttpMethod.Get, $"/api/scopes/tree/search?q={Uri.EscapeDataString(term)}", token)))

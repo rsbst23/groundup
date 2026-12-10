@@ -8,8 +8,15 @@ export interface MeDto {
   displayName: string | null;
   /** Null when the session has no current tenant. */
   tenantId: string | null;
+  /**
+   * Where the session is (GU-105): the current scope with the scopes above it. Null for a session
+   * with nowhere to be (no tenant and not allowed at System). Missing from older servers.
+   */
+  scope?: SessionScopeDto | null;
   roles: string[];
-  /** True for a SuperAdmin and for a TenantAdmin of the current tenant: they pass every permission check (GU-96). */
+  /** Whether the user holds System Admin (GU-105), read from the database: a System session's token has no role claims. */
+  isSystemAdmin?: boolean;
+  /** True for a System Admin and for an Admin counted at the current scope: they pass every permission check (GU-96). */
   allPermissions: boolean;
   /** The permission keys held in the current tenant, sorted (denied keys left out). Empty when `allPermissions` is true. */
   permissions: string[];
@@ -18,6 +25,74 @@ export interface MeDto {
   issuedAt: string | null;
   expiresAt: string | null;
   authTime: string | null;
+}
+
+/** One scope as the session and scope endpoints show it (GU-105). */
+export interface ScopeItemDto {
+  levelKey: string;
+  scopeId: string;
+  name: string;
+}
+
+/** The session's current scope in GET /auth/me: the scope, and the scopes above it, most specific first, ending at System. */
+export interface SessionScopeDto extends ScopeItemDto {
+  chain: ScopeItemDto[];
+}
+
+/** Who may become a member of a scope of a level (GU-105 task 13); the API sends the number. */
+export const MembershipRule = { AnyAncestor: 0, Parent: 1, None: 2 } as const;
+export type MembershipRule = (typeof MembershipRule)[keyof typeof MembershipRule];
+
+/** GET /api/scopes/levels: one registered level. */
+export interface ScopeLevelDto {
+  id: string;
+  key: string;
+  name: string;
+  description: string | null;
+  parentLevelId: string | null;
+  inheritsRoles: boolean;
+  allowsNesting: boolean;
+  displayOrder: number;
+  membershipRule: MembershipRule;
+}
+
+/**
+ * GET /api/scopes/tree and /api/scopes/tree/search: one scope of the picker's tree, with its parent.
+ * `canEnter` is false for a scope shown only because it leads to one the caller may enter.
+ */
+export interface ScopeTreeNodeDto extends ScopeItemDto {
+  parentLevelKey: string | null;
+  parentScopeId: string | null;
+  canEnter: boolean;
+}
+
+/** A membership at a scope (GU-105), as the add endpoints return it. `status` is a MembershipStatus. */
+export interface MembershipDto {
+  id: string;
+  userId: string;
+  levelId: string;
+  scopeId: string;
+  parentMembershipId: string | null;
+  status: number;
+}
+
+/** GET /api/members/candidates: a person who could be added here, with the nearest scope above where they are a member. */
+export interface AddableMemberDto {
+  userId: string;
+  email: string;
+  displayName: string;
+  memberOfLevelKey: string;
+  memberOfScopeId: string;
+  memberOfName: string;
+}
+
+/** POST /api/members/bulk: what happened to one person. `roleGiven` is null when no role was asked for or they were not added. */
+export interface AddMemberOutcomeDto {
+  userId: string;
+  added: boolean;
+  roleGiven: boolean | null;
+  errorCode: string | null;
+  message: string | null;
 }
 
 /** One entry of GET /auth/me/tenants. Standard tenants carry `current`; enterprise tenants carry `subdomain`. */
@@ -73,7 +148,7 @@ export interface TenantMemberDto {
   roles: MemberRoleDto[];
 }
 
-/** One grant behind a permission's outcome (GU-103). A TenantAdmin source has no policy. */
+/** One grant behind a permission's outcome (GU-103). A Tenant Admin source has no policy. */
 export interface PermissionSourceDto {
   tenantId: string;
   tenantName: string;
@@ -82,7 +157,7 @@ export interface PermissionSourceDto {
   policyId: string | null;
   policyName: string | null;
   effect: PermissionEffect | null;
-  /** False for a Deny that does not count because the member is TenantAdmin in its tenant. */
+  /** False for a Deny that does not count because the member is Tenant Admin in its tenant. */
   applies: boolean;
 }
 
@@ -115,12 +190,20 @@ export interface TenantRoleDto {
   tenantId: string;
   isSystem: boolean;
   isDefault: boolean;
-  /** How many policies are attached (GU-97); 0 for TenantAdmin, which needs none. */
+  /** How many policies are attached (GU-97); 0 for Tenant Admin, which needs none. */
   policyCount: number;
   /** Distinct active members holding the role (GU-97d). */
   activeMemberCount: number;
   /** Distinct pending members holding it: open invitations to the role (GU-97d). */
   pendingMemberCount: number;
+  /** The scope that owns the role (GU-105): its level, id and name. Missing from older servers. */
+  ownerLevelKey?: string | null;
+  ownerScopeId?: string | null;
+  ownerName?: string | null;
+  /** True when the role is defined above the current scope: it can be given out here, but changed only where it is defined. */
+  isInherited?: boolean;
+  /** The level where people receive the role (GU-105). */
+  assignableLevelKey?: string | null;
 }
 
 /** A role–policy link (attach). */
@@ -130,14 +213,17 @@ export interface RolePolicyLink {
   policyId: string;
 }
 
-/** POST /api/roles. `roleType` is a RoleType (Application by default; System is refused). */
+/**
+ * POST /api/roles. The role is defined at the current scope; `assignableLevelKey` is the level where
+ * people receive it: the current scope's level (the default) or a level below it (GU-105).
+ */
 export interface CreateRoleRequest {
   name: string;
   description?: string | null;
-  roleType?: number;
+  assignableLevelKey?: string | null;
 }
 
-/** PUT /api/roles/{id}. TenantAdmin's name cannot change (its description can). */
+/** PUT /api/roles/{id}. Tenant Admin's name cannot change (its description can). */
 export interface UpdateRoleRequest {
   name: string;
   description?: string | null;
@@ -165,6 +251,12 @@ export interface TenantPolicyDto {
   roleCount: number;
   /** The keys the policy denies (GU-103). */
   deniedPermissionKeys: string[];
+  /** The scope that owns the policy (GU-105). Missing from older servers. */
+  ownerLevelKey?: string | null;
+  ownerScopeId?: string | null;
+  ownerName?: string | null;
+  /** True when the policy is defined above the current scope: read-only here. */
+  isInherited?: boolean;
 }
 
 /** A permission of a policy with the policy's effect on it (GU-103). */
@@ -179,6 +271,8 @@ export interface PolicyDetailDto {
   description: string | null;
   permissions: PolicyPermissionEntryDto[];
   roles: EntityRefDto[];
+  /** The scope that owns the policy (GU-105); a policy owned above the current scope is read-only here. */
+  ownerScopeId?: string | null;
 }
 
 /** POST /api/policies. Keys must be in the catalogue; System-only keys are refused; a key cannot be in both lists. */
@@ -219,7 +313,7 @@ export interface RolePermissionDto {
   deniedBy?: EntityRefDto[];
 }
 
-/** GET /api/roles/{id}/permissions. `allPermissions` is true for TenantAdmin (no list then). */
+/** GET /api/roles/{id}/permissions. `allPermissions` is true for Tenant Admin (no list then). */
 export interface RolePermissionsDto {
   roleId: string;
   allPermissions: boolean;

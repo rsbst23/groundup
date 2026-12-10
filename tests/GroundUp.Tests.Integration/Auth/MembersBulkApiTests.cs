@@ -96,6 +96,44 @@ public sealed class MembersBulkApiTests : AdminApiTestBase
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
+    [Fact]
+    public async Task AdminAbove_NotAMemberOfTheWorkspace_CannotReadButCanAddThemselvesWithAGrantableRole()
+    {
+        // Agreed with Rob (task 13, option C): from above only entering, members and grants count
+        var org = await SeedOrganizationAsync();
+        var workspace = await CreateWorkspaceAsync(org, $"Bulk {org.Suffix}");
+        var otherAdmin = await SeedUserAsync($"kc-oadmin-{org.Suffix}", $"oadmin-{org.Suffix}@example.com");
+        await SeedMembershipAsync(otherAdmin, org.TenantId);
+        await AssignRoleToUserAsync(otherAdmin, org.AdminRoleId, org.TenantId);
+        var token = Fixture.GenerateTestToken(otherAdmin, org.TenantId, additionalClaims: [new Claim("scp", $"workspace:{workspace}")]);
+
+        var list = await SendAsync(HttpMethod.Get, "/api/members", token);
+        var grantable = await SendAsync(HttpMethod.Get, "/api/members/grantable-roles", token);
+
+        list.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        grantable.StatusCode.Should().Be(HttpStatusCode.OK, await grantable.Content.ReadAsStringAsync());
+        var roles = (await DataAsync(grantable)).EnumerateArray().ToList();
+        var workspaceAdmin = roles.Single(r => r.GetProperty("name").GetString() == AuthRoleNames.AdminOf("Workspace"));
+
+        var added = await SendAsync(
+            HttpMethod.Post, "/api/members/bulk", token,
+            new { userIds = new[] { otherAdmin }, roleId = workspaceAdmin.GetProperty("id").GetGuid() });
+
+        var outcome = (await DataAsync(added)).EnumerateArray().Single();
+        outcome.GetProperty("roleGiven").GetBoolean().Should().BeTrue(outcome.ToString());
+        (await SendAsync(HttpMethod.Get, "/api/members", token)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task GrantableRoles_PlainMember_None()
+    {
+        var org = await SeedOrganizationAsync();
+
+        var roles = await DataAsync(await SendAsync(HttpMethod.Get, "/api/members/grantable-roles", org.MemberToken));
+
+        roles.EnumerateArray().Should().BeEmpty();
+    }
+
     // ── Helpers ───────────────────────────────────────────────────
 
     private string WorkspaceToken(Organization org, Guid workspaceId)

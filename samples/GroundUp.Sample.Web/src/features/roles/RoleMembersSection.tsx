@@ -27,7 +27,7 @@ const statusOptions: StatusOption[] = [MembershipStatus.Active, MembershipStatus
 /**
  * The people holding the role (GU-97d): a table with its own view in the URL (`members`), Remove from
  * role, and Add member. Listing needs auth.members.read; adding and removing need auth.roles.assign
- * (the API also applies the role rules, such as who may grant TenantAdmin and the last admin).
+ * (the API also applies the role rules, such as who may grant Tenant Admin and the last admin).
  */
 export function RoleMembersSection({ role, tenantId }: { role: TenantRoleDto; tenantId: string }) {
   const { me } = useSession();

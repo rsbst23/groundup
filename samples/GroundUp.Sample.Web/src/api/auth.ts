@@ -64,12 +64,20 @@ export async function setTenant(tenantId: string): Promise<void> {
   await apiFetch<unknown>('/auth/set-tenant', { method: 'POST', body: { tenantId } });
 }
 
+/**
+ * POST /auth/set-scope (GU-105): makes the scope the session's current one (the cookie is replaced).
+ * System gives a session without a tenant; a tenant is the same as set-tenant.
+ */
+export async function setScope(scope: { levelKey: string; scopeId: string }): Promise<void> {
+  await apiFetch<unknown>('/auth/set-scope', { method: 'POST', body: { levelKey: scope.levelKey, scopeId: scope.scopeId } });
+}
+
 /** POST /auth/refresh: issues a new token for the same session (the cookie is replaced). */
 export async function refreshSession(): Promise<void> {
   await apiFetch<unknown>('/auth/refresh', { method: 'POST' });
 }
 
-/** POST /auth/organizations: creates an organization with the user as TenantAdmin; the session does not move. */
+/** POST /auth/organizations: creates an organization with the user as Tenant Admin; the session does not move. */
 export async function createOrganization(name: string): Promise<CreatedOrganizationDto> {
   return (await apiFetch<CreatedOrganizationDto>('/auth/organizations', {
       method: 'POST',

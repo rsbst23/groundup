@@ -18,6 +18,7 @@ import { Route as MailboxRouteImport } from './routes/mailbox'
 import { Route as MembersRouteImport } from './routes/members'
 import { Route as SessionRouteImport } from './routes/session'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SystemMembersRouteImport } from './routes/system-members'
 import { Route as WizardRouteImport } from './routes/wizard'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as JoinTokenRouteImport } from './routes/join.$token'
@@ -72,6 +73,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SystemMembersRoute = SystemMembersRouteImport.update({
+  id: '/system-members',
+  path: '/system-members',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WizardRoute = WizardRouteImport.update({
   id: '/wizard',
   path: '/wizard',
@@ -124,6 +130,7 @@ export interface FileRoutesByFullPath {
   '/members': typeof MembersRoute
   '/session': typeof SessionRoute
   '/settings': typeof SettingsRoute
+  '/system-members': typeof SystemMembersRoute
   '/wizard': typeof WizardRoute
   '/invite/$token': typeof InviteTokenRoute
   '/join/$token': typeof JoinTokenRoute
@@ -143,6 +150,7 @@ export interface FileRoutesByTo {
   '/members': typeof MembersRoute
   '/session': typeof SessionRoute
   '/settings': typeof SettingsRoute
+  '/system-members': typeof SystemMembersRoute
   '/wizard': typeof WizardRoute
   '/invite/$token': typeof InviteTokenRoute
   '/join/$token': typeof JoinTokenRoute
@@ -163,6 +171,7 @@ export interface FileRoutesById {
   '/members': typeof MembersRoute
   '/session': typeof SessionRoute
   '/settings': typeof SettingsRoute
+  '/system-members': typeof SystemMembersRoute
   '/wizard': typeof WizardRoute
   '/invite/$token': typeof InviteTokenRoute
   '/join/$token': typeof JoinTokenRoute
@@ -184,6 +193,7 @@ export interface FileRouteTypes {
     | '/members'
     | '/session'
     | '/settings'
+    | '/system-members'
     | '/wizard'
     | '/invite/$token'
     | '/join/$token'
@@ -203,6 +213,7 @@ export interface FileRouteTypes {
     | '/members'
     | '/session'
     | '/settings'
+    | '/system-members'
     | '/wizard'
     | '/invite/$token'
     | '/join/$token'
@@ -222,6 +233,7 @@ export interface FileRouteTypes {
     | '/members'
     | '/session'
     | '/settings'
+    | '/system-members'
     | '/wizard'
     | '/invite/$token'
     | '/join/$token'
@@ -242,6 +254,7 @@ export interface RootRouteChildren {
   MembersRoute: typeof MembersRoute
   SessionRoute: typeof SessionRoute
   SettingsRoute: typeof SettingsRoute
+  SystemMembersRoute: typeof SystemMembersRoute
   WizardRoute: typeof WizardRoute
   InviteTokenRoute: typeof InviteTokenRoute
   JoinTokenRoute: typeof JoinTokenRoute
@@ -317,6 +330,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/system-members': {
+      id: '/system-members'
+      path: '/system-members'
+      fullPath: '/system-members'
+      preLoaderRoute: typeof SystemMembersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/wizard': {
       id: '/wizard'
       path: '/wizard'
@@ -386,6 +406,7 @@ const rootRouteChildren: RootRouteChildren = {
   MembersRoute: MembersRoute,
   SessionRoute: SessionRoute,
   SettingsRoute: SettingsRoute,
+  SystemMembersRoute: SystemMembersRoute,
   WizardRoute: WizardRoute,
   InviteTokenRoute: InviteTokenRoute,
   JoinTokenRoute: JoinTokenRoute,

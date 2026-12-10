@@ -4,8 +4,11 @@ import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@ta
 import { RoleAssignmentSource, roleSourceLabel } from '../../api/labels';
 import {
   addMemberRole,
+  addMembers,
   getMember,
   getMemberPermissions,
+  listGrantableRoles,
+  listMemberCandidates,
   listMembers,
   removeMember,
   removeMemberRole,
@@ -37,11 +40,19 @@ export function memberQueryOptions(tenantId: string, userId: string) {
   });
 }
 
-/** One view of a member's permissions (GU-103). Under the members key, so member changes reload it. */
-export function memberPermissionsQueryOptions(tenantId: string, userId: string, state: MemberPermissionsState) {
+/**
+ * One view of a member's permissions (GU-103), at the current scope or at `at` below it (GU-105).
+ * Under the members key, so member changes reload it.
+ */
+export function memberPermissionsQueryOptions(
+  tenantId: string,
+  userId: string,
+  state: MemberPermissionsState,
+  at?: { levelKey: string; scopeId: string },
+) {
   return queryOptions({
-    queryKey: [...membersKey, tenantId, 'permissions', userId, state] as const,
-    queryFn: ({ signal }) => getMemberPermissions(userId, state, signal),
+    queryKey: [...membersKey, tenantId, 'permissions', userId, state, at ?? null] as const,
+    queryFn: ({ signal }) => getMemberPermissions(userId, state, signal, at),
     placeholderData: keepPreviousData,
   });
 }
@@ -67,10 +78,39 @@ export function roleChipLabel(role: MemberRoleDto): string {
   return `${role.roleName} · ${role.sources.map(roleSourceLabel).join(', ')}`;
 }
 
-/** The roles the member does not hold yet, by name. */
-export function rolesToAdd(roles: TenantRoleDto[], member: TenantMemberDto): TenantRoleDto[] {
+/**
+ * The roles that can be given at a scope of `levelKey` (GU-105: a role is given at its assignable
+ * level; a role for each workspace is not offered in the tenant). A role without the field (an older
+ * server) is offered.
+ */
+export function rolesGivenHere(roles: TenantRoleDto[], levelKey: string | null | undefined): TenantRoleDto[] {
+  return roles
+    .filter((r) => !levelKey || !r.assignableLevelKey || r.assignableLevelKey === levelKey)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The roles the member does not hold yet that can be given here, by name. */
+export function rolesToAdd(roles: TenantRoleDto[], member: TenantMemberDto, levelKey?: string | null): TenantRoleDto[] {
   const held = new Set(member.roles.map((r) => r.roleId));
-  return roles.filter((r) => !held.has(r.id)).sort((a, b) => a.name.localeCompare(b.name));
+  return rolesGivenHere(roles, levelKey).filter((r) => !held.has(r.id));
+}
+
+/** The roles the caller may give at the current scope (GU-105), for the add-members dialog. */
+export function grantableRolesQueryOptions(scopeKey: string, enabled: boolean) {
+  return queryOptions({
+    queryKey: [...membersKey, scopeKey, 'grantable-roles'] as const,
+    queryFn: ({ signal }) => listGrantableRoles(signal),
+    enabled,
+  });
+}
+
+/** One view of the people who could be added at the current scope (GU-105). */
+export function memberCandidatesQueryOptions(scopeKey: string, state: ListState) {
+  return queryOptions({
+    queryKey: [...membersKey, scopeKey, 'candidates', state] as const,
+    queryFn: ({ signal }) => listMemberCandidates(state, signal),
+    placeholderData: keepPreviousData,
+  });
 }
 
 /** The member's display name, or the email when there is none. */
@@ -93,6 +133,8 @@ export function useMemberActions(currentUserId: string | null) {
   };
 
   return {
+    /** Reloads the session (after a change to your own access). */
+    refreshSession: () => onSessionRefreshed(queryClient),
     removeMember: useMutation({
       mutationFn: (member: TenantMemberDto) => removeMember(member.userId),
       onSuccess: (_, member) => {
@@ -106,6 +148,11 @@ export function useMemberActions(currentUserId: string | null) {
     addRole: useMutation({
       mutationFn: ({ member, role }: { member: TenantMemberDto; role: TenantRoleDto }) => addMemberRole(member.userId, role.id),
       onSuccess: (_, { member }) => afterChange(member.userId, false),
+    }),
+    /** Bulk add (GU-105): the answer reports each person; the list reloads whatever happened. */
+    addMembers: useMutation({
+      mutationFn: ({ userIds, roleId }: { userIds: string[]; roleId?: string }) => addMembers(userIds, roleId),
+      onSettled: () => queryClient.invalidateQueries({ queryKey: membersKey }),
     }),
     removeRole: useMutation({
       mutationFn: ({ member, role }: { member: TenantMemberDto; role: MemberRoleDto }) =>

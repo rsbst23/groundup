@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { createOrganization, leaveTenant, logout, refreshSession, setTenant } from '../../api/auth';
+import { createOrganization, leaveTenant, logout, refreshSession, setScope, setTenant } from '../../api/auth';
 import { onSessionChanged, onSessionRefreshed } from './sessionQuery';
 
 /**
@@ -14,6 +14,8 @@ export function useSessionActions() {
 
   return {
     switchTenant: useMutation({ mutationFn: setTenant, onSuccess: changed }),
+    /** Enters a scope at any level (GU-105); like a tenant switch, everything loaded for the old scope is cleared. */
+    switchScope: useMutation({ mutationFn: setScope, onSuccess: changed }),
     // Same user and tenant, new token times
     refresh: useMutation({ mutationFn: refreshSession, onSuccess: refreshed }),
     // The session stays where it is; the list of organizations changes

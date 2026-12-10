@@ -112,7 +112,7 @@ export function OrganizationsPanel({ tenants, currentTenantId, choosing }: Organ
         <DialogContent>
           <DialogContentText>
             Your membership and roles in {leaving?.name} are removed. If it is your current organization, your session
-            continues with no current tenant. The last TenantAdmin cannot leave.
+            continues with no current tenant. The last Tenant Admin cannot leave.
           </DialogContentText>
         </DialogContent>
         <DialogActions>
