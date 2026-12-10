@@ -12,7 +12,9 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "e2e": "playwright test",
+    "e2e:report": "playwright show-report e2e/.report"
   },
   "dependencies": {
     "@emotion/react": "11.14.0",
@@ -28,6 +30,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.2",
     "@tanstack/eslint-plugin-query": "5.108.4",
     "@tanstack/react-query-devtools": "5.108.4",
     "@tanstack/react-router-devtools": "1.167.4",

@@ -14,7 +14,7 @@ import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { getScopeTree, listScopeChildren, searchScopeTree } from '../api/scopes';
 import type { ScopeLevelDto, ScopeTreeNodeDto } from '../api/types';
@@ -25,6 +25,7 @@ import {
   childLevels,
   childNodes,
   mergeNodes,
+  parentKey,
   scopeKey,
   visibleRows,
   type TreeRow,
@@ -41,7 +42,7 @@ const MIN_SEARCH = 2;
 
 /**
  * The scope picker (GU-105 task 13, mockup 1): a tree of the scopes the user may enter, opened on the
- * path to the current scope, with a search over every level. A branch loads its children when it is
+ * paths to the current scope and to the scopes they are a member of, with a search over every level. A branch loads its children when it is
  * opened. Names the user may not enter (shown only because they lead to one they may) are grey.
  * Clicking a name enters that scope; the page then reloads its data for it.
  */
@@ -206,21 +207,22 @@ function TreeRowItem(props: TreeRowItemProps) {
 }
 
 /**
- * The tree's nodes, which branches are open, and loading a branch's children on first open (one
- * request per level that can sit under it). The path to the current scope starts open; the user's
- * own openings and closings are kept on top of that.
+ * The tree's nodes and which branches are open. The paths to the current scope and to the person's
+ * own scopes start open; their own openings and closings are kept on top. Every open branch loads its
+ * children (one request per level that can sit under it, cached), whether it opened by itself or by a
+ * click, so an open branch always shows everything under it that the person may see.
  */
 function useBranches(initial: ScopeTreeNodeDto[] | undefined, levels: ScopeLevelDto[], currentKey: string | null) {
-  const [loadedNodes, setLoadedNodes] = useState<ScopeTreeNodeDto[]>([]);
   const [toggled, setToggled] = useState<Map<string, boolean>>(new Map());
-  const [loaded, setLoaded] = useState<Set<string>>(new Set());
-  const [loading, setLoading] = useState<Set<string>>(new Set());
-  const [empty, setEmpty] = useState<Set<string>>(new Set());
-  const [error, setError] = useState<unknown>(null);
+  const known = useMemo(() => mergeNodes(new Map(), initial ?? []), [initial]);
 
-  const nodes = useMemo(() => mergeNodes(mergeNodes(new Map(), initial ?? []), loadedNodes), [initial, loadedNodes]);
   const open = useMemo(() => {
-    const keys = new Set(currentKey ? ancestorKeys(nodes, currentKey) : []);
+    const keys = new Set(currentKey ? ancestorKeys(known, currentKey) : []);
+    for (const key of known.keys()) {
+      for (const above of ancestorKeys(known, key)) {
+        keys.add(above);
+      }
+    }
     for (const [key, isOpen] of toggled) {
       if (isOpen) {
         keys.add(key);
@@ -229,33 +231,47 @@ function useBranches(initial: ScopeTreeNodeDto[] | undefined, levels: ScopeLevel
       }
     }
     return keys;
-  }, [nodes, currentKey, toggled]);
+  }, [known, currentKey, toggled]);
 
-  const without = (set: Set<string>, key: string) => new Set([...set].filter((k) => k !== key));
+  // One query per open branch and level under it
+  const requests = [...open].flatMap((key) => {
+    const index = key.indexOf(':');
+    const parent = { levelKey: key.slice(0, index), scopeId: key.slice(index + 1) };
+    return childLevels(levels, parent.levelKey).map((level) => ({ key, parent, level: level.key }));
+  });
+  const results = useQueries({
+    queries: requests.map((request) => ({
+      queryKey: ['scopes', 'children', request.key, request.level] as const,
+      queryFn: ({ signal }: { signal: AbortSignal }) => listScopeChildren(request.parent, request.level, 1, 100, signal),
+    })),
+  });
 
-  const toggle = async (node: ScopeTreeNodeDto) => {
+  const loadedChildren = results.flatMap((result, index) => {
+    const request = requests[index]!;
+    const parentNode = known.get(request.key) ?? {
+      ...request.parent,
+      name: '',
+      parentLevelKey: null,
+      parentScopeId: null,
+      canEnter: true,
+    };
+    return childNodes(parentNode, result.data?.items ?? []);
+  });
+  const nodes = mergeNodes(known, loadedChildren);
+
+  const loading = new Set(requests.filter((_, index) => results[index]?.isPending).map((r) => r.key));
+  const empty = new Set(
+    [...open].filter((key) => {
+      const own = requests.map((r, index) => ({ r, result: results[index] })).filter((x) => x.r.key === key);
+      return own.length > 0 && own.every((x) => x.result?.isSuccess && x.result.data.items.length === 0)
+        && ![...nodes.values()].some((n) => parentKey(n) === key);
+    }),
+  );
+  const error = results.find((result) => result.isError)?.error ?? null;
+
+  const toggle = (node: ScopeTreeNodeDto) => {
     const key = scopeKey(node);
-    const opening = !open.has(key);
-    setToggled((previous) => new Map(previous).set(key, opening));
-    if (!opening || loaded.has(key)) {
-      return;
-    }
-    setLoading((previous) => new Set(previous).add(key));
-    try {
-      const pages = await Promise.all(childLevels(levels, node.levelKey).map((level) => listScopeChildren(node, level.key)));
-      const children = pages.flatMap((page) => childNodes(node, page.items));
-      setLoadedNodes((previous) => [...previous, ...children]);
-      setLoaded((previous) => new Set(previous).add(key));
-      const known = [...nodes.values()].some((n) => n.parentLevelKey === node.levelKey && n.parentScopeId === node.scopeId);
-      if (children.length === 0 && !known) {
-        setEmpty((previous) => new Set(previous).add(key));
-      }
-    } catch (caught) {
-      setError(caught);
-      setToggled((previous) => new Map(previous).set(key, false));
-    } finally {
-      setLoading((previous) => without(previous, key));
-    }
+    setToggled((previous) => new Map(previous).set(key, !open.has(key)));
   };
 
   return { nodes, open, loading, empty, error, toggle };

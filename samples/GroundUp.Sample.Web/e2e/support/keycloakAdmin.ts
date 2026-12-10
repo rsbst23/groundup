@@ -1,0 +1,45 @@
+import type { TestUser } from './users';
+
+/**
+ * Creates test accounts through Keycloak's admin API, with the email already verified, so the tests
+ * never make Keycloak send an email (the dev .env may point Keycloak at a real SMTP server). The
+ * master login is the dev stack's (docker-compose.keycloak.yml; scripts/dev-setup.ps1 uses the same).
+ */
+const KEYCLOAK = process.env.E2E_KEYCLOAK_URL ?? 'http://localhost:8080';
+const REALM = process.env.E2E_KEYCLOAK_REALM ?? 'groundup';
+const ADMIN_USER = process.env.E2E_KEYCLOAK_ADMIN ?? 'admin';
+const ADMIN_PASSWORD = process.env.E2E_KEYCLOAK_ADMIN_PASSWORD ?? 'admin';
+
+async function adminToken(): Promise<string> {
+  const response = await fetch(`${KEYCLOAK}/realms/master/protocol/openid-connect/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'password', client_id: 'admin-cli', username: ADMIN_USER, password: ADMIN_PASSWORD }),
+  });
+  if (!response.ok) {
+    throw new Error(`Keycloak admin login failed: ${response.status}`);
+  }
+  return ((await response.json()) as { access_token: string }).access_token;
+}
+
+/** Creates the account (verified, with its password), or leaves an existing one as it is. */
+export async function ensureKeycloakUser(user: TestUser): Promise<void> {
+  const token = await adminToken();
+  const response = await fetch(`${KEYCLOAK}/admin/realms/${REALM}/users`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      username: user.email,
+      email: user.email,
+      firstName: user.first,
+      lastName: user.last,
+      enabled: true,
+      emailVerified: true,
+      requiredActions: [],
+      credentials: [{ type: 'password', value: user.password, temporary: false }],
+    }),
+  });
+  if (!response.ok && response.status !== 409) {
+    throw new Error(`Creating ${user.email} in Keycloak failed: ${response.status} ${await response.text()}`);
+  }
+}

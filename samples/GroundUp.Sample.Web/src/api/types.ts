@@ -14,6 +14,8 @@ export interface MeDto {
    */
   scope?: SessionScopeDto | null;
   roles: string[];
+  /** Whether the user holds System Admin (GU-105), read from the database: a System session's token has no role claims. */
+  isSystemAdmin?: boolean;
   /** True for a System Admin and for an Admin counted at the current scope: they pass every permission check (GU-96). */
   allPermissions: boolean;
   /** The permission keys held in the current tenant, sorted (denied keys left out). Empty when `allPermissions` is true. */

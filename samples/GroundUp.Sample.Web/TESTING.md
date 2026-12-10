@@ -14,8 +14,8 @@ The same people as the API guide.
 
 | Name | Email | Password | Role in this script |
 |---|---|---|---|
-| **Sam** | `admin@example.com` | `Admin123!Admin` | The system administrator (SuperAdmin), created by the setup wizard's first-admin step. |
-| **Alice** | `testuser@example.com` | `Test123!` | Founds `My Test Org`; its TenantAdmin. |
+| **Sam** | `admin@example.com` | `Admin123!Admin` | The system administrator (System Admin), created by the setup wizard's first-admin step. |
+| **Alice** | `testuser@example.com` | `Test123!` | Founds `My Test Org`; its Tenant Admin. |
 | **Bob** | `member@example.com` | `Test123!` | A regular member. |
 | **Carol** | `invitee@example.com` | `Test123!` | Has no account until Alice invites her. |
 
@@ -29,6 +29,7 @@ Parts 1 and 2 need a user who already exists (any user from the API guide); Part
 | 2 | Returning to the app after sign-in (`returnUrl`) | signed in |
 | 3 | Sign-in, session and organizations (the API guide's Parts 2 to 10 and 14.1 to 14.3) | Alice, in My Test Org |
 | 5 | Members, invitations and join links (the API guide's Parts 15 and 16) | Bob, in My Test Org |
+| 7 | Scoped access: child organizations, workspaces, roles given below, System members (GU-105; scripted in e2e/) | Sam, at System |
 
 ### Words used
 
@@ -386,6 +387,60 @@ Two browsers as in 6.6; Carol holds Member, and Member basics allows `auth.membe
 8. A pending member (an open invitation, Part 5.6): their **Permissions** page shows "Roles have no effect until the invitation is accepted." and everything **Not granted**.
 
 **Record the result** in `.kiro/specs/phase-10t-policy-deny/tasks.md`, task 7 (6.1 to 6.7 were recorded under GU-97d).
+
+---
+
+## Part 7: Scoped Access (GU-105)
+
+Organizations, child organizations and workspaces, roles defined at one scope and given at another, and the System members. **Scripted:** `e2e/scoped-access.spec.ts` runs every step below in a browser (`npm run e2e`, see [e2e/README.md](e2e/README.md)); do them by hand to look at the pages. The script uses new people each run; by hand, use Alice and Bob from Part 3 and Part 5 (Bob a member of Alice's organization) and Sam.
+
+Words: a **scope** is System, an organization (a tenant), a child organization, or a workspace. The **path** in the top bar shows where you are (`My Test Org › Case A`); **CHANGE** opens the **scope picker**.
+
+### 7.1 Where you are (Alice)
+1. Sign in as Alice. **Expected:** the top bar shows `My Test Org` and **CHANGE**.
+2. **CHANGE**. **Expected:** a tree: **System** in grey (it leads to her organization; she cannot enter it), `My Test Org` marked **CURRENT**, and **New workspace** at the bottom. **Close**.
+
+### 7.2 Roles: Defined in and For (Alice)
+1. **Roles**. **Expected:** "Roles at My Test Org"; no Type column; **Tenant Admin** with **Built-in**, Defined in **System**, For **People here**. The ⓘ next to **Defined in** and **For** explains each.
+2. **New role** `Member`, "Who is this role for?" **People in My Test Org**, **Create**. **Expected:** its page says "Defined in here · For: people here". (Skip if Member exists.)
+3. **New role** `Case Reviewer`, **People in each workspace under My Test Org**. **Expected:** "For: each workspace"; in **Roles**, For **Each workspace**.
+
+### 7.3 Bob joins (Alice and Bob)
+Part 5 covers invitations; Bob needs to be a member of My Test Org with any role (the script invites him with Member).
+
+### 7.4 A workspace (Alice)
+1. **CHANGE** › **New workspace**, name `Case A`, **Create**. **Expected:** the dialog closes and the path reads `My Test Org › Case A`.
+2. **Members**. **Expected:** "Members of Case A", the notice "Workspace does not inherit roles: roles held in My Test Org do not count here…", and Alice with **Workspace Admin · Provisioning** (the creator becomes its Admin).
+
+### 7.5 Roles at the workspace (Alice)
+**Roles**. **Expected:** Case Reviewer, Defined in **My Test Org**, its **Delete** disabled (hover: "Defined in My Test Org. Change it there."); Member is not listed (it is given in the organization, not in workspaces); the built-in Workspace Admin.
+
+### 7.6 Add members in bulk (Alice)
+**Members** › **Add members**. **Expected:** the people of the scopes above who are not here yet, Bob among them with "My Test Org" beside him. Tick Bob, "Give them a role" **Case Reviewer**, **Add 1 person**. **Expected:** the dialog closes; Bob's row shows Case Reviewer. (When some people cannot be added, the dialog stays open and lists them with the reason.)
+
+### 7.7 The details panel (Alice)
+Click Bob's row. **Expected:** a panel on the right: status, **Roles here** with Case Reviewer, **+ Add role**, **View effective permissions**, **Remove from Case A**. Remove the Case Reviewer chip (**Expected:** "No roles in Case A."), then **+ Add role** › Case Reviewer (**Expected:** the chip again). **✕** closes the panel.
+
+### 7.8 Bob in the workspace (Bob)
+1. Reload, **CHANGE**. **Expected:** `My Test Org` open with `Case A` under it.
+2. Click `Case A`, then **Members**. **Expected:** "Permission needed" and why: "Workspace does not inherit roles: roles you hold in My Test Org do not count in Case A…" (Case Reviewer grants nothing yet).
+
+### 7.9 A child organization (Alice)
+1. Add one (no page creates them yet), from the repo root:
+   ```powershell
+   .\scripts\dev-add-child-org.ps1 -Parent 'My Test Org' -Name 'My Test Org West'
+   ```
+2. **CHANGE**. **Expected:** under `My Test Org`, both `Case A` and `My Test Org West`. Click `My Test Org West`. **Expected:** the path `My Test Org › My Test Org West`.
+3. **Roles**: Member, Defined in **My Test Org** (a child organization inherits roles, so Alice, Tenant Admin above, may manage it). **Members**: the page opens (nobody is a member yet).
+
+### 7.10 Search (Alice)
+**CHANGE**, type `Case`. **Expected:** `Case A` with `My Test Org` above it; clicking it enters it. Fewer than 2 characters asks for more.
+
+### 7.11 System members (Sam)
+1. Sign in as Sam. **Expected:** the path `System`, a **System Admin** chip in the banner, and **System members** in the navigation (System Admins only).
+2. **System members**. **Expected:** Sam with **System Admin**. **Remove** on Sam and confirm. **Expected:** **409 LAST_SUPERADMIN** (the last System Admin stays).
+3. Add `member@example.com` (Bob) by email. **Expected:** Bob listed with no System roles; **+ Role** offers the System roles (from the System scope). **Remove** Bob. **Expected:** gone; his organization memberships stay.
+
 ---
 
 ## Parts to Come
@@ -393,9 +448,9 @@ Two browsers as in 6.6; Carol holds Member, and Member basics allows `auth.membe
 | Part | Story | Page |
 |---|---|---|
 | 4 | GU-88 | Setup wizard (placeholder above) |
-| 7 | GU-91 | Settings (then the API guide's 14.4 moves here) |
-| 8 | GU-92 | Sample data |
-| 9 | GU-93 | Diagnostics |
+| 8 | GU-91 | Settings (then the API guide's 14.4 moves here) |
+| 9 | GU-92 | Sample data |
+| 10 | GU-93 | Diagnostics |
 
 ---
 

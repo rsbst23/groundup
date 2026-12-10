@@ -50,7 +50,8 @@ export function SessionBanner() {
           </Button>
         )}
         <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-          {me.roles.length === 0 ? (
+          {me.isSystemAdmin && !me.roles.includes('System Admin') && <Chip size="small" color="warning" label="System Admin" />}
+          {me.roles.length === 0 && !me.isSystemAdmin ? (
             <Typography variant="body2" color="text.secondary">
               No roles
             </Typography>

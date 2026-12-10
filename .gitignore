@@ -47,5 +47,8 @@ pgdata/
 ## Node (samples/GroundUp.Sample.Web)
 node_modules/
 dist/
+# Playwright results, traces and the HTML report (samples/GroundUp.Sample.Web/e2e)
+samples/GroundUp.Sample.Web/e2e/.results/
+samples/GroundUp.Sample.Web/e2e/.report/
 .env
 *.local

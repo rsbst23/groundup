@@ -5,9 +5,6 @@ import { createLink } from '@tanstack/react-router';
 import { forwardRef, type AnchorHTMLAttributes } from 'react';
 import { useSession } from '../features/session/sessionQuery';
 
-/** The built-in System Admin role's name (AuthRoleNames.SystemAdmin), as the session lists it. */
-const SYSTEM_ADMIN_ROLE = 'System Admin';
-
 // An MUI list item that navigates with the router, so the targets are type-checked.
 const ListItemAnchor = forwardRef<HTMLAnchorElement, ListItemButtonOwnProps & AnchorHTMLAttributes<HTMLAnchorElement>>(
   (props, ref) => <ListItemButton component="a" ref={ref} {...props} />,
@@ -33,7 +30,7 @@ const areas = [
 export function NavMenu() {
   const { me } = useSession();
   // System members is for System Admins only; the API refuses everyone else anyway
-  const shown = me?.roles.includes(SYSTEM_ADMIN_ROLE)
+  const shown = me?.isSystemAdmin
     ? [...areas.slice(0, 4), { to: '/system-members', label: 'System members' } as const, ...areas.slice(4)]
     : areas;
   return (

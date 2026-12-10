@@ -138,8 +138,9 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
   - Agreed with Rob (13.2b): reads and other checks stay at the scope itself. `auth.scopes.manage-below` lets a holder above enter a scope below and add or remove its members and grant roles there, nothing more; other rights below need a role given there, or new explicit "below" permissions added later if wanted
   - Add-only access (agreed with Rob): without auth.members.read the Members page still offers Add members to someone who may add there; `GET /api/members/grantable-roles` lists the roles the caller may give at the current scope; "Permission needed" explains why roles above do not count at a level that does not inherit
   - 13.2c done: System members page (add by email, System roles from the System scope, remove; nav item for System Admins), the permissions page's scope selector (`?at=`), SuperAdmin/TenantAdmin wording replaced by System Admin/Tenant Admin
-  - [ ] 13.3 Web tests; `npx tsc -b --noEmit`, `npm run lint`, `npm test`, `npm run build`
-  - [ ] 13.4 TESTING.md part for scoped access (child tenant, workspace, inherited Admin, explicit workspace access, System members), run by hand with Rob
+  - [x] 13.3 Web tests; `npx tsc -b --noEmit`, `npm run lint`, `npm test`, `npm run build`
+  - [x] 13.4 TESTING.md part for scoped access (child tenant, workspace, inherited Admin, explicit workspace access, System members), run by hand with Rob
+  - 13.4 done as TESTING.md Part 7 and a Playwright script of it (agreed with Rob): `samples/GroundUp.Sample.Web/e2e/scoped-access.spec.ts`, 11 steps in a real browser against the dev stack (`npm run e2e`). The tests create verified Keycloak accounts through the admin API and never register through Keycloak's form, so no email is sent (the dev .env points Keycloak at real SMTP). Found and fixed on the way: the picker opened only the path to the current scope, so a person's own workspace stayed hidden under a closed branch; open branches now always load their children; `/auth/me` gains `isSystemAdmin` (a System session's token has no role claims). The scope picker gets New workspace; `scripts/dev-add-child-org.ps1` adds a child organization
   - [ ] 13.5 Build, run all suites, commit, stop for review; PR 105c-2 info
   - _Requirements: 9.5, 11.4, 11.5; design §8.2_
 
