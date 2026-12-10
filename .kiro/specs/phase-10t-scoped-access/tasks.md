@@ -147,6 +147,6 @@ Re-split while building task 1: replacing the entity changes the EF model, so th
 ## After GU-105
 
 - Revise the GU-91 requirements (`.kiro/specs/phase-10t-web-settings/requirements.md`, uncommitted) against GU-105: hierarchy and current scope come from GU-105; settings authorization moves onto `HasPermissionAtScopeAsync`; the System row uses the fixed id.
-- Jira: GU-105 Done; comment on GU-101 that scoped grants are built centrally and case databases remain its question.
-- Jira (unreachable when GU-105 merged): create the two stories in `follow-up-stories.md` under GU-85, then delete that file; GU-108 and GU-109 exist.
+- Jira: GU-105 Done; comment on GU-101 that scoped grants are built centrally and case databases remain its question (done).
+- Jira: follow-up stories GU-108, GU-109, GU-110 (related permissions), GU-111 (explaining refusals) under GU-85 (done).
 - CLAUDE.md: checked, no old role names left (done).
