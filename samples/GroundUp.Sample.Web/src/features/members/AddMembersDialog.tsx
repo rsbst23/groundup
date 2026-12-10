@@ -18,11 +18,11 @@ import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { PAGE_SIZE } from '../../api/paging';
-import type { AddableMemberDto, AddMemberOutcomeDto, TenantRoleDto } from '../../api/types';
+import type { AddableMemberDto, AddMemberOutcomeDto } from '../../api/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { SEARCH_DEBOUNCE_MS, useDebouncedCallback } from '../list/debounce';
 import { addOutcomeSummary, failedOutcomes, toggleAll } from './addMembers';
-import { memberCandidatesQueryOptions, rolesGivenHere } from './membersQuery';
+import { grantableRolesQueryOptions, memberCandidatesQueryOptions } from './membersQuery';
 
 interface AddMembersDialogProps {
   open: boolean;
@@ -30,8 +30,6 @@ interface AddMembersDialogProps {
   scopeName: string;
   /** Where the people offered come from, for the hint ("System, Acme and Acme West"). */
   sourceText: string;
-  levelKey: string;
-  roles: TenantRoleDto[] | undefined;
   busy: boolean;
   /** Adds the people; resolves with each person's outcome. */
   onAdd: (userIds: string[], roleId: string | undefined) => Promise<AddMemberOutcomeDto[]>;
@@ -44,7 +42,7 @@ interface AddMembersDialogProps {
  * why, and closes on its own when everyone was added.
  */
 export function AddMembersDialog(props: AddMembersDialogProps) {
-  const { open, scopeKey, scopeName, sourceText, levelKey, roles, busy, onAdd, onClose } = props;
+  const { open, scopeKey, scopeName, sourceText, busy, onAdd, onClose } = props;
   const [text, setText] = useState('');
   const [query, setQuery] = useState({ page: 1, q: '' });
   const debounced = useDebouncedCallback((value: string) => setQuery({ page: 1, q: value.trim() }), SEARCH_DEBOUNCE_MS);
@@ -56,7 +54,9 @@ export function AddMembersDialog(props: AddMembersDialogProps) {
   const items = candidates.data?.items ?? [];
   const pageIds = items.map((c) => c.userId);
   const allPicked = pageIds.length > 0 && pageIds.every((id) => picked.has(id));
-  const choices = rolesGivenHere(roles ?? [], levelKey);
+  // The roles the caller may give here, as the API decides (also for someone managing from above)
+  const grantable = useQuery(grantableRolesQueryOptions(scopeKey, open));
+  const choices = grantable.data ?? [];
 
   const toggle = (candidate: AddableMemberDto) =>
     setPicked((previous) => {
@@ -157,7 +157,8 @@ export function AddMembersDialog(props: AddMembersDialogProps) {
             value={roleId}
             onChange={(event) => setRoleId(event.target.value)}
             sx={{ minWidth: 260 }}
-            disabled={roles === undefined}
+            disabled={grantable.isPending || choices.length === 0}
+            helperText={grantable.isSuccess && choices.length === 0 ? 'You cannot give any role here.' : ' '}
           >
             <MenuItem value="">
               <em>No role</em>

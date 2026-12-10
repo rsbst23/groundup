@@ -1,5 +1,6 @@
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
@@ -23,7 +24,14 @@ import { useSession } from '../session/sessionQuery';
 import { addHere } from './addMembers';
 import { AddMembersDialog } from './AddMembersDialog';
 import { MEMBER_PANEL_WIDTH, MemberPanel } from './MemberPanel';
-import { memberName, membersQueryOptions, roleChipLabel, rolesQueryOptions, useMemberActions } from './membersQuery';
+import {
+  memberCandidatesQueryOptions,
+  memberName,
+  membersQueryOptions,
+  roleChipLabel,
+  rolesQueryOptions,
+  useMemberActions,
+} from './membersQuery';
 import { RemoveMemberDialog } from './RemoveMemberDialog';
 
 /**
@@ -33,10 +41,67 @@ import { RemoveMemberDialog } from './RemoveMemberDialog';
 export function MembersPage() {
   return (
     <RequireTenant purpose="manage its members">
-      <RequirePermission permission={PermissionKeys.MembersRead}>
+      <RequirePermission permission={PermissionKeys.MembersRead} fallback={<AddOnly />}>
         <MembersTable />
       </RequirePermission>
     </RequireTenant>
+  );
+}
+
+/**
+ * Without auth.members.read the list is hidden, but someone who manages from above may still add
+ * members here, themselves included (GU-105: agreed with Rob in task 13). The candidates endpoint
+ * answers the same rule as adding, so it decides whether the button shows.
+ */
+function AddOnly() {
+  const { me } = useSession();
+  const levels = useScopeLevels();
+  const scope = me?.scope;
+  const actions = useMemberActions(me?.userId ?? null);
+  const [adding, setAdding] = useState(false);
+  const [addKey, setAddKey] = useState(0);
+  const add = scope ? addHere(scope, levels) : null;
+  const probe = useQuery({
+    ...memberCandidatesQueryOptions(scope ? scopeKey(scope) : '', { page: 1 }),
+    enabled: Boolean(scope && add && add.blocked === null),
+    retry: false,
+  });
+  if (!scope || !add || add.blocked !== null || !probe.isSuccess) {
+    return null;
+  }
+  return (
+    <Box sx={{ mt: 2 }}>
+      <Typography variant="body2" gutterBottom>
+        You can still add members to {scope.name}, yourself included, and give them roles here.
+      </Typography>
+      <Button
+        variant="contained"
+        onClick={() => {
+          actions.addMembers.reset();
+          setAddKey((k) => k + 1);
+          setAdding(true);
+        }}
+      >
+        Add members
+      </Button>
+      <AddMembersDialog
+        key={addKey}
+        open={adding}
+        scopeKey={scopeKey(scope)}
+        scopeName={scope.name}
+        sourceText={add.sourceText}
+        busy={actions.addMembers.isPending}
+        onAdd={async (userIds, roleId) => {
+          const outcomes = await actions.addMembers.mutateAsync({ userIds, roleId });
+          // Adding yourself can change what you may do here
+          if (me && userIds.includes(me.userId)) {
+            await actions.refreshSession();
+          }
+          return outcomes;
+        }}
+        onClose={() => setAdding(false)}
+      />
+    </Box>
   );
 }
 
@@ -217,8 +282,6 @@ function MembersTable() {
         scopeKey={scopeKey(scope)}
         scopeName={scope.name}
         sourceText={add.sourceText}
-        levelKey={scope.levelKey}
-        roles={roles.data}
         busy={actions.addMembers.isPending}
         onAdd={(userIds, roleId) => actions.addMembers.mutateAsync({ userIds, roleId })}
         onClose={() => setAdding(false)}

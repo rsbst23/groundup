@@ -123,6 +123,14 @@ public sealed class MembersController : BaseController
     }
 
     /// <summary>
+    /// The roles the caller may give at the current scope, by name (GU-105 task 13): for the add-members
+    /// dialog of someone who manages members from above without reading the role list. Signed in.
+    /// </summary>
+    [HttpGet("grantable-roles")]
+    public async Task<ActionResult<OperationResult<IReadOnlyList<EntityRefDto>>>> GrantableRoles(CancellationToken cancellationToken = default)
+        => ToActionResult(await _userRoleService.ListGrantableRolesAsync(cancellationToken));
+
+    /// <summary>
     /// Adds up to 100 people at the current scope, optionally giving each a role there (GU-105 task 13).
     /// The people who can be added are; the response lists every person with what happened
     /// (<c>added</c>, <c>roleGiven</c>, and the error of the step that failed). 400, 403 or 404 when

@@ -5,6 +5,7 @@ using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services.Membership;
 using GroundUp.Core;
 using GroundUp.Core.Abstractions;
+using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
@@ -160,6 +161,50 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
             "Role {RoleId} removed from user {UserId} at scope {ScopeId} by {CallerId}",
             role.Id, userId, scope.ScopeId, callerId);
         return OperationResult.Ok();
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<IReadOnlyList<EntityRefDto>>> ListGrantableRolesAsync(CancellationToken cancellationToken = default)
+    {
+        var callerId = _currentUser.UserId;
+        if (callerId == Guid.Empty)
+        {
+            return OperationResult<IReadOnlyList<EntityRefDto>>.Unauthorized();
+        }
+
+        var chain = await _policy.ResolveTargetAsync(null, _currentScope, cancellationToken);
+        if (!chain.Success || chain.Data is null)
+        {
+            return OperationResult<IReadOnlyList<EntityRefDto>>.Fail(chain.Message, chain.StatusCode, chain.ErrorCode);
+        }
+
+        var scope = chain.Data.Scope;
+        var page = await _roleRepository.ListAtAsync(
+            chain.Data, new FilterParams { PageSize = PaginationParams.DefaultMaxPageSize, SortBy = "name" }, cancellationToken);
+        if (!page.Success || page.Data is null)
+        {
+            return OperationResult<IReadOnlyList<EntityRefDto>>.Fail(page.Message, page.StatusCode, page.ErrorCode);
+        }
+
+        // Each candidate through the same rules as a grant (the permission checks behind them are cached)
+        var grantable = new List<EntityRefDto>();
+        foreach (var candidate in page.Data.Items.Where(r => r.AssignableLevelKey == scope.LevelKey))
+        {
+            var role = await _policy.FindVisibleAsync(candidate.Id, chain.Data, cancellationToken);
+            if (role is not { Success: true, Data: not null })
+            {
+                continue;
+            }
+
+            var check = await _policy.CheckAsync(
+                callerId, Guid.Empty, role.Data, scope.Scope, RoleChange.Assign, RoleAssignmentSource.Manual, cancellationToken);
+            if (check.Success)
+            {
+                grantable.Add(new EntityRefDto(candidate.Id, candidate.Name));
+            }
+        }
+
+        return OperationResult<IReadOnlyList<EntityRefDto>>.Ok(grantable);
     }
 
     /// <inheritdoc />

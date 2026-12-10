@@ -2,7 +2,7 @@ import { apiFetch } from './client';
 import type { ListState } from '../features/list/listSearch';
 import { listPath, type PaginatedData } from './paging';
 import { segment } from './query';
-import type { AddableMemberDto, AddMemberOutcomeDto, EffectivePermissionDto, TenantMemberDto, UserRoleDto } from './types';
+import type { AddableMemberDto, AddMemberOutcomeDto, EffectivePermissionDto, EntityRefDto, TenantMemberDto, UserRoleDto } from './types';
 
 /**
  * GET /api/members: the current tenant's Active and Pending members (by email unless sorted). Sort:
@@ -27,6 +27,14 @@ export async function removeMember(userId: string): Promise<void> {
  */
 export async function listMemberCandidates(state: ListState, signal?: AbortSignal): Promise<PaginatedData<AddableMemberDto>> {
   return (await apiFetch<PaginatedData<AddableMemberDto>>(listPath('/api/members/candidates', state), { signal })).data;
+}
+
+/**
+ * GET /api/members/grantable-roles (GU-105): the roles the caller may give at the current scope, by
+ * name. Needs no read permission (someone managing members from above sees what they may give).
+ */
+export async function listGrantableRoles(signal?: AbortSignal): Promise<EntityRefDto[]> {
+  return (await apiFetch<EntityRefDto[]>('/api/members/grantable-roles', { signal })).data ?? [];
 }
 
 /**

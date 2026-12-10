@@ -60,4 +60,13 @@ public interface IUserRoleService
     /// example to decide which roles an admin screen offers.
     /// </summary>
     Task<OperationResult<bool>> CanGrantRoleAsync(Guid roleId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The roles the current user may give at the current scope, by name (GU-105 task 13): roles
+    /// visible here and given at this scope's level, that the grant rules allow the caller to give. Needs
+    /// no read permission: someone who manages members from above (auth.scopes.manage-below) sees what
+    /// they may give, nothing more. At most 100.
+    /// </summary>
+    /// <returns>The roles; 401 when no user is signed in; 404 when there is no current scope.</returns>
+    Task<OperationResult<IReadOnlyList<EntityRefDto>>> ListGrantableRolesAsync(CancellationToken cancellationToken = default);
 }

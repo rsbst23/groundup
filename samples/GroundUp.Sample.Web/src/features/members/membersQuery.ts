@@ -7,6 +7,7 @@ import {
   addMembers,
   getMember,
   getMemberPermissions,
+  listGrantableRoles,
   listMemberCandidates,
   listMembers,
   removeMember,
@@ -86,6 +87,15 @@ export function rolesToAdd(roles: TenantRoleDto[], member: TenantMemberDto, leve
   return rolesGivenHere(roles, levelKey).filter((r) => !held.has(r.id));
 }
 
+/** The roles the caller may give at the current scope (GU-105), for the add-members dialog. */
+export function grantableRolesQueryOptions(scopeKey: string, enabled: boolean) {
+  return queryOptions({
+    queryKey: [...membersKey, scopeKey, 'grantable-roles'] as const,
+    queryFn: ({ signal }) => listGrantableRoles(signal),
+    enabled,
+  });
+}
+
 /** One view of the people who could be added at the current scope (GU-105). */
 export function memberCandidatesQueryOptions(scopeKey: string, state: ListState) {
   return queryOptions({
@@ -115,6 +125,8 @@ export function useMemberActions(currentUserId: string | null) {
   };
 
   return {
+    /** Reloads the session (after a change to your own access). */
+    refreshSession: () => onSessionRefreshed(queryClient),
     removeMember: useMutation({
       mutationFn: (member: TenantMemberDto) => removeMember(member.userId),
       onSuccess: (_, member) => {
