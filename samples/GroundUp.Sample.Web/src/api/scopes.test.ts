@@ -13,6 +13,7 @@ import {
 } from './members';
 import { getScopeTree, listScopeChildren, searchScopeTree } from './scopes';
 import { jsonResponse, mockFetch } from './testing';
+import { createWorkspace } from './workspaces';
 
 beforeEach(() => {
   clearCsrfToken();
@@ -76,6 +77,17 @@ describe('scope endpoints (GU-105)', () => {
     await expect(listGrantableRoles()).resolves.toEqual([{ id: 'r1', name: 'System Admin' }]);
 
     expect(bodyOf(mock, '/api/system/members')).toEqual({ email: 'ops@example.com' });
+  });
+
+  it('creates a workspace in the session organization', async () => {
+    const mock = mockFetch({
+      '/auth/csrf': [csrf],
+      '/api/workspaces': [() => jsonResponse(201, { data: { id: 'w1', name: 'Case 1', description: null }, success: true, statusCode: 201 })],
+    });
+
+    await expect(createWorkspace('Case 1')).resolves.toEqual({ id: 'w1', name: 'Case 1', description: null });
+
+    expect(bodyOf(mock, '/api/workspaces')).toEqual({ name: 'Case 1', description: null });
   });
 
   it('lists the people who could be added and adds several at once', async () => {

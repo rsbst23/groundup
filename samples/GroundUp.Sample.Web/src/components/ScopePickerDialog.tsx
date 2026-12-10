@@ -32,7 +32,9 @@ import {
 import { scopeLevelsQueryOptions } from '../features/scopes/useScopeLevels';
 import { useSession } from '../features/session/sessionQuery';
 import { useSessionActions } from '../features/session/useSessionActions';
+import { WORKSPACE_LEVEL } from '../api/workspaces';
 import { ErrorPanel } from './ErrorPanel';
+import { NewWorkspaceForm } from './NewWorkspaceForm';
 
 /** The shortest search the API answers. */
 const MIN_SEARCH = 2;
@@ -46,16 +48,23 @@ const MIN_SEARCH = 2;
 export function ScopePickerDialog() {
   const open = useSyncExternalStore(subscribeScopePicker, isScopePickerOpen);
   const { me } = useSession();
-  return open && me ? <PickerContent currentKey={me.scope ? scopeKey(me.scope) : null} /> : null;
+  if (!open || !me) {
+    return null;
+  }
+  // The organization a new workspace goes into: the session's tenant (the scope itself or above it)
+  const organization = me.scope ? [me.scope, ...me.scope.chain].find((s) => s.levelKey === 'tenant') : undefined;
+  return <PickerContent currentKey={me.scope ? scopeKey(me.scope) : null} organizationName={organization?.name ?? null} />;
 }
 
-function PickerContent({ currentKey }: { currentKey: string | null }) {
+function PickerContent({ currentKey, organizationName }: { currentKey: string | null; organizationName: string | null }) {
   const { switchScope } = useSessionActions();
   const tree = useQuery({ queryKey: ['scopes', 'tree'], queryFn: ({ signal }) => getScopeTree(signal) });
   const levels = useQuery(scopeLevelsQueryOptions);
   const branches = useBranches(tree.data, levels.data ?? [], currentKey);
 
   const [text, setText] = useState('');
+  const [creating, setCreating] = useState(false);
+  const canCreateWorkspace = organizationName !== null && (levels.data ?? []).some((l) => l.key === WORKSPACE_LEVEL);
   const [term, setTerm] = useState('');
   const debounced = useDebouncedCallback((value: string) => setTerm(value.trim()), SEARCH_DEBOUNCE_MS);
   const searching = term.length >= MIN_SEARCH;
@@ -121,8 +130,14 @@ function PickerContent({ currentKey }: { currentKey: string | null }) {
           ))}
         </List>
         {switchScope.isError && <ErrorPanel error={switchScope.error} title="Could not go there" />}
+        {creating && organizationName && <NewWorkspaceForm organizationName={organizationName} onDone={closeScopePicker} />}
       </DialogContent>
       <DialogActions>
+        {canCreateWorkspace && !creating && (
+          <Button onClick={() => setCreating(true)} sx={{ mr: 'auto' }}>
+            New workspace
+          </Button>
+        )}
         <Button onClick={closeScopePicker}>Close</Button>
       </DialogActions>
     </Dialog>
