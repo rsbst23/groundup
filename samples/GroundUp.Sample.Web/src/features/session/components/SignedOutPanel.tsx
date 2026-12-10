@@ -47,7 +47,7 @@ export function SignedOutPanel() {
             value={organizationName}
             onChange={(event) => setOrganizationName(event.target.value)}
             error={nameError !== null}
-            helperText={nameError ?? 'You become its TenantAdmin.'}
+            helperText={nameError ?? 'You become its Tenant Admin.'}
             sx={{ flexGrow: 1 }}
           />
           <Button

@@ -84,7 +84,7 @@ export function DefaultRoleBox({ tenantId }: { tenantId: string }) {
             sx={{ mt: 1 }}
             value={choice}
             onChange={(event) => setChoice(event.target.value)}
-            helperText="TenantAdmin cannot be the default role."
+            helperText="A built-in Admin role cannot be the default role."
           >
             {defaultRoleChoices(roles.data ?? []).map((role) => (
               <MenuItem key={role.id} value={role.id}>

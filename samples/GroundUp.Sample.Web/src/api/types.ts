@@ -14,7 +14,7 @@ export interface MeDto {
    */
   scope?: SessionScopeDto | null;
   roles: string[];
-  /** True for a SuperAdmin and for a TenantAdmin of the current tenant: they pass every permission check (GU-96). */
+  /** True for a System Admin and for an Admin counted at the current scope: they pass every permission check (GU-96). */
   allPermissions: boolean;
   /** The permission keys held in the current tenant, sorted (denied keys left out). Empty when `allPermissions` is true. */
   permissions: string[];
@@ -62,6 +62,16 @@ export interface ScopeTreeNodeDto extends ScopeItemDto {
   parentLevelKey: string | null;
   parentScopeId: string | null;
   canEnter: boolean;
+}
+
+/** A membership at a scope (GU-105), as the add endpoints return it. `status` is a MembershipStatus. */
+export interface MembershipDto {
+  id: string;
+  userId: string;
+  levelId: string;
+  scopeId: string;
+  parentMembershipId: string | null;
+  status: number;
 }
 
 /** GET /api/members/candidates: a person who could be added here, with the nearest scope above where they are a member. */
@@ -136,7 +146,7 @@ export interface TenantMemberDto {
   roles: MemberRoleDto[];
 }
 
-/** One grant behind a permission's outcome (GU-103). A TenantAdmin source has no policy. */
+/** One grant behind a permission's outcome (GU-103). A Tenant Admin source has no policy. */
 export interface PermissionSourceDto {
   tenantId: string;
   tenantName: string;
@@ -145,7 +155,7 @@ export interface PermissionSourceDto {
   policyId: string | null;
   policyName: string | null;
   effect: PermissionEffect | null;
-  /** False for a Deny that does not count because the member is TenantAdmin in its tenant. */
+  /** False for a Deny that does not count because the member is Tenant Admin in its tenant. */
   applies: boolean;
 }
 
@@ -178,7 +188,7 @@ export interface TenantRoleDto {
   tenantId: string;
   isSystem: boolean;
   isDefault: boolean;
-  /** How many policies are attached (GU-97); 0 for TenantAdmin, which needs none. */
+  /** How many policies are attached (GU-97); 0 for Tenant Admin, which needs none. */
   policyCount: number;
   /** Distinct active members holding the role (GU-97d). */
   activeMemberCount: number;
@@ -211,7 +221,7 @@ export interface CreateRoleRequest {
   assignableLevelKey?: string | null;
 }
 
-/** PUT /api/roles/{id}. TenantAdmin's name cannot change (its description can). */
+/** PUT /api/roles/{id}. Tenant Admin's name cannot change (its description can). */
 export interface UpdateRoleRequest {
   name: string;
   description?: string | null;
@@ -301,7 +311,7 @@ export interface RolePermissionDto {
   deniedBy?: EntityRefDto[];
 }
 
-/** GET /api/roles/{id}/permissions. `allPermissions` is true for TenantAdmin (no list then). */
+/** GET /api/roles/{id}/permissions. `allPermissions` is true for Tenant Admin (no list then). */
 export interface RolePermissionsDto {
   roleId: string;
   allPermissions: boolean;

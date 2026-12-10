@@ -40,11 +40,19 @@ export function memberQueryOptions(tenantId: string, userId: string) {
   });
 }
 
-/** One view of a member's permissions (GU-103). Under the members key, so member changes reload it. */
-export function memberPermissionsQueryOptions(tenantId: string, userId: string, state: MemberPermissionsState) {
+/**
+ * One view of a member's permissions (GU-103), at the current scope or at `at` below it (GU-105).
+ * Under the members key, so member changes reload it.
+ */
+export function memberPermissionsQueryOptions(
+  tenantId: string,
+  userId: string,
+  state: MemberPermissionsState,
+  at?: { levelKey: string; scopeId: string },
+) {
   return queryOptions({
-    queryKey: [...membersKey, tenantId, 'permissions', userId, state] as const,
-    queryFn: ({ signal }) => getMemberPermissions(userId, state, signal),
+    queryKey: [...membersKey, tenantId, 'permissions', userId, state, at ?? null] as const,
+    queryFn: ({ signal }) => getMemberPermissions(userId, state, signal, at),
     placeholderData: keepPreviousData,
   });
 }

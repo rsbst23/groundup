@@ -293,7 +293,7 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
           ` · unsaved changes: +${pending.added.length}, −${pending.removed.length}` +
             (pending.changed.length > 0 ? `, ${pending.changed.length} effect ${pending.changed.length === 1 ? 'change' : 'changes'}` : '')}
         <Typography variant="caption" component="div" color="text.secondary">
-          A Deny wins over any Allow from another policy or role. It does not restrict this organization&apos;s TenantAdmins.
+          A Deny wins over any Allow from another policy or role. It does not restrict the Admins of the scope where it is given.
         </Typography>
       </Alert>
       {actionError && (

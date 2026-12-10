@@ -15,7 +15,18 @@ export const memberPermissionsViewSchema = listSearchSchema.extend({
  */
 export const memberPermissionsSearchSchema = listSearchSchema.extend({
   permissions: memberPermissionsViewSchema.optional().catch(undefined),
+  /** The scope explained, `{levelKey}:{scopeId}` (GU-105): the current scope when left out, else one below it. */
+  at: z.string().regex(/^[a-z][a-z0-9-]*:[0-9a-fA-F-]{36}$/).optional().catch(undefined),
 });
+
+/** The `at` search param as a target, or undefined for the current scope. */
+export function parseAt(at: string | undefined): { levelKey: string; scopeId: string } | undefined {
+  if (!at) {
+    return undefined;
+  }
+  const index = at.indexOf(':');
+  return { levelKey: at.slice(0, index), scopeId: at.slice(index + 1) };
+}
 
 export type MemberPermissionsSearch = z.infer<typeof memberPermissionsSearchSchema>;
 
@@ -43,17 +54,17 @@ export function toMemberPermissionsSearch(state: MemberPermissionsState): z.infe
 /** One source as a sentence: "Denied by policy No settings (role Auditor, Acme West)". */
 export function sourceText(source: PermissionSourceDto): string {
   if (source.policyName === null) {
-    return `TenantAdmin of ${source.tenantName}`;
+    return `${source.roleName ?? 'Admin'} of ${source.tenantName}`;
   }
   const verb = source.effect === PermissionEffect.Deny ? 'Denied' : 'Allowed';
   const text = `${verb} by policy ${source.policyName} (role ${source.roleName}, ${source.tenantName})`;
-  return source.applies ? text : `${text}, not counted: TenantAdmin there`;
+  return source.applies ? text : `${text}, not counted: an Admin there`;
 }
 
 /** Why a row has its outcome: one line per source, or a single line when there are none. */
 export function whyLines(row: EffectivePermissionDto): string[] {
   if (row.reason === EffectiveReason.SuperAdmin) {
-    return ['SuperAdmin: allowed everything'];
+    return ['System Admin: allowed everything'];
   }
   if (row.sources.length === 0) {
     return [row.effect === EffectiveDecision.NotGranted ? 'No policy allows it' : ''];

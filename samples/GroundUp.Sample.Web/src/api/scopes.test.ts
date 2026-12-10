@@ -2,7 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setScope } from './auth';
 import { clearCsrfToken } from './csrf';
 import { clearInspector } from './inspector';
-import { addMembers, listMemberCandidates } from './members';
+import {
+  addMemberRole,
+  addMembers,
+  addSystemMember,
+  listGrantableRoles,
+  listMemberCandidates,
+  listSystemMembers,
+  removeSystemMember,
+} from './members';
 import { getScopeTree, listScopeChildren, searchScopeTree } from './scopes';
 import { jsonResponse, mockFetch } from './testing';
 
@@ -49,6 +57,25 @@ describe('scope endpoints (GU-105)', () => {
     await setScope({ levelKey: 'workspace', scopeId: 'w1' });
 
     expect(bodyOf(mock, '/auth/set-scope')).toEqual({ levelKey: 'workspace', scopeId: 'w1' });
+  });
+
+  it('gives a role at another scope, and manages System members', async () => {
+    const mock = mockFetch({
+      '/auth/csrf': [csrf],
+      '/api/members/u1/roles/r1?level=system&scope=s1': [ok({ id: 'a1' })],
+      '/api/system/members': [ok({ id: 'm1', userId: 'u2' })],
+      '/api/system/members/u2': [ok(null)],
+      '/api/system/members?pageNumber=1&pageSize=25': [ok(page([]))],
+      '/api/members/grantable-roles': [ok([{ id: 'r1', name: 'System Admin' }])],
+    });
+
+    await addMemberRole('u1', 'r1', { levelKey: 'system', scopeId: 's1' });
+    await addSystemMember('ops@example.com');
+    await removeSystemMember('u2');
+    await listSystemMembers({ page: 1 });
+    await expect(listGrantableRoles()).resolves.toEqual([{ id: 'r1', name: 'System Admin' }]);
+
+    expect(bodyOf(mock, '/api/system/members')).toEqual({ email: 'ops@example.com' });
   });
 
   it('lists the people who could be added and adds several at once', async () => {

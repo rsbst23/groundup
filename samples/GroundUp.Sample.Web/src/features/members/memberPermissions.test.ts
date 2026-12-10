@@ -11,6 +11,7 @@ import {
   sourceText,
   toMemberPermissionsSearch,
   toMemberPermissionsState,
+  parseAt,
   whyLines,
 } from './memberPermissions';
 
@@ -80,16 +81,16 @@ describe('why a permission has its outcome', () => {
     );
   });
 
-  it('marks a Deny that does not count, and names TenantAdmin', () => {
-    expect(sourceText(source({ applies: false }))).toBe('Denied by policy No settings (role Auditor, Acme West), not counted: TenantAdmin there');
-    expect(sourceText(source({ policyId: null, policyName: null, effect: null, roleName: 'TenantAdmin', tenantName: 'Acme' }))).toBe(
-      'TenantAdmin of Acme',
+  it('marks a Deny that does not count, and names the Admin role', () => {
+    expect(sourceText(source({ applies: false }))).toBe('Denied by policy No settings (role Auditor, Acme West), not counted: an Admin there');
+    expect(sourceText(source({ policyId: null, policyName: null, effect: null, roleName: 'Tenant Admin', tenantName: 'Acme' }))).toBe(
+      'Tenant Admin of Acme',
     );
   });
 
-  it('explains SuperAdmin and nothing granted', () => {
+  it('explains System Admin and nothing granted', () => {
     expect(whyLines(row({ effect: EffectiveDecision.Allowed, reason: EffectiveReason.SuperAdmin, sources: [] }))).toEqual([
-      'SuperAdmin: allowed everything',
+      'System Admin: allowed everything',
     ]);
     expect(whyLines(row({ effect: EffectiveDecision.NotGranted, reason: EffectiveReason.None, sources: [] }))).toEqual([
       'No policy allows it',
@@ -120,5 +121,15 @@ describe('member permissions search', () => {
       status: undefined,
       module: undefined,
     });
+  });
+});
+
+describe('the explained scope (GU-105)', () => {
+  it('reads the at param, or nothing for the current scope', () => {
+    expect(parseAt('workspace:0195b000-0000-7000-8000-00000000a001')).toEqual({
+      levelKey: 'workspace',
+      scopeId: '0195b000-0000-7000-8000-00000000a001',
+    });
+    expect(parseAt(undefined)).toBeUndefined();
   });
 });

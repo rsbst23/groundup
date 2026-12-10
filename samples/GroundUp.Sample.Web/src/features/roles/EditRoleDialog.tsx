@@ -19,7 +19,7 @@ interface EditRoleDialogProps {
   onClose: () => void;
 }
 
-/** Rename a role and change its description. TenantAdmin keeps its name; its description can change. */
+/** Rename a role and change its description. Tenant Admin keeps its name; its description can change. */
 export function EditRoleDialog({ role, open, busy, error, onSubmit, onClose }: EditRoleDialogProps) {
   const [name, setName] = useState(role.name);
   const [description, setDescription] = useState(role.description ?? '');

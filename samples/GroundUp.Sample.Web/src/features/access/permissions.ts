@@ -20,7 +20,7 @@ export type PermissionKey = (typeof PermissionKeys)[keyof typeof PermissionKeys]
 /**
  * Whether the session holds the permission in its current tenant. Only for showing or disabling
  * actions: the API checks every request and has rules of its own (the last admin, who may grant
- * TenantAdmin, the escalation guard).
+ * Tenant Admin, the escalation guard).
  */
 export function can(me: MeDto | null | undefined, key: string): boolean {
   if (!me) {

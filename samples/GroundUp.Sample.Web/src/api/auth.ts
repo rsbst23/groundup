@@ -77,7 +77,7 @@ export async function refreshSession(): Promise<void> {
   await apiFetch<unknown>('/auth/refresh', { method: 'POST' });
 }
 
-/** POST /auth/organizations: creates an organization with the user as TenantAdmin; the session does not move. */
+/** POST /auth/organizations: creates an organization with the user as Tenant Admin; the session does not move. */
 export async function createOrganization(name: string): Promise<CreatedOrganizationDto> {
   return (await apiFetch<CreatedOrganizationDto>('/auth/organizations', {
       method: 'POST',
