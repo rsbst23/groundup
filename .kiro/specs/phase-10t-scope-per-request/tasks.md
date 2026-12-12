@@ -4,10 +4,11 @@ Requirements and design approved by Rob. One task group per review; a PR at each
 
 ## PR 1: Server
 
-- [ ] 1. Resolver
-  - [ ] 1.1 `RequestScope` (scoped: scope, from header) and `IRequestScopeResolver` / `RequestScopeResolver` in Auth.Services: parse, level, chain, entry rule (cached with the user's permission version), organization, error results (`INVALID_SCOPE` 400, `SCOPE_NOT_FOUND` 404)
-  - [ ] 1.2 Checks for another organization: enterprise organization or enterprise token (401 `REAUTH_REQUIRED`), revocation for (user, organization), maximum session length against `auth_time`
-  - [ ] 1.3 Unit tests (design §6, resolver part)
+- [x] 1. Resolver
+  - [x] 1.1 `RequestScope` (scoped: scope, from header) and `IRequestScopeResolver` / `RequestScopeResolver` in Auth.Services: parse, level, chain, entry rule (cached with the user's permission version), organization, error results (`INVALID_SCOPE` 400, `SCOPE_NOT_FOUND` 404)
+  - [x] 1.2 Checks for another organization: enterprise organization or enterprise token (401 `REAUTH_REQUIRED`), revocation for (user, organization), maximum session length against `auth_time`
+  - [x] 1.3 Unit tests (design §6, resolver part)
+  - Also: the entry cache key carries the versions of the scopes on the chain as well as the user's, so a role or policy change above the scope also checks again
   - _Requirements: 1.1, 1.2, 1.5, 2.1, 2.2, 2.4_
 - [ ] 2. Middleware and readers
   - [ ] 2.1 `RequestScopeResolutionMiddleware` replaces `JwtTenantResolutionMiddleware`: token defaults, header paths (§1.4), failure responses, log scope (`ScopeKey`, `TenantId`)

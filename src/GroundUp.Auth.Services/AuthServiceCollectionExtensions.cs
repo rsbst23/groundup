@@ -129,6 +129,9 @@ public static class AuthServiceCollectionExtensions
         services.AddGroundUpScopes();
         services.RemoveAll<ICurrentScope>();
         services.AddScoped<ICurrentScope, JwtCurrentScope>();
+        // GU-112: the scope a request names (X-GroundUp-Scope), checked by the resolution middleware
+        services.AddScoped<RequestScope>();
+        services.AddScoped<IRequestScopeResolver, RequestScopeResolver>();
 
         // Cache invalidation event handlers
         services.AddScoped<IEventHandler<EntityCreatedEvent<UserRoleDto>>, UserRoleChangedHandler>();
