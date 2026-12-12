@@ -67,12 +67,12 @@ export function PolicyEditorPage() {
 function PolicyEditor() {
   const { me } = useSession();
   const tenantId = me!.tenantId!;
-  const { policyId } = useParams({ from: '/policies/$policyId' });
-  const listSearch = policiesListSearch(useSearch({ from: '/policies/$policyId' }));
+  const { policyId } = useParams({ from: '/s/$scope/policies/$policyId' });
+  const listSearch = policiesListSearch(useSearch({ from: '/s/$scope/policies/$policyId' }));
   const policy = useQuery(policyQueryOptions(tenantId, policyId));
 
   const back = (
-    <RouterLink to="/policies" search={listSearch}>
+    <RouterLink from="/s/$scope/policies/$policyId" to="/s/$scope/policies" search={listSearch}>
       ‹ Policies
     </RouterLink>
   );
@@ -114,8 +114,8 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
       ? 'This policy is defined in a scope above this one. Change it there.'
       : null;
   const canWrite = can(me, PermissionKeys.PermissionsWrite) && !readOnly;
-  const navigate = useNavigate({ from: '/policies/$policyId' });
-  const search = useSearch({ from: '/policies/$policyId' });
+  const navigate = useNavigate({ from: '/s/$scope/policies/$policyId' });
+  const search = useSearch({ from: '/s/$scope/policies/$policyId' });
   const actions = usePolicyActions();
 
   const [ws, setWs] = useState<WorkingSet>(() => startWorkingSet(policy.permissions.map((p) => [p.key, p.effect] as const)));
@@ -265,7 +265,7 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
         {policy.roles.map((role, index) => (
           <span key={role.id}>
             {index > 0 && ', '}
-            <RouterLink to="/roles/$roleId" params={{ roleId: role.id }}>
+            <RouterLink from="/s/$scope/policies/$policyId" to="/s/$scope/roles/$roleId" params={(prev) => ({ ...prev, roleId: role.id })}>
               {role.name}
             </RouterLink>
           </span>
@@ -462,7 +462,7 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
         onClose={() => setDeleting(false)}
         onConfirm={() =>
           actions.remove.mutate(
-            { policy, leave: () => navigate({ to: '/policies', search: listSearch }) },
+            { policy, leave: () => navigate({ to: '/s/$scope/policies', search: listSearch }) },
             {
               onError: (error) => setActionError({ title: `Could not delete the policy ${policy.name}`, error }),
               onSettled: () => setDeleting(false),

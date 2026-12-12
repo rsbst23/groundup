@@ -39,8 +39,8 @@ function PoliciesTable() {
   const { me, currentTenant } = useSession();
   const tenantId = me!.tenantId!;
   const scopeName = me!.scope?.name ?? currentTenant?.name ?? 'this organization';
-  const navigate = useNavigate({ from: '/policies/' });
-  const view = useListView(useSearch({ from: '/policies/' }), (search, replace) => void navigate({ search, replace }));
+  const navigate = useNavigate({ from: '/s/$scope/policies/' });
+  const view = useListView(useSearch({ from: '/s/$scope/policies/' }), (search, replace) => void navigate({ search, replace }));
   const [creating, setCreating] = useState(false);
   const [dialogKey, setDialogKey] = useState(0);
   const [deleting, setDeleting] = useState<TenantPolicyDto | null>(null);
@@ -56,7 +56,7 @@ function PoliciesTable() {
       label: 'Name',
       sortField: 'name',
       render: (policy) => (
-        <RouterLink to="/policies/$policyId" params={{ policyId: policy.id }} search={listSearch}>
+        <RouterLink from="/s/$scope/policies/" to="/s/$scope/policies/$policyId" params={(prev) => ({ ...prev, policyId: policy.id })} search={listSearch}>
           {policy.name}
         </RouterLink>
       ),
@@ -158,7 +158,7 @@ function PoliciesTable() {
           actions.create.mutate(request, {
             onSuccess: (policy) => {
               setCreating(false);
-              void navigate({ to: '/policies/$policyId', params: { policyId: policy.id }, search: listSearch });
+              void navigate({ to: '/s/$scope/policies/$policyId', params: (prev) => ({ ...prev, policyId: policy.id }), search: listSearch });
             },
           })
         }

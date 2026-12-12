@@ -3,6 +3,7 @@ import Typography from '@mui/material/Typography';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
+import { setRequestScope } from '../api/requestScope';
 import { CallbackOutcome } from '../features/session/components/CallbackOutcome';
 import { CreateOrganizationForm } from '../features/session/components/CreateOrganizationForm';
 import { OrganizationsPanel } from '../features/session/components/OrganizationsPanel';
@@ -37,6 +38,9 @@ function SessionPage() {
 
     const action = landingAction(outcome);
     void (async () => {
+      // A sign-in can be another user: the tab starts from the new session's default (GU-112);
+      // returning to a scoped page sets its scope again
+      setRequestScope(null);
       await onSessionChanged(queryClient);
       if (action.openPicker) {
         // The dialog is app-wide, so it stays open over the page the user returns to

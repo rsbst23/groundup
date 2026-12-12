@@ -43,8 +43,8 @@ function RolesTable() {
   const tenantId = me!.tenantId!;
   const scope = me!.scope ?? { levelKey: 'tenant', scopeId: tenantId, name: currentTenant?.name ?? 'this organization', chain: [] };
   const levels = useScopeLevels();
-  const navigate = useNavigate({ from: '/roles/' });
-  const view = useListView(useSearch({ from: '/roles/' }), (search, replace) => void navigate({ search, replace }));
+  const navigate = useNavigate({ from: '/s/$scope/roles/' });
+  const view = useListView(useSearch({ from: '/s/$scope/roles/' }), (search, replace) => void navigate({ search, replace }));
   const [creating, setCreating] = useState(false);
   const [dialogKey, setDialogKey] = useState(0);
   const [deleting, setDeleting] = useState<TenantRoleDto | null>(null);
@@ -61,7 +61,7 @@ function RolesTable() {
       sortField: 'name',
       render: (role) => (
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-          <RouterLink to="/roles/$roleId" params={{ roleId: role.id }} search={listSearch}>
+          <RouterLink from="/s/$scope/roles/" to="/s/$scope/roles/$roleId" params={(prev) => ({ ...prev, roleId: role.id })} search={listSearch}>
             {role.name}
           </RouterLink>
           {role.isSystem && <Chip size="small" color="warning" variant="outlined" label="Built-in" />}
@@ -159,7 +159,7 @@ function RolesTable() {
           actions.create.mutate(request, {
             onSuccess: (role) => {
               setCreating(false);
-              void navigate({ to: '/roles/$roleId', params: { roleId: role.id }, search: listSearch });
+              void navigate({ to: '/s/$scope/roles/$roleId', params: (prev) => ({ ...prev, roleId: role.id }), search: listSearch });
             },
           })
         }

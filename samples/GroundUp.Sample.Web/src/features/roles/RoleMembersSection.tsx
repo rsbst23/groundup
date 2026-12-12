@@ -32,8 +32,8 @@ const statusOptions: StatusOption[] = [MembershipStatus.Active, MembershipStatus
 export function RoleMembersSection({ role, tenantId }: { role: TenantRoleDto; tenantId: string }) {
   const { me } = useSession();
   const canRead = can(me, PermissionKeys.MembersRead);
-  const navigate = useNavigate({ from: '/roles/$roleId' });
-  const search = useSearch({ from: '/roles/$roleId' });
+  const navigate = useNavigate({ from: '/s/$scope/roles/$roleId' });
+  const search = useSearch({ from: '/s/$scope/roles/$roleId' });
   const view: ListView = {
     state: toListState(search.members ?? {}),
     change: (state, options) =>

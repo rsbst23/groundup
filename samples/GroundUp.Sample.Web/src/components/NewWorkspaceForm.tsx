@@ -4,7 +4,8 @@ import TextField from '@mui/material/TextField';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { createWorkspace, WORKSPACE_LEVEL } from '../api/workspaces';
-import { useSessionActions } from '../features/session/useSessionActions';
+import { useNavigate } from '@tanstack/react-router';
+import { scopeKey } from '../features/scopes/scopeTree';
 import { ErrorPanel } from './ErrorPanel';
 
 /** The workspace name's limit (the sample's validator). */
@@ -22,13 +23,15 @@ interface NewWorkspaceFormProps {
  */
 export function NewWorkspaceForm({ organizationName, onDone }: NewWorkspaceFormProps) {
   const queryClient = useQueryClient();
-  const { switchScope } = useSessionActions();
+  const navigate = useNavigate();
   const [name, setName] = useState('');
   const create = useMutation({
     mutationFn: createWorkspace,
     onSuccess: async (workspace) => {
       await queryClient.invalidateQueries({ queryKey: ['scopes'] });
-      switchScope.mutate({ levelKey: WORKSPACE_LEVEL, scopeId: workspace.id }, { onSuccess: onDone });
+      onDone();
+      // This tab goes to the new workspace (GU-112)
+      await navigate({ to: '/s/$scope', params: { scope: scopeKey({ levelKey: WORKSPACE_LEVEL, scopeId: workspace.id }) } });
     },
   });
   const trimmed = name.trim();
@@ -57,13 +60,12 @@ export function NewWorkspaceForm({ organizationName, onDone }: NewWorkspaceFormP
           type="submit"
           variant="contained"
           disabled={trimmed === ''}
-          loading={create.isPending || switchScope.isPending}
+          loading={create.isPending}
         >
           Create
         </Button>
       </Stack>
       {create.isError && <ErrorPanel error={create.error} title="Could not create the workspace" />}
-      {switchScope.isError && <ErrorPanel error={switchScope.error} title="Created, but could not go there" />}
     </Stack>
   );
 }

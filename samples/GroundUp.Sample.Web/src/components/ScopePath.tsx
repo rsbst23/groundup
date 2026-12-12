@@ -1,22 +1,20 @@
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Link from '@mui/material/Link';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { Fragment } from 'react';
 import { openScopePicker } from '../features/scopes/scopePickerRequest';
-import { sessionPath } from '../features/scopes/scopeTree';
+import { scopeKey, sessionPath } from '../features/scopes/scopeTree';
 import { useSession } from '../features/session/sessionQuery';
-import { useSessionActions } from '../features/session/useSessionActions';
+import { RouterLink } from './RouterLink';
 
 /**
- * Where the session is, in the top bar (GU-105): the path down to the current scope, each part above
- * it a link that enters that scope, and CHANGE, which opens the scope picker. Hidden while signed out
+ * Where this tab is, in the top bar (GU-105, GU-112): the path down to the tab's scope, each part above
+ * it a link to that scope, and CHANGE, which opens the scope picker. Hidden while signed out
  * or when the session has no scope.
  */
 export function ScopePath() {
   const { me } = useSession();
-  const { switchScope } = useSessionActions();
   const scope = me?.scope;
   if (!me || !scope) {
     return null;
@@ -54,19 +52,17 @@ export function ScopePath() {
                 </Typography>
               </Tooltip>
             ) : (
-              <Link
-                component="button"
-                type="button"
+              <RouterLink
+                to="/s/$scope"
+                params={{ scope: scopeKey(part) }}
                 variant="body2"
                 color="inherit"
                 underline="always"
-                disabled={switchScope.isPending}
                 title={`Go to ${part.name}`}
-                onClick={() => switchScope.mutate({ levelKey: part.levelKey, scopeId: part.scopeId })}
                 sx={{ whiteSpace: 'nowrap' }}
               >
                 {part.name}
-              </Link>
+              </RouterLink>
             )}
           </Fragment>
         );
@@ -74,11 +70,6 @@ export function ScopePath() {
       <Button color="inherit" size="small" onClick={openScopePicker} sx={{ ml: 1 }}>
         Change
       </Button>
-      {switchScope.isError && (
-        <Typography component="span" variant="caption" color="warning.light">
-          Could not go there
-        </Typography>
-      )}
     </Box>
   );
 }

@@ -25,8 +25,8 @@ import { useScopeLevels } from '../scopes/useScopeLevels';
 import { membersListSearch, parseAt, toMemberPermissionsSearch, toMemberPermissionsState, whyLines } from './memberPermissions';
 import { memberName, memberPermissionsQueryOptions, memberQueryOptions } from './membersQuery';
 
-/** The route's id (the trailing underscore keeps it out of /members); its path is /members/$userId/permissions. */
-const ROUTE = '/members_/$userId/permissions';
+/** The route's id (the trailing underscore keeps it out of members); its path is /s/$scope/members/$userId/permissions. */
+const ROUTE = '/s/$scope/members_/$userId/permissions';
 
 const effectOptions: StatusOption[] = [EffectiveDecision.Allowed, EffectiveDecision.Denied, EffectiveDecision.NotGranted].map(
   (value) => ({ value, label: effectiveDecisionLabel(value) }),
@@ -53,7 +53,7 @@ function MemberPermissions() {
   const tenantId = me!.tenantId!;
   const { userId } = useParams({ from: ROUTE });
   const search = useSearch({ from: ROUTE });
-  const navigate = useNavigate({ from: '/members/$userId/permissions' });
+  const navigate = useNavigate({ from: '/s/$scope/members/$userId/permissions' });
   const member = useQuery(memberQueryOptions(tenantId, userId));
 
   const state = toMemberPermissionsState(search.permissions);
@@ -74,7 +74,7 @@ function MemberPermissions() {
   const modules = useQuery(permissionModulesQueryOptions());
 
   const back = (
-    <RouterLink to="/members" search={membersListSearch(search)}>
+    <RouterLink from="/s/$scope/members/$userId/permissions" to="/s/$scope/members" search={membersListSearch(search)}>
       ‹ Members
     </RouterLink>
   );

@@ -46,8 +46,8 @@ function JoinLinksTable() {
   const { me, currentTenant } = useSession();
   const tenantId = me!.tenantId!;
   const organizationName = currentTenant?.name ?? 'this organization';
-  const navigate = useNavigate({ from: '/join-links' });
-  const view = useListView(useSearch({ from: '/join-links' }), (search, replace) => void navigate({ search, replace }));
+  const navigate = useNavigate({ from: '/s/$scope/join-links' });
+  const view = useListView(useSearch({ from: '/s/$scope/join-links' }), (search, replace) => void navigate({ search, replace }));
   const [creating, setCreating] = useState(false);
   const [dialogKey, setDialogKey] = useState(0);
   const [shownUrl, setShownUrl] = useState<string | null>(null);

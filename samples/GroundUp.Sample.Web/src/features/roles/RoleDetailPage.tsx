@@ -52,12 +52,12 @@ export function RoleDetailPage() {
 function RoleDetail() {
   const { me } = useSession();
   const tenantId = me!.tenantId!;
-  const { roleId } = useParams({ from: '/roles/$roleId' });
-  const listSearch = rolesListSearch(useSearch({ from: '/roles/$roleId' }));
+  const { roleId } = useParams({ from: '/s/$scope/roles/$roleId' });
+  const listSearch = rolesListSearch(useSearch({ from: '/s/$scope/roles/$roleId' }));
   const role = useQuery(roleQueryOptions(tenantId, roleId));
 
   const back = (
-    <RouterLink to="/roles" search={listSearch}>
+    <RouterLink from="/s/$scope/roles/$roleId" to="/s/$scope/roles" search={listSearch}>
       ‹ Roles
     </RouterLink>
   );
@@ -92,7 +92,7 @@ interface RoleContentProps {
 
 function RoleContent({ role, tenantId, back, listSearch }: RoleContentProps) {
   const { me } = useSession();
-  const navigate = useNavigate();
+  const navigate = useNavigate({ from: '/s/$scope/roles/$roleId' });
   const actions = useRoleActions();
   const [editing, setEditing] = useState(false);
   const [dialogKey, setDialogKey] = useState(0);
@@ -345,7 +345,7 @@ function RoleContent({ role, tenantId, back, listSearch }: RoleContentProps) {
         onClose={() => setDeleting(false)}
         onConfirm={() =>
           actions.remove.mutate(
-            { roleId: role.id, leave: () => navigate({ to: '/roles', search: listSearch }) },
+            { roleId: role.id, leave: () => navigate({ to: '/s/$scope/roles', search: listSearch }) },
             {
               onError: (error) => setActionError({ title: `Could not delete the role ${role.name}`, error }),
               onSettled: () => setDeleting(false),

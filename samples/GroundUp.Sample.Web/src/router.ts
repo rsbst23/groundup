@@ -14,6 +14,8 @@ export const router = createRouter({
   defaultPreload: 'intent',
   // Loaders read through TanStack Query, which does its own caching.
   defaultPreloadStaleTime: 0,
+  // The scope in the address reads /s/tenant:{id}/, not /s/tenant%3A{id}/ (GU-112)
+  pathParamsAllowedCharacters: [':'],
 });
 
 declare module '@tanstack/react-router' {

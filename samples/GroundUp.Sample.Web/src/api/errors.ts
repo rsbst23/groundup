@@ -29,6 +29,21 @@ export class ApiError extends Error {
   }
 }
 
+/** The organization needs a new sign-in (its own identity provider, or its maximum session length). */
+export const REAUTH_REQUIRED = 'REAUTH_REQUIRED';
+/** GU-112: the scope a request named does not exist, or the user may not open it (the API does not say which). */
+export const SCOPE_NOT_FOUND = 'SCOPE_NOT_FOUND';
+/** GU-112: the scope a request named is not `{levelKey}:{scopeId}`. */
+export const INVALID_SCOPE = 'INVALID_SCOPE';
+
+/** True when the API refused the scope a request named (GU-112). */
+export function isScopeRefusal(error: unknown): error is ApiError {
+  return (
+    error instanceof ApiError &&
+    (error.errorCode === SCOPE_NOT_FOUND || error.errorCode === INVALID_SCOPE || error.errorCode === REAUTH_REQUIRED)
+  );
+}
+
 type JsonObject = Record<string, unknown>;
 
 function isObject(value: unknown): value is JsonObject {

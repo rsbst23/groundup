@@ -4,6 +4,7 @@ import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import { createRootRouteWithContext, Link, Outlet, type ErrorComponentProps } from '@tanstack/react-router';
 import { lazy, Suspense } from 'react';
+import { isScopeRefusal } from '../api/errors';
 import { AppLayout } from '../components/AppLayout';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { sessionQueryOptions } from '../features/session/sessionQuery';
@@ -28,8 +29,15 @@ const Devtools = import.meta.env.DEV
   : () => null;
 
 export const Route = createRootRouteWithContext<RouterContext>()({
-  // Every page renders with the session known (signed out is null, not an error).
-  loader: ({ context }) => context.queryClient.ensureQueryData(sessionQueryOptions),
+  // Every page renders with the session known (signed out is null, not an error). A scope the tab
+  // cannot open is the scope layout's to show (GU-112), not "the API is not reachable".
+  loader: ({ context }) =>
+    context.queryClient.ensureQueryData(sessionQueryOptions()).catch((error: unknown) => {
+      if (isScopeRefusal(error)) {
+        return null;
+      }
+      throw error;
+    }),
   component: RootLayout,
   notFoundComponent: NotFound,
   errorComponent: ApiUnavailable,
