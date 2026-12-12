@@ -840,6 +840,9 @@ Access moved from "tenant roles" to roles at **scopes**, so an application can g
 
 Verification: a parent tenant's Admin counts in a child tenant but not in a workspace until granted there; a workspace's creator is its Admin; removing a member ends their memberships below; the three setups (no Tenant level, tenants only, several levels) work; a check at a tenant is 3 queries cold and 1 warm whatever its depth.
 
+#### Phase 10t2 — Scope per request (GU-112)
+Each browser tab works in its own scope, in one organization or across organizations. The token becomes the identity with `tid` and `scp` as defaults; each request names its scope in `X-GroundUp-Scope`, checked on every request (entry rule, revocation and session length for that organization) by one resolution point. The web app carries the scope in a path prefix (`/s/{levelKey}:{scopeId}/...`). Enterprise organizations stay separate sign-ins. Spec: `.kiro/specs/phase-10t-scope-per-request`. Comes before GU-91 (settings pages).
+Verification: one person, two tabs, two workspaces of one organization and of two organizations, each acting in its own; a scope the person cannot enter is 404; losing access applies on the next request.
 #### Phase 10e — Enterprise flows: realm provisioning, first admin, SSO auto-join (GU-69)
 
 Riskiest sub-phase. Closes out all 7 flows.
