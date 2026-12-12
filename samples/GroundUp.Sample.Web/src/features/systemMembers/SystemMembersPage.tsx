@@ -13,13 +13,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { EntityRefDto, TenantMemberDto } from '../../api/types';
+import { ButtonLink } from '../../components/ButtonLink';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { ListTable, type ListColumn } from '../list/ListTable';
 import { useListView, usePageBack } from '../list/useListView';
 import { memberName, roleChipLabel } from '../members/membersQuery';
 import { useSession } from '../session/sessionQuery';
-import { useSessionActions } from '../session/useSessionActions';
+import { scopeKey } from '../scopes/scopeTree';
 import {
   SYSTEM_SCOPE,
   systemGrantableRolesQueryOptions,
@@ -37,9 +38,8 @@ const AT_SYSTEM_ONLY = 'Go to System (top bar) to give or take away System roles
  */
 export function SystemMembersPage() {
   const { me } = useSession();
-  const { switchScope } = useSessionActions();
-  const navigate = useNavigate({ from: '/system-members' });
-  const view = useListView(useSearch({ from: '/system-members' }), (search, replace) => void navigate({ search, replace }));
+  const navigate = useNavigate({ from: '/s/$scope/system-members' });
+  const view = useListView(useSearch({ from: '/s/$scope/system-members' }), (search, replace) => void navigate({ search, replace }));
   const atSystem = me?.scope?.levelKey === 'system';
   const members = useQuery({ ...systemMembersQueryOptions(view.state), enabled: me !== null });
   usePageBack(members.data, members.isPlaceholderData, view);
@@ -148,14 +148,14 @@ export function SystemMembersPage() {
           severity="info"
           sx={{ my: 2 }}
           action={
-            <Button
+            <ButtonLink
               color="inherit"
               size="small"
-              loading={switchScope.isPending}
-              onClick={() => switchScope.mutate({ levelKey: SYSTEM_SCOPE.levelKey, scopeId: SYSTEM_SCOPE.scopeId })}
+              to="/s/$scope/system-members"
+              params={{ scope: scopeKey(SYSTEM_SCOPE) }}
             >
               Go to System
-            </Button>
+            </ButtonLink>
           }
         >
           You can add and remove System members from here. {AT_SYSTEM_ONLY}

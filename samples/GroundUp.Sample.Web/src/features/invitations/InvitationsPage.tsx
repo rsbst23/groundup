@@ -47,8 +47,8 @@ function InvitationsTable() {
   const { me, currentTenant } = useSession();
   const tenantId = me!.tenantId!;
   const organizationName = currentTenant?.name ?? 'this organization';
-  const navigate = useNavigate({ from: '/invitations' });
-  const view = useListView(useSearch({ from: '/invitations' }), (search, replace) => void navigate({ search, replace }));
+  const navigate = useNavigate({ from: '/s/$scope/invitations' });
+  const view = useListView(useSearch({ from: '/s/$scope/invitations' }), (search, replace) => void navigate({ search, replace }));
   const [inviting, setInviting] = useState(false);
   const [dialogKey, setDialogKey] = useState(0);
   const [revoking, setRevoking] = useState<InvitationDto | null>(null);

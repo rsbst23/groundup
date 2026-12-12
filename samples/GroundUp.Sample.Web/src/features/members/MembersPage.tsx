@@ -122,8 +122,8 @@ function MembersTable() {
   const scope = me!.scope ?? { levelKey: 'tenant', scopeId: tenantId, name: currentTenant?.name ?? 'this organization', chain: [] };
   const levels = useScopeLevels();
   const level = levels.find((l) => l.key === scope.levelKey);
-  const navigate = useNavigate({ from: '/members' });
-  const view = useListView(useSearch({ from: '/members' }), (search, replace) => void navigate({ search, replace }));
+  const navigate = useNavigate({ from: '/s/$scope/members' });
+  const view = useListView(useSearch({ from: '/s/$scope/members' }), (search, replace) => void navigate({ search, replace }));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [addKey, setAddKey] = useState(0);
@@ -272,7 +272,7 @@ function MembersTable() {
         }}
         onPermissions={() =>
           selected &&
-          void navigate({ to: '/members/$userId/permissions', params: { userId: selected.userId }, search: toListSearch(view.state) })
+          void navigate({ to: '/s/$scope/members/$userId/permissions', params: (prev) => ({ ...prev, userId: selected.userId }), search: toListSearch(view.state) })
         }
         onRemove={() => selected && setRemoving(selected)}
       />

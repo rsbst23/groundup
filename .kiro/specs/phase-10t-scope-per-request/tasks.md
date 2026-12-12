@@ -20,15 +20,15 @@ Requirements and design approved by Rob. One task group per review; a PR at each
 
 ## PR 2: Web app
 
-- [ ] 3. Routes and the request scope
-  - [ ] 3.1 `api/requestScope.ts`; `apiFetch` adds the header (not on `/auth/*` but `/auth/me`, nor `/setup/*`)
-  - [ ] 3.2 `routes/s.$scope.tsx` layout (`beforeLoad`: shape, set, reset queries on change; `errorComponent` "You can't open this"); scoped pages moved under `routes/s.$scope/`; the old page routes removed; the root redirects to the default scope; `useSession` per request scope
-  - [ ] 3.3 `scopedLink` / `ScopedLink`; nav menu, links and `navigate` calls moved to it
+- [x] 3. Routes and the request scope
+  - [x] 3.1 `api/requestScope.ts`; `apiFetch` adds the header (not on `/auth/*` but `/auth/me`, nor `/setup/*`)
+  - [x] 3.2 `routes/s.$scope.tsx` layout (`beforeLoad`: shape, set, reset queries on change; `errorComponent` "You can't open this"); scoped pages moved under `routes/s.$scope/`; the old page routes removed; the root redirects to the default scope; `useSession` per request scope
+  - [x] 3.3 `scopedLink` / `ScopedLink`; nav menu, links and `navigate` calls moved to it
   - _Requirements: 5.1, 5.2, 5.3, 5.5_
-- [ ] 4. Navigation and checks
-  - [ ] 4.1 Top bar path and picker rows as real links (this tab; Ctrl-click a new tab), same page or its list at the new scope; no `set-scope`; New workspace navigates to the new scope
-  - [ ] 4.2 Session page: **Make this my default**
-  - [ ] 4.3 Web tests; `tsc`, lint, test, build; the existing Playwright Part 7 updated to the new URLs and passing; commit; PR 2 info
+- [x] 4. Navigation and checks
+  - [x] 4.1 Top bar path and picker rows as real links (this tab; Ctrl-click a new tab), same page or its list at the new scope; no `set-scope`; New workspace navigates to the new scope
+  - [x] 4.2 Session page: **Make this my default**
+  - [x] 4.3 Web tests; `tsc`, lint, test, build; the existing Playwright Part 7 updated to the new URLs and passing; commit; PR 2 info
   - _Requirements: 5.4, 5.6, 6.3_
 
 ## PR 3: Playwright and docs

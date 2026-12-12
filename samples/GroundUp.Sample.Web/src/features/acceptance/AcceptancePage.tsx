@@ -5,10 +5,13 @@ import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { acceptInvitation, joinWithLink, lookupInvitation, lookupJoinLink } from '../../api/acceptance';
+import { setRequestScope } from '../../api/requestScope';
+import { ButtonLink } from '../../components/ButtonLink';
 import { ErrorPanel } from '../../components/ErrorPanel';
+import { useTabScope } from '../scopes/useTabScope';
 import { outcomeMessage } from '../session/outcomeMessages';
 import { onSessionChanged, useSession } from '../session/sessionQuery';
 import {
@@ -48,6 +51,8 @@ export function AcceptancePage({ kind, token, search }: AcceptancePageProps) {
     }
     handled.current = true; // React's development double effect must not refresh twice
     void (async () => {
+      // The sign-in moved the session: the tab follows it to the new default (GU-112)
+      setRequestScope(null);
       await onSessionChanged(queryClient);
       await navigate({ to: '.', search: {}, replace: true });
     })();
@@ -180,14 +185,22 @@ function OutcomePanel({ kind, token, outcome }: { kind: AcceptanceKind; token: s
 }
 
 function Links() {
+  // The organization the sign-in landed in is the session's default now
+  const scope = useTabScope();
   return (
     <Stack direction="row" spacing={2}>
-      <Button component={Link} to="/session" variant="outlined">
+      <ButtonLink to="/session" variant="outlined">
         Session
-      </Button>
-      <Button component={Link} to="/members" variant="outlined">
-        Members
-      </Button>
+      </ButtonLink>
+      {scope ? (
+        <ButtonLink to="/s/$scope/members" params={{ scope }} variant="outlined">
+          Members
+        </ButtonLink>
+      ) : (
+        <ButtonLink to="/" variant="outlined">
+          Home
+        </ButtonLink>
+      )}
     </Stack>
   );
 }

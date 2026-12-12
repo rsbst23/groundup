@@ -1,6 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { createOrganization, leaveTenant, logout, refreshSession, setScope, setTenant } from '../../api/auth';
-import { onSessionChanged, onSessionRefreshed } from './sessionQuery';
+import { setRequestScope } from '../../api/requestScope';
+import { scopeKey } from '../scopes/scopeTree';
+import { onSessionChanged, onSessionRefreshed, sessionQueryOptions } from './sessionQuery';
 
 /**
  * The signed-in actions. Each one that can change the user or the tenant calls onSessionChanged
@@ -9,20 +12,49 @@ import { onSessionChanged, onSessionRefreshed } from './sessionQuery';
  */
 export function useSessionActions() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const changed = () => onSessionChanged(queryClient);
   const refreshed = () => onSessionRefreshed(queryClient);
-
   return {
-    switchTenant: useMutation({ mutationFn: setTenant, onSuccess: changed }),
-    /** Enters a scope at any level (GU-105); like a tenant switch, everything loaded for the old scope is cleared. */
-    switchScope: useMutation({ mutationFn: setScope, onSuccess: changed }),
+    /**
+     * Makes the organization the token's default (needed after a sign-in that left it open), and
+     * takes this tab there (GU-112).
+     */
+    switchTenant: useMutation({
+      mutationFn: setTenant,
+      onSuccess: async (_, tenantId) => {
+        setRequestScope(null);
+        await changed();
+        await navigate({ to: '/s/$scope', params: { scope: scopeKey({ levelKey: 'tenant', scopeId: tenantId }) } });
+      },
+    }),
+    /**
+     * POST /auth/set-scope (GU-112): makes a scope the token's default, where new tabs and the root
+     * open. This tab is already there, and other tabs keep their own scope.
+     */
+    makeDefault: useMutation({ mutationFn: setScope, onSuccess: refreshed }),
     // Same user and tenant, new token times
     refresh: useMutation({ mutationFn: refreshSession, onSuccess: refreshed }),
     // The session stays where it is; the list of organizations changes
     createOrganization: useMutation({ mutationFn: createOrganization, onSuccess: refreshed }),
-    leave: useMutation({ mutationFn: leaveTenant, onSuccess: changed }),
+    leave: useMutation({
+      mutationFn: leaveTenant,
+      onSuccess: async (_, tenantId) => {
+        // Leaving the organization this tab works in: the tab goes back to the token's default
+        if (queryClient.getQueryData(sessionQueryOptions().queryKey)?.tenantId === tenantId) {
+          setRequestScope(null);
+        }
+        await changed();
+      },
+    }),
     /** Clears the app's cookies. Keycloak's session stays, so the next sign-in may not ask for a password. */
-    signOut: useMutation({ mutationFn: logout, onSuccess: changed }),
+    signOut: useMutation({
+      mutationFn: logout,
+      onSuccess: async () => {
+        setRequestScope(null);
+        await changed();
+      },
+    }),
     /** Clears the app's cookies, then ends the Keycloak session too; Keycloak returns to the home page. */
     signOutEverywhere: useMutation({
       mutationFn: async () => {

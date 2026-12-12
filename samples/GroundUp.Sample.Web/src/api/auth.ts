@@ -1,5 +1,5 @@
 import { apiFetch } from './client';
-import { ApiError } from './errors';
+import { ApiError, REAUTH_REQUIRED } from './errors';
 import { withQuery } from './query';
 import type {
   CreatedOrganizationDto,
@@ -10,12 +10,17 @@ import type {
   SignInStartDto,
 } from './types';
 
-/** The signed-in session, or null when nobody is signed in (401 is a normal state here, not an error). */
-export async function getMe(signal?: AbortSignal): Promise<MeDto | null> {
+/**
+ * The signed-in session, or null when nobody is signed in (401 is a normal state here, not an error).
+ * `scope` (GU-112) describes the session in that scope; null is the token's default. A scope the user
+ * cannot open throws (404 SCOPE_NOT_FOUND, 400 INVALID_SCOPE), and so does REAUTH_REQUIRED for a
+ * scope whose organization needs its own sign-in: the user is still signed in.
+ */
+export async function getMe(signal?: AbortSignal, scope: string | null = null): Promise<MeDto | null> {
   try {
-    return (await apiFetch<MeDto>('/auth/me', { signal })).data;
+    return (await apiFetch<MeDto>('/auth/me', { signal, scope })).data;
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) {
+    if (error instanceof ApiError && error.status === 401 && !(scope && error.errorCode === REAUTH_REQUIRED)) {
       return null;
     }
     throw error;

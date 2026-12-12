@@ -50,7 +50,7 @@ test.describe.serial('Part 7: scoped access', () => {
     await expect(picker.getByText('CURRENT')).toBeVisible();
     // System leads to her organization but she cannot enter it: shown, not clickable
     await expect(picker.getByText('System', { exact: true })).toBeVisible();
-    await expect(picker.getByRole('button', { name: /^System/ })).toHaveCount(0);
+    await expect(picker.getByRole('link', { name: /^System/ })).toHaveCount(0);
     await picker.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(scopePath(alice.page)).toContainText(organization);
   });
@@ -58,6 +58,8 @@ test.describe.serial('Part 7: scoped access', () => {
   test('7.2 Roles: Defined in and For; a role for each workspace', async () => {
     const { page } = alice;
     await openArea(page, 'Roles');
+    // Scoped pages carry the scope in the address (GU-112)
+    await expect(page).toHaveURL(/\/s\/tenant:[0-9a-f-]{36}\/roles$/);
     await expect(page.getByRole('heading', { name: `Roles at ${organization}` })).toBeVisible();
     const tenantAdmin = page.getByRole('row', { name: /Tenant Admin/ });
     await expect(tenantAdmin).toContainText('Built-in');
@@ -109,6 +111,7 @@ test.describe.serial('Part 7: scoped access', () => {
     await expect(picker).toBeHidden();
     await expect(scopePath(page)).toContainText(organization);
     await expect(scopePath(page)).toContainText(workspace);
+    await expect(page).toHaveURL(/\/s\/workspace:[0-9a-f-]{36}$/);
 
     await openArea(page, 'Members');
     await expect(page.getByRole('heading', { name: `Members of ${workspace}` })).toBeVisible();
@@ -173,9 +176,11 @@ test.describe.serial('Part 7: scoped access', () => {
     // Her organization's branch is open (she is a member there) and lists everything under it
     const picker = await openScopePicker(page);
     await expect(picker.getByRole('button', { name: `Close ${organization}` })).toBeVisible();
-    await picker.getByRole('button', { name: new RegExp(`^${escape(childOrganization)}`) }).click();
+    await picker.getByRole('link', { name: new RegExp(`^${escape(childOrganization)}`) }).click();
     await expect(picker).toBeHidden();
     await expect(scopePath(page)).toContainText(childOrganization);
+    // The picker keeps the page: she was on the workspace's Members
+    await expect(page).toHaveURL(/\/s\/tenant:[0-9a-f-]{36}\/members$/);
 
     // Tenant inherits roles: Alice, Tenant Admin of the parent, may read here and sees its roles
     await openArea(page, 'Roles');
@@ -188,7 +193,7 @@ test.describe.serial('Part 7: scoped access', () => {
     const { page } = alice;
     const picker = await openScopePicker(page);
     await picker.getByPlaceholder('Search by name').fill(workspace);
-    await expect(picker.getByRole('button', { name: new RegExp(`^${escape(workspace)}`) })).toBeVisible();
+    await expect(picker.getByRole('link', { name: new RegExp(`^${escape(workspace)}`) })).toBeVisible();
     await expect(picker.getByText(organization, { exact: true })).toBeVisible();
     await picker.getByRole('button', { name: 'Close', exact: true }).click();
   });
@@ -200,6 +205,7 @@ test.describe.serial('Part 7: scoped access', () => {
       await signIn(samPerson);
       await openArea(page, 'System members');
       await expect(page.getByRole('heading', { name: 'System members' })).toBeVisible();
+      await expect(page).toHaveURL(/\/s\/system:[0-9a-f-]{36}\/system-members$/);
       const samRow = page.getByRole('row', { name: new RegExp(escape(sam.email)) });
       await expect(samRow).toContainText('System Admin');
 

@@ -57,10 +57,10 @@ export async function openScopePicker(page: Page): Promise<Locator> {
   return dialog;
 }
 
-/** Enters a scope by name from the picker, and waits for the top bar to show it. */
+/** Goes to a scope by name from the picker (a link, GU-112), and waits for the top bar to show it. */
 export async function enterScope(page: Page, name: string): Promise<void> {
   const dialog = await openScopePicker(page);
-  await dialog.getByRole('button', { name: new RegExp(`^${escape(name)}`) }).click();
+  await dialog.getByRole('link', { name: new RegExp(`^${escape(name)}`) }).click();
   await expect(dialog).toBeHidden();
   await expect(scopePath(page)).toContainText(name);
 }

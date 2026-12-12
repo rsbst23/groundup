@@ -3,6 +3,7 @@ import ListItemButton, { type ListItemButtonOwnProps } from '@mui/material/ListI
 import ListItemText from '@mui/material/ListItemText';
 import { createLink } from '@tanstack/react-router';
 import { forwardRef, type AnchorHTMLAttributes } from 'react';
+import { useTabScope } from '../features/scopes/useTabScope';
 import { useSession } from '../features/session/sessionQuery';
 
 // An MUI list item that navigates with the router, so the targets are type-checked.
@@ -11,17 +12,23 @@ const ListItemAnchor = forwardRef<HTMLAnchorElement, ListItemButtonOwnProps & An
 );
 const ListItemLink = createLink(ListItemAnchor);
 
-const areas = [
-  { to: '/', label: 'Home' },
+// The pages that work in a scope (GU-112): under /s/{scope}/, in the tab's scope
+const scopedAreas = [
+  { to: '/s/$scope', label: 'Home' },
+  { to: '/s/$scope/members', label: 'Members' },
+  { to: '/s/$scope/invitations', label: 'Invitations' },
+  { to: '/s/$scope/join-links', label: 'Join links' },
+  { to: '/s/$scope/roles', label: 'Roles' },
+  { to: '/s/$scope/policies', label: 'Policies' },
+  { to: '/s/$scope/settings', label: 'Settings' },
+  { to: '/s/$scope/data', label: 'Data' },
+] as const;
+
+const systemMembers = { to: '/s/$scope/system-members', label: 'System members' } as const;
+
+const unscopedAreas = [
   { to: '/wizard', label: 'Setup' },
   { to: '/session', label: 'Session' },
-  { to: '/members', label: 'Members' },
-  { to: '/invitations', label: 'Invitations' },
-  { to: '/join-links', label: 'Join links' },
-  { to: '/roles', label: 'Roles' },
-  { to: '/policies', label: 'Policies' },
-  { to: '/settings', label: 'Settings' },
-  { to: '/data', label: 'Data' },
   { to: '/diagnostics', label: 'Diagnostics' },
   // The sample API's Development mailbox (GU-90); only while running the Vite dev server
   ...(import.meta.env.DEV ? ([{ to: '/mailbox', label: 'Mailbox' }] as const) : []),
@@ -29,20 +36,32 @@ const areas = [
 
 export function NavMenu() {
   const { me } = useSession();
+  const scope = useTabScope();
   // System members is for System Admins only; the API refuses everyone else anyway
-  const shown = me?.isSystemAdmin
-    ? [...areas.slice(0, 4), { to: '/system-members', label: 'System members' } as const, ...areas.slice(4)]
-    : areas;
+  const scoped = me?.isSystemAdmin ? [...scopedAreas.slice(0, 2), systemMembers, ...scopedAreas.slice(2)] : scopedAreas;
   return (
     <List component="nav" dense>
-      {shown.map((area) => (
-        <ListItemLink
-          key={area.to}
-          to={area.to}
-          preload="intent"
-          activeOptions={{ exact: area.to === '/' }}
-          activeProps={{ selected: true }}
-        >
+      {scoped.map((area) =>
+        // Without a scope (signed out, or nowhere to be yet) the root sends the user to the Session page
+        scope === null ? (
+          <ListItemLink key={area.to} to="/" preload={false}>
+            <ListItemText primary={area.label} />
+          </ListItemLink>
+        ) : (
+          <ListItemLink
+            key={area.to}
+            to={area.to}
+            params={{ scope }}
+            preload="intent"
+            activeOptions={{ exact: area.to === '/s/$scope' }}
+            activeProps={{ selected: true }}
+          >
+            <ListItemText primary={area.label} />
+          </ListItemLink>
+        ),
+      )}
+      {unscopedAreas.map((area) => (
+        <ListItemLink key={area.to} to={area.to} preload="intent" activeProps={{ selected: true }}>
           <ListItemText primary={area.label} />
         </ListItemLink>
       ))}

@@ -10,7 +10,7 @@ const routesDir = dirname(fileURLToPath(import.meta.url));
 function routePaths(dir: string, base = ''): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     if (entry.isDirectory()) {
-      return routePaths(join(dir, entry.name), `${base}/${entry.name}`);
+      return routePaths(join(dir, entry.name), `${base}/${entry.name.replace(/\./g, '/')}`);
     }
     if (!/\.tsx?$/.test(entry.name) || entry.name.endsWith('.test.ts') || entry.name.startsWith('__')) {
       return [];
@@ -28,6 +28,7 @@ describe('routes', () => {
   it('finds the route files', () => {
     expect(paths).toContain('/');
     expect(paths).toContain('/wizard');
+    expect(paths).toContain('/s/$scope/members');
   });
 
   it.each(paths)('%s does not start with a proxied prefix', (path) => {

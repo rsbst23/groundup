@@ -2,6 +2,7 @@ import { clearCsrfToken, getCsrfToken } from './csrf';
 import { ApiError, parseErrorBody } from './errors';
 import { recordRequest, recordResponse } from './inspector';
 import { unwrap } from './operationResult';
+import { getRequestScope, SCOPE_HEADER, scopeHeaderApplies } from './requestScope';
 
 export const CORRELATION_ID_HEADER = 'X-Correlation-Id';
 export const CSRF_HEADER = 'X-CSRF-Token';
@@ -20,6 +21,11 @@ export interface ApiRequestOptions {
   signal?: AbortSignal;
   /** Return the whole body, without unwrapping an OperationResult's `data`. */
   raw?: boolean;
+  /**
+   * The scope to send as X-GroundUp-Scope (GU-112). Undefined: the tab's scope; null: none, so the
+   * API uses the token's default.
+   */
+  scope?: string | null;
 }
 
 export interface ApiResponse<T> {
@@ -127,8 +133,8 @@ function isCsrfFailure(response: RawResponse): boolean {
 }
 
 /**
- * The one way the app calls the API. Same-origin with cookies; adds the CSRF token to POST, PUT,
- * PATCH and DELETE and retries once with a new token after 403 CSRF_VALIDATION_FAILED; unwraps
+ * The one way the app calls the API. Same-origin with cookies; sends the tab's scope (GU-112, see
+ * scopeHeaderApplies); adds the CSRF token to POST, PUT, PATCH and DELETE and retries once with a new token after 403 CSRF_VALIDATION_FAILED; unwraps
  * OperationResult `data`; throws ApiError for anything other than 2xx.
  */
 export async function apiFetch<T>(path: string, options: ApiRequestOptions = {}): Promise<ApiResponse<T>> {
@@ -139,6 +145,10 @@ export async function apiFetch<T>(path: string, options: ApiRequestOptions = {})
     const headers: Record<string, string> = { ...options.headers };
     if (options.correlationId) {
       headers[CORRELATION_ID_HEADER] = options.correlationId;
+    }
+    const scope = options.scope === undefined ? getRequestScope() : options.scope;
+    if (scope && scopeHeaderApplies(path)) {
+      headers[SCOPE_HEADER] = scope;
     }
     if (unsafe) {
       const token = await getCsrfToken(fetchCsrfToken);
