@@ -95,4 +95,15 @@ public static class AuthErrorCodes
     /// role at a tenant) (400, GU-105).
     /// </summary>
     public const string RoleNotAssignableHere = "ROLE_NOT_ASSIGNABLE_HERE";
+
+    /// <summary>
+    /// The request's <c>X-GroundUp-Scope</c> header is not <c>{levelKey}:{scopeId}</c> (400, GU-112).
+    /// </summary>
+    public const string InvalidScope = "INVALID_SCOPE";
+
+    /// <summary>
+    /// The scope the request names does not exist, or the caller may not enter it (404, GU-112). Both
+    /// get this answer, so a refusal does not confirm that a scope exists.
+    /// </summary>
+    public const string ScopeNotFound = "SCOPE_NOT_FOUND";
 }

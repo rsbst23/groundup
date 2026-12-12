@@ -42,4 +42,17 @@ public static class GroundUpApplicationBuilderExtensions
         app.UseMiddleware<BootstrapModeMiddleware>();
         return app;
     }
+
+    /// <summary>
+    /// Registers <see cref="SecurityHeadersMiddleware"/>, which adds <c>Referrer-Policy: same-origin</c>
+    /// to every response (GU-112: page URLs carry the scope and must not leak to other sites). Call it
+    /// first in the pipeline so every response gets the headers.
+    /// </summary>
+    /// <param name="app">The application builder.</param>
+    /// <returns>The <see cref="IApplicationBuilder"/> for method chaining.</returns>
+    public static IApplicationBuilder UseGroundUpSecurityHeaders(this IApplicationBuilder app)
+    {
+        app.UseMiddleware<SecurityHeadersMiddleware>();
+        return app;
+    }
 }
