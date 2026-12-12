@@ -5,6 +5,7 @@ A real browser (Chromium) clicks through the sample web app against the running 
 | Spec | TESTING.md |
 |---|---|
 | `scoped-access.spec.ts` | Part 7: Scoped access (GU-105) |
+| `scope-per-tab.spec.ts` | Part 8: Each tab in its own scope (GU-112) |
 
 ## Running them
 
@@ -32,6 +33,6 @@ The dev `.env` may point Keycloak at a real SMTP server (for example Gmail), and
 ## Writing a spec
 
 - One `test.describe.serial` per TESTING.md part: the steps share people and run in order.
-- `support/app.ts` has the helpers: a browser per person (`openBrowser`), sign-up with an organization, sign-in, the scope picker, the navigation.
+- `support/app.ts` has the helpers: a browser per person (`openBrowser`; a second tab is `person.context.newPage()`, signed in too), sign-up with an organization, sign-in, the scope picker (by tree or by search), a workspace, a role, an invitation accepted, the navigation.
 - Find elements by role and accessible name (`getByRole`, `getByLabel`), as a person would; avoid CSS classes except for MUI parts with no role (a chip's delete icon).
 - Settings: `E2E_BASE_URL`, `E2E_KEYCLOAK_URL`, `E2E_KEYCLOAK_REALM`, `E2E_KEYCLOAK_ADMIN`, `E2E_KEYCLOAK_ADMIN_PASSWORD`.
