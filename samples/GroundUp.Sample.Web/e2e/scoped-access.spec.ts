@@ -1,10 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import {
+  createRole,
   enterScope,
   escape,
+  inviteAndAccept,
   openArea,
   openBrowser,
   openScopePicker,
@@ -15,8 +17,6 @@ import {
   type Person,
 } from './support/app';
 import { newUser, runId, sam } from './support/users';
-import { signInOnKeycloak } from './support/keycloak';
-import { ensureKeycloakUser } from './support/keycloakAdmin';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -38,8 +38,10 @@ test.describe.serial('Part 7: scoped access', () => {
   });
 
   test.afterAll(async () => {
-    await alice?.context.close();
-    await bob?.context.close();
+    // Closing can trip over Playwright's own trace files for these long-lived contexts (ENOENT);
+    // the steps have finished by then, so that is not a failure of the part
+    await alice?.context.close().catch(() => undefined);
+    await bob?.context.close().catch(() => undefined);
   });
 
   test('7.1 Alice founds an organization; the top bar shows where she is', async () => {
@@ -79,27 +81,9 @@ test.describe.serial('Part 7: scoped access', () => {
   });
 
   test('7.3 Bob joins the organization by invitation', async () => {
-    const { page } = alice;
-    await openArea(page, 'Invitations');
-    await page.getByRole('button', { name: 'Invite', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Invite someone' });
-    await dialog.getByLabel('Email').fill(bob.user.email);
-    await pickOption(page, dialog, 'Role', 'Member');
-    await dialog.getByRole('button', { name: 'Send invitation' }).click();
-    await expect(dialog).toBeHidden();
-
-    // The dev API keeps invitation emails instead of sending them
-    const emails = (await (await page.request.get('/api/dev/invitation-emails')).json()) as {
-      data: { to: string; acceptUrl: string }[];
-    };
-    const invitation = emails.data.find((e) => e.to === bob.user.email);
-    expect(invitation, 'the invitation email').toBeDefined();
-
-    await ensureKeycloakUser(bob.user);
-    await bob.page.goto(invitation!.acceptUrl);
-    await bob.page.getByRole('button', { name: 'Accept invitation' }).click();
-    await signInOnKeycloak(bob.page, bob.user);
+    await inviteAndAccept(alice, bob, 'Member');
     await expect(scopePath(bob.page)).toContainText(organization);
+
   });
 
   test('7.4 Alice creates a workspace and becomes its Admin', async () => {
@@ -226,12 +210,3 @@ test.describe.serial('Part 7: scoped access', () => {
   });
 });
 
-/** Creates a role from the Roles page; ends on the new role's page. */
-async function createRole(page: Page, name: string, target: string | RegExp): Promise<void> {
-  await page.getByRole('button', { name: 'New role' }).click();
-  const dialog = page.getByRole('dialog', { name: 'New role' });
-  await dialog.getByLabel('Name').fill(name);
-  await dialog.getByLabel(target).check();
-  await dialog.getByRole('button', { name: 'Create' }).click();
-  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-}

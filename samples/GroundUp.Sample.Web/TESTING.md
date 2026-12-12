@@ -30,6 +30,7 @@ Parts 1 and 2 need a user who already exists (any user from the API guide); Part
 | 3 | Sign-in, session and organizations (the API guide's Parts 2 to 10 and 14.1 to 14.3) | Alice, in My Test Org |
 | 5 | Members, invitations and join links (the API guide's Parts 15 and 16) | Bob, in My Test Org |
 | 7 | Scoped access: child organizations, workspaces, roles given below, System members (GU-105; scripted in e2e/) | Sam, at System |
+| 8 | Each tab in its own scope: two workspaces and two organizations side by side, the default scope (GU-112; scripted in e2e/) | Sam, at System |
 
 ### Words used
 
@@ -72,7 +73,7 @@ Some migrations do not carry data over. The first is GU-105's `ScopedAccess`, wh
 ### 1.1 Layout and navigation
 1. Click each item in the menu. **Expected:** each page except Home names the story that builds it (with a Jira link), and the menu highlights the current page.
 2. On a placeholder page, reload the browser. **Expected:** the same page comes back.
-3. Open http://localhost:5173/data?page=3. **Expected:** "page = 3". Then `?page=abc`. **Expected:** "page = 1".
+3. Open **Data**. **Expected:** the address is `/s/{scope}/data`, the scope this tab works in (Part 8). Add `?page=3` to it. **Expected:** "page = 3". Then `?page=abc`. **Expected:** "page = 1".
 4. Open http://localhost:5173/nope. **Expected:** "Page not found" with a link to Home.
 
 ### 1.2 Signed out
@@ -122,9 +123,9 @@ A sign-in comes back to the page it started from. Behind the scenes the app send
 
 ### 2.1 Back on the page you started from
 1. Click **Sign out** in the top bar (it signs out everywhere, so Keycloak asks for the password).
-2. Open **Data** with a search value: http://localhost:5173/data?page=3.
+2. Open **Data** and add a search value to the address: `/s/{scope}/data?page=3`.
 3. Click **Sign in** in the top bar and sign in.
-4. **Expected:** you land on `/data?page=3` ("page = 3"), signed in. In the browser history there is no extra entry for the Session page (Back goes to the page before Data).
+4. **Expected:** you land on `/s/{scope}/data?page=3` ("page = 3"), signed in. In the browser history there is no extra entry for the Session page (Back goes to the page before Data).
 
 ### 2.2 A return URL that is not a path on this site
 The app never builds one, so check the API directly: in Swagger on port 5173, run `POST /auth/login` with **returnUrl** `https://example.com`.
@@ -320,8 +321,8 @@ After 5.9 there are three members, two invitations and three join links.
 4. Press the browser **Back** button. **Expected:** the previous view (sort, search, status) comes back. Refresh the page: the same view.
 5. **Invitations**: **Status** **Revoked**. **Expected:** only the revoked invitation. Sort by **Role**, **Expires**, **Created**.
 6. **Join links**: **Status** **Used up**. **Expected:** only the first link. **Status** **Revoked**: the revoked link. Type `mem` in **Search role**: links for the Member role.
-7. Open `/members?page=9`. **Expected:** the first page (the list moves back to the last page with rows).
-8. Open `/members?sort=bogus&status=x`. **Expected:** the normal list: values the page does not understand are dropped, and fields the API does not allow are ignored.
+7. Add `?page=9` to the Members address (`/s/{scope}/members?page=9`). **Expected:** the first page (the list moves back to the last page with rows).
+8. Use `?sort=bogus&status=x` instead. **Expected:** the normal list: values the page does not understand are dropped, and fields the API does not allow are ignored.
 
 **Record the result** in `.kiro/specs/phase-10t-web-members/tasks.md`, task 5.2 (5.1 to 5.10) and in `.kiro/specs/phase-10t-admin-lists/tasks.md` (5.10 and 5.11).
 
@@ -441,16 +442,46 @@ Click Bob's row. **Expected:** a panel on the right: status, **Roles here** with
 2. **System members**. **Expected:** Sam with **System Admin**. **Remove** on Sam and confirm. **Expected:** **409 LAST_SUPERADMIN** (the last System Admin stays).
 3. Add `member@example.com` (Bob) by email. **Expected:** Bob listed with no System roles; **+ Role** offers the System roles (from the System scope). **Remove** Bob. **Expected:** gone; his organization memberships stay.
 
----
+## Part 8: Each Tab in Its Own Scope (GU-112)
 
+Every page that works in a scope has the scope in its address: `/s/{levelKey}:{scopeId}/...`, for example `/s/workspace:0193…/members`. Each browser tab works in the scope of its address, with one sign-in, so two tabs can show two workspaces, or two organizations, side by side. The scope picker and the top bar's path only move the tab you use them in. **Scripted:** `e2e/scope-per-tab.spec.ts` runs every step below in a browser. By hand, start from the end of Part 7: Alice, Tenant Admin of My Test Org with `Case A`; Bob, a member of My Test Org and of Case A; Sam.
+
+**You end:** Sam, at System.
+
+### 8.1 A second workspace (Alice)
+1. As Alice, **CHANGE** › **New workspace** `Case B`, **Create**. **Expected:** the path `My Test Org › Case B` and the address `/s/workspace:…` (the tab went there; nothing else changed).
+2. **Members**. **Expected:** "Members of Case B" with Alice only.
+
+### 8.2 Two tabs, two workspaces (Alice)
+1. **CHANGE**, Ctrl-click `Case A` (or middle-click). **Expected:** a new tab opens on Case A's **Members** (the picker keeps the page); this tab stays on Case B.
+2. In the Case A tab: Bob is listed. In the Case B tab: he is not. Reload both. **Expected:** each tab still shows its own workspace.
+3. In the Case B tab, **Add members** › Bob, **Add 1 person**. **Expected:** Bob in Case B. The Case A tab is unchanged; reload it: still Case A.
+4. Open the **Requests** panel in either tab. **Expected:** the calls carry `X-GroundUp-Scope` with that tab's scope (not `/auth/me/tenants` and the other `/auth/*` calls, which work on the sign-in itself).
+
+### 8.3 Make this my default (Alice)
+1. In the Case B tab, **Session**. **Expected:** "This tab's scope" `My Test Org › Case B`, "Default scope" `My Test Org`, and **Make this my default**.
+2. Click it. **Expected:** the default reads `My Test Org › Case B` and the button goes away.
+3. Open http://localhost:5173/ in a new tab. **Expected:** it opens Case B. The Case A tab stays in Case A.
+
+### 8.4 A link to a scope you cannot open (Bob)
+1. Copy the address of Alice's Case B tab and remove Bob from Case B first (**Members** › Bob › **Remove from Case B**).
+2. As Bob, open the address. **Expected:** "You can't open this" (whether it does not exist or he is not a member, the API answers the same, 404 `SCOPE_NOT_FOUND`) and **Go to your default scope**, which takes him to My Test Org.
+3. Change the address to `/s/nonsense/members`. **Expected:** the default scope (the address does not name a scope).
+
+### 8.5 Two organizations in two tabs (Sam)
+1. As Bob, on **Session**, create an organization `Bob's Org`.
+2. As Sam: **CHANGE**, search `My Test`, click `My Test Org`, **Members**. In a second tab: **CHANGE**, search `Bob's`, click `Bob's Org`, **Members**. **Expected:** "Members of My Test Org" (Alice, Bob) and "Members of Bob's Org" (Bob), each in its tab; reloading keeps each.
+3. An enterprise organization (its own sign-in) cannot be opened from another organization's session: its tab says to sign in again (`401 REAUTH_REQUIRED`).
+
+---
 ## Parts to Come
 
 | Part | Story | Page |
 |---|---|---|
 | 4 | GU-88 | Setup wizard (placeholder above) |
-| 8 | GU-91 | Settings (then the API guide's 14.4 moves here) |
-| 9 | GU-92 | Sample data |
-| 10 | GU-93 | Diagnostics |
+| 9 | GU-91 | Settings (then the API guide's 14.4 moves here) |
+| 10 | GU-92 | Sample data |
+| 11 | GU-93 | Diagnostics |
 
 ---
 

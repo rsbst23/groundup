@@ -33,9 +33,9 @@ Requirements and design approved by Rob. One task group per review; a PR at each
 
 ## PR 3: Playwright and docs
 
-- [ ] 5. Two tabs
-  - [ ] 5.1 Playwright spec: Alice with Case A and Case B in two tabs; Sam with two organizations in two tabs; Bob opening a link to a workspace he is not in
-  - [ ] 5.2 TESTING.md part; BUILD_PHASES verification; all suites and Playwright; commit; PR 3 info
+- [x] 5. Two tabs
+  - [x] 5.1 Playwright spec: Alice with Case A and Case B in two tabs; Sam with two organizations in two tabs; Bob opening a link to a workspace he is not in
+  - [x] 5.2 TESTING.md part; BUILD_PHASES verification; all suites and Playwright; commit; PR 3 info
   - _Requirements: 6.4, 6.5_
 
 ## After GU-112
