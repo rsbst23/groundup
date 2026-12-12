@@ -65,7 +65,7 @@ What exists (checked):
 
 1. Pages that show scope data live under `/s/{levelKey}:{scopeId}/...`: home, members (and permissions), invitations, join links, roles, policies, settings, data, System members. Sign-in, session, setup, invitation and join-link acceptance, mailbox and diagnostics stay outside.
 2. The API client sends `X-GroundUp-Scope` from the route on every call made by a scoped page.
-3. A scoped page opened without the prefix redirects to the same page under the token's default scope (D6). A scope the user cannot enter shows "You can't open this" with a link to their default scope.
+3. The old unscoped paths are removed (green field, agreed with Rob). The app's root (`/`) opens the token's default scope, `/s/{default}/` (D6). A scope the user cannot enter shows "You can't open this" with a link to their default scope.
 4. The top bar's path and the picker navigate this tab to `/s/{scope}/...` (same page when it exists at the new scope, else home); Ctrl-click or middle-click opens a new tab.
 5. Query keys include the scope, so tabs and scopes never share cached data; switching the URL's scope does not reset other tabs.
 6. Leaving the token's default alone: no `set-scope` call from the picker. The Session page keeps a "Make this my default" action (`set-scope`).
@@ -74,6 +74,6 @@ What exists (checked):
 
 1. Unit: header parsing; the resolution (header, fallback, unknown, not allowed, System, outside any tenant); the lifetime check; the cache eviction.
 2. Integration (Postgres): two scopes of one organization in two requests with one token; two organizations with one token; a scope the caller cannot enter is 404; access removal applies on the next request; revocation for the request's organization; the subdomain rule; `/auth/me` per header; the architecture test.
-3. Web: the route prefix, the header on calls, query keys per scope, the redirect for an unscoped URL.
+3. Web: the route prefix, the header on calls, query keys per scope, the root opening the default scope.
 4. Playwright (PR 3): two tabs of one person in two workspaces of one organization, then in two organizations; an action in one tab does not change the other; a shared link to a scope the other person cannot enter.
 5. Docs: ARCHITECTURE.md (scope per request, the resolution point, security), TESTING.md part, BUILD_PHASES.md.

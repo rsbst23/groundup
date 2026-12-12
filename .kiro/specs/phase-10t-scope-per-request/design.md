@@ -90,11 +90,11 @@ routes/
   s.$scope.tsx                      layout: parses the scope, sets the request scope, checks it
   s.$scope/index.tsx                home
   s.$scope/members.tsx              ... every scoped page moves here (Requirement 5.1)
-  members.tsx, roles.index.tsx ...  stay as redirects: to /s/{default scope}/<same page>
+  index.tsx                         the root: redirects to /s/{default scope}/ (signed out: the Session page)
   session.tsx, wizard.tsx, invite.$token.tsx, join.$token.tsx, mailbox.tsx, diagnostics.tsx   unscoped
 ```
 
-`$scope` is `{levelKey}:{scopeId}`. The old paths become small redirect routes (`beforeLoad`: read `/auth/me` without the header, redirect to its scope; signed out: the Session page). Bookmarks keep working.
+`$scope` is `{levelKey}:{scopeId}`. The old unscoped page routes are removed, not redirected (green field, agreed with Rob). The root's `beforeLoad` reads `/auth/me` without the header and redirects to its scope.
 
 ### 4.2 The request scope in the client
 
@@ -130,7 +130,7 @@ routes/
 
 - **Unit**: header parsing; resolver (unknown, not allowed, System, outside any tenant, another organization: enterprise, revoked, past length, same organization skips the checks); cache key includes the user version; the claim-read architecture test.
 - **Integration** (sample host): one token, two requests with two workspaces of one organization (members lists differ); two organizations; not allowed and unknown both `404` with the same body; access removed → the next request `404`; another organization's revocation cutoff; subdomain mismatch `403`; `/auth/*` ignores the header; `/auth/me` per header.
-- **Web**: the header on calls and not on `/auth/*`; the redirect routes; `scopedLink`; reset on scope change.
+- **Web**: the header on calls and not on `/auth/*`; the root redirect; `scopedLink`; reset on scope change.
 - **Playwright** (PR 3): Alice in two tabs, Case A and Case B: members differ, an action in one leaves the other; Sam (System Admin) with two organizations in two tabs; Bob opening a link to a workspace he is not in sees "You can't open this".
 
 ## 7. PRs
