@@ -7,10 +7,13 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import type { MeDto, MyTenantDto } from '../../../api/types';
 import { ErrorPanel } from '../../../components/ErrorPanel';
+import { scopeKey, sessionPath } from '../../scopes/scopeTree';
 import { formatRemaining } from '../formatRemaining';
+import { sessionQueryOptions } from '../sessionQuery';
 import { useNow } from '../useNow';
 import { useSessionActions } from '../useSessionActions';
 
@@ -42,9 +45,20 @@ interface SessionDetailsProps {
   currentTenant: MyTenantDto | null;
 }
 
+/** A scope as its path, for example `Acme › Case 1042`. */
+function pathText(scope: Parameters<typeof sessionPath>[0]): string {
+  return sessionPath(scope)
+    .map((part) => part.name)
+    .join(' › ');
+}
+
 /** What /auth/me reports about the session (the token itself is an HttpOnly cookie the app cannot read). */
 export function SessionDetails({ me, currentTenant }: SessionDetailsProps) {
-  const { refresh } = useSessionActions();
+  const { refresh, makeDefault } = useSessionActions();
+  // The token's own scope, where new tabs open (GU-112); this tab may be somewhere else
+  const defaultScope = useQuery(sessionQueryOptions(null)).data?.scope ?? null;
+  const tabScope = me.scope ?? null;
+  const isDefault = tabScope !== null && defaultScope !== null && scopeKey(tabScope) === scopeKey(defaultScope);
   const now = useNow(Boolean(me.expiresAt));
   const remaining = me.expiresAt ? formatRemaining(me.expiresAt, now) : null;
 
@@ -71,6 +85,22 @@ export function SessionDetails({ me, currentTenant }: SessionDetailsProps) {
               </Typography>
             )}
           </Row>
+          <Row label="This tab's scope">{tabScope ? pathText(tabScope) : '—'}</Row>
+          <Row label="Default scope">
+            <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+              <span>{defaultScope ? pathText(defaultScope) : '—'}</span>
+              {tabScope && !isDefault && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  loading={makeDefault.isPending}
+                  onClick={() => makeDefault.mutate({ levelKey: tabScope.levelKey, scopeId: tabScope.scopeId })}
+                >
+                  Make this my default
+                </Button>
+              )}
+            </Stack>
+          </Row>
           <Row label="Roles">
             {me.roles.length === 0 ? '—' : me.roles.map((role) => <Chip key={role} size="small" label={role} sx={{ mr: 0.5 }} />)}
           </Row>
@@ -93,6 +123,11 @@ export function SessionDetails({ me, currentTenant }: SessionDetailsProps) {
           Issues a new token for the same session; the sign-in time does not change.
         </Typography>
       </Stack>
+      {makeDefault.isError && (
+        <Stack sx={{ mt: 2 }}>
+          <ErrorPanel error={makeDefault.error} title="Could not make it your default" />
+        </Stack>
+      )}
       {refresh.isError && (
         <Stack sx={{ mt: 2 }}>
           <ErrorPanel error={refresh.error} title="Refresh failed" />

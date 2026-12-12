@@ -1,20 +1,22 @@
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Link from '@mui/material/Link';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { Fragment } from 'react';
 import { openScopePicker } from '../features/scopes/scopePickerRequest';
 import { scopeKey, sessionPath } from '../features/scopes/scopeTree';
 import { useSession } from '../features/session/sessionQuery';
-import { RouterLink } from './RouterLink';
+import { useScopeLink } from '../features/scopes/useTabScope';
 
 /**
  * Where this tab is, in the top bar (GU-105, GU-112): the path down to the tab's scope, each part above
- * it a link to that scope, and CHANGE, which opens the scope picker. Hidden while signed out
+ * it a link to the same page there (Ctrl-click for a new tab), and CHANGE, which opens the scope picker. Hidden while signed out
  * or when the session has no scope.
  */
 export function ScopePath() {
   const { me } = useSession();
+  const scopeLink = useScopeLink();
   const scope = me?.scope;
   if (!me || !scope) {
     return null;
@@ -52,9 +54,8 @@ export function ScopePath() {
                 </Typography>
               </Tooltip>
             ) : (
-              <RouterLink
-                to="/s/$scope"
-                params={{ scope: scopeKey(part) }}
+              <Link
+                {...scopeLink(scopeKey(part))}
                 variant="body2"
                 color="inherit"
                 underline="always"
@@ -62,7 +63,7 @@ export function ScopePath() {
                 sx={{ whiteSpace: 'nowrap' }}
               >
                 {part.name}
-              </RouterLink>
+              </Link>
             )}
           </Fragment>
         );

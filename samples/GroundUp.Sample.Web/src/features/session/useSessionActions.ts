@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { createOrganization, leaveTenant, logout, refreshSession, setTenant } from '../../api/auth';
+import { createOrganization, leaveTenant, logout, refreshSession, setScope, setTenant } from '../../api/auth';
 import { setRequestScope } from '../../api/requestScope';
 import { scopeKey } from '../scopes/scopeTree';
 import { onSessionChanged, onSessionRefreshed, sessionQueryOptions } from './sessionQuery';
@@ -28,6 +28,11 @@ export function useSessionActions() {
         await navigate({ to: '/s/$scope', params: { scope: scopeKey({ levelKey: 'tenant', scopeId: tenantId }) } });
       },
     }),
+    /**
+     * POST /auth/set-scope (GU-112): makes a scope the token's default, where new tabs and the root
+     * open. This tab is already there, and other tabs keep their own scope.
+     */
+    makeDefault: useMutation({ mutationFn: setScope, onSuccess: refreshed }),
     // Same user and tenant, new token times
     refresh: useMutation({ mutationFn: refreshSession, onSuccess: refreshed }),
     // The session stays where it is; the list of organizations changes

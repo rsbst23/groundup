@@ -15,7 +15,7 @@ import ListItemText from '@mui/material/ListItemText';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { getScopeTree, listScopeChildren, searchScopeTree } from '../api/scopes';
 import type { ScopeLevelDto, ScopeTreeNodeDto } from '../api/types';
 import { SEARCH_DEBOUNCE_MS, useDebouncedCallback } from '../features/list/debounce';
@@ -32,7 +32,7 @@ import {
 } from '../features/scopes/scopeTree';
 import { scopeLevelsQueryOptions } from '../features/scopes/useScopeLevels';
 import { useSession } from '../features/session/sessionQuery';
-import { useNavigate } from '@tanstack/react-router';
+import { useScopeLink } from '../features/scopes/useTabScope';
 import { WORKSPACE_LEVEL } from '../api/workspaces';
 import { ErrorPanel } from './ErrorPanel';
 import { NewWorkspaceForm } from './NewWorkspaceForm';
@@ -44,7 +44,8 @@ const MIN_SEARCH = 2;
  * The scope picker (GU-105 task 13, mockup 1): a tree of the scopes the user may enter, opened on the
  * paths to the current scope and to the scopes they are a member of, with a search over every level. A branch loads its children when it is
  * opened. Names the user may not enter (shown only because they lead to one they may) are grey.
- * Clicking a name takes this tab there (GU-112); other tabs stay where they are.
+ * Each name is a link to the same page in that scope (GU-112): a click moves this tab, Ctrl-click or
+ * middle-click opens a new one; other tabs stay where they are.
  */
 export function ScopePickerDialog() {
   const open = useSyncExternalStore(subscribeScopePicker, isScopePickerOpen);
@@ -58,7 +59,7 @@ export function ScopePickerDialog() {
 }
 
 function PickerContent({ currentKey, organizationName }: { currentKey: string | null; organizationName: string | null }) {
-  const navigate = useNavigate();
+  const scopeLink = useScopeLink();
   const tree = useQuery({ queryKey: ['scopes', 'tree'], queryFn: ({ signal }) => getScopeTree(signal) });
   const levels = useQuery(scopeLevelsQueryOptions);
   const branches = useBranches(tree.data, levels.data ?? [], currentKey);
@@ -84,10 +85,6 @@ function PickerContent({ currentKey, organizationName }: { currentKey: string | 
     return visibleRows(branches.nodes, branches.open);
   }, [searching, search.data, branches.nodes, branches.open]);
 
-  const enter = (node: ScopeTreeNodeDto) => {
-    closeScopePicker();
-    void navigate({ to: '/s/$scope', params: { scope: scopeKey(node) } });
-  };
 
   const loading = searching ? search.isLoading : tree.isLoading || levels.isLoading;
   const error = searching ? search.error : (tree.error ?? levels.error ?? branches.error);
@@ -127,7 +124,7 @@ function PickerContent({ currentKey, organizationName }: { currentKey: string | 
               hasChildLevels={childLevels(levels.data ?? [], row.node.levelKey).length > 0}
               isEmptyBranch={branches.empty.has(row.key)}
               onToggle={() => branches.toggle(row.node)}
-              onEnter={() => enter(row.node)}
+              link={scopeLink(scopeKey(row.node), closeScopePicker)}
             />
           ))}
         </List>
@@ -154,11 +151,12 @@ interface TreeRowItemProps {
   hasChildLevels: boolean;
   isEmptyBranch: boolean;
   onToggle: () => void;
-  onEnter: () => void;
+  /** The row's link to the same page in its scope. */
+  link: { href: string; onClick: (event: MouseEvent<HTMLElement>) => void };
 }
 
 function TreeRowItem(props: TreeRowItemProps) {
-  const { row, searching, isCurrent, isOpen, isLoadingBranch, hasChildLevels, isEmptyBranch, onToggle, onEnter } = props;
+  const { row, searching, isCurrent, isOpen, isLoadingBranch, hasChildLevels, isEmptyBranch, onToggle, link } = props;
   const { node } = row;
   const canToggle = !searching && hasChildLevels && !isEmptyBranch;
   const label = (
@@ -193,7 +191,7 @@ function TreeRowItem(props: TreeRowItemProps) {
         ) : null}
       </Box>
       {node.canEnter && !isCurrent ? (
-        <ListItemButton onClick={onEnter} sx={{ py: 0.25 }}>
+        <ListItemButton component="a" href={link.href} onClick={link.onClick} sx={{ py: 0.25 }}>
           {label}
         </ListItemButton>
       ) : (
