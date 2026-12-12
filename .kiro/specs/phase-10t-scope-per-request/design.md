@@ -79,7 +79,7 @@ Only when the request's organization differs from the token's `tid`; otherwise t
 - 404 for unknown and not allowed alike; ids are not secrets.
 - `Referrer-Policy: same-origin`: `UseGroundUpSecurityHeaders()` in GroundUp.Api adds it (the sample calls it); documented for apps.
 - `X-GroundUp-Scope` is not a CORS-safelisted header, so a cross-site request needs a preflight; the sample allows no other origins. ARCHITECTURE.md warns against `AllowAnyOrigin` with credentials.
-- Architecture test (`tests/GroundUp.Tests.Unit/Architecture/ClaimReadRulesTests.cs`): scans `src/**/*.cs` for reads of the `tid` and `scp` claims (`"tid"`, `TenantIdClaimType`, `ScopeClaim.Type` in `FindFirst`/`FindAll`) and fails outside an allowlist: token issuance (`TokenService`, `AuthSessionService`), `JwtAuthenticationMiddleware` (the token's own revocation), `TokenRefreshMiddleware`, `RequestScopeResolutionMiddleware`, `JwtCurrentScope` (the `scp` default), `AuthController` (refresh and set-scope, token-based). Each entry says why.
+- Architecture test (`tests/GroundUp.Tests.Unit/Architecture/ClaimReadRulesTests.cs`): scans `src/**/*.cs` for reads of the `tid` and `scp` claims (`"tid"`, `TenantIdClaimType`, `ScopeClaim.Type` in `FindFirst`/`FindAll`) and fails outside an allowlist (token issuance only writes the claims, so it needs no entry; a stale entry also fails): `JwtAuthenticationMiddleware` (the token's own revocation), `TokenRefreshMiddleware`, `RequestScopeResolutionMiddleware`, `JwtCurrentScope` (the `scp` default), `AuthController` (refresh and set-scope, token-based). Each entry says why.
 
 ## 4. Web app
 

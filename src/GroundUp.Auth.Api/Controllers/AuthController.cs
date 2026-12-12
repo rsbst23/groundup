@@ -2,6 +2,7 @@ using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Services;
 using GroundUp.Auth.Services.Configuration;
+using GroundUp.Auth.Services.Identity;
 using GroundUp.Auth.Services.Membership;
 using GroundUp.Auth.Services.Token;
 using GroundUp.Core;
@@ -229,7 +230,7 @@ public sealed class AuthController : ControllerBase
     /// carries no role claims.
     /// </returns>
     [HttpGet("me")]
-    public async Task<IActionResult> Me(CancellationToken cancellationToken = default)
+    public async Task<IActionResult> Me([FromServices] RequestScope requestScope, CancellationToken cancellationToken = default)
     {
         if (HttpContext.User.Identity?.IsAuthenticated != true)
         {
@@ -262,7 +263,7 @@ public sealed class AuthController : ControllerBase
             .Select(c => c.Value)
             .ToList();
 
-        // The tenant context is the token's tid (JwtTenantResolutionMiddleware). A sub that is not a
+        // The tenant context is the request's scope, else the token's tid (RequestScopeResolutionMiddleware). A sub that is not a
         // GroundUp user id (a pending-selection identity-provider token) has no permissions.
         var access = userId is { } knownUserId
             ? await _permissionService.GetPermissionSummaryAsync(knownUserId, cancellationToken)
@@ -272,9 +273,17 @@ public sealed class AuthController : ControllerBase
             && await _permissionService.IsSystemAdminAsync(adminCandidate, cancellationToken);
 
         // Where the session is (GU-105): the scp scope, else the tenant; without a tenant, System for
-        // whoever may be there (G4), else null
+        // whoever may be there (G4), else null. GU-112: the scope the request named wins, so each
+        // browser tab describes its own scope
+        var scopeClaim = HttpContext.User.FindFirst(ScopeClaim.Type)?.Value;
+        if (requestScope.Scope is { } named && requestScope.LevelKey is { } namedLevel)
+        {
+            tenantId = requestScope.TenantId == Guid.Empty ? null : requestScope.TenantId;
+            scopeClaim = ScopeClaim.Format(namedLevel, named.ScopeId);
+        }
+
         var scope = await _authSessionService.DescribeScopeAsync(
-            userId ?? Guid.Empty, tenantId, HttpContext.User.FindFirst(ScopeClaim.Type)?.Value, cancellationToken);
+            userId ?? Guid.Empty, tenantId, scopeClaim, cancellationToken);
 
         // The token's times, so a browser client can show the session without reading the HttpOnly cookie
         return Ok(new

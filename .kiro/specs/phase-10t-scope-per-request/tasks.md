@@ -10,12 +10,12 @@ Requirements and design approved by Rob. One task group per review; a PR at each
   - [x] 1.3 Unit tests (design §6, resolver part)
   - Also: the entry cache key carries the versions of the scopes on the chain as well as the user's, so a role or policy change above the scope also checks again
   - _Requirements: 1.1, 1.2, 1.5, 2.1, 2.2, 2.4_
-- [ ] 2. Middleware and readers
-  - [ ] 2.1 `RequestScopeResolutionMiddleware` replaces `JwtTenantResolutionMiddleware`: token defaults, header paths (§1.4), failure responses, log scope (`ScopeKey`, `TenantId`)
-  - [ ] 2.2 `JwtCurrentScope` reads `RequestScope` first; `JwtTenantContext` removed; `HostTokenReconciliationMiddleware` header mismatch 403; `GET /auth/me` from the resolved values; `GET /api/scopes/tree` current from the request
-  - [ ] 2.3 `UseGroundUpSecurityHeaders()` (`Referrer-Policy: same-origin`) in GroundUp.Api, called by the sample; Swagger header parameter
-  - [ ] 2.4 Claim-read architecture test with its allowlist
-  - [ ] 2.5 Integration tests (design §6, sample host); all suites; ARCHITECTURE.md; commit; PR 1 info
+- [x] 2. Middleware and readers
+  - [x] 2.1 `RequestScopeResolutionMiddleware` replaces `JwtTenantResolutionMiddleware`: token defaults, header paths (§1.4), failure responses, log scope (`ScopeKey`, `TenantId`)
+  - [x] 2.2 `JwtCurrentScope` reads `RequestScope` first; `JwtTenantContext` removed; `HostTokenReconciliationMiddleware` header mismatch 403; `GET /auth/me` from the resolved values; `GET /api/scopes/tree` current from the request
+  - [x] 2.3 `UseGroundUpSecurityHeaders()` (`Referrer-Policy: same-origin`) in GroundUp.Api, called by the sample; Swagger header parameter
+  - [x] 2.4 Claim-read architecture test with its allowlist
+  - [x] 2.5 Integration tests (design §6, sample host); all suites; ARCHITECTURE.md; commit; PR 1 info
   - _Requirements: 1.3, 1.4, 1.6, 2.3, 2.5, 3, 4_
 
 ## PR 2: Web app

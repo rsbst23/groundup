@@ -48,8 +48,8 @@ public sealed class AuthServiceRegistrationTests
     public void AddGroundUpAuth_DoesNotReRegisterITenantContext()
     {
         // ITenantContext is owned by AddGroundUpApi (concrete TenantContext + interface alias).
-        // AddGroundUpAuth must NOT re-register it; the JwtTenantResolutionMiddleware hydrates
-        // the concrete TenantContext from the JWT 'tid' claim. Re-registering here would
+        // AddGroundUpAuth must NOT re-register it; the RequestScopeResolutionMiddleware hydrates
+        // the concrete TenantContext from the request's scope or the JWT 'tid' claim (GU-112). Re-registering here would
         // silently break multi-tenancy when both modules are used together.
 
         // Arrange & Act

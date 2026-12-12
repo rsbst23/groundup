@@ -118,10 +118,10 @@ public static class AuthServiceCollectionExtensions
         // JWT-based identity for HTTP scenarios.
         // ICurrentUser: registered here as JwtCurrentUser (claims-based).
         // ITenantContext: NOT registered here — it is owned by AddGroundUpApi() which registers
-        //   the concrete TenantContext + ITenantContext alias. The JwtTenantResolutionMiddleware
-        //   hydrates the concrete TenantContext from the JWT 'tid' claim, so repositories
-        //   reading ITenantContext see the same instance. SDK-only consumers (no HTTP) can
-        //   register JwtTenantContext or SystemTenantContext explicitly.
+        //   the concrete TenantContext + ITenantContext alias. The RequestScopeResolutionMiddleware
+        //   hydrates the concrete TenantContext from the request's scope or the JWT 'tid' claim
+        //   (GU-112), so repositories reading ITenantContext see the same instance. SDK-only
+        //   consumers (no HTTP) register SystemTenantContext explicitly.
         services.AddScoped<ICurrentUser, JwtCurrentUser>();
 
         // Scopes (GU-105): the levels and chains, and the current scope from the token's scp claim

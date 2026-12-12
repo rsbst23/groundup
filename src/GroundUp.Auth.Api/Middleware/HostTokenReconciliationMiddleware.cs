@@ -1,5 +1,6 @@
 using GroundUp.Auth.Services;
 using GroundUp.Auth.Services.Configuration;
+using GroundUp.Auth.Services.Identity;
 using GroundUp.Auth.Services.Membership;
 using GroundUp.Core;
 using Microsoft.AspNetCore.Http;
@@ -92,6 +93,14 @@ public sealed class HostTokenReconciliationMiddleware
         _logger.LogInformation(
             "Host/token tenant mismatch. Host tenant: {HostTenantId} ({HostTenantSlug}), Token tenant: {TokenTenantId}",
             hostResolvedTenant.Tenant.Id, hostResolvedTenant.Tenant.Slug, tenantContext.TenantId);
+
+        // GU-112: the request named a scope of another organization than this host's
+        if (context.RequestServices.GetService<RequestScope>()?.Scope is not null)
+        {
+            await WriteJsonResponse(context, StatusCodes.Status403Forbidden, "FORBIDDEN",
+                "This address serves another organization. Open the scope from its own address.");
+            return;
+        }
 
         // Enterprise tenant (RealmName set) → require re-authentication against the tenant's realm
         if (!string.IsNullOrEmpty(hostResolvedTenant.Tenant.RealmName))

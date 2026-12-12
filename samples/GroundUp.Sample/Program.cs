@@ -76,7 +76,8 @@ builder.Services.AddScoped<WorkspaceService>();
 // ASP.NET Core services
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+    options.OperationFilter<GroundUp.Sample.Swagger.ScopeHeaderOperationFilter>());
 
 // Health checks
 builder.Services.AddHealthChecks()
@@ -85,6 +86,7 @@ builder.Services.AddHealthChecks()
 var app = builder.Build();
 
 // Middleware pipeline
+app.UseGroundUpSecurityHeaders();
 app.UseGroundUpMiddleware();
 app.UseGroundUpAuth();
 

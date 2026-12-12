@@ -24,8 +24,9 @@ public static class AuthApplicationBuilderExtensions
     /// <para>
     /// Ordering rationale: host resolution is independent of auth state and runs first.
     /// JWT validation must precede refresh (need claims to compute lifetime). Refresh must
-    /// precede tenant resolution (may rewrite the cookie with a new token). Tenant resolution
-    /// reads the <c>tid</c> from the validated/refreshed claims. Host/token reconciliation runs
+    /// precede tenant resolution (may rewrite the cookie with a new token). Scope resolution
+    /// reads the <c>tid</c> from the validated/refreshed claims, or the request's <c>X-GroundUp-Scope</c>
+    /// header (GU-112). Host/token reconciliation runs
     /// after tenant resolution — it needs both the <c>HostResolvedTenant</c> (from host resolution)
     /// and the JWT-derived <c>TenantContext</c> (from the <c>tid</c> claim) to compare them.
     /// CSRF runs last — needs to know if auth source was cookie.
@@ -54,7 +55,7 @@ public static class AuthApplicationBuilderExtensions
         app.UseMiddleware<HostTenantResolutionMiddleware>();
         app.UseMiddleware<JwtAuthenticationMiddleware>();
         app.UseMiddleware<TokenRefreshMiddleware>();
-        app.UseMiddleware<JwtTenantResolutionMiddleware>();
+        app.UseMiddleware<RequestScopeResolutionMiddleware>();
         app.UseMiddleware<HostTokenReconciliationMiddleware>();
         app.UseMiddleware<CsrfProtectionMiddleware>();
         return app;

@@ -8,6 +8,7 @@ using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services;
 using GroundUp.Auth.Services.Configuration;
+using GroundUp.Auth.Services.Identity;
 using GroundUp.Auth.Services.Membership;
 using GroundUp.Core.Results;
 using Microsoft.AspNetCore.Antiforgery;
@@ -515,7 +516,7 @@ public sealed class AuthControllerTests
         SetAuthenticatedUser(new[] { new Claim("sub", TestUserId.ToString()) });
 
         // Act
-        await _sut.Me();
+        await _sut.Me(new RequestScope());
 
         // Assert
         _antiforgery.DidNotReceive().GetAndStoreTokens(Arg.Any<HttpContext>());
@@ -531,7 +532,7 @@ public sealed class AuthControllerTests
         // Arrange — controller has DefaultHttpContext with no authenticated user (default)
 
         // Act
-        var result = (await _sut.Me());
+        var result = (await _sut.Me(new RequestScope()));
 
         // Assert
         result.Should().BeOfType<UnauthorizedResult>();
@@ -550,7 +551,7 @@ public sealed class AuthControllerTests
         SetAuthenticatedUser(claims);
 
         // Act
-        var result = (await _sut.Me());
+        var result = (await _sut.Me(new RequestScope()));
 
         // Assert
         var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
@@ -577,7 +578,7 @@ public sealed class AuthControllerTests
         SetAuthenticatedUser(claims);
 
         // Act
-        var result = (await _sut.Me());
+        var result = (await _sut.Me(new RequestScope()));
 
         // Assert
         var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
@@ -606,7 +607,7 @@ public sealed class AuthControllerTests
         });
 
         // Act
-        var body = GetAnonymousObjectProperties(((OkObjectResult)(await _sut.Me())).Value!);
+        var body = GetAnonymousObjectProperties(((OkObjectResult)(await _sut.Me(new RequestScope()))).Value!);
 
         // Assert
         body["issuedAt"].Should().Be(DateTimeOffset.FromUnixTimeSeconds(1795800000));
@@ -627,7 +628,7 @@ public sealed class AuthControllerTests
         });
 
         // Act
-        var body = GetAnonymousObjectProperties(((OkObjectResult)(await _sut.Me())).Value!);
+        var body = GetAnonymousObjectProperties(((OkObjectResult)(await _sut.Me(new RequestScope()))).Value!);
 
         // Assert
         body["authTime"].Should().BeNull();
@@ -645,7 +646,7 @@ public sealed class AuthControllerTests
         });
 
         // Act
-        var body = GetAnonymousObjectProperties(((OkObjectResult)(await _sut.Me())).Value!);
+        var body = GetAnonymousObjectProperties(((OkObjectResult)(await _sut.Me(new RequestScope()))).Value!);
 
         // Assert
         body["expiresAt"].Should().BeNull();
@@ -661,7 +662,7 @@ public sealed class AuthControllerTests
             .Returns(new PermissionSummaryDto(false, ["auth.members.read", "docs.read"]));
 
         // Act
-        var body = GetAnonymousObjectProperties(((OkObjectResult)(await _sut.Me())).Value!);
+        var body = GetAnonymousObjectProperties(((OkObjectResult)(await _sut.Me(new RequestScope()))).Value!);
 
         // Assert
         body["allPermissions"].Should().Be(false);
@@ -677,7 +678,7 @@ public sealed class AuthControllerTests
             .Returns(new PermissionSummaryDto(true, []));
 
         // Act
-        var body = GetAnonymousObjectProperties(((OkObjectResult)(await _sut.Me())).Value!);
+        var body = GetAnonymousObjectProperties(((OkObjectResult)(await _sut.Me(new RequestScope()))).Value!);
 
         // Assert
         body["allPermissions"].Should().Be(true);
@@ -690,7 +691,7 @@ public sealed class AuthControllerTests
         SetAuthenticatedUser(new[] { new Claim("sub", "keycloak-sub-12345") });
 
         // Act
-        var body = GetAnonymousObjectProperties(((OkObjectResult)(await _sut.Me())).Value!);
+        var body = GetAnonymousObjectProperties(((OkObjectResult)(await _sut.Me(new RequestScope()))).Value!);
 
         // Assert
         body["allPermissions"].Should().Be(false);
@@ -1519,7 +1520,7 @@ public sealed class AuthControllerTests
         _authSessionService.DescribeScopeAsync(Arg.Any<Guid>(), TestTenantId, WorkspaceClaim, Arg.Any<CancellationToken>()).Returns(scope);
 
         // Act
-        var result = await _sut.Me();
+        var result = await _sut.Me(new RequestScope());
 
         // Assert
         var body = GetAnonymousObjectProperties(result.Should().BeOfType<OkObjectResult>().Subject.Value!);

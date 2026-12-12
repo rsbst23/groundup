@@ -21,7 +21,6 @@ public sealed class IdentityPropertyTests
     /// For any valid Guid set as the UserIdClaimType claim, JwtCurrentUser.UserId returns that exact Guid.
     /// For any string set as the EmailClaimType claim, JwtCurrentUser.Email returns that exact string.
     /// For any string set as the DisplayNameClaimType claim, JwtCurrentUser.DisplayName returns that exact string.
-    /// For any valid Guid set as the TenantIdClaimType claim, JwtTenantContext.TenantId returns that exact Guid.
     /// **Validates: Requirements 8.1, 8.2, 8.3, 8.6, 9.1, 9.4**
     /// </summary>
     [Property(MaxTest = 200, DisplayName = "Feature: phase-9c-permission-service, Property 8: JWT claim extraction round-trip")]
@@ -45,13 +44,11 @@ public sealed class IdentityPropertyTests
         var httpContextAccessor = new HttpContextAccessor { HttpContext = httpContext };
 
         var currentUser = new JwtCurrentUser(httpContextAccessor, options);
-        var tenantContext = new JwtTenantContext(httpContextAccessor, options);
 
         // Assert
         return (currentUser.UserId == userId
             && currentUser.Email == email.Get
-            && currentUser.DisplayName == displayName.Get
-            && tenantContext.TenantId == tenantId)
+            && currentUser.DisplayName == displayName.Get)
             .ToProperty();
     }
 
