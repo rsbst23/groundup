@@ -110,7 +110,7 @@ public sealed class UserTenantRepository : TenantScopedRepository<Membership, Us
             "A conflict occurred while rejoining the tenant.", cancellationToken);
         return result.Success
             ? OperationResult.Ok()
-            : OperationResult.Fail(result.Message, result.StatusCode, result.ErrorCode);
+            : result.AsFailure();
     }
 
     /// <inheritdoc />
@@ -124,7 +124,7 @@ public sealed class UserTenantRepository : TenantScopedRepository<Membership, Us
             "A conflict occurred while inviting the former member.", cancellationToken);
         return result.Success
             ? OperationResult.Ok()
-            : OperationResult.Fail(result.Message, result.StatusCode, result.ErrorCode);
+            : result.AsFailure();
     }
 
     /// <inheritdoc />
@@ -185,7 +185,7 @@ public sealed class UserTenantRepository : TenantScopedRepository<Membership, Us
         var page = await ListMembersAsync(tenantId, roleId: null, new FilterParams(), cancellationToken, userId);
         if (!page.Success || page.Data is null)
         {
-            return OperationResult<TenantMemberDto>.Fail(page.Message, page.StatusCode, page.ErrorCode);
+            return page.AsFailure<TenantMemberDto>();
         }
 
         var member = page.Data.Items.SingleOrDefault();

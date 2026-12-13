@@ -172,14 +172,14 @@ internal sealed class JoinLinkService : IJoinLinkService
         var role = await _rolePolicy.FindAssignableInTenantAsync(roleId, tenantId, cancellationToken);
         if (!role.Success || role.Data is null)
         {
-            return OperationResult<RoleDto>.Fail(role.Message, role.StatusCode, role.ErrorCode);
+            return role.AsFailure<RoleDto>();
         }
 
         var check = await _rolePolicy.CheckAsync(
             _currentUser.UserId, Guid.Empty, role.Data, RoleChange.Assign, RoleAssignmentSource.JoinLink, cancellationToken);
         return check.Success
             ? OperationResult<RoleDto>.Ok(role.Data)
-            : OperationResult<RoleDto>.Fail(check.Message, check.StatusCode, check.ErrorCode);
+            : check.AsFailure<RoleDto>();
     }
 
     private static OperationResult<T> Fail<T>(string message, int statusCode, string? errorCode)

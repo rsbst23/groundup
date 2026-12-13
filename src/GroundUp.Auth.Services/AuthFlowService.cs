@@ -103,10 +103,7 @@ public sealed class AuthFlowService : IAuthFlowService
 
         if (!urlResult.Success)
         {
-            return OperationResult<FlowInitiationResult>.Fail(
-                urlResult.Message,
-                urlResult.StatusCode,
-                urlResult.ErrorCode);
+            return urlResult.AsFailure<FlowInitiationResult>();
         }
 
         var authUrl = urlResult.Data!;
@@ -140,10 +137,7 @@ public sealed class AuthFlowService : IAuthFlowService
 
         if (!stateResult.Success)
         {
-            return OperationResult<FlowInitiationResult>.Fail(
-                stateResult.Message,
-                stateResult.StatusCode,
-                stateResult.ErrorCode);
+            return stateResult.AsFailure<FlowInitiationResult>();
         }
 
         var flowState = stateResult.Data!;

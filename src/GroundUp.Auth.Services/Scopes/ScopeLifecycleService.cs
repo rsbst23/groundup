@@ -195,7 +195,7 @@ internal sealed class ScopeLifecycleService : IScopeLifecycleService
         var membership = await EnsureMembershipAsync(creatorUserId, scope, parentMembershipId, externalUserId, cancellationToken);
         if (!membership.Success)
         {
-            return OperationResult<RoleGrantResult?>.Fail(membership.Message, membership.StatusCode, membership.ErrorCode);
+            return membership.AsFailure<RoleGrantResult?>();
         }
 
         var admin = await _roles.GetLevelAdminAsync(scope.LevelId, cancellationToken);
@@ -209,7 +209,7 @@ internal sealed class ScopeLifecycleService : IScopeLifecycleService
             creatorUserId, admin.Data, scope, RoleAssignmentSource.Provisioning, deferEvents: true, cancellationToken);
         return grant.Success
             ? OperationResult<RoleGrantResult?>.Ok(grant.Data)
-            : OperationResult<RoleGrantResult?>.Fail(grant.Message, grant.StatusCode, grant.ErrorCode);
+            : grant.AsFailure<RoleGrantResult?>();
     }
 
     /// <summary>An Active membership at the scope: added, reactivated, or the one already there.</summary>
@@ -227,7 +227,7 @@ internal sealed class ScopeLifecycleService : IScopeLifecycleService
         var added = await _memberships.AddAsync(
             new MembershipDto(Guid.Empty, userId, scope.LevelId, scope.ScopeId, parentMembershipId, externalUserId, MembershipStatus.Active),
             cancellationToken);
-        return added.Success ? OperationResult.Ok() : OperationResult.Fail(added.Message, added.StatusCode, added.ErrorCode);
+        return added.Success ? OperationResult.Ok() : added.AsFailure();
     }
 
     /// <summary>
@@ -257,7 +257,7 @@ internal sealed class ScopeLifecycleService : IScopeLifecycleService
     }
 
     private static OperationResult ToResult<T>(OperationResult<T> result)
-        => result.Success ? OperationResult.Ok() : OperationResult.Fail(result.Message, result.StatusCode, result.ErrorCode, result.Errors);
+        => result.Success ? OperationResult.Ok() : result.AsFailure();
 
     /// <summary>Rolls the transaction back with a business result.</summary>
     private sealed class AbortException(OperationResult result) : Exception(result.Message)

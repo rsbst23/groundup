@@ -285,7 +285,7 @@ public sealed class AuthSessionService : IAuthSessionService
             var tenantResult = await SetTenantAsync(userId, scopeId, originalAuthTime);
             return tenantResult.Success && tenantResult.Data?.Token is { } tenantToken
                 ? OperationResult<string>.Ok(tenantToken)
-                : OperationResult<string>.Fail(tenantResult.Message, tenantResult.StatusCode, tenantResult.ErrorCode);
+                : tenantResult.AsFailure<string>();
         }
 
         // 1. The scope and its chain; a stale or unknown id is 404

@@ -87,8 +87,7 @@ public sealed class IdentityBootstrapService : IIdentityBootstrapService
                 "Unique constraint violation while provisioning System Admin user {Email}.",
                 request.Email);
 
-            return OperationResult<BootstrapAdminResultDto>.Fail(
-                ensureResult.Message, ensureResult.StatusCode, ensureResult.ErrorCode);
+            return ensureResult.AsFailure<BootstrapAdminResultDto>();
         }
 
         _logger.LogInformation(

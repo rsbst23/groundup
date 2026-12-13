@@ -97,12 +97,12 @@ internal sealed class SetupWizardService : ISetupWizardService
         var nameResult = await _settingsService.SetAsync(
             "app.identity.name", applicationName, systemLevelId, null, ct);
         if (!nameResult.Success)
-            return OperationResult<StepResultDto>.Fail(nameResult.Message, nameResult.StatusCode);
+            return nameResult.AsFailure<StepResultDto>();
 
         var domainResult = await _settingsService.SetAsync(
             "auth.application.default-domain", defaultDomain, systemLevelId, null, ct);
         if (!domainResult.Success)
-            return OperationResult<StepResultDto>.Fail(domainResult.Message, domainResult.StatusCode);
+            return domainResult.AsFailure<StepResultDto>();
 
         _logger.LogInformation("App identity step completed: name={ApplicationName}, domain={DefaultDomain}",
             applicationName, defaultDomain);
@@ -165,22 +165,22 @@ internal sealed class SetupWizardService : ISetupWizardService
         var publicResult = await _settingsService.SetAsync(
             "auth.keycloak.public-base-url", publicBaseUrl, systemLevelId, null, ct);
         if (!publicResult.Success)
-            return OperationResult<StepResultDto>.Fail(publicResult.Message, publicResult.StatusCode);
+            return publicResult.AsFailure<StepResultDto>();
 
         var internalResult = await _settingsService.SetAsync(
             "auth.keycloak.internal-base-url", internalBaseUrl, systemLevelId, null, ct);
         if (!internalResult.Success)
-            return OperationResult<StepResultDto>.Fail(internalResult.Message, internalResult.StatusCode);
+            return internalResult.AsFailure<StepResultDto>();
 
         var realmResult = await _settingsService.SetAsync(
             "auth.keycloak.shared-realm-name", sharedRealmName, systemLevelId, null, ct);
         if (!realmResult.Success)
-            return OperationResult<StepResultDto>.Fail(realmResult.Message, realmResult.StatusCode);
+            return realmResult.AsFailure<StepResultDto>();
 
         var appClientResult = await _settingsService.SetAsync(
             "auth.keycloak.app-client-id", appClientId, systemLevelId, null, ct);
         if (!appClientResult.Success)
-            return OperationResult<StepResultDto>.Fail(appClientResult.Message, appClientResult.StatusCode);
+            return appClientResult.AsFailure<StepResultDto>();
 
         _logger.LogInformation(
             "Identity provider step completed: publicUrl={PublicBaseUrl}, internalUrl={InternalBaseUrl}, realm={SharedRealmName}, appClient={AppClientId}",
@@ -274,12 +274,12 @@ internal sealed class SetupWizardService : ISetupWizardService
             var clientIdResult = await _settingsService.SetAsync(
                 "auth.keycloak.admin-client-id", adminClientId, systemLevelId, null, ct);
             if (!clientIdResult.Success)
-                return OperationResult<KeycloakBootstrapResultDto>.Fail(clientIdResult.Message, clientIdResult.StatusCode);
+                return clientIdResult.AsFailure<KeycloakBootstrapResultDto>();
 
             var secretSetResult = await _settingsService.SetAsync(
                 "auth.keycloak.admin-client-secret", clientSecret, systemLevelId, null, ct);
             if (!secretSetResult.Success)
-                return OperationResult<KeycloakBootstrapResultDto>.Fail(secretSetResult.Message, secretSetResult.StatusCode);
+                return secretSetResult.AsFailure<KeycloakBootstrapResultDto>();
 
             _logger.LogInformation("Keycloak bootstrap step completed: clientId={ClientId}", adminClientId);
 

@@ -213,7 +213,7 @@ internal sealed class JoinLinkFlowHandler : IFlowHandler
     }
 
     private static OperationResult Plain<T>(OperationResult<T> result)
-        => result.Success ? OperationResult.Ok() : OperationResult.Fail(result.Message, result.StatusCode, result.ErrorCode);
+        => result.Success ? OperationResult.Ok() : result.AsFailure();
 
     private async Task<FlowResult> SignInAsync(
         Guid stateId, Guid userId, Guid tenantId, DateTimeOffset authTime, string? idToken, bool alreadyMember)
