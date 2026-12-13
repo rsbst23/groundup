@@ -29,11 +29,11 @@ Requirements: [requirements.md](requirements.md). Design: [design.md](design.md)
   - [x] 3.4 The framework's filtering, paging, soft delete, isolation and scope tests on `TestItem` and teams; all suites; commit (split into 115c-1 here if past about 30 files: PR info)
   - _Requirements: 3.1 to 3.4_
 
-- [ ] 4. The app's tests move; the rule
+- [x] 4. The app's tests move; the rule
   - [x] 4.1 `ProjectTracker.Tests.Integration`: `ProjectTrackerApiFactory` on the shared factory; `SampleDataApiTests`, the workspace lifecycle tests, `DemoSettingsSeederTests`, the app's filtering checks (§4.4)
-  - [ ] 4.2 `ProjectTracker.Tests.Unit`: the validator and settings seeder tests
-  - [ ] 4.3 `LayerRulesTests`: no `GroundUp.*` assembly references `ProjectTracker.*` (§4.5); the framework test projects' references to the app removed
-  - [ ] 4.4 All suites; commit; PR info
+  - [x] 4.2 `ProjectTracker.Tests.Unit`: the validator and settings seeder tests
+  - [x] 4.3 `LayerRulesTests`: no `GroundUp.*` assembly references `ProjectTracker.*` (§4.5); the framework test projects' references to the app removed
+  - [x] 4.4 All suites; commit; PR info
   - _Requirements: 3.5, 3.6_
 
 ## PR 115d: Migrations and Project Tracker's environment

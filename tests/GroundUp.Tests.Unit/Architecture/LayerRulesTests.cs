@@ -12,6 +12,9 @@ public sealed class LayerRulesTests
 {
     private const string EfCore = "Microsoft.EntityFrameworkCore";
 
+    /// <summary>The assembly name prefix of the application in this repository (apps/ProjectTracker).</summary>
+    private const string ApplicationPrefix = "ProjectTracker.";
+
     /// <summary>Every production project under <c>src</c> and its layer. Test helpers are not production code.</summary>
     private static readonly IReadOnlyDictionary<string, Layer> Projects = new Dictionary<string, Layer>
     {
@@ -131,6 +134,45 @@ public sealed class LayerRulesTests
 
         Assert.True(missing.Count == 0,
             "Add these projects and their layer to LayerRulesTests.Projects: " + string.Join(", ", missing));
+    }
+
+    /// <summary>
+    /// The framework knows no application (GU-115): no production assembly, and not this test project,
+    /// uses an assembly of the application built on it.
+    /// </summary>
+    [Fact]
+    public void NoFrameworkAssemblyUsesTheApplication()
+    {
+        var names = Projects.Keys.Append(typeof(LayerRulesTests).Assembly.GetName().Name!);
+        var uses = names
+            .SelectMany(name => Assembly.Load(new AssemblyName(name)).GetReferencedAssemblies()
+                .Where(r => r.Name!.StartsWith(ApplicationPrefix, StringComparison.Ordinal))
+                .Select(r => $"{name} uses {r.Name}"))
+            .ToList();
+
+        Assert.True(uses.Count == 0,
+            "The framework must not use the application:" + Environment.NewLine + string.Join(Environment.NewLine, uses));
+    }
+
+    /// <summary>
+    /// The same rule for the projects this test cannot load (test helpers, the integration tests, the host):
+    /// no project under <c>src</c> or <c>tests</c> references a project under <c>apps</c>.
+    /// </summary>
+    [Fact]
+    public void NoFrameworkProjectReferencesTheApplication()
+    {
+        var root = FindRepositoryRoot();
+        var references = new[] { "src", "tests" }
+            .SelectMany(folder => Directory.GetFiles(Path.Combine(root, folder), "*.csproj", SearchOption.AllDirectories))
+            .SelectMany(csproj => System.Xml.Linq.XDocument.Load(csproj).Descendants("ProjectReference")
+                .Select(r => (string?)r.Attribute("Include") ?? "")
+                .Where(include => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(csproj)!, include))
+                    .StartsWith(Path.Combine(root, "apps") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                .Select(include => $"{Path.GetRelativePath(root, csproj)} references {include}"))
+            .ToList();
+
+        Assert.True(references.Count == 0,
+            "Framework projects must not reference the application:" + Environment.NewLine + string.Join(Environment.NewLine, references));
     }
 
     private static string FindRepositoryRoot()
