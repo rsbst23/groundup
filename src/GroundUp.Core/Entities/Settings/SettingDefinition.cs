@@ -98,11 +98,6 @@ public sealed class SettingDefinition : BaseEntity, IAuditable
     /// <summary>Value to compare against for the dependency.</summary>
     public string? DependsOnValue { get; set; }
 
-    // ── Custom validation ─────────────────────────────────────
-
-    /// <summary>Fully qualified type name for custom validation logic.</summary>
-    public string? CustomValidatorType { get; set; }
-
     // ── Navigation collections ────────────────────────────────
 
     /// <summary>Selectable options for select/multi-select settings.</summary>

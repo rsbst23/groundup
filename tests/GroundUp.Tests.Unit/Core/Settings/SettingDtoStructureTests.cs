@@ -94,7 +94,7 @@ public sealed class SettingDtoStructureTests
         propDict.Should().ContainKey("DependsOnKey").WhoseValue.Should().Be(typeof(string));
         propDict.Should().ContainKey("DependsOnOperator").WhoseValue.Should().Be(typeof(string));
         propDict.Should().ContainKey("DependsOnValue").WhoseValue.Should().Be(typeof(string));
-        propDict.Should().ContainKey("CustomValidatorType").WhoseValue.Should().Be(typeof(string));
+        propDict.Should().NotContainKey("CustomValidatorType"); // removed in GU-91 (ISettingWriteValidator instead)
     }
 
     // ── SettingOptionDto properties ──────────────────────────

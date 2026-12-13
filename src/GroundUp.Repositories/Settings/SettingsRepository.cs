@@ -1,6 +1,7 @@
 using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
+using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using GroundUp.Data.Abstractions;
 using GroundUp.Repositories.Mappers;
@@ -195,28 +196,58 @@ public sealed class SettingsRepository : ISettingsRepository
     #region Values
 
     /// <inheritdoc />
-    public async Task<SettingValueDto?> GetValueAsync(
-        Guid definitionId, Guid levelId, Guid scopeId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<SettingValueDto>> GetValuesAsync(
+        IReadOnlyCollection<Guid> definitionIds,
+        IReadOnlyCollection<SettingScopeEntry> entries,
+        CancellationToken cancellationToken = default)
     {
-        var value = await Values
+        if (definitionIds.Count == 0 || entries.Count == 0)
+        {
+            return [];
+        }
+
+        // Scope ids are GUIDs, so filtering by them already narrows the rows to the entries; the exact
+        // (level, scope) pairs are matched in memory. One query whatever the number of entries.
+        var scopeIds = entries.Select(e => e.ScopeId).Distinct().ToList();
+        var values = await Values
             .AsNoTracking()
-            .FirstOrDefaultAsync(v =>
-                v.SettingDefinitionId == definitionId &&
-                v.LevelId == levelId &&
-                v.ScopeId == scopeId,
-                cancellationToken);
-        return value is null ? null : SettingValueMapper.ToDto(value);
+            .Where(v => definitionIds.Contains(v.SettingDefinitionId) && scopeIds.Contains(v.ScopeId))
+            .ToListAsync(cancellationToken);
+
+        var pairs = entries.ToHashSet();
+        return values
+            .Where(v => pairs.Contains(new SettingScopeEntry(v.LevelId, v.ScopeId)))
+            .Select(SettingValueMapper.ToDto)
+            .ToList();
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<SettingValueDto>> GetValuesForDefinitionsAsync(
-        IReadOnlyCollection<Guid> definitionIds, CancellationToken cancellationToken = default)
+    public async Task<SettingValueDto?> DeleteValueAsync(
+        Guid definitionId, Guid levelId, Guid scopeId, CancellationToken cancellationToken = default)
     {
-        var values = await Values
-            .AsNoTracking()
-            .Where(v => definitionIds.Contains(v.SettingDefinitionId))
-            .ToListAsync(cancellationToken);
-        return values.Select(SettingValueMapper.ToDto).ToList();
+        var value = await FindTrackedValueAsync(definitionId, levelId, scopeId, cancellationToken);
+        if (value is null)
+        {
+            return null;
+        }
+
+        Values.Remove(value);
+        await _context.SaveChangesAsync(cancellationToken);
+        return SettingValueMapper.ToDto(value);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> DeleteValuesForScopeAsync(
+        Guid levelId, Guid scopeId, CancellationToken cancellationToken = default)
+    {
+        var atScope = Values.Where(v => v.LevelId == levelId && v.ScopeId == scopeId);
+        var keys = await atScope.Select(v => v.SettingDefinition.Key).Distinct().ToListAsync(cancellationToken);
+        if (keys.Count > 0)
+        {
+            await atScope.ExecuteDeleteAsync(cancellationToken);
+        }
+
+        return keys;
     }
 
     /// <inheritdoc />

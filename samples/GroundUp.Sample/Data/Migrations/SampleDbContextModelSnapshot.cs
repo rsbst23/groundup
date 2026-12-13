@@ -150,10 +150,6 @@ namespace GroundUp.Sample.Data.Migrations
                     b.Property<string>("CreatedBy")
                         .HasColumnType("text");
 
-                    b.Property<string>("CustomValidatorType")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
-
                     b.Property<int>("DataType")
                         .HasColumnType("integer");
 

@@ -13,11 +13,11 @@ Requirements: [requirements.md](requirements.md). Design: [design.md](design.md)
 
 ## PR 91b-1: Resolution and write checks
 
-- [ ] 2. One-query reads and the backend fixes
-  - [ ] 2.1 `ISettingsRepository.GetValuesAsync(definitionIds, entries)` (§3); `GetAsync<T>`, `GetAllForScopeAsync`, `GetGroupAsync` use it; `GetValueAsync` loop and the unfiltered read removed
-  - [ ] 2.2 `SettingValueValidator` (data type, options, multiple); empty value deletes; scope fits level; event masking; `IsVisible` in lists (§5)
-  - [ ] 2.3 `CustomValidatorType` removed, with the sample's migration; `DeleteValuesForScopeAsync` and the sample's `WorkspaceService` calling it
-  - [ ] 2.4 Unit tests (§10, 91b); integration tests (empty deletes, type checks over HTTP, scope fits level, workspace delete removes values, the migration); query counts for a single key at depth 5; all suites; commit; PR info
+- [x] 2. One-query reads and the backend fixes
+  - [x] 2.1 `ISettingsRepository.GetValuesAsync(definitionIds, entries)` (§3); `GetAsync<T>`, `GetAllForScopeAsync`, `GetGroupAsync` use it; `GetValueAsync` loop and the unfiltered read removed
+  - [x] 2.2 `SettingValueValidator` (data type, options, multiple); empty value deletes; scope fits level; event masking; `IsVisible` in lists (§5)
+  - [x] 2.3 `CustomValidatorType` removed, with the sample's migration; `DeleteValuesForScopeAsync` and the sample's `WorkspaceService` calling it
+  - [x] 2.4 Unit tests (§10, 91b); integration tests (empty deletes, type checks over HTTP, scope fits level, workspace delete removes values, the migration); query counts for a single key at depth 5; all suites; commit; PR info
   - _Requirements: 2, 4.1 to 4.6, 4.8, 7_
 
 ## PR 91b-2: Endpoints and paged lists

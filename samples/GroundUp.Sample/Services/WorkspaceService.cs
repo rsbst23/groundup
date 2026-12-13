@@ -15,7 +15,7 @@ namespace GroundUp.Sample.Services;
 /// The sample's workspaces, one scope of its Workspace level each (GU-105). Shows how an application
 /// keeps access in step with its own scopes through <see cref="IScopeLifecycleService"/>: only a member
 /// of the tenant (or a System Admin) creates a workspace, the creator becomes its Workspace Admin, and
-/// deleting it removes its memberships, roles and policies first.
+/// deleting it removes its memberships, roles and policies, and its setting values, first.
 /// </summary>
 public class WorkspaceService : BaseService
 {
@@ -24,6 +24,7 @@ public class WorkspaceService : BaseService
     private readonly ICurrentUser _currentUser;
     private readonly ITenantContext _tenantContext;
     private readonly IScopeLevelRegistry _levels;
+    private readonly ISettingsService _settings;
 
     public WorkspaceService(
         IBaseRepository<WorkspaceDto> repository,
@@ -32,9 +33,11 @@ public class WorkspaceService : BaseService
         IScopeLifecycleService lifecycle,
         ICurrentUser currentUser,
         ITenantContext tenantContext,
-        IScopeLevelRegistry levels)
+        IScopeLevelRegistry levels,
+        ISettingsService settings)
         : base(eventBus, serviceProvider)
     {
+        _settings = settings;
         _repository = repository;
         _lifecycle = lifecycle;
         _currentUser = currentUser;
@@ -106,9 +109,15 @@ public class WorkspaceService : BaseService
         var workspaceLevel = await _levels.GetAsync(WorkspaceScopeHierarchy.Key, ct);
         if (workspaceLevel is not null)
         {
-            var access = await _lifecycle.OnScopeDeletedAsync(new ScopeRef(workspaceLevel.Id, id), ct);
+            var scope = new ScopeRef(workspaceLevel.Id, id);
+            var access = await _lifecycle.OnScopeDeletedAsync(scope, ct);
             if (!access.Success)
                 return access;
+
+            // And its setting values (GU-91): the settings module keeps its own data
+            var values = await _settings.DeleteValuesForScopeAsync(scope, ct);
+            if (!values.Success)
+                return values;
         }
 
         var result = await _repository.DeleteAsync(id, ct);

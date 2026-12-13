@@ -72,6 +72,9 @@ public sealed class SettingsApiFactory : GroundUpWebApplicationFactory<Program, 
         // settings authorizer (GU-91) cannot apply; SettingsAuthorizationIntegrationTests cover them
         services.RemoveAll<ISettingsAuthorizer>();
         services.AddScoped<ISettingsAuthorizer, GroundUp.Services.Settings.AllowAllSettingsAuthorizer>();
+        // For the same reason every scope "exists" here, so writes pass the scope-fits-level check (GU-91)
+        services.RemoveAll<IScopeChainService>();
+        services.AddScoped<IScopeChainService, AnyScopeChainService>();
 
         // Disable caching for integration tests to avoid stale cache issues
         // (the event-based invalidation requires scoped handler resolution which
@@ -105,4 +108,16 @@ internal sealed class TestScopeChainProvider : IScopeChainProvider
 [CollectionDefinition("SettingsApi")]
 public sealed class SettingsApiCollection : ICollectionFixture<SettingsApiFactory>
 {
+}
+
+/// <summary>A chain service that knows every scope (a chain of the scope alone), for tests with made-up scope ids.</summary>
+internal sealed class AnyScopeChainService : IScopeChainService
+{
+    public Task<GroundUp.Core.Scopes.ScopeChain?> GetChainAsync(GroundUp.Core.Scopes.ScopeRef scope, CancellationToken cancellationToken = default)
+        => Task.FromResult<GroundUp.Core.Scopes.ScopeChain?>(new GroundUp.Core.Scopes.ScopeChain(
+            [new GroundUp.Core.Scopes.ScopeNode(scope, "test", "Test scope", null)]));
+
+    public void Evict(GroundUp.Core.Scopes.ScopeRef scope)
+    {
+    }
 }

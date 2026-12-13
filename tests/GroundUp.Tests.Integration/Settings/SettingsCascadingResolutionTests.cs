@@ -238,7 +238,6 @@ public sealed class SettingsCascadingResolutionTests : IAsyncLifetime
             DependsOnKey: null,
             DependsOnOperator: null,
             DependsOnValue: null,
-            CustomValidatorType: null,
             Options: null,
             AllowedLevelIds: allowedLevelIds.ToList());
 

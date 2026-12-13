@@ -41,7 +41,7 @@ public sealed class SettingsMapperTests
             "Max upload", "Largest upload in MB", "e.g. 50", "Limits", 3,
             false, true, true, true, true, true,
             "1", "500", 1, 4, "^[0-9]+$", "Digits only",
-            "app.uploads-enabled", "Equals", "true", "My.Validator, My.Assembly",
+            "app.uploads-enabled", "Equals", "true",
             new[] { levelA, levelB },
             new[]
             {
@@ -140,8 +140,7 @@ public sealed class SettingsMapperTests
         ValidationMessage = "Digits only",
         DependsOnKey = "app.uploads-enabled",
         DependsOnOperator = "Equals",
-        DependsOnValue = "true",
-        CustomValidatorType = "My.Validator, My.Assembly"
+        DependsOnValue = "true"
     };
 
     private static SettingOption NewOption(Guid definitionId, string value, int displayOrder, bool isDefault = false, string? parent = null) => new()
