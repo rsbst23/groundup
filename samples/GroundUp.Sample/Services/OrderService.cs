@@ -1,5 +1,6 @@
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Data.Abstractions;
 using GroundUp.Events;
 using GroundUp.Sample.Dtos;
 using GroundUp.Sample.Repositories;
@@ -10,14 +11,17 @@ namespace GroundUp.Sample.Services;
 public class OrderService : BaseService, IOrderService
 {
     private readonly OrderRepository _repository;
+    private readonly IBaseRepository<CustomerDto> _customers;
 
     public OrderService(
         OrderRepository repository,
+        IBaseRepository<CustomerDto> customers,
         IEventBus eventBus,
         IServiceProvider serviceProvider)
         : base(eventBus, serviceProvider)
     {
         _repository = repository;
+        _customers = customers;
     }
 
     public async Task<OperationResult<PaginatedData<OrderListDto>>> GetAllAsync(
@@ -34,6 +38,14 @@ public class OrderService : BaseService, IOrderService
         var error = await ValidateAsync(dto, ct);
         if (error is not null)
             return error.AsFailure<OrderDetailDto>();
+
+        // The customer must be in the organization (the customer repository only sees its customers)
+        var customer = await _customers.GetByIdAsync(dto.CustomerId, ct);
+        if (customer.StatusCode == 404)
+            return OperationResult<OrderDetailDto>.FieldFailure(
+                "customerId", "The customer is not in this organization.", "CustomerNotFound");
+        if (!customer.Success)
+            return customer.AsFailure<OrderDetailDto>();
 
         var result = await _repository.CreateOrderAsync(dto, ct);
         if (result.Success)

@@ -12,6 +12,9 @@ public static class OrderTestData
     public static readonly Guid AliceCustomerId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     public static readonly Guid BobCustomerId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
 
+    /// <summary>The organization the customers and orders belong to (they are tenant-scoped, GU-92).</summary>
+    public static readonly Guid TenantId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
+
     public static void SeedTestOrders(SampleDbContext context)
     {
         var alice = new Customer
@@ -20,6 +23,7 @@ public static class OrderTestData
             Name = "Alice Corp",
             Email = "alice@example.com",
             Phone = "555-0001",
+            TenantId = TenantId,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -29,6 +33,7 @@ public static class OrderTestData
             Name = "Bob Inc",
             Email = "bob@example.com",
             Phone = "555-0002",
+            TenantId = TenantId,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -199,6 +204,7 @@ public static class OrderTestData
             }
         };
 
+        orders.ForEach(o => o.TenantId = TenantId);
         context.Orders.AddRange(orders);
         context.SaveChanges();
     }

@@ -85,7 +85,7 @@ The maxima are the column lengths in `SampleDbContext`; one test per rule with i
 
 ## 5. Filters over HTTP (92a check)
 
-The web app sends `Filters[f]`, `ContainsFilters[f]`, `MinFilters[f]`, `MaxFilters[f]` and `MultiValueFilters[f]` repeated (`MultiValueFilters[Priority]=High&MultiValueFilters[Priority]=Low`). No HTTP test covers the multi-value form today: 92a adds one for each kind on `/api/orders`; if the repeated form does not bind to `Dictionary<string, List<string>>`, 92a fixes the binding (a small model binder in GroundUp.Api) rather than inventing another format in the web app.
+Checked in 92a-2: the repeated form binds as it is (`SampleDataApiTests`); no binder was needed. The web app sends `Filters[f]`, `ContainsFilters[f]`, `MinFilters[f]`, `MaxFilters[f]` and `MultiValueFilters[f]` repeated (`MultiValueFilters[Priority]=High&MultiValueFilters[Priority]=Low`). No HTTP test covers the multi-value form today: 92a adds one for each kind on `/api/orders`; if the repeated form does not bind to `Dictionary<string, List<string>>`, 92a fixes the binding (a small model binder in GroundUp.Api) rather than inventing another format in the web app.
 
 ## 6. Web app (92b, 92c)
 
@@ -129,7 +129,7 @@ interface ResourceSpec {
 }
 ```
 
-Enums travel as numbers (no `JsonStringEnumConverter`): `priority` options are `0` Low to `3` Critical, and a multi-value filter sends the numbers (the API's `Enum.Parse` takes them). `status` is a string with the five values of `OrderStatuses`. The types match the API's DTOs: Orders' list (`OrderListDto`, with `customerName`), detail (`OrderDetailDto`, with the customer and audit fields), create and update DTOs.
+The order DTOs carry `priority` as a name (`Low`, `Normal`, `High`, `Critical`; the validators check it against `OrderPriority`), and a multi-value filter sends the names (the API's `Enum.Parse` takes them, ignoring case). `status` is a string with the five values of `OrderStatuses`. The types match the API's DTOs: Orders' list (`OrderListDto`, with `customerName`), detail (`OrderDetailDto`, with the customer and audit fields), create and update DTOs.
 
 ### 6.3 Address state
 
@@ -187,7 +187,7 @@ ARCHITECTURE.md: field errors (shape, `ToFailure`, `FieldFailure`, `AsFailure`, 
 | G1 | Deleting a customer with orders fails on the `Restrict` foreign key with nothing catching it | `CustomerService.DeleteAsync` checks first: 409 `CONFLICT` (section 3) |
 | G2 | `Order.Status` is a free string | `OrderStatuses` with five values; the update validator and the web's options use it (sections 4, 6.2) |
 | G3 | Validator maxima did not match the columns (Email 200, Description 1000) | Corrected (section 4) |
-| G4 | Enums are numbers in JSON | The web's options and multi-value filters use the numbers (section 6.2) |
+| G4 | How enums travel | The order DTOs carry `priority` as a name, not a number; the web's options and multi-value filters use the names (section 6.2) |
 | G5 | `CorrelationIdTests` call `/api/todoitems` without an organization | Moved to a signed-in organization (section 7) |
 | G6 | Some failure copies left `Errors` out | Checked one by one in the `AsFailure` commit (section 2.3) |
 | G7 | The sample configures entities in `SampleDbContext`, not configuration classes | `TenantId` goes there; no refactor (section 3) |

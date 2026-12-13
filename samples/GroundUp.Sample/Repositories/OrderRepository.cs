@@ -1,3 +1,4 @@
+using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using GroundUp.Repositories;
@@ -10,17 +11,15 @@ using Microsoft.EntityFrameworkCore;
 namespace GroundUp.Sample.Repositories;
 
 /// <summary>
-/// Order repository — uses queryShaper to include Customer navigation property.
-/// Uses OrderListDto as the base TDto (for GetAll), with custom methods for detail views.
+/// Orders of the request's organization (GU-92). Uses OrderListDto as the base TDto (for GetAll and
+/// Delete, filtered by the base class), with its own methods for the detail, create and update DTOs,
+/// which filter by the organization and set it themselves.
 /// </summary>
-public class OrderRepository : BaseRepository<Order, OrderListDto>
+public class OrderRepository : BaseTenantRepository<Order, OrderListDto>
 {
-    private readonly SampleDbContext _dbContext;
-
-    public OrderRepository(SampleDbContext context)
-        : base(context, OrderMapper.ToListDto, _ => throw new NotSupportedException("Use CreateOrder instead"))
+    public OrderRepository(SampleDbContext context, ITenantContext tenantContext)
+        : base(context, tenantContext, OrderMapper.ToListDto, _ => throw new NotSupportedException("Use CreateOrder instead"))
     {
-        _dbContext = context;
     }
 
     /// <summary>
@@ -38,7 +37,10 @@ public class OrderRepository : BaseRepository<Order, OrderListDto>
     public async Task<OperationResult<OrderDetailDto>> GetDetailByIdAsync(
         Guid id, CancellationToken cancellationToken = default)
     {
-        var entity = await DbSet.AsNoTracking()
+        if (!HasTenant)
+            return TenantRequired<OrderDetailDto>();
+
+        var entity = await InTenant().AsNoTracking()
             .Include(o => o.Customer)
             .FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
 
@@ -49,14 +51,19 @@ public class OrderRepository : BaseRepository<Order, OrderListDto>
     }
 
     /// <summary>
-    /// Custom method: Create order from CreateOrderDto.
+    /// Custom method: Create order from CreateOrderDto, in the request's organization. The caller
+    /// checks that the customer is in it (OrderService).
     /// </summary>
     public async Task<OperationResult<OrderDetailDto>> CreateOrderAsync(
         CreateOrderDto dto, CancellationToken cancellationToken = default)
     {
+        if (!HasTenant)
+            return TenantRequired<OrderDetailDto>();
+
         try
         {
             var entity = OrderMapper.FromCreateDto(dto);
+            entity.TenantId = TenantContext.TenantId;
             DbSet.Add(entity);
             await Context.SaveChangesAsync(cancellationToken);
 
@@ -75,14 +82,17 @@ public class OrderRepository : BaseRepository<Order, OrderListDto>
     }
 
     /// <summary>
-    /// Custom method: Update order from UpdateOrderDto.
+    /// Custom method: Update order from UpdateOrderDto; an order of another organization is not found.
     /// </summary>
     public async Task<OperationResult<OrderDetailDto>> UpdateOrderAsync(
         Guid id, UpdateOrderDto dto, CancellationToken cancellationToken = default)
     {
+        if (!HasTenant)
+            return TenantRequired<OrderDetailDto>();
+
         try
         {
-            var entity = await DbSet.FindAsync(new object[] { id }, cancellationToken);
+            var entity = await InTenant().FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
             if (entity is null)
                 return OperationResult<OrderDetailDto>.NotFound();
 
@@ -90,7 +100,7 @@ public class OrderRepository : BaseRepository<Order, OrderListDto>
             entity.Total = dto.Total;
             entity.ItemCount = dto.ItemCount;
             entity.IsUrgent = dto.IsUrgent;
-            entity.Priority = Enum.TryParse<GroundUp.Sample.Entities.OrderPriority>(dto.Priority, true, out var p) ? p : entity.Priority;
+            entity.Priority = Enum.TryParse<OrderPriority>(dto.Priority, true, out var p) ? p : entity.Priority;
             entity.ShippingWeight = dto.ShippingWeight;
             entity.TrackingNumber = dto.TrackingNumber;
             entity.ShipDate = dto.ShipDate;
@@ -110,4 +120,15 @@ public class OrderRepository : BaseRepository<Order, OrderListDto>
                 "A conflict occurred while updating the order.", 409, GroundUp.Core.ErrorCodes.Conflict);
         }
     }
+
+    /// <summary>
+    /// Whether the customer has orders in the request's organization (a customer with orders cannot be
+    /// deleted: the foreign key restricts it). False without an organization.
+    /// </summary>
+    public Task<bool> CustomerHasOrdersAsync(Guid customerId, CancellationToken cancellationToken = default)
+        => HasTenant
+            ? InTenant().AnyAsync(o => o.CustomerId == customerId, cancellationToken)
+            : Task.FromResult(false);
+
+    private IQueryable<Order> InTenant() => DbSet.Where(o => o.TenantId == TenantContext.TenantId);
 }

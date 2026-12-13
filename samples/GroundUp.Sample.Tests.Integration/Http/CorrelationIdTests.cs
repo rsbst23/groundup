@@ -14,7 +14,7 @@ public sealed class CorrelationIdTests : IntegrationTestBase
 {
     private const string Endpoint = "/api/todoitems";
 
-    public CorrelationIdTests(SampleApiFactory factory) : base(factory.CreateClient())
+    public CorrelationIdTests(SampleApiFactory factory) : base(factory.CreateOrganizationClient())
     {
     }
 

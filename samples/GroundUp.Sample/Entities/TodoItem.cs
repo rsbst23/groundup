@@ -2,12 +2,15 @@ using GroundUp.Core.Entities;
 
 namespace GroundUp.Sample.Entities;
 
-public class TodoItem : BaseEntity, IAuditable, ISoftDeletable
+public class TodoItem : BaseEntity, ITenantEntity, IAuditable, ISoftDeletable
 {
     public string Title { get; set; } = string.Empty;
     public string? Description { get; set; }
     public bool IsComplete { get; set; }
     public DateTime? DueDate { get; set; }
+
+    // ITenantEntity (GU-92): a todo item belongs to one organization
+    public Guid TenantId { get; set; }
 
     // IAuditable
     public DateTime CreatedAt { get; set; }

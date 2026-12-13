@@ -1,8 +1,10 @@
+using GroundUp.Core;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using GroundUp.Data.Abstractions;
 using GroundUp.Events;
 using GroundUp.Sample.Dtos;
+using GroundUp.Sample.Repositories;
 using GroundUp.Services;
 
 namespace GroundUp.Sample.Services;
@@ -10,14 +12,17 @@ namespace GroundUp.Sample.Services;
 public class CustomerService : BaseService
 {
     private readonly IBaseRepository<CustomerDto> _repository;
+    private readonly OrderRepository _orders;
 
     public CustomerService(
         IBaseRepository<CustomerDto> repository,
+        OrderRepository orders,
         IEventBus eventBus,
         IServiceProvider serviceProvider)
         : base(eventBus, serviceProvider)
     {
         _repository = repository;
+        _orders = orders;
     }
 
     public Task<OperationResult<PaginatedData<CustomerDto>>> GetAllAsync(
@@ -55,6 +60,10 @@ public class CustomerService : BaseService
     public async Task<OperationResult> DeleteAsync(
         Guid id, CancellationToken ct = default)
     {
+        // The orders' foreign key restricts the delete: say so instead of failing in the database
+        if (await _orders.CustomerHasOrdersAsync(id, ct))
+            return OperationResult.Fail("The customer has orders; delete them first.", 409, ErrorCodes.Conflict);
+
         var result = await _repository.DeleteAsync(id, ct);
         if (result.Success)
             await PublishEventSafelyAsync(new EntityDeletedEvent<CustomerDto> { EntityId = id }, ct);

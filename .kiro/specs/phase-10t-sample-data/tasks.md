@@ -19,11 +19,11 @@ Requirements: [requirements.md](requirements.md). Design: [design.md](design.md)
 
 ## PR 92a-2: Tenant-scoped sample data
 
-- [ ] 3. Tenant scoping, validators and filters over HTTP
-  - [ ] 3.1 `ITenantEntity` on `Customer`, `Order`, `TodoItem`; repositories on `BaseTenantRepository`; `OrderRepository`'s own methods filter and set the organization; `SampleDbContext`; migration `TenantScopedSampleData` (§3)
-  - [ ] 3.2 Order's customer check (`FieldFailure` on `customerId`); `CustomerService.DeleteAsync` refuses a customer with orders (409, G1); `OrderStatuses` (G2)
-  - [ ] 3.3 Sample validators (§4), registered; unit tests per rule
-  - [ ] 3.4 Integration tests: isolation for the three entities, the other organization's customer, System 403, soft delete kept and hidden, 409 on a customer with orders, `PageSize=200` gives `X-Page-Size: 100`, each filter kind over HTTP including `MultiValueFilters` (fix the binding if needed, §5), a 400 with `fieldErrors` from a sample endpoint; existing TodoItem and correlation ID tests in a signed-in organization (G5); all suites; commit; PR info
+- [x] 3. Tenant scoping, validators and filters over HTTP
+  - [x] 3.1 `ITenantEntity` on `Customer`, `Order`, `TodoItem`; repositories on `BaseTenantRepository`; `OrderRepository`'s own methods filter and set the organization; `SampleDbContext`; migration `TenantScopedSampleData` (§3)
+  - [x] 3.2 Order's customer check (`FieldFailure` on `customerId`); `CustomerService.DeleteAsync` refuses a customer with orders (409, G1); `OrderStatuses` (G2)
+  - [x] 3.3 Sample validators (§4), registered; unit tests per rule
+  - [x] 3.4 Integration tests: isolation for the three entities, the other organization's customer, System 403, soft delete kept and hidden, 409 on a customer with orders, `PageSize=200` gives `X-Page-Size: 100`, each filter kind over HTTP including `MultiValueFilters` (fix the binding if needed, §5), a 400 with `fieldErrors` from a sample endpoint; existing TodoItem and correlation ID tests in a signed-in organization (G5); all suites; commit; PR info
   - _Requirements: 2, 3, 5.1, 5.2_
 
 ## PR 92b: Data pages

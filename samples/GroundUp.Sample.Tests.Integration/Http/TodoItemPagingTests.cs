@@ -17,7 +17,7 @@ public sealed class TodoItemPagingTests : IntegrationTestBase
 {
     private const string Endpoint = "/api/todoitems";
 
-    public TodoItemPagingTests(SampleApiFactory factory) : base(factory.CreateClient())
+    public TodoItemPagingTests(SampleApiFactory factory) : base(factory.CreateOrganizationClient())
     {
     }
 
