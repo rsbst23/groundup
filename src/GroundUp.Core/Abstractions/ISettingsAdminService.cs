@@ -1,6 +1,7 @@
 using GroundUp.Core.Attributes;
 using GroundUp.Core.Dtos.Scopes;
 using GroundUp.Core.Dtos.Settings;
+using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 
 namespace GroundUp.Core.Abstractions;
@@ -36,6 +37,15 @@ public interface ISettingsAdminService
     [RequiresPermission("settings.read")]
     Task<OperationResult<IReadOnlyList<SettingGroupDto>>> GetAllGroupsAsync(
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// A page of setting groups (GU-91). Sort: key, name, displayOrder (default); search: key and name.
+    /// </summary>
+    /// <param name="filter">Paging, sorting and search.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    [RequiresPermission("settings.read")]
+    Task<OperationResult<PaginatedData<SettingGroupDto>>> ListGroupsAsync(
+        FilterParams filter, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Creates a new setting group.
@@ -85,6 +95,17 @@ public interface ISettingsAdminService
     [RequiresPermission("settings.read")]
     Task<OperationResult<IReadOnlyList<SettingDefinitionDto>>> GetAllDefinitionsAsync(
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// A page of setting definitions with their levels and options, hidden ones included (GU-91).
+    /// Sort: key, name, group, dataType, displayOrder (default); filter: group (its key), dataType;
+    /// search: key and name.
+    /// </summary>
+    /// <param name="filter">Paging, sorting, filters and search.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    [RequiresPermission("settings.read")]
+    Task<OperationResult<PaginatedData<SettingDefinitionDto>>> ListDefinitionsAsync(
+        FilterParams filter, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets a single setting definition by its unique identifier,

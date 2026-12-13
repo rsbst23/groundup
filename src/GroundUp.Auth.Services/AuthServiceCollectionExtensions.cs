@@ -158,6 +158,8 @@ public static class AuthServiceCollectionExtensions
         // whatever the call order. An application or module that wants its own authorizer registers
         // it after this call.
         services.Replace(ServiceDescriptor.Scoped<ISettingsAuthorizer, SettingsAuthorizer>());
+        // The settings tree's children a caller is a member of (GU-91), from the scope directory
+        services.Replace(ServiceDescriptor.Scoped<ISettingsScopeBrowser, MemberSettingsScopeBrowser>());
 
         // Auth dispatcher services (Phase 10C)
         services.AddScoped<IAuthCookieWriter, AuthCookieWriter>();

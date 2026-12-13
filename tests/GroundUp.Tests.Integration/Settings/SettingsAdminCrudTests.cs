@@ -272,15 +272,15 @@ public sealed class SettingsAdminCrudTests : IAsyncLifetime
         await CreateSimpleDefinitionAsync(key, SettingDataType.String, "val", level.Id);
 
         // Act
-        var response = await _client.GetAsync("/api/settings/definitions");
+        var response = await _client.GetAsync($"/api/settings/definitions?searchTerm={key}");
 
-        // Assert
+        // Assert — a page (GU-91), searched by key, with the paging headers
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var result = await response.Content
-            .ReadFromJsonAsync<OperationResult<List<SettingDefinitionDto>>>();
+            .ReadFromJsonAsync<OperationResult<PaginatedData<SettingDefinitionDto>>>();
         result!.Success.Should().BeTrue();
-        result.Data.Should().NotBeEmpty();
-        result.Data!.Should().Contain(d => d.Key == key);
+        result.Data!.Items.Should().ContainSingle(d => d.Key == key);
+        response.Headers.GetValues("X-Total-Count").Should().Equal("1");
     }
 
     #endregion

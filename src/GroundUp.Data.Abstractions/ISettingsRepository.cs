@@ -64,6 +64,24 @@ public interface ISettingsRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// A page of definitions (GU-91), with their levels and options. Sort: <c>key</c>, <c>name</c>,
+    /// <c>group</c>, <c>dataType</c>, <c>displayOrder</c> (default); filter: <c>group</c> (group key),
+    /// <c>dataType</c>; search: key and name.
+    /// </summary>
+    /// <param name="filter">Paging, sorting, filters and search.</param>
+    /// <param name="visibleOnly">Leave out definitions with <c>IsVisible = false</c>.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<PaginatedData<SettingDefinitionDto>> GetDefinitionsPageAsync(
+        FilterParams filter, bool visibleOnly, CancellationToken cancellationToken = default);
+
+    /// <summary>The scopes at a level that have a value for the definition (GU-91: "only overrides").</summary>
+    /// <param name="definitionId">The definition id.</param>
+    /// <param name="levelId">The level id.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<IReadOnlyList<Guid>> GetScopeIdsWithValuesAsync(
+        Guid definitionId, Guid levelId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Deletes the stored value of a definition at one level and scope (GU-91: an empty write).
     /// </summary>
     /// <param name="definitionId">The definition id.</param>
