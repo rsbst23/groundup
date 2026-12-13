@@ -1,4 +1,4 @@
-# Jira Light: Design Brief (GU-114)
+# Project Tracker (Jira Light): Design Brief (GU-114)
 
 How Jira Cloud works on the points that shape a product, mapped to GroundUp, with what GroundUp lacks. The stories come from this brief once it is agreed. Jira Light, not the whole of Jira: the aim is the same structure and the same way of working, with a small set of features.
 
@@ -77,22 +77,21 @@ Below a project there is no further scope: nobody gets a role on one work item. 
 | G7 | Work item keys per project (a counter per project) | `WEB-12` | App |
 | G8 | Workflow, notifications, comments, attachments, import, webhooks | The rest of Jira | The planned modules, one story each, later |
 
-## 7. Decisions for Rob
+## 7. Decisions (with Rob)
 
-| # | Question | Suggestion |
-|---|---|---|
-| D1 | The product's name | Something short of our own (not "Jira"), chosen before the rename; "GroundUp Tracker" as a working name |
-| D2 | Jira's new terms (space, work item) or the classic ones (project, issue) | **Project** and **Issue**: clearer, and still Jira's terms in its keys, URLs and API |
-| D3 | Addresses (section 3) | As proposed: host for enterprise organizations, the slug first on the shared host, keys inside |
-| D4 | Project access levels (Private, Limited, Open) now or later | Now: they decide the permission design (G3), better settled before projects exist |
-| D5 | Groups | Later |
-| D6 | The sample becomes the product; the framework's integration tests get their own small host | Yes |
+| # | Decision |
+|---|---|
+| D1 | The product is **Project Tracker**. |
+| D2 | **Project** and **Issue**, Jira's classic terms (still used in its keys, addresses and API). |
+| D3 | Addresses as in section 3: the host for an enterprise organization, the organization's slug first on the shared host, keys inside. |
+| D4 | Project access levels (Private, Limited, Open) **now**, so the permission design (G3) is settled before projects exist. |
+| D5 | Groups later. |
+| D6 | The sample becomes Project Tracker; the framework's integration tests get their own small host. |
+## 8. Stories, in order
 
-## 8. Proposed stories, in order
-
-1. **Framework cleanup** (G1): `RoleType.Custom`; neutral wording; the framework's integration tests on their own host with neutral test levels; squash the migrations (one initial migration per DbContext, the migration-only tests removed); reset.
-2. **Implicit access per scope** (G3): the design for "members of the parent get this role here", in the permission check and the scope listing; query counts.
-3. **Addresses and the app shell** (G2, section 4): slug and key addresses, their resolution, the top bar, sidebar, gear and profile menus; the console's pages moved into the structure.
+1. **Framework cleanup** (GU-115, G1): `RoleType.Custom`; neutral wording; the framework's integration tests on their own host with neutral test levels; squash the migrations (one initial migration per DbContext, the migration-only tests removed); reset.
+2. **Implicit access per scope** (GU-116, G3): the design for "members of the parent get this role here", in the permission check and the scope listing; query counts.
+3. **Addresses and the app shell** (GU-117, G2, section 4): slug and key addresses, their resolution, the top bar, sidebar, gear and profile menus; the console's pages moved into the structure.
 4. **Projects** (GU-113, reshaped): the level, its key, create (from the sidebar's Projects and the gear's Projects), the project's actions menu and settings, access level, roles Administrator, Member, Viewer.
 5. **Issues** (GU-92, reshaped): the entity and keys, the list with column filters, the side panel, the global Create, For you.
 6. Later, one story each: Recent and Starred, a board, statuses and workflow, comments, attachments, notifications, filters, import, webhooks, an MCP server.
