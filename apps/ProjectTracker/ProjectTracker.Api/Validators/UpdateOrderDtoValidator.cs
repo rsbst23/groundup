@@ -1,8 +1,8 @@
 using FluentValidation;
-using GroundUp.Sample.Dtos;
-using GroundUp.Sample.Entities;
+using ProjectTracker.Api.Dtos;
+using ProjectTracker.Api.Entities;
 
-namespace GroundUp.Sample.Validators;
+namespace ProjectTracker.Api.Validators;
 
 /// <summary>A change to an order (GU-92): the fields of UpdateOrderDto, and a known status.</summary>
 public sealed class UpdateOrderDtoValidator : AbstractValidator<UpdateOrderDto>

@@ -1,4 +1,4 @@
-namespace GroundUp.Sample.Dtos;
+namespace ProjectTracker.Api.Dtos;
 
 public class WorkspaceDto
 {

@@ -1,8 +1,8 @@
-using GroundUp.Sample.Dtos;
-using GroundUp.Sample.Entities;
+using ProjectTracker.Api.Dtos;
+using ProjectTracker.Api.Entities;
 using Riok.Mapperly.Abstractions;
 
-namespace GroundUp.Sample.Mappers;
+namespace ProjectTracker.Api.Mappers;
 
 [Mapper]
 public static partial class CustomerMapper

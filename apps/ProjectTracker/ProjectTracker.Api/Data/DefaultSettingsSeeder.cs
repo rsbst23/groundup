@@ -5,7 +5,7 @@ using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
-namespace GroundUp.Sample.Data;
+namespace ProjectTracker.Api.Data;
 
 /// <summary>
 /// Seeds example setting groups and definitions on application startup (the levels come from
@@ -15,13 +15,13 @@ namespace GroundUp.Sample.Data;
 /// </summary>
 public sealed class DefaultSettingsSeeder : IDataSeeder
 {
-    private readonly SampleDbContext _dbContext;
+    private readonly ProjectTrackerDbContext _dbContext;
 
     /// <summary>
     /// Initializes a new instance of <see cref="DefaultSettingsSeeder"/>.
     /// </summary>
     /// <param name="dbContext">The EF Core database context.</param>
-    public DefaultSettingsSeeder(SampleDbContext dbContext)
+    public DefaultSettingsSeeder(ProjectTrackerDbContext dbContext)
     {
         _dbContext = dbContext;
     }

@@ -13,12 +13,12 @@ A real browser (Chromium) clicks through the sample web app against the running 
 1. The dev stack, set up once after a reset (see TESTING.md, Before You Start):
    ```powershell
    .\scripts\dev-reset.ps1 -Force     # only for a fresh environment
-   # start the API (F5, or: dotnet run --project samples/GroundUp.Sample --urls http://localhost:5000)
+   # start the API (F5, or: dotnet run --project apps/ProjectTracker/ProjectTracker.Api --urls http://localhost:5000)
    .\scripts\dev-setup.ps1            # then restart the API
    ```
-2. The web app's dev server, in `samples/GroundUp.Sample.Web`: `npm run dev` (http://localhost:5173).
+2. The web app's dev server, in `apps/ProjectTracker/ProjectTracker.Web`: `npm run dev` (http://localhost:5173).
 3. The browser, once per machine: `npx playwright install chromium`.
-4. The tests, in `samples/GroundUp.Sample.Web`:
+4. The tests, in `apps/ProjectTracker/ProjectTracker.Web`:
    ```powershell
    npm run e2e            # all specs, headless
    npx playwright test --headed --debug   # watch and step through

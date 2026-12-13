@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace GroundUp.Sample.Data.Migrations
+namespace ProjectTracker.Api.Data.Migrations
 {
     /// <inheritdoc />
     public partial class AddOrderTestProperties : Migration

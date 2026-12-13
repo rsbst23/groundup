@@ -1,9 +1,9 @@
 using FluentAssertions;
 using FluentValidation;
 using GroundUp.Core.Results;
-using GroundUp.Sample.Dtos;
-using GroundUp.Sample.Entities;
-using GroundUp.Sample.Validators;
+using ProjectTracker.Api.Dtos;
+using ProjectTracker.Api.Entities;
+using ProjectTracker.Api.Validators;
 using GroundUp.Services.Validation;
 
 namespace GroundUp.Tests.Unit.Sample;

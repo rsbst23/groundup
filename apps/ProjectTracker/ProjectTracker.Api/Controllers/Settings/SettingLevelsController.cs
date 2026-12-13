@@ -4,7 +4,7 @@ using GroundUp.Core.Dtos.Scopes;
 using GroundUp.Core.Results;
 using Microsoft.AspNetCore.Mvc;
 
-namespace GroundUp.Sample.Controllers.Settings;
+namespace ProjectTracker.Api.Controllers.Settings;
 
 /// <summary>
 /// Lists the levels settings can be set at. Levels are registered in code

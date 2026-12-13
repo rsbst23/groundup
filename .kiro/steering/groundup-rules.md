@@ -12,7 +12,7 @@ This is a modular, enterprise-grade foundational framework for .NET 8+ distribut
 
 ## Project Naming Convention
 
-Only the API layer project uses `.Api` in its name (`GroundUp.Api`). All other projects use `GroundUp.*` without `.Api`, because they work equally well in SDK-only scenarios where no API layer is present.
+Only the framework's API layer project uses `.Api` in its name (`GroundUp.Api`). All other framework projects use `GroundUp.*` without `.Api`, because they work equally well in SDK-only scenarios where no API layer is present. Applications built on GroundUp (`apps/`) have their own names, such as `ProjectTracker.*`; the framework knows no application concept.
 
 | Project | Purpose |
 |---|---|
@@ -22,8 +22,10 @@ Only the API layer project uses `.Api` in its name (`GroundUp.Api`). All other p
 | GroundUp.Repositories | Base repository implementations |
 | GroundUp.Data.Postgres | Postgres-specific EF Core setup |
 | GroundUp.Services | Base service layer with validation and event publishing |
-| GroundUp.Api | Base controllers, middleware, API infrastructure (the ONLY .Api project) |
-| GroundUp.Sample | Sample consuming web application |
+| GroundUp.Api | Base controllers, middleware, API infrastructure (the framework's only .Api project) |
+| ProjectTracker.Api | Project Tracker's API, an application built on GroundUp (`apps/ProjectTracker`) |
+| ProjectTracker.Web | Project Tracker's web app |
+| ProjectTracker.Tests.Integration | Project Tracker's integration tests |
 | GroundUp.Tests.Unit | Unit tests (xUnit + NSubstitute) |
 | GroundUp.Tests.Integration | Integration tests (xUnit + Testcontainers) |
 

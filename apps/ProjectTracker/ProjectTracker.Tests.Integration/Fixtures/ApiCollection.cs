@@ -1,6 +1,6 @@
 using Xunit;
 
-namespace GroundUp.Sample.Tests.Integration.Fixtures;
+namespace ProjectTracker.Tests.Integration.Fixtures;
 
 /// <summary>
 /// xUnit collection definition that shares a single SampleApiFactory

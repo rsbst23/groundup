@@ -2,20 +2,20 @@ using GroundUp.Auth.Services.Invitations;
 using GroundUp.Data.Abstractions;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-namespace GroundUp.Sample.Dev;
+namespace ProjectTracker.Api.Dev;
 
 /// <summary>
 /// The sample app's Development-only tools (GU-90): the dev mailbox for invitation emails and the
 /// accept-URL seed. Not part of the framework.
 /// </summary>
-public static class SampleDevToolsServiceCollectionExtensions
+public static class ProjectTrackerDevToolsServiceCollectionExtensions
 {
     /// <summary>
     /// In Development, keeps invitation emails in a <see cref="DevMailbox"/> (shown by
     /// <c>GET /api/dev/invitation-emails</c>) instead of the framework's logging sender, and seeds the
     /// accept URL. Outside Development it registers nothing. Call after <c>AddGroundUpAuth</c>.
     /// </summary>
-    public static IServiceCollection AddSampleDevTools(this IServiceCollection services, IHostEnvironment environment)
+    public static IServiceCollection AddProjectTrackerDevTools(this IServiceCollection services, IHostEnvironment environment)
     {
         ArgumentNullException.ThrowIfNull(environment);
         if (!environment.IsDevelopment())

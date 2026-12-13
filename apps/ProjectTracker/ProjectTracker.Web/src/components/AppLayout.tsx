@@ -31,7 +31,7 @@ export function AppLayout({ children }: AppLayoutProps) {
       <AppBar position="fixed" sx={{ zIndex: (theme) => theme.zIndex.drawer + 1 }}>
         <Toolbar>
           <Typography variant="h6" component="div" sx={{ mr: 3 }}>
-            GroundUp Sample
+            Project Tracker
           </Typography>
           <ScopePath />
           <Box sx={{ flexGrow: 1 }} />

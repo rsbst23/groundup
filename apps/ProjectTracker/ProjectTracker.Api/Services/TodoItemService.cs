@@ -2,10 +2,10 @@ using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using GroundUp.Data.Abstractions;
 using GroundUp.Events;
-using GroundUp.Sample.Dtos;
+using ProjectTracker.Api.Dtos;
 using GroundUp.Services;
 
-namespace GroundUp.Sample.Services;
+namespace ProjectTracker.Api.Services;
 
 public class TodoItemService : BaseService
 {

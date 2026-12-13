@@ -1,9 +1,9 @@
 using FluentAssertions;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
-using GroundUp.Sample.Data;
-using GroundUp.Sample.Dtos;
-using GroundUp.Sample.Repositories;
+using ProjectTracker.Api.Data;
+using ProjectTracker.Api.Dtos;
+using ProjectTracker.Api.Repositories;
 using GroundUp.Tests.Integration.Fixtures;
 
 namespace GroundUp.Tests.Integration.Filtering;
@@ -26,7 +26,7 @@ public sealed class OrderFilteringTests
     /// Creates a seeded context and repository pair for a single test.
     /// Each call creates a unique database for full test isolation.
     /// </summary>
-    private (SampleDbContext Context, OrderRepository Repository) CreateSeededRepository()
+    private (ProjectTrackerDbContext Context, OrderRepository Repository) CreateSeededRepository()
     {
         var context = _fixture.CreateContext();
         OrderTestData.SeedTestOrders(context);

@@ -1,17 +1,17 @@
 using GroundUp.Data.Postgres;
-using GroundUp.Sample.Entities;
+using ProjectTracker.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
-namespace GroundUp.Sample.Data;
+namespace ProjectTracker.Api.Data;
 
-public class SampleDbContext : GroundUpDbContext
+public class ProjectTrackerDbContext : GroundUpDbContext
 {
     public DbSet<TodoItem> TodoItems => Set<TodoItem>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<Workspace> Workspaces => Set<Workspace>();
 
-    public SampleDbContext(DbContextOptions<SampleDbContext> options) : base(options) { }
+    public ProjectTrackerDbContext(DbContextOptions<ProjectTrackerDbContext> options) : base(options) { }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

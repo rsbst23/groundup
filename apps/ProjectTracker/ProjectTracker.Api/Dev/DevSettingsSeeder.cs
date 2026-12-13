@@ -3,17 +3,17 @@ using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
-using GroundUp.Sample.Data;
+using ProjectTracker.Api.Data;
 using Microsoft.EntityFrameworkCore;
 
-namespace GroundUp.Sample.Dev;
+namespace ProjectTracker.Api.Dev;
 
 /// <summary>
 /// Development only (GU-90): points <c>auth.invitations.accept-url</c> at the sample web app's accept
 /// page (<see cref="AcceptUrl"/>) at the System level, so invitations can be sent without a manual
 /// settings step. Only when the System level has no value or an empty one; any other value is kept.
 /// <para>
-/// Writes through <see cref="SampleDbContext"/>: the settings service is behind the permission proxy,
+/// Writes through <see cref="ProjectTrackerDbContext"/>: the settings service is behind the permission proxy,
 /// and seeders run without a signed-in user. Runs after the auth module defines the setting.
 /// </para>
 /// </summary>
@@ -22,13 +22,13 @@ public sealed class DevSettingsSeeder : IDataSeeder
     /// <summary>The sample web app's accept page on the Vite dev server's default port.</summary>
     public const string AcceptUrl = "http://localhost:5173/invite/{token}";
 
-    private readonly SampleDbContext _dbContext;
+    private readonly ProjectTrackerDbContext _dbContext;
     private readonly ILogger<DevSettingsSeeder> _logger;
 
     /// <summary>
     /// Initializes a new instance of <see cref="DevSettingsSeeder"/>.
     /// </summary>
-    public DevSettingsSeeder(SampleDbContext dbContext, ILogger<DevSettingsSeeder> logger)
+    public DevSettingsSeeder(ProjectTrackerDbContext dbContext, ILogger<DevSettingsSeeder> logger)
     {
         _dbContext = dbContext;
         _logger = logger;

@@ -1,4 +1,4 @@
-namespace GroundUp.Sample.Dtos;
+namespace ProjectTracker.Api.Dtos;
 
 /// <summary>
 /// Input DTO for creating an order — only user-provided fields.

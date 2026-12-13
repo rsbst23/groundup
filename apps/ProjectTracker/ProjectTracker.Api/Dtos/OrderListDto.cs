@@ -1,4 +1,4 @@
-namespace GroundUp.Sample.Dtos;
+namespace ProjectTracker.Api.Dtos;
 
 /// <summary>
 /// Flat DTO for order list views — includes customer name for grid display.

@@ -1,4 +1,4 @@
-namespace GroundUp.Sample.Entities;
+namespace ProjectTracker.Api.Entities;
 
 /// <summary>
 /// Order priority levels for testing enum filtering.

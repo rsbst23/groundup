@@ -6,7 +6,7 @@ using GroundUp.Auth.Core;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Scopes;
-using GroundUp.Sample.Data;
+using ProjectTracker.Api.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -97,8 +97,8 @@ public sealed class WorkspaceLifecycleTests : AdminApiTestBase
 
     // ── Helpers ───────────────────────────────────────────────────
 
-    private SampleDbContext SampleContext()
-        => new(new DbContextOptionsBuilder<SampleDbContext>().UseNpgsql(Fixture.ConnectionString).Options);
+    private ProjectTrackerDbContext SampleContext()
+        => new(new DbContextOptionsBuilder<ProjectTrackerDbContext>().UseNpgsql(Fixture.ConnectionString).Options);
 
     private async Task<Guid> WorkspaceLevelIdAsync()
     {

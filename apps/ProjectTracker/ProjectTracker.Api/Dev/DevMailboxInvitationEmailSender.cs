@@ -1,11 +1,11 @@
 using GroundUp.Auth.Services.Invitations;
 
-namespace GroundUp.Sample.Dev;
+namespace ProjectTracker.Api.Dev;
 
 /// <summary>
 /// Development only (GU-90): an <see cref="IInvitationEmailSender"/> that keeps invitation emails in
 /// the <see cref="DevMailbox"/> instead of sending them, and logs them like the framework's default
-/// sender. It replaces the default only in Development (<see cref="SampleDevToolsServiceCollectionExtensions"/>);
+/// sender. It replaces the default only in Development (<see cref="ProjectTrackerDevToolsServiceCollectionExtensions"/>);
 /// elsewhere the framework's logging sender stays until a real sender is registered.
 /// </summary>
 public sealed class DevMailboxInvitationEmailSender : IInvitationEmailSender

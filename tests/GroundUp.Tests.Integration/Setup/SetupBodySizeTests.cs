@@ -7,7 +7,7 @@ using GroundUp.Api.Setup;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Configuration;
 using GroundUp.Core.Results;
-using GroundUp.Sample.Data;
+using ProjectTracker.Api.Data;
 using GroundUp.Tests.Common.Fixtures;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -198,7 +198,7 @@ public sealed class SetupBodySizeTests : IAsyncLifetime
 /// registers the body size check as an MVC resource filter, and provides a
 /// controllable bootstrap state so setup endpoints are accessible.
 /// </summary>
-public sealed class SetupBodySizeApiFactory : GroundUpWebApplicationFactory<Program, SampleDbContext>
+public sealed class SetupBodySizeApiFactory : GroundUpWebApplicationFactory<Program, ProjectTrackerDbContext>
 {
     /// <summary>
     /// The bootstrap admin token used for authenticating setup requests in tests.

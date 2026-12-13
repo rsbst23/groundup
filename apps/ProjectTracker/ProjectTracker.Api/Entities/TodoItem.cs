@@ -1,6 +1,6 @@
 using GroundUp.Core.Entities;
 
-namespace GroundUp.Sample.Entities;
+namespace ProjectTracker.Api.Entities;
 
 public class TodoItem : BaseEntity, ITenantEntity, IAuditable, ISoftDeletable
 {

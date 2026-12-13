@@ -1,7 +1,7 @@
 using FluentValidation;
-using GroundUp.Sample.Dtos;
+using ProjectTracker.Api.Dtos;
 
-namespace GroundUp.Sample.Validators;
+namespace ProjectTracker.Api.Validators;
 
 /// <summary>A workspace to create or update (GU-92); the lengths are the columns'.</summary>
 public sealed class WorkspaceDtoValidator : AbstractValidator<WorkspaceDto>

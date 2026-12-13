@@ -7,7 +7,7 @@ using GroundUp.Core.Scopes;
 using GroundUp.Data.Postgres;
 using GroundUp.Events;
 using GroundUp.Repositories.Settings;
-using GroundUp.Sample.Scopes;
+using ProjectTracker.Api.Scopes;
 using GroundUp.Services.Settings;
 using GroundUp.Auth.Data.Postgres.Scopes;
 using GroundUp.Services.Scopes;

@@ -8,7 +8,7 @@ using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using GroundUp.Core.Scopes;
-using GroundUp.Sample.Data;
+using ProjectTracker.Api.Data;
 using GroundUp.Services.Bootstrap;
 using GroundUp.Services.Security;
 using GroundUp.Services.Setup;
@@ -31,7 +31,7 @@ namespace GroundUp.Tests.Integration.Setup;
 /// (Keycloak, identity provider admin) and a controllable bootstrap state.
 /// Uses a real Postgres database for settings persistence.
 /// </summary>
-public sealed class SetupWizardApiFactory : GroundUpWebApplicationFactory<Program, SampleDbContext>
+public sealed class SetupWizardApiFactory : GroundUpWebApplicationFactory<Program, ProjectTrackerDbContext>
 {
     /// <summary>
     /// The bootstrap admin token used for authenticating setup requests in tests.
@@ -59,7 +59,7 @@ public sealed class SetupWizardApiFactory : GroundUpWebApplicationFactory<Progra
         if (_systemLevelSeeded) return;
 
         using var scope = Services.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<SampleDbContext>();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ProjectTrackerDbContext>();
 
         var exists = await dbContext.Set<ScopeLevel>()
             .AnyAsync(l => l.Key == ScopeLevelKeys.System);
@@ -296,9 +296,9 @@ public sealed class SetupWizardApiCollection : ICollectionFixture<SetupWizardApi
 /// </summary>
 internal sealed class SetupWizardTestScopeChainProvider : IScopeChainProvider
 {
-    private readonly SampleDbContext _dbContext;
+    private readonly ProjectTrackerDbContext _dbContext;
 
-    public SetupWizardTestScopeChainProvider(SampleDbContext dbContext)
+    public SetupWizardTestScopeChainProvider(ProjectTrackerDbContext dbContext)
     {
         _dbContext = dbContext;
     }

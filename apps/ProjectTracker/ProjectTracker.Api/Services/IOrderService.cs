@@ -1,9 +1,9 @@
 using GroundUp.Core.Attributes;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
-using GroundUp.Sample.Dtos;
+using ProjectTracker.Api.Dtos;
 
-namespace GroundUp.Sample.Services;
+namespace ProjectTracker.Api.Services;
 
 /// <summary>
 /// Service interface for order operations. Demonstrates authorization enforcement

@@ -1,9 +1,9 @@
 using GroundUp.Api.Controllers;
 using GroundUp.Core.Results;
-using GroundUp.Sample.Dev;
+using ProjectTracker.Api.Dev;
 using Microsoft.AspNetCore.Mvc;
 
-namespace GroundUp.Sample.Controllers;
+namespace ProjectTracker.Api.Controllers;
 
 /// <summary>
 /// Development tools of the sample app (GU-90). Not part of the framework. Every action is 404 unless

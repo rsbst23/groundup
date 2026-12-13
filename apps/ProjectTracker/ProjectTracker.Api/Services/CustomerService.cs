@@ -3,11 +3,11 @@ using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using GroundUp.Data.Abstractions;
 using GroundUp.Events;
-using GroundUp.Sample.Dtos;
-using GroundUp.Sample.Repositories;
+using ProjectTracker.Api.Dtos;
+using ProjectTracker.Api.Repositories;
 using GroundUp.Services;
 
-namespace GroundUp.Sample.Services;
+namespace ProjectTracker.Api.Services;
 
 public class CustomerService : BaseService
 {

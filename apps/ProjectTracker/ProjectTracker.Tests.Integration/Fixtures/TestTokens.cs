@@ -3,7 +3,7 @@ using System.Security.Claims;
 using System.Text;
 using Microsoft.IdentityModel.Tokens;
 
-namespace GroundUp.Sample.Tests.Integration.Fixtures;
+namespace ProjectTracker.Tests.Integration.Fixtures;
 
 /// <summary>
 /// Mints tenant-scoped GroundUp JWTs for tests, signed with the key that

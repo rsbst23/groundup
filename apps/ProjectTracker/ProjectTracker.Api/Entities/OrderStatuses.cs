@@ -1,4 +1,4 @@
-namespace GroundUp.Sample.Entities;
+namespace ProjectTracker.Api.Entities;
 
 /// <summary>
 /// The statuses an order can have (GU-92). <see cref="Order.Status"/> is a string column; these are

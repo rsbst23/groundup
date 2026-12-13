@@ -16,7 +16,7 @@ function Home() {
     <Stack spacing={2}>
       <Paper sx={{ p: 3 }}>
         <Typography variant="h5" gutterBottom>
-          GroundUp Sample
+          Project Tracker
         </Typography>
         <Typography gutterBottom>
           A browser app for calling and testing the GroundUp sample API. It is served from{' '}
@@ -34,7 +34,7 @@ function Home() {
           <Link href="http://localhost:8080/admin/master/console/#/groundup" target="_blank" rel="noreferrer">
             Keycloak admin console (groundup realm)
           </Link>
-          <Link href={`${repo}/samples/GroundUp.Sample.Web/TESTING.md`} target="_blank" rel="noreferrer">
+          <Link href={`${repo}/apps/ProjectTracker/ProjectTracker.Web/TESTING.md`} target="_blank" rel="noreferrer">
             Testing manual for this app
           </Link>
           <Link href={`${repo}/.kiro/specs/phase-10c-auth-dispatcher/MANUAL_TESTING.md`} target="_blank" rel="noreferrer">

@@ -1,6 +1,6 @@
-# GroundUp Sample Web App
+# Project Tracker Web App
 
-A browser app for calling and testing the GroundUp sample API (`samples/GroundUp.Sample`). It is a test tool first: plain MUI forms and tables. It may later become the template that GroundUp applications copy, so its structure and conventions are meant to be copied.
+A browser app for calling and testing the GroundUp sample API (`apps/ProjectTracker/ProjectTracker.Api`). It is a test tool first: plain MUI forms and tables. It may later become the template that GroundUp applications copy, so its structure and conventions are meant to be copied.
 
 Stack: React, Vite, TypeScript (strict), MUI, TanStack Query, TanStack Router (file-based routes), zod, Vitest. Node 22 (`.nvmrc`).
 
@@ -14,7 +14,7 @@ Development only. It is not part of `groundup.sln` and is never packed.
    ```
 2. In Kiro, pick **API + Web app** in the Run and Debug dropdown and press F5. That starts the sample API on port 5000, runs `npm install`, starts this app on port 5173 and opens the browser.
 
-   Or by hand: start the sample API (F5 with ".NET Core Launch (web)", or `dotnet run --project samples/GroundUp.Sample`), then in this folder:
+   Or by hand: start the sample API (F5 with ".NET Core Launch (web)", or `dotnet run --project apps/ProjectTracker/ProjectTracker.Api`), then in this folder:
    ```powershell
    npm install
    npm run dev

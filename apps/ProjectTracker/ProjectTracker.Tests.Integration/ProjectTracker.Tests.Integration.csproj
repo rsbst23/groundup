@@ -22,8 +22,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\GroundUp.Tests.Common\GroundUp.Tests.Common.csproj" />
-    <ProjectReference Include="..\GroundUp.Sample\GroundUp.Sample.csproj" />
+    <ProjectReference Include="..\..\..\src\GroundUp.Tests.Common\GroundUp.Tests.Common.csproj" />
+    <ProjectReference Include="..\ProjectTracker.Api\ProjectTracker.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>

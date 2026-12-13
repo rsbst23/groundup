@@ -1,4 +1,4 @@
-namespace GroundUp.Sample.Dev;
+namespace ProjectTracker.Api.Dev;
 
 /// <summary>
 /// One invitation email kept by the <see cref="DevMailbox"/>.
@@ -22,7 +22,7 @@ public sealed record DevEmail(
 /// <summary>
 /// Development only (GU-90): the last <see cref="Capacity"/> invitation emails, kept in memory
 /// instead of being sent, so a tester can open the links from the web app's Mailbox page. Lost on
-/// restart. Registered as a singleton by <see cref="SampleDevToolsServiceCollectionExtensions"/>.
+/// restart. Registered as a singleton by <see cref="ProjectTrackerDevToolsServiceCollectionExtensions"/>.
 /// </summary>
 public sealed class DevMailbox
 {

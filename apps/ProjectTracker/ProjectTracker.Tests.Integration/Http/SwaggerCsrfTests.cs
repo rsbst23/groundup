@@ -3,11 +3,11 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using FluentAssertions;
-using GroundUp.Sample.Swagger;
-using GroundUp.Sample.Tests.Integration.Fixtures;
+using ProjectTracker.Api.Swagger;
+using ProjectTracker.Tests.Integration.Fixtures;
 using GroundUp.Tests.Common.Fixtures;
 
-namespace GroundUp.Sample.Tests.Integration.Http;
+namespace ProjectTracker.Tests.Integration.Http;
 
 /// <summary>
 /// The sample's Swagger UI is configured with the CSRF interceptors, so "Try it out" requests

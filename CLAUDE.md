@@ -124,11 +124,11 @@ groundup/
 │   ├── GroundUp.Authentication.Tests.Integration/
 │   └── ...
 │
-└── samples/
-    └── GroundUp.Sample/               # Example consuming application
-        ├── Program.cs                 # Shows how to wire up GroundUp packages
-        ├── Dockerfile
-        └── docker-compose.yml
+└── apps/
+    └── ProjectTracker/                # Project Tracker, an application built on GroundUp (GU-114)
+        ├── ProjectTracker.Api/        # Its API; Program.cs shows how to wire up GroundUp packages
+        ├── ProjectTracker.Web/        # Its web app
+        └── ProjectTracker.Tests.Integration/
 ```
 
 ### Project Dependency Rules
@@ -870,7 +870,7 @@ volumes:
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 COPY . .
-RUN dotnet publish "samples/GroundUp.Sample/GroundUp.Sample.csproj" -c Release -o /app
+RUN dotnet publish "apps/ProjectTracker/ProjectTracker.Api/ProjectTracker.Api.csproj" -c Release -o /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
 WORKDIR /app
@@ -878,7 +878,7 @@ COPY --from=build /app .
 USER app
 EXPOSE 8080
 HEALTHCHECK CMD curl -f http://localhost:8080/health || exit 1
-ENTRYPOINT ["dotnet", "GroundUp.Sample.dll"]
+ENTRYPOINT ["dotnet", "ProjectTracker.Api.dll"]
 ```
 
 **Docker rules:**
@@ -1041,7 +1041,7 @@ When scaffolding this project from scratch, build in this order:
 17. **GroundUp.Security.*** — Object-level security
 18. **GroundUp.Audit.*** — Audit system
 19. **Tests** — unit and integration tests for each module
-20. **GroundUp.Sample** — example consuming application demonstrating all features with Swagger
+20. **ProjectTracker.Api** — Project Tracker, an application built on GroundUp that uses every module (`apps/ProjectTracker`)
 21. **Docker** — docker-compose.yml, Dockerfiles
 22. **CI/CD** — GitHub Actions workflows with path-based triggers
 23. **GroundUp.Caching** — ICache abstraction + in-memory default (future)

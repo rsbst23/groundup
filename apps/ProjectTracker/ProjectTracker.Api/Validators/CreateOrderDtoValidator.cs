@@ -1,8 +1,8 @@
 using FluentValidation;
-using GroundUp.Sample.Dtos;
-using GroundUp.Sample.Entities;
+using ProjectTracker.Api.Dtos;
+using ProjectTracker.Api.Entities;
 
-namespace GroundUp.Sample.Validators;
+namespace ProjectTracker.Api.Validators;
 
 /// <summary>
 /// A new order (GU-92). That the customer is in the organization is checked by OrderService, which

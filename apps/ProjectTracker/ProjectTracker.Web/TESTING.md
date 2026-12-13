@@ -58,8 +58,8 @@ Keycloak and Mailpit need no manual setup: the realm, both clients, the redirect
 
 **Keeping your data instead:** start the containers with `docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d`, and after pulling new migrations (app stopped) apply them:
 ```powershell
-dotnet ef database update --project samples/GroundUp.Sample --startup-project samples/GroundUp.Sample --context SampleDbContext
-dotnet ef database update --project src/GroundUp.Auth.Data.Postgres --startup-project samples/GroundUp.Sample --context AuthDbContext
+dotnet ef database update --project apps/ProjectTracker/ProjectTracker.Api --startup-project apps/ProjectTracker/ProjectTracker.Api --context ProjectTrackerDbContext
+dotnet ef database update --project src/GroundUp.Auth.Data.Postgres --startup-project apps/ProjectTracker/ProjectTracker.Api --context AuthDbContext
 ```
 Some migrations do not carry data over. The first is GU-105's `ScopedAccess`, which moves memberships, roles and policies to scopes. When `dotnet ef database update` stops with "run scripts/dev-reset.ps1 first", start from step 1.
 
@@ -107,7 +107,7 @@ Some migrations do not carry data over. The first is GU-105's `ScopedAccess`, wh
 3. Click the button again. **Expected:** no new `GET /auth/csrf` (the token is reused).
 
 ### 1.7 The API is not running
-1. Stop the app (Shift+F5 stops both), then start only the web app: in a terminal, `cd samples/GroundUp.Sample.Web` and `npm run dev`. Open http://localhost:5173.
+1. Stop the app (Shift+F5 stops both), then start only the web app: in a terminal, `cd apps/ProjectTracker/ProjectTracker.Web` and `npm run dev`. Open http://localhost:5173.
 2. **Expected:** "The sample API is not reachable", with an error panel and a **Reload** button.
 3. Stop it (Ctrl+C) and start both again with F5.
 

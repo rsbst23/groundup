@@ -5,11 +5,11 @@ using GroundUp.Core.Results;
 using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using GroundUp.Events;
-using GroundUp.Sample.Dtos;
-using GroundUp.Sample.Scopes;
+using ProjectTracker.Api.Dtos;
+using ProjectTracker.Api.Scopes;
 using GroundUp.Services;
 
-namespace GroundUp.Sample.Services;
+namespace ProjectTracker.Api.Services;
 
 /// <summary>
 /// The sample's workspaces, one scope of its Workspace level each (GU-105). Shows how an application

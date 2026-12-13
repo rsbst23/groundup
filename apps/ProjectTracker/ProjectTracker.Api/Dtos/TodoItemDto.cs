@@ -1,4 +1,4 @@
-namespace GroundUp.Sample.Dtos;
+namespace ProjectTracker.Api.Dtos;
 
 /// <summary>
 /// DTO for TodoItem — used for both input and output in the simple case.

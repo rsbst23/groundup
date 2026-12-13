@@ -1,4 +1,4 @@
-namespace GroundUp.Sample.Swagger;
+namespace ProjectTracker.Api.Swagger;
 
 /// <summary>
 /// Swagger UI interceptors that let "Try it out" pass CSRF protection with the auth cookie,

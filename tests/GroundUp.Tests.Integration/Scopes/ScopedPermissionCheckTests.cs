@@ -9,7 +9,7 @@ using GroundUp.Auth.Services;
 using GroundUp.Auth.Services.Configuration;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Scopes;
-using GroundUp.Sample.Scopes;
+using ProjectTracker.Api.Scopes;
 using GroundUp.Services.Scopes;
 using GroundUp.Tests.Integration.Auth.QueryCounts;
 using Microsoft.EntityFrameworkCore;

@@ -18,7 +18,7 @@ import {
 } from './support/app';
 import { newUser, runId, sam } from './support/users';
 
-const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 
 /**
  * TESTING.md Part 7: scoped access (GU-105). One story, in order: Alice founds an organization,

@@ -1,4 +1,4 @@
-namespace GroundUp.Sample.Dtos;
+namespace ProjectTracker.Api.Dtos;
 
 /// <summary>
 /// Rich DTO for order detail views — includes full customer info.

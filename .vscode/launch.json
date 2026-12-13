@@ -10,9 +10,9 @@
             "request": "launch",
             "preLaunchTask": "build",
             // If you have changed target frameworks, make sure to update the program path.
-            "program": "${workspaceFolder}/samples/GroundUp.Sample/bin/Debug/net8.0/GroundUp.Sample.dll",
+            "program": "${workspaceFolder}/apps/ProjectTracker/ProjectTracker.Api/bin/Debug/net8.0/ProjectTracker.Api.dll",
             "args": [],
-            "cwd": "${workspaceFolder}/samples/GroundUp.Sample",
+            "cwd": "${workspaceFolder}/apps/ProjectTracker/ProjectTracker.Api",
             "stopAtEntry": false,
             // Enable launching a web browser when ASP.NET Core starts. For more information: https://aka.ms/VSCode-CS-LaunchJson-WebBrowser
             "serverReadyAction": {
@@ -32,9 +32,9 @@
             "type": "coreclr",
             "request": "launch",
             "preLaunchTask": "build",
-            "program": "${workspaceFolder}/samples/GroundUp.Sample/bin/Debug/net8.0/GroundUp.Sample.dll",
+            "program": "${workspaceFolder}/apps/ProjectTracker/ProjectTracker.Api/bin/Debug/net8.0/ProjectTracker.Api.dll",
             "args": [],
-            "cwd": "${workspaceFolder}/samples/GroundUp.Sample",
+            "cwd": "${workspaceFolder}/apps/ProjectTracker/ProjectTracker.Api",
             "stopAtEntry": false,
             "env": {
                 "ASPNETCORE_ENVIRONMENT": "Development"
@@ -47,7 +47,7 @@
             "request": "launch",
             "preLaunchTask": "web: npm install",
             "command": "npm run dev",
-            "cwd": "${workspaceFolder}/samples/GroundUp.Sample.Web",
+            "cwd": "${workspaceFolder}/apps/ProjectTracker/ProjectTracker.Web",
             "serverReadyAction": {
                 "action": "openExternally",
                 "pattern": "Local:",

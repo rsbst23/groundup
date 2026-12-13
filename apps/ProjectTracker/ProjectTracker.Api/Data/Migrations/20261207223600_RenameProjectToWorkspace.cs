@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace GroundUp.Sample.Data.Migrations
+namespace ProjectTracker.Api.Data.Migrations
 {
     /// <summary>
     /// The sample's Project entity is now Workspace, the name of its scope level (GU-105). Renames the

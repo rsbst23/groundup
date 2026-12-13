@@ -18,8 +18,11 @@ groundup.sln
 │   ├── GroundUp.Data.Postgres        # Postgres-specific EF Core setup (DbContext, interceptors)
 │   ├── GroundUp.Services             # Base service layer (validation, events, OperationResult)
 │   └── GroundUp.Api                  # Base controllers, middleware, API infrastructure
-├── samples/
-│   └── GroundUp.Sample               # Sample ASP.NET Core app demonstrating framework usage
+├── apps/
+│   └── ProjectTracker/                  # Project Tracker, an application built on GroundUp (GU-114)
+│       ├── ProjectTracker.Api           # Its API: entities, services, controllers, Program.cs
+│       ├── ProjectTracker.Web           # Its web app (React, Vite)
+│       └── ProjectTracker.Tests.Integration
 └── tests/
     ├── GroundUp.Tests.Unit           # Unit tests (xUnit + NSubstitute + FsCheck)
     └── GroundUp.Tests.Integration    # Integration tests (xUnit + Testcontainers)
@@ -72,13 +75,13 @@ Base service layer with FluentValidation pipeline, domain event publishing via `
 
 Base controllers, middleware (exception handling, correlation ID), health checks, and API infrastructure. This is a **class library, not a web project** — it provides reusable HTTP adapter components that a consuming web application references. Controllers are thin — zero business logic, zero security checks. They convert `OperationResult<T>` to `ActionResult`. Depends on Core and Services.
 
-### GroundUp.Sample
+### ProjectTracker.Api
 
 A sample ASP.NET Core web application that wires up all framework modules. Used for manual testing during development and as a reference for how consuming applications use GroundUp. References all src projects.
 
-### GroundUp.Sample.Web
+### ProjectTracker.Web
 
-A React app (`samples/GroundUp.Sample.Web`: Vite, TypeScript, MUI, TanStack Query and Router) for calling and testing the sample API from a browser. Its dev server proxies the API paths with the Host kept, so cookies, CSRF and the Keycloak redirects behave as for a deployed client. Development only; not in the solution and never packed. See its README for the conventions and TESTING.md for the manual tests. Every API call goes through `apiFetch` (`src/api/client.ts`: CSRF, correlation ID, errors, the Requests panel). Data from the API lives in TanStack Query (one cache; changes invalidate the affected queries, and a tenant switch clears all tenant data); client-only state shared across pages, when needed, goes in Zustand. In Development the sample API keeps invitation emails in a dev mailbox (`GET /api/dev/invitation-emails`, the Mailbox page) and seeds `auth.invitations.accept-url` with the web app's accept page.
+A React app (`apps/ProjectTracker/ProjectTracker.Web`: Vite, TypeScript, MUI, TanStack Query and Router) for calling and testing the sample API from a browser. Its dev server proxies the API paths with the Host kept, so cookies, CSRF and the Keycloak redirects behave as for a deployed client. Development only; not in the solution and never packed. See its README for the conventions and TESTING.md for the manual tests. Every API call goes through `apiFetch` (`src/api/client.ts`: CSRF, correlation ID, errors, the Requests panel). Data from the API lives in TanStack Query (one cache; changes invalidate the affected queries, and a tenant switch clears all tenant data); client-only state shared across pages, when needed, goes in Zustand. In Development the sample API keeps invitation emails in a dev mailbox (`GET /api/dev/invitation-emails`, the Mailbox page) and seeds `auth.invitations.accept-url` with the web app's accept page.
 
 ### GroundUp.Tests.Unit
 

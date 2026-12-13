@@ -2,7 +2,7 @@ using FluentAssertions;
 using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Scopes;
-using GroundUp.Sample.Data;
+using ProjectTracker.Api.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,13 +22,13 @@ public sealed class DefaultSettingsSeederTests : IDisposable
         _connection.Open();
     }
 
-    private SampleDbContext CreateContext(bool seedLevels = true)
+    private ProjectTrackerDbContext CreateContext(bool seedLevels = true)
     {
-        var options = new DbContextOptionsBuilder<SampleDbContext>()
+        var options = new DbContextOptionsBuilder<ProjectTrackerDbContext>()
             .UseSqlite(_connection)
             .Options;
 
-        var context = new SampleDbContext(options);
+        var context = new ProjectTrackerDbContext(options);
         context.Database.EnsureCreated();
 
         if (seedLevels && !context.Set<ScopeLevel>().Any())

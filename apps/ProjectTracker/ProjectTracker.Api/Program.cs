@@ -8,12 +8,12 @@ using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using GroundUp.Data.Postgres;
 using GroundUp.Events;
-using GroundUp.Sample.Data;
-using GroundUp.Sample.Dev;
-using GroundUp.Sample.Dtos;
-using GroundUp.Sample.Repositories;
-using GroundUp.Sample.Scopes;
-using GroundUp.Sample.Services;
+using ProjectTracker.Api.Data;
+using ProjectTracker.Api.Dev;
+using ProjectTracker.Api.Dtos;
+using ProjectTracker.Api.Repositories;
+using ProjectTracker.Api.Scopes;
+using ProjectTracker.Api.Services;
 using GroundUp.Services;
 using GroundUp.Services.Scopes;
 using GroundUp.Services.Settings;
@@ -24,7 +24,7 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
     ?? "Host=localhost;Port=5432;Database=groundup;Username=groundup;Password=groundup_dev";
 
 // GroundUp framework services
-builder.Services.AddGroundUpPostgres<SampleDbContext>(connectionString);
+builder.Services.AddGroundUpPostgres<ProjectTrackerDbContext>(connectionString);
 builder.Services.AddGroundUpEvents();
 builder.Services.AddGroundUpServices(typeof(Program).Assembly);
 builder.Services.AddGroundUpApi();
@@ -54,7 +54,7 @@ builder.Services.AddAuthorized<ISettingsAdminService, SettingsAdminService>();
 builder.Services.AddScoped<IDataSeeder, DefaultSettingsSeeder>();
 
 // Development only: the dev mailbox for invitation emails and the accept-URL seed (GU-90)
-builder.Services.AddSampleDevTools(builder.Environment);
+builder.Services.AddProjectTrackerDevTools(builder.Environment);
 
 // TodoItem — simple pattern: register repository interface + concrete service
 builder.Services.AddScoped<IBaseRepository<TodoItemDto>, TodoItemRepository>();
@@ -77,7 +77,10 @@ builder.Services.AddScoped<WorkspaceService>();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
-    options.OperationFilter<GroundUp.Sample.Swagger.ScopeHeaderOperationFilter>());
+{
+    options.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo { Title = "Project Tracker", Version = "v1" });
+    options.OperationFilter<ProjectTracker.Api.Swagger.ScopeHeaderOperationFilter>();
+});
 
 // Health checks
 builder.Services.AddHealthChecks()
@@ -96,8 +99,8 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(options =>
     {
         // "Try it out" uses the auth cookie, so POSTs need a CSRF token (see SwaggerCsrfInterceptors).
-        options.UseRequestInterceptor(GroundUp.Sample.Swagger.SwaggerCsrfInterceptors.Request);
-        options.UseResponseInterceptor(GroundUp.Sample.Swagger.SwaggerCsrfInterceptors.Response);
+        options.UseRequestInterceptor(ProjectTracker.Api.Swagger.SwaggerCsrfInterceptors.Request);
+        options.UseResponseInterceptor(ProjectTracker.Api.Swagger.SwaggerCsrfInterceptors.Response);
     });
 }
 

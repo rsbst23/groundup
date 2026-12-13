@@ -1,4 +1,4 @@
-namespace GroundUp.Sample.Dtos;
+namespace ProjectTracker.Api.Dtos;
 
 /// <summary>
 /// Input DTO for updating an order — only fields that can be changed.

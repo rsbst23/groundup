@@ -5,7 +5,7 @@ using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using Microsoft.AspNetCore.Mvc;
 
-namespace GroundUp.Sample.Controllers.Settings;
+namespace ProjectTracker.Api.Controllers.Settings;
 
 /// <summary>
 /// Admin CRUD controller for setting definitions. Demonstrates the settings admin

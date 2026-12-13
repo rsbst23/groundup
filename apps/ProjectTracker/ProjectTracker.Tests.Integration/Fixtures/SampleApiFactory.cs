@@ -2,20 +2,20 @@ using GroundUp.Auth.Services.Scopes;
 using GroundUp.Core.Results;
 using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
-using GroundUp.Sample.Data;
+using ProjectTracker.Api.Data;
 using GroundUp.Tests.Common.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 
-namespace GroundUp.Sample.Tests.Integration.Fixtures;
+namespace ProjectTracker.Tests.Integration.Fixtures;
 
 /// <summary>
 /// Concrete WebApplicationFactory for the Sample app. Extends the generic
-/// GroundUpWebApplicationFactory with Program and SampleDbContext.
+/// GroundUpWebApplicationFactory with Program and ProjectTrackerDbContext.
 /// Demonstrates the pattern consuming applications follow.
 /// </summary>
-public sealed class SampleApiFactory : GroundUpWebApplicationFactory<Program, SampleDbContext>, IAsyncLifetime
+public sealed class SampleApiFactory : GroundUpWebApplicationFactory<Program, ProjectTrackerDbContext>, IAsyncLifetime
 {
     /// <summary>
     /// Starts the container and migrates (the base), then runs the scope level seeder: at startup it ran

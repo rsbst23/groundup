@@ -2,13 +2,13 @@ using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using GroundUp.Repositories;
-using GroundUp.Sample.Data;
-using GroundUp.Sample.Dtos;
-using GroundUp.Sample.Entities;
-using GroundUp.Sample.Mappers;
+using ProjectTracker.Api.Data;
+using ProjectTracker.Api.Dtos;
+using ProjectTracker.Api.Entities;
+using ProjectTracker.Api.Mappers;
 using Microsoft.EntityFrameworkCore;
 
-namespace GroundUp.Sample.Repositories;
+namespace ProjectTracker.Api.Repositories;
 
 /// <summary>
 /// Orders of the request's organization (GU-92). Uses OrderListDto as the base TDto (for GetAll and
@@ -17,7 +17,7 @@ namespace GroundUp.Sample.Repositories;
 /// </summary>
 public class OrderRepository : BaseTenantRepository<Order, OrderListDto>
 {
-    public OrderRepository(SampleDbContext context, ITenantContext tenantContext)
+    public OrderRepository(ProjectTrackerDbContext context, ITenantContext tenantContext)
         : base(context, tenantContext, OrderMapper.ToListDto, _ => throw new NotSupportedException("Use CreateOrder instead"))
     {
     }

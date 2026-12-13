@@ -9,10 +9,10 @@ using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
-using GroundUp.Sample.Controllers;
-using GroundUp.Sample.Data;
-using GroundUp.Sample.Dev;
-using GroundUp.Sample.Tests.Integration.Fixtures;
+using ProjectTracker.Api.Controllers;
+using ProjectTracker.Api.Data;
+using ProjectTracker.Api.Dev;
+using ProjectTracker.Tests.Integration.Fixtures;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +21,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Hosting.Internal;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace GroundUp.Sample.Tests.Integration.Http;
+namespace ProjectTracker.Tests.Integration.Http;
 
 /// <summary>
 /// GU-90: the sample's Development tools: the dev mailbox (sender and endpoint), the accept-URL
@@ -40,11 +40,11 @@ public sealed class DevToolsTests
     // ── Registration ──────────────────────────────────────────────
 
     [Fact]
-    public void AddSampleDevTools_OutsideDevelopment_RegistersNothing()
+    public void AddProjectTrackerDevTools_OutsideDevelopment_RegistersNothing()
     {
         var services = new ServiceCollection();
 
-        services.AddSampleDevTools(new HostingEnvironment { EnvironmentName = Environments.Production });
+        services.AddProjectTrackerDevTools(new HostingEnvironment { EnvironmentName = Environments.Production });
 
         services.Should().BeEmpty();
     }
@@ -125,7 +125,7 @@ public sealed class DevToolsTests
     public async Task Seeder_SetsTheUrlWhenMissingOrEmpty_AndKeepsAnyOtherValue()
     {
         using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<SampleDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<ProjectTrackerDbContext>();
         var (definitionId, levelId) = await EnsureDefinitionAndSystemLevelAsync(db);
         var seeder = new DevSettingsSeeder(db, NullLogger<DevSettingsSeeder>.Instance);
 
@@ -171,7 +171,7 @@ public sealed class DevToolsTests
     }
 
     /// <summary>The setting definition and the System level, created when the host's seeders have not.</summary>
-    private static async Task<(Guid DefinitionId, Guid LevelId)> EnsureDefinitionAndSystemLevelAsync(SampleDbContext db)
+    private static async Task<(Guid DefinitionId, Guid LevelId)> EnsureDefinitionAndSystemLevelAsync(ProjectTrackerDbContext db)
     {
         var level = await db.Set<ScopeLevel>().FirstOrDefaultAsync(l => l.Key == ScopeLevelKeys.System);
         if (level is null)
@@ -198,13 +198,13 @@ public sealed class DevToolsTests
         return (definition.Id, level.Id);
     }
 
-    private static Task<string?> ValueAsync(SampleDbContext db, Guid definitionId, Guid levelId)
+    private static Task<string?> ValueAsync(ProjectTrackerDbContext db, Guid definitionId, Guid levelId)
         => db.Set<SettingValue>().AsNoTracking()
             .Where(v => v.SettingDefinitionId == definitionId && v.LevelId == levelId && v.ScopeId == ScopeIds.System)
             .Select(v => v.Value)
             .SingleOrDefaultAsync();
 
-    private static async Task SetValueAsync(SampleDbContext db, Guid definitionId, Guid levelId, string value)
+    private static async Task SetValueAsync(ProjectTrackerDbContext db, Guid definitionId, Guid levelId, string value)
     {
         await RemoveValueAsync(db, definitionId, levelId);
         db.Set<SettingValue>().Add(new SettingValue { SettingDefinitionId = definitionId, LevelId = levelId, ScopeId = ScopeIds.System, Value = value });
@@ -212,7 +212,7 @@ public sealed class DevToolsTests
         db.ChangeTracker.Clear();
     }
 
-    private static async Task RemoveValueAsync(SampleDbContext db, Guid definitionId, Guid levelId)
+    private static async Task RemoveValueAsync(ProjectTrackerDbContext db, Guid definitionId, Guid levelId)
     {
         await db.Set<SettingValue>()
             .Where(v => v.SettingDefinitionId == definitionId && v.LevelId == levelId && v.ScopeId == ScopeIds.System)

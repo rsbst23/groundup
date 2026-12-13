@@ -2,7 +2,7 @@ using GroundUp.Auth.Api.Middleware;
 using Microsoft.OpenApi.Models;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
-namespace GroundUp.Sample.Swagger;
+namespace ProjectTracker.Api.Swagger;
 
 /// <summary>
 /// Adds the optional <c>X-GroundUp-Scope</c> header (GU-112) to every operation, so "Try it out" can

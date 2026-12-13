@@ -3,11 +3,11 @@ using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
-using GroundUp.Sample.Data;
-using GroundUp.Sample.Scopes;
+using ProjectTracker.Api.Data;
+using ProjectTracker.Api.Scopes;
 using Microsoft.EntityFrameworkCore;
 
-namespace GroundUp.Sample.Dev;
+namespace ProjectTracker.Api.Dev;
 
 /// <summary>
 /// Development only (GU-91): a <c>demo</c> group with one setting per data type, options, several
@@ -15,7 +15,7 @@ namespace GroundUp.Sample.Dev;
 /// pages and every editor can be tried without SQL. Creates what is missing; never changes a setting
 /// that exists (an admin may have edited it).
 /// <para>
-/// Writes through <see cref="SampleDbContext"/>, as <see cref="DevSettingsSeeder"/> does: seeders run
+/// Writes through <see cref="ProjectTrackerDbContext"/>, as <see cref="DevSettingsSeeder"/> does: seeders run
 /// without a signed-in user, and the definition fields (options, read-only, several values) go beyond
 /// what <c>EnsureDefinitionAsync</c> takes.
 /// </para>
@@ -25,11 +25,11 @@ public sealed class DemoSettingsSeeder : IDataSeeder
     /// <summary>The demo group's key.</summary>
     public const string GroupKey = "demo";
 
-    private readonly SampleDbContext _dbContext;
+    private readonly ProjectTrackerDbContext _dbContext;
     private readonly ILogger<DemoSettingsSeeder> _logger;
 
     /// <summary>Initializes a new instance of <see cref="DemoSettingsSeeder"/>.</summary>
-    public DemoSettingsSeeder(SampleDbContext dbContext, ILogger<DemoSettingsSeeder> logger)
+    public DemoSettingsSeeder(ProjectTrackerDbContext dbContext, ILogger<DemoSettingsSeeder> logger)
     {
         _dbContext = dbContext;
         _logger = logger;

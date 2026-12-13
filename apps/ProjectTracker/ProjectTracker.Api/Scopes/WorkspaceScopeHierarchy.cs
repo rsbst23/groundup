@@ -1,10 +1,10 @@
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
 using GroundUp.Core.Scopes;
-using GroundUp.Sample.Data;
+using ProjectTracker.Api.Data;
 using Microsoft.EntityFrameworkCore;
 
-namespace GroundUp.Sample.Scopes;
+namespace ProjectTracker.Api.Scopes;
 
 /// <summary>
 /// The sample's Workspace level (GU-105): each <c>Workspace</c> is a workspace whose parent is its
@@ -20,13 +20,13 @@ public sealed class WorkspaceScopeHierarchy : IScopeHierarchy
     /// <summary>The Workspace level's key.</summary>
     public const string Key = "workspace";
 
-    private readonly SampleDbContext _context;
+    private readonly ProjectTrackerDbContext _context;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="WorkspaceScopeHierarchy"/> class.
     /// </summary>
     /// <param name="context">The sample's context.</param>
-    public WorkspaceScopeHierarchy(SampleDbContext context)
+    public WorkspaceScopeHierarchy(ProjectTrackerDbContext context)
     {
         _context = context;
     }

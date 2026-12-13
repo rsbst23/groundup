@@ -4,11 +4,11 @@ using System.Text.Json;
 using FluentAssertions;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
-using GroundUp.Sample.Dtos;
-using GroundUp.Sample.Tests.Integration.Fixtures;
+using ProjectTracker.Api.Dtos;
+using ProjectTracker.Tests.Integration.Fixtures;
 using GroundUp.Tests.Common.Fixtures;
 
-namespace GroundUp.Sample.Tests.Integration.Http;
+namespace ProjectTracker.Tests.Integration.Http;
 
 /// <summary>
 /// Integration tests proving tenant isolation for the Workspace entity.

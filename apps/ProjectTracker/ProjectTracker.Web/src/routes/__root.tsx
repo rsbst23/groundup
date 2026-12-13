@@ -51,7 +51,7 @@ function ApiUnavailable({ error }: ErrorComponentProps) {
         The sample API is not reachable
       </Typography>
       <Typography gutterBottom>
-        Start the sample API (F5, or <code>dotnet run --project samples/GroundUp.Sample</code>) on port 5000, then reload
+        Start the sample API (F5, or <code>dotnet run --project apps/ProjectTracker/ProjectTracker.Api</code>) on port 5000, then reload
         this page.
       </Typography>
       <Box sx={{ my: 2 }}>

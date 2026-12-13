@@ -1,11 +1,11 @@
 using GroundUp.Api.Controllers;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
-using GroundUp.Sample.Dtos;
-using GroundUp.Sample.Services;
+using ProjectTracker.Api.Dtos;
+using ProjectTracker.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 
-namespace GroundUp.Sample.Controllers;
+namespace ProjectTracker.Api.Controllers;
 
 public class WorkspacesController : BaseController
 {

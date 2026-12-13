@@ -1,9 +1,9 @@
 using System.Net;
 using FluentAssertions;
-using GroundUp.Sample.Tests.Integration.Fixtures;
+using ProjectTracker.Tests.Integration.Fixtures;
 using GroundUp.Tests.Common.Fixtures;
 
-namespace GroundUp.Sample.Tests.Integration.Http;
+namespace ProjectTracker.Tests.Integration.Http;
 
 /// <summary>
 /// Integration tests for the Correlation ID middleware.

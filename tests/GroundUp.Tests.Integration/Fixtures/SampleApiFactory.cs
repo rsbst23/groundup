@@ -1,4 +1,4 @@
-using GroundUp.Sample.Data;
+using ProjectTracker.Api.Data;
 using GroundUp.Tests.Common.Fixtures;
 
 namespace GroundUp.Tests.Integration.Fixtures;
@@ -7,7 +7,7 @@ namespace GroundUp.Tests.Integration.Fixtures;
 /// WebApplicationFactory for general sample app integration tests.
 /// Uses the Sample app as the entry point with Testcontainers Postgres.
 /// </summary>
-public sealed class SampleApiFactory : GroundUpWebApplicationFactory<Program, SampleDbContext>
+public sealed class SampleApiFactory : GroundUpWebApplicationFactory<Program, ProjectTrackerDbContext>
 {
 }
 

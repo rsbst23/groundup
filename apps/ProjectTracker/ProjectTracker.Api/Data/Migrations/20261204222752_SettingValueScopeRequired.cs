@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace GroundUp.Sample.Data.Migrations
+namespace ProjectTracker.Api.Data.Migrations
 {
     /// <summary>
     /// GU-105: System is an ordinary level with one scope (<c>ScopeIds.System</c>), so
