@@ -474,12 +474,44 @@ Every page that works in a scope has the scope in its address: `/s/{levelKey}:{s
 3. An enterprise organization (its own sign-in) cannot be opened from another organization's session: its tab says to sign in again (`401 REAUTH_REQUIRED`).
 
 ---
+## Part 9: Settings (GU-91)
+
+**Settings** lists every setting with the value that applies in the tab's scope and where it comes from. A setting's page shows its value at the scopes above (read-only, each with a link to open it), at the tab's scope (changeable here), and at the scopes below, one list per level. A value set at a scope applies to every scope below that has none; **Clear** removes it, so the scope inherits again. The `demo.*` settings (group Demo) exist to try every kind of editor. **Scripted:** `e2e/settings.spec.ts` runs every step below in a browser. By hand, start from the end of Part 8: Alice, Tenant Admin of My Test Org with `Case A` and `Case B`; Bob, a member; Sam. The API guide's Part 11 changes System settings through Swagger; 9.5 does the same here.
+
+**You end:** Sam, at System; `demo.text` has no System value.
+
+### 9.1 A value at the organization (Alice)
+1. As Alice, in My Test Org, **Settings**. **Expected:** "Settings at My Test Org", each setting with **Value here** and **From** (Default for the `demo.*` settings).
+2. Search `demo.count`, click **Count**. **Expected:** "Count", "demo.count · Whole number, 0 to 100 · Default 1"; under **Here: My Test Org** an empty Count field with "Inherits 1 from the default"; under **Below My Test Org**, the lists **Child tenants** and **Workspaces** with their counts, Case A and Case B inheriting 1.
+3. Enter `25`, **Save**. **Expected:** **Clear** appears next to Save; Case A and Case B read "Inherits 25 from My Test Org".
+4. Enter `500`, **Save**. **Expected:** "Could not save Count", HTTP 400 `VALIDATION_FAILED` with the server's message; the value stays 25.
+
+### 9.2 An override in a workspace (Alice)
+1. On the same page, Case A's row, **Set**: enter `40`, **Save**. **Expected:** Case A reads "40 set here" with **Change** and **Clear**; Case B still inherits 25.
+2. Turn on **Only show overrides**. **Expected:** only Case A in Workspaces; the address has `?overrides=true`, and a reload keeps it.
+
+### 9.3 Two tabs, two scopes (Alice)
+1. In a second tab, open Case A (**CHANGE**, Ctrl-click Case A), **Settings** › **Count**. **Expected:** **Here: Case A** shows 40; **Above Case A** shows My Test Org with 25 and **Open My Test Org**, and System inheriting from the default. Nothing above can be changed from here.
+2. Reload the first tab. **Expected:** it still shows My Test Org with 25.
+3. In the Case A tab, **Clear**. **Expected:** "Inherits 25 from My Test Org". Enter `40` and **Save** again for the next step.
+
+### 9.4 Reading below without changing (Alice and Bob)
+1. As Alice, **Policies** › **New policy** `Settings reader` with `settings.read` and `settings.read-below`, **Save**. **Roles** › **New role** `Settings viewer` for the people in My Test Org, **Attach policy** › Settings reader. Invite Bob with Settings viewer (or give him the role on **Members**).
+2. As Bob, **Settings** › **Count**. **Expected:** My Test Org reads "25 set here" and "you cannot change it here", with no field; Case A reads "40 set here", Case B "Inherits 25 from My Test Org", none with **Set** or **Change**.
+3. Without `settings.read-below`, the rows below show only "Set (you cannot read it)" or "Not set": a value is not shown to someone who may not read it.
+
+### 9.5 A value at System (Sam)
+1. As Sam, at System, **Settings** › **Text** (`demo.text`). Enter `Hello from System`, **Save**. **Expected:** **Clear** appears; every tenant below inherits it.
+2. As Alice, in My Test Org, **Settings** › **Text**. **Expected:** "Inherits Hello from System from System".
+3. As Sam, enter `Hello 2`, **Save**. **Expected:** 400 "Letters and spaces only." (the setting's pattern, checked by the server). **Clear**. **Expected:** "Inherits hello from the default".
+4. **Secret** (`demo.api-key`): the stored value is never sent to the browser; the field is "New API key" and starts empty. **Locked** (`demo.locked`) is read-only: no field anywhere.
+
+---
 ## Parts to Come
 
 | Part | Story | Page |
 |---|---|---|
 | 4 | GU-88 | Setup wizard (placeholder above) |
-| 9 | GU-91 | Settings (then the API guide's 14.4 moves here) |
 | 10 | GU-92 | Sample data |
 | 11 | GU-93 | Diagnostics |
 

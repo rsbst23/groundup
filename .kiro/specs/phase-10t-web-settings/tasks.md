@@ -37,10 +37,10 @@ Requirements: [requirements.md](requirements.md). Design: [design.md](design.md)
   - [x] 5.2 `api/settings.ts`; `routes/s.$scope/settings.index.tsx` with `ListTable`; `samePageIn` keeps `settings/{key}` and `settings/admin`
   - [x] 5.3 Web tests; `tsc`, lint, test, build; commit
   - _Requirements: 5.1, 5.5, 5.6_
-- [ ] 6. The key's page
-  - [ ] 6.1 `routes/s.$scope/settings.$key.tsx`: header, the chain above as links, the tab's scope and its children per level (pages, search, Only show overrides)
-  - [ ] 6.2 Editors by data type with `toEditorValue` / `fromEditorValue`; secrets, read-only, levels not allowed, values not readable
-  - [ ] 6.3 Web tests (conversions, tree state, URL state); TESTING.md Part 9 and its Playwright spec; all suites; commit; PR info
+- [x] 6. The key's page
+  - [x] 6.1 `routes/s.$scope/settings.$key.tsx`: header, the chain above as links, the tab's scope and its children per level (pages, search, Only show overrides)
+  - [x] 6.2 Editors by data type with `toEditorValue` / `fromEditorValue`; secrets, read-only, levels not allowed, values not readable
+  - [x] 6.3 Web tests (conversions, tree state, URL state); TESTING.md Part 9 and its Playwright spec; all suites; commit; PR info
   - _Requirements: 5.2 to 5.4, 7.4_
 
 ## PR 91d: Admin pages

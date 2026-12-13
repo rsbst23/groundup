@@ -1,18 +1,13 @@
-import Paper from '@mui/material/Paper';
-import Typography from '@mui/material/Typography';
 import { createFileRoute } from '@tanstack/react-router';
+import { settingSearchSchema } from '../../features/settings/settingsSearch';
+import { SettingPage } from '../../features/settings/SettingPage';
 
-// GU-91 task 6 builds the setting's page (the tree); a stub so the list can link to it
 export const Route = createFileRoute('/s/$scope/settings/$key')({
-  component: SettingPage,
+  validateSearch: settingSearchSchema,
+  component: SettingRoute,
 });
 
-function SettingPage() {
+function SettingRoute() {
   const { key } = Route.useParams();
-  return (
-    <Paper sx={{ p: 3 }}>
-      <Typography variant="h5">{key}</Typography>
-      <Typography color="text.secondary">The setting's page comes with GU-91 task 6.</Typography>
-    </Paper>
-  );
+  return <SettingPage settingKey={key} />;
 }
