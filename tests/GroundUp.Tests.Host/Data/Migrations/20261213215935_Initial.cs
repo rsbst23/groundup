@@ -1,16 +1,65 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace ProjectTracker.Api.Data.Migrations
+namespace GroundUp.Tests.Host.Data.Migrations
 {
     /// <inheritdoc />
-    public partial class AddSettings : Migration
+    public partial class Initial : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.CreateTable(
+                name: "BootstrapState",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    IsComplete = table.Column<bool>(type: "boolean", nullable: false, defaultValue: false),
+                    CompletedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    CompletedBy = table.Column<Guid>(type: "uuid", nullable: true),
+                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
+                    UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
+                    xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_BootstrapState", x => x.Id);
+                    table.CheckConstraint("CK_BootstrapState_Singleton", "\"Id\" = '00000000-0000-0000-0000-000000000001'");
+                });
+
+            migrationBuilder.CreateTable(
+                name: "ScopeLevels",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    Key = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    Name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    Description = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    ParentLevelId = table.Column<Guid>(type: "uuid", nullable: true),
+                    InheritsRoles = table.Column<bool>(type: "boolean", nullable: false),
+                    AllowsNesting = table.Column<bool>(type: "boolean", nullable: false),
+                    MembershipRule = table.Column<int>(type: "integer", nullable: false),
+                    DisplayOrder = table.Column<int>(type: "integer", nullable: false, defaultValue: 0),
+                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_ScopeLevels", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_ScopeLevels_ScopeLevels_ParentLevelId",
+                        column: x => x.ParentLevelId,
+                        principalTable: "ScopeLevels",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
             migrationBuilder.CreateTable(
                 name: "SettingGroups",
                 columns: table => new
@@ -32,14 +81,34 @@ namespace ProjectTracker.Api.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "SettingLevels",
+                name: "SetupTransactionLogs",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    Name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                    Description = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
-                    ParentId = table.Column<Guid>(type: "uuid", nullable: true),
-                    DisplayOrder = table.Column<int>(type: "integer", nullable: false, defaultValue: 0),
+                    Operation = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
+                    Stage = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                    CorrelationId = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: true),
+                    ExternalUserId = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
+                    Email = table.Column<string>(type: "character varying(320)", maxLength: 320, nullable: true),
+                    ErrorMessage = table.Column<string>(type: "character varying(2048)", maxLength: 2048, nullable: true),
+                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
+                    UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_SetupTransactionLogs", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "Teams",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    Name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    Description = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                    TenantId = table.Column<Guid>(type: "uuid", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     CreatedBy = table.Column<string>(type: "text", nullable: true),
                     UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
@@ -47,13 +116,38 @@ namespace ProjectTracker.Api.Data.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_SettingLevels", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_SettingLevels_SettingLevels_ParentId",
-                        column: x => x.ParentId,
-                        principalTable: "SettingLevels",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                    table.PrimaryKey("PK_Teams", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "TestItems",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    Name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    Code = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
+                    Count = table.Column<int>(type: "integer", nullable: false),
+                    BigNumber = table.Column<long>(type: "bigint", nullable: false),
+                    Amount = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
+                    Weight = table.Column<double>(type: "double precision", nullable: false),
+                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
+                    Kind = table.Column<int>(type: "integer", nullable: false),
+                    OccurredAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    DueOn = table.Column<DateOnly>(type: "date", nullable: true),
+                    Discount = table.Column<int>(type: "integer", nullable: true),
+                    OwnerId = table.Column<Guid>(type: "uuid", nullable: true),
+                    TenantId = table.Column<Guid>(type: "uuid", nullable: false),
+                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_TestItems", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -85,7 +179,6 @@ namespace ProjectTracker.Api.Data.Migrations
                     DependsOnKey = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
                     DependsOnOperator = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
                     DependsOnValue = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
-                    CustomValidatorType = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     CreatedBy = table.Column<string>(type: "text", nullable: true),
                     UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
@@ -108,21 +201,21 @@ namespace ProjectTracker.Api.Data.Migrations
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     SettingDefinitionId = table.Column<Guid>(type: "uuid", nullable: false),
-                    SettingLevelId = table.Column<Guid>(type: "uuid", nullable: false)
+                    LevelId = table.Column<Guid>(type: "uuid", nullable: false)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_SettingDefinitionLevels", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_SettingDefinitionLevels_SettingDefinitions_SettingDefinitio~",
-                        column: x => x.SettingDefinitionId,
-                        principalTable: "SettingDefinitions",
+                        name: "FK_SettingDefinitionLevels_ScopeLevels_LevelId",
+                        column: x => x.LevelId,
+                        principalTable: "ScopeLevels",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_SettingDefinitionLevels_SettingLevels_SettingLevelId",
-                        column: x => x.SettingLevelId,
-                        principalTable: "SettingLevels",
+                        name: "FK_SettingDefinitionLevels_SettingDefinitions_SettingDefinitio~",
+                        column: x => x.SettingDefinitionId,
+                        principalTable: "SettingDefinitions",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
@@ -157,7 +250,7 @@ namespace ProjectTracker.Api.Data.Migrations
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     SettingDefinitionId = table.Column<Guid>(type: "uuid", nullable: false),
                     LevelId = table.Column<Guid>(type: "uuid", nullable: false),
-                    ScopeId = table.Column<Guid>(type: "uuid", nullable: true),
+                    ScopeId = table.Column<Guid>(type: "uuid", nullable: false),
                     Value = table.Column<string>(type: "character varying(4000)", maxLength: 4000, nullable: true),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     CreatedBy = table.Column<string>(type: "text", nullable: true),
@@ -168,29 +261,46 @@ namespace ProjectTracker.Api.Data.Migrations
                 {
                     table.PrimaryKey("PK_SettingValues", x => x.Id);
                     table.ForeignKey(
+                        name: "FK_SettingValues_ScopeLevels_LevelId",
+                        column: x => x.LevelId,
+                        principalTable: "ScopeLevels",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
                         name: "FK_SettingValues_SettingDefinitions_SettingDefinitionId",
                         column: x => x.SettingDefinitionId,
                         principalTable: "SettingDefinitions",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
-                    table.ForeignKey(
-                        name: "FK_SettingValues_SettingLevels_LevelId",
-                        column: x => x.LevelId,
-                        principalTable: "SettingLevels",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateIndex(
-                name: "IX_SettingDefinitionLevels_SettingDefinitionId_SettingLevelId",
-                table: "SettingDefinitionLevels",
-                columns: new[] { "SettingDefinitionId", "SettingLevelId" },
+                name: "IX_BootstrapState_Id",
+                table: "BootstrapState",
+                column: "Id",
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_SettingDefinitionLevels_SettingLevelId",
+                name: "IX_ScopeLevels_Key",
+                table: "ScopeLevels",
+                column: "Key",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ScopeLevels_ParentLevelId",
+                table: "ScopeLevels",
+                column: "ParentLevelId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SettingDefinitionLevels_LevelId",
                 table: "SettingDefinitionLevels",
-                column: "SettingLevelId");
+                column: "LevelId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SettingDefinitionLevels_SettingDefinitionId_LevelId",
+                table: "SettingDefinitionLevels",
+                columns: new[] { "SettingDefinitionId", "LevelId" },
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_SettingDefinitions_GroupId",
@@ -208,11 +318,6 @@ namespace ProjectTracker.Api.Data.Migrations
                 table: "SettingGroups",
                 column: "Key",
                 unique: true);
-
-            migrationBuilder.CreateIndex(
-                name: "IX_SettingLevels_ParentId",
-                table: "SettingLevels",
-                column: "ParentId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_SettingOptions_SettingDefinitionId",
@@ -234,11 +339,41 @@ namespace ProjectTracker.Api.Data.Migrations
                 table: "SettingValues",
                 columns: new[] { "SettingDefinitionId", "LevelId", "ScopeId" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SetupTransactionLogs_CreatedAt",
+                table: "SetupTransactionLogs",
+                column: "CreatedAt");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SetupTransactionLogs_Operation_Stage",
+                table: "SetupTransactionLogs",
+                columns: new[] { "Operation", "Stage" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Teams_TenantId",
+                table: "Teams",
+                column: "TenantId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_TestItems_TenantId",
+                table: "TestItems",
+                column: "TenantId");
+
+            // The singleton row the setup flow reads and updates. Added by hand: the configuration has
+            // no seed data (SQLite unit tests treat xmin as a real column).
+            migrationBuilder.InsertData(
+                table: "BootstrapState",
+                columns: new[] { "Id", "IsComplete", "CompletedAt", "CompletedBy", "CreatedAt", "CreatedBy", "UpdatedAt", "UpdatedBy" },
+                values: new object[] { new Guid("00000000-0000-0000-0000-000000000001"), false, null!, null!, new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc), "migration", null!, null! });
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropTable(
+                name: "BootstrapState");
+
             migrationBuilder.DropTable(
                 name: "SettingDefinitionLevels");
 
@@ -249,10 +384,19 @@ namespace ProjectTracker.Api.Data.Migrations
                 name: "SettingValues");
 
             migrationBuilder.DropTable(
-                name: "SettingDefinitions");
+                name: "SetupTransactionLogs");
 
             migrationBuilder.DropTable(
-                name: "SettingLevels");
+                name: "Teams");
+
+            migrationBuilder.DropTable(
+                name: "TestItems");
+
+            migrationBuilder.DropTable(
+                name: "ScopeLevels");
+
+            migrationBuilder.DropTable(
+                name: "SettingDefinitions");
 
             migrationBuilder.DropTable(
                 name: "SettingGroups");

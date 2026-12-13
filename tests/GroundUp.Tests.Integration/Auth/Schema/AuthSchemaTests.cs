@@ -2,34 +2,30 @@ using FluentAssertions;
 using GroundUp.Auth.Core.Entities;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Postgres;
-using GroundUp.Auth.Data.Postgres.Migrations;
 using GroundUp.Auth.Data.Postgres.Seeders;
 using GroundUp.Core.Scopes;
 using GroundUp.Tests.Integration.Scopes;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
-namespace GroundUp.Tests.Integration.Auth.Migrations;
+namespace GroundUp.Tests.Integration.Auth.Schema;
 
 /// <summary>
-/// The <c>ScopedAccess</c> migration (GU-105 task 5): memberships, roles, policies and assignments
-/// move to scopes, it refuses a database that has auth data, and the new unique keys hold. Also the
-/// built-in Admin seeder on Postgres. Each test gets its own database.
+/// The auth schema on Postgres, as the <c>Initial</c> migration creates it (GU-115): the unique keys,
+/// the hand-written expression indexes, the delete rules between roles, policies, tenants and
+/// memberships, and the built-in Admin seeder. Each test gets its own database.
 /// </summary>
-public sealed class ScopedAccessMigrationTests : IClassFixture<ScopedAccessMigrationTests.ContainerFixture>
+public sealed class AuthSchemaTests : IClassFixture<AuthSchemaTests.ContainerFixture>
 {
-    private const string LastBeforeScopedAccess = "20261128220800_AddPolicyPermissionEffect";
     private readonly string _connectionString;
 
-    public ScopedAccessMigrationTests(ContainerFixture fixture)
+    public AuthSchemaTests(ContainerFixture fixture)
     {
         _connectionString = new NpgsqlConnectionStringBuilder(fixture.ConnectionString)
         {
-            Database = $"mig_{Guid.NewGuid():N}"
+            Database = $"schema_{Guid.NewGuid():N}"
         }.ConnectionString;
     }
 
@@ -51,51 +47,25 @@ public sealed class ScopedAccessMigrationTests : IClassFixture<ScopedAccessMigra
         public Task DisposeAsync() => _postgres.DisposeAsync().AsTask();
     }
 
-    // ── The migration ─────────────────────────────────────────────
-
-    [Fact]
-    public async Task Up_EmptyDatabase_ReplacesUserTenantsWithMemberships()
-    {
-        await MigrateToAsync(null);
-
-        (await TableExistsAsync("AuthMemberships")).Should().BeTrue();
-        (await TableExistsAsync("AuthUserTenants")).Should().BeFalse();
-        (await ColumnsAsync("AuthRoles")).Should().Contain(["OwnerLevelId", "OwnerScopeId", "AssignableLevelId", "IsBuiltIn"])
-            .And.NotContain(["TenantId", "IsSystem"]);
-        (await ColumnsAsync("AuthPolicies")).Should().Contain(["OwnerLevelId", "OwnerScopeId"]).And.NotContain("TenantId");
-        (await ColumnsAsync("AuthUserRoles")).Should().Contain(["LevelId", "ScopeId"]).And.NotContain("TenantId");
-    }
+    // ── The hand-written indexes ──────────────────────────────────
 
     [Theory]
-    [InlineData("AuthTenants")]
-    [InlineData("AuthRoles")]
-    public async Task Up_AuthDataPresent_StopsAndPointsAtTheResetScript(string table)
+    [InlineData("IX_AuthUsers_Email_Lower")]
+    [InlineData("IX_AuthRoles_Owner_LowerName")]
+    [InlineData("IX_AuthPolicies_Owner_LowerName")]
+    public async Task Migrate_CreatesTheExpressionIndex(string index)
     {
-        await MigrateToAsync(LastBeforeScopedAccess);
-        var tenant = Guid.NewGuid();
-        await ExecuteAsync(
-            "INSERT INTO \"AuthTenants\" (\"Id\", \"Name\", \"Slug\", \"TenantType\", \"OnboardingMode\", \"IsActive\", \"CreatedAt\", \"IsDeleted\") " +
-            $"VALUES ('{tenant}', 'Acme', 'acme-{Guid.NewGuid():N}', 0, 0, true, now(), false)");
-        if (table == "AuthRoles")
-        {
-            await ExecuteAsync(
-                "INSERT INTO \"AuthRoles\" (\"Id\", \"Name\", \"RoleType\", \"TenantId\", \"IsSystem\", \"CreatedAt\") " +
-                $"VALUES ('{Guid.NewGuid()}', 'SuperAdmin', 0, '{tenant}', true, now())");
-        }
+        await MigrateAsync();
 
-        var migrate = () => MigrateToAsync(null);
-
-        var error = (await migrate.Should().ThrowAsync<PostgresException>()).Which;
-        error.MessageText.Should().Be(ScopedAccess.NotEmptyMessage);
-        (await TableExistsAsync("AuthUserTenants")).Should().BeTrue("nothing changed");
+        (await ScalarAsync<bool>($"SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = '{index}')")).Should().BeTrue();
     }
 
-    // ── Unique keys and the parent link ───────────────────────────
+    // ── Unique keys ───────────────────────────────────────────────
 
     [Fact]
-    public async Task After_RoleNamesAreUniquePerOwnerScopeIgnoringCase()
+    public async Task RoleNames_AreUniquePerOwnerScopeIgnoringCase()
     {
-        await MigrateToAsync(null);
+        await MigrateAsync();
         var acme = Guid.NewGuid();
         var globex = Guid.NewGuid();
 
@@ -107,9 +77,9 @@ public sealed class ScopedAccessMigrationTests : IClassFixture<ScopedAccessMigra
     }
 
     [Fact]
-    public async Task After_PolicyNamesAreUniquePerOwnerScopeIgnoringCase()
+    public async Task PolicyNames_AreUniquePerOwnerScopeIgnoringCase()
     {
-        await MigrateToAsync(null);
+        await MigrateAsync();
         var acme = Guid.NewGuid();
 
         await AddAsync(TestLevels.Policy(acme, "Readers"), TestLevels.Policy(Guid.NewGuid(), "Readers"));
@@ -119,9 +89,9 @@ public sealed class ScopedAccessMigrationTests : IClassFixture<ScopedAccessMigra
     }
 
     [Fact]
-    public async Task After_OneMembershipPerUserAndScope()
+    public async Task Memberships_OnePerUserAndScope()
     {
-        await MigrateToAsync(null);
+        await MigrateAsync();
         var user = await AddUserAsync();
         var acme = Guid.NewGuid();
 
@@ -132,9 +102,9 @@ public sealed class ScopedAccessMigrationTests : IClassFixture<ScopedAccessMigra
     }
 
     [Fact]
-    public async Task After_AnAssignmentIsUniquePerUserRoleScopeAndSource()
+    public async Task Assignments_AreUniquePerUserRoleScopeAndSource()
     {
-        await MigrateToAsync(null);
+        await MigrateAsync();
         var user = await AddUserAsync();
         var acme = Guid.NewGuid();
         var role = TestLevels.Role(acme, "Editor");
@@ -149,10 +119,12 @@ public sealed class ScopedAccessMigrationTests : IClassFixture<ScopedAccessMigra
         await duplicate.Should().ThrowAsync<DbUpdateException>();
     }
 
+    // ── Delete rules ──────────────────────────────────────────────
+
     [Fact]
-    public async Task After_AMembershipWithChildrenCannotBeDeleted()
+    public async Task DeleteMembership_WithChildren_IsRefused()
     {
-        await MigrateToAsync(null);
+        await MigrateAsync();
         var user = await AddUserAsync();
         var parent = TestLevels.Membership(user, Guid.NewGuid());
         await AddAsync(parent);
@@ -162,7 +134,73 @@ public sealed class ScopedAccessMigrationTests : IClassFixture<ScopedAccessMigra
 
         var delete = () => ExecuteAsync($"DELETE FROM \"AuthMemberships\" WHERE \"Id\" = '{parent.Id}'");
 
-        await delete.Should().ThrowAsync<PostgresException>();
+        await ShouldBreakAForeignKeyAsync(delete);
+    }
+
+    [Fact]
+    public async Task DeleteRole_HeldByAUser_IsRefused()
+    {
+        await MigrateAsync();
+        var user = await AddUserAsync();
+        var acme = Guid.NewGuid();
+        var role = TestLevels.Role(acme, "Member");
+        await AddAsync(role);
+        await AddAsync(TestLevels.Assignment(user, role.Id, acme));
+
+        var delete = () => ExecuteAsync($"DELETE FROM \"AuthRoles\" WHERE \"Id\" = '{role.Id}'");
+
+        await ShouldBreakAForeignKeyAsync(delete);
+    }
+
+    [Fact]
+    public async Task DeleteRole_ATenantsDefault_IsRefused()
+    {
+        await MigrateAsync();
+        var tenant = new Tenant { Name = "Acme", Slug = $"acme-{Guid.NewGuid():N}" };
+        await AddAsync(tenant);
+        var role = TestLevels.Role(tenant.Id, "Member");
+        await AddAsync(role);
+        await ExecuteAsync($"UPDATE \"AuthTenants\" SET \"DefaultRoleId\" = '{role.Id}' WHERE \"Id\" = '{tenant.Id}'");
+
+        var delete = () => ExecuteAsync($"DELETE FROM \"AuthRoles\" WHERE \"Id\" = '{role.Id}'");
+
+        await ShouldBreakAForeignKeyAsync(delete);
+    }
+
+    [Fact]
+    public async Task DeleteRole_RemovesItsPolicyLinks()
+    {
+        await MigrateAsync();
+        var acme = Guid.NewGuid();
+        var role = TestLevels.Role(acme, "Editor");
+        var policy = TestLevels.Policy(acme, "Editors");
+        await AddAsync(role, policy);
+        await AddAsync(new RolePolicy { RoleId = role.Id, PolicyId = policy.Id });
+
+        await ExecuteAsync($"DELETE FROM \"AuthRoles\" WHERE \"Id\" = '{role.Id}'");
+
+        (await ScalarAsync<long>($"SELECT count(*) FROM \"AuthRolePolicies\" WHERE \"PolicyId\" = '{policy.Id}'")).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task DeletePolicy_UsedByARole_IsRefused_ButAnUnusedOneTakesItsPermissionLinks()
+    {
+        await MigrateAsync();
+        var acme = Guid.NewGuid();
+        var role = TestLevels.Role(acme, "Editor");
+        var used = TestLevels.Policy(acme, "Used");
+        var unused = TestLevels.Policy(acme, "Unused");
+        var permission = new Permission { Key = $"test.things.{Guid.NewGuid():N}", Name = "Read things", Module = "test" };
+        await AddAsync(role, used, unused, permission);
+        await AddAsync(
+            new RolePolicy { RoleId = role.Id, PolicyId = used.Id },
+            new PolicyPermission { PolicyId = unused.Id, PermissionId = permission.Id });
+
+        var deleteUsed = () => ExecuteAsync($"DELETE FROM \"AuthPolicies\" WHERE \"Id\" = '{used.Id}'");
+        await ShouldBreakAForeignKeyAsync(deleteUsed);
+
+        await ExecuteAsync($"DELETE FROM \"AuthPolicies\" WHERE \"Id\" = '{unused.Id}'");
+        (await ScalarAsync<long>($"SELECT count(*) FROM \"AuthPolicyPermissions\" WHERE \"PolicyId\" = '{unused.Id}'")).Should().Be(0);
     }
 
     // ── The built-in Admin seeder on Postgres ─────────────────────
@@ -170,7 +208,7 @@ public sealed class ScopedAccessMigrationTests : IClassFixture<ScopedAccessMigra
     [Fact]
     public async Task LevelAdminSeeder_TwiceOnPostgres_OneBuiltInAdminPerLevel()
     {
-        await MigrateToAsync(null);
+        await MigrateAsync();
 
         for (var run = 0; run < 2; run++)
         {
@@ -189,11 +227,10 @@ public sealed class ScopedAccessMigrationTests : IClassFixture<ScopedAccessMigra
     private AuthDbContext CreateContext() =>
         new(new DbContextOptionsBuilder<AuthDbContext>().UseNpgsql(_connectionString).Options);
 
-    /// <summary>Migrates to <paramref name="target"/>, or to the latest migration when null.</summary>
-    private async Task MigrateToAsync(string? target)
+    private async Task MigrateAsync()
     {
         await using var context = CreateContext();
-        await context.GetService<IMigrator>().MigrateAsync(target);
+        await context.Database.MigrateAsync();
     }
 
     private async Task AddAsync(params object[] entities)
@@ -210,24 +247,8 @@ public sealed class ScopedAccessMigrationTests : IClassFixture<ScopedAccessMigra
         return user.Id;
     }
 
-    private async Task<bool> TableExistsAsync(string table)
-        => await ScalarAsync<bool>($"SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = '{table}')");
-
-    private async Task<List<string>> ColumnsAsync(string table)
-    {
-        await using var connection = new NpgsqlConnection(_connectionString);
-        await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(
-            $"SELECT column_name FROM information_schema.columns WHERE table_name = '{table}'", connection);
-        await using var reader = await command.ExecuteReaderAsync();
-        var columns = new List<string>();
-        while (await reader.ReadAsync())
-        {
-            columns.Add(reader.GetString(0));
-        }
-
-        return columns;
-    }
+    private static async Task ShouldBreakAForeignKeyAsync(Func<Task> act)
+        => await act.Should().ThrowAsync<PostgresException>().Where(e => e.SqlState == PostgresErrorCodes.ForeignKeyViolation);
 
     private async Task ExecuteAsync(string sql)
     {
