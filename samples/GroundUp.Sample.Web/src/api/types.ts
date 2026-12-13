@@ -393,3 +393,99 @@ export interface DevEmailDto {
   expiresAt: string;
   sentAt: string;
 }
+
+// ── Settings (GU-91) ─────────────────────────────────────────
+
+/** The setting data types, as numbers (SettingDataType). */
+export const SettingDataType = { String: 0, Int: 1, Long: 2, Decimal: 3, Bool: 4, DateTime: 5, Date: 6, Json: 7 } as const;
+export type SettingDataType = (typeof SettingDataType)[keyof typeof SettingDataType];
+
+export interface SettingOptionDto {
+  id: string;
+  value: string;
+  label: string;
+  displayOrder: number;
+}
+
+export interface SettingDefinitionDto {
+  id: string;
+  key: string;
+  dataType: SettingDataType;
+  defaultValue: string | null;
+  groupId: string | null;
+  displayName: string;
+  description: string | null;
+  placeholder: string | null;
+  category: string | null;
+  displayOrder: number;
+  isVisible: boolean;
+  isReadOnly: boolean;
+  allowMultiple: boolean;
+  isEncrypted: boolean;
+  isSecret: boolean;
+  isRequired: boolean;
+  minValue: string | null;
+  maxValue: string | null;
+  minLength: number | null;
+  maxLength: number | null;
+  regexPattern: string | null;
+  validationMessage: string | null;
+  allowedLevelIds: string[];
+  options: SettingOptionDto[];
+}
+
+/** A row of GET /api/settings: the value that applies at the tab's scope, and where it comes from. */
+export interface ResolvedSettingDto {
+  definition: SettingDefinitionDto;
+  /** Masked (***REDACTED***) for a secret; null when nothing is set and there is no default. */
+  effectiveValue: string | null;
+  sourceLevelId: string | null;
+  sourceScopeId: string | null;
+  isInherited: boolean;
+  /** Null: the definition's default. */
+  sourceLevelKey: string | null;
+  sourceName: string | null;
+}
+
+export interface SettingGroupDto {
+  id: string;
+  key: string;
+  displayName: string;
+  description: string | null;
+  icon: string | null;
+  displayOrder: number;
+}
+
+/** One scope of a setting's tree (GET /api/settings/{key}/values and .../children). */
+export interface SettingNodeDto {
+  levelId: string;
+  levelKey: string;
+  scopeId: string;
+  name: string;
+  hasValue: boolean;
+  /** Null when none, secret, or not readable here. */
+  value: string | null;
+  valueId: string | null;
+  effectiveValue: string | null;
+  sourceLevelKey: string | null;
+  sourceScopeId: string | null;
+  canRead: boolean;
+  canEdit: boolean;
+  levelAllowed: boolean;
+  canHaveChildren: boolean;
+}
+
+export interface SettingChainDto {
+  definition: SettingDefinitionDto;
+  /** System first, the tab's scope last. */
+  chain: SettingNodeDto[];
+}
+
+/** A stored setting value (PUT /api/settings/{key}). */
+export interface SettingValueDto {
+  id: string;
+  settingDefinitionId: string;
+  levelId: string;
+  scopeId: string;
+  value: string | null;
+}

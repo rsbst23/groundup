@@ -32,10 +32,10 @@ Requirements: [requirements.md](requirements.md). Design: [design.md](design.md)
 ## PR 91c: Settings pages
 
 - [x] 4. Mockups: the list and the key's page (above, here, below; a secret, a multi-select, a level not allowed, a value not readable). Stop for review.
-- [ ] 5. The list page and the demo settings
-  - [ ] 5.1 `DevSettingsSeeder` demo group (§8.4)
-  - [ ] 5.2 `api/settings.ts`; `routes/s.$scope/settings.index.tsx` with `ListTable`; `samePageIn` keeps `settings/{key}` and `settings/admin`
-  - [ ] 5.3 Web tests; `tsc`, lint, test, build; commit
+- [x] 5. The list page and the demo settings
+  - [x] 5.1 `DevSettingsSeeder` demo group (§8.4)
+  - [x] 5.2 `api/settings.ts`; `routes/s.$scope/settings.index.tsx` with `ListTable`; `samePageIn` keeps `settings/{key}` and `settings/admin`
+  - [x] 5.3 Web tests; `tsc`, lint, test, build; commit
   - _Requirements: 5.1, 5.5, 5.6_
 - [ ] 6. The key's page
   - [ ] 6.1 `routes/s.$scope/settings.$key.tsx`: header, the chain above as links, the tab's scope and its children per level (pages, search, Only show overrides)

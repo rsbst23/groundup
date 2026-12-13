@@ -22,12 +22,13 @@ import { Route as SScopeDataRouteImport } from './routes/s.$scope/data'
 import { Route as SScopeInvitationsRouteImport } from './routes/s.$scope/invitations'
 import { Route as SScopeJoinLinksRouteImport } from './routes/s.$scope/join-links'
 import { Route as SScopeMembersRouteImport } from './routes/s.$scope/members'
-import { Route as SScopeSettingsRouteImport } from './routes/s.$scope/settings'
 import { Route as SScopeSystemMembersRouteImport } from './routes/s.$scope/system-members'
 import { Route as SScopePoliciesIndexRouteImport } from './routes/s.$scope/policies.index'
 import { Route as SScopePoliciesPolicyIdRouteImport } from './routes/s.$scope/policies.$policyId'
 import { Route as SScopeRolesIndexRouteImport } from './routes/s.$scope/roles.index'
 import { Route as SScopeRolesRoleIdRouteImport } from './routes/s.$scope/roles.$roleId'
+import { Route as SScopeSettingsIndexRouteImport } from './routes/s.$scope/settings.index'
+import { Route as SScopeSettingsKeyRouteImport } from './routes/s.$scope/settings.$key'
 import { Route as SScopeMembersUserIdPermissionsRouteImport } from './routes/s.$scope/members_.$userId.permissions'
 
 const IndexRoute = IndexRouteImport.update({
@@ -95,11 +96,6 @@ const SScopeMembersRoute = SScopeMembersRouteImport.update({
   path: '/members',
   getParentRoute: () => SScopeRoute,
 } as any)
-const SScopeSettingsRoute = SScopeSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => SScopeRoute,
-} as any)
 const SScopeSystemMembersRoute = SScopeSystemMembersRouteImport.update({
   id: '/system-members',
   path: '/system-members',
@@ -125,6 +121,16 @@ const SScopeRolesRoleIdRoute = SScopeRolesRoleIdRouteImport.update({
   path: '/roles/$roleId',
   getParentRoute: () => SScopeRoute,
 } as any)
+const SScopeSettingsIndexRoute = SScopeSettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
+  getParentRoute: () => SScopeRoute,
+} as any)
+const SScopeSettingsKeyRoute = SScopeSettingsKeyRouteImport.update({
+  id: '/settings/$key',
+  path: '/settings/$key',
+  getParentRoute: () => SScopeRoute,
+} as any)
 const SScopeMembersUserIdPermissionsRoute =
   SScopeMembersUserIdPermissionsRouteImport.update({
     id: '/members_/$userId/permissions',
@@ -145,13 +151,14 @@ export interface FileRoutesByFullPath {
   '/s/$scope/invitations': typeof SScopeInvitationsRoute
   '/s/$scope/join-links': typeof SScopeJoinLinksRoute
   '/s/$scope/members': typeof SScopeMembersRoute
-  '/s/$scope/settings': typeof SScopeSettingsRoute
   '/s/$scope/system-members': typeof SScopeSystemMembersRoute
   '/s/$scope/': typeof SScopeIndexRoute
   '/s/$scope/policies/$policyId': typeof SScopePoliciesPolicyIdRoute
   '/s/$scope/roles/$roleId': typeof SScopeRolesRoleIdRoute
+  '/s/$scope/settings/$key': typeof SScopeSettingsKeyRoute
   '/s/$scope/policies/': typeof SScopePoliciesIndexRoute
   '/s/$scope/roles/': typeof SScopeRolesIndexRoute
+  '/s/$scope/settings/': typeof SScopeSettingsIndexRoute
   '/s/$scope/members/$userId/permissions': typeof SScopeMembersUserIdPermissionsRoute
 }
 export interface FileRoutesByTo {
@@ -166,13 +173,14 @@ export interface FileRoutesByTo {
   '/s/$scope/invitations': typeof SScopeInvitationsRoute
   '/s/$scope/join-links': typeof SScopeJoinLinksRoute
   '/s/$scope/members': typeof SScopeMembersRoute
-  '/s/$scope/settings': typeof SScopeSettingsRoute
   '/s/$scope/system-members': typeof SScopeSystemMembersRoute
   '/s/$scope': typeof SScopeIndexRoute
   '/s/$scope/policies/$policyId': typeof SScopePoliciesPolicyIdRoute
   '/s/$scope/roles/$roleId': typeof SScopeRolesRoleIdRoute
+  '/s/$scope/settings/$key': typeof SScopeSettingsKeyRoute
   '/s/$scope/policies': typeof SScopePoliciesIndexRoute
   '/s/$scope/roles': typeof SScopeRolesIndexRoute
+  '/s/$scope/settings': typeof SScopeSettingsIndexRoute
   '/s/$scope/members/$userId/permissions': typeof SScopeMembersUserIdPermissionsRoute
 }
 export interface FileRoutesById {
@@ -189,13 +197,14 @@ export interface FileRoutesById {
   '/s/$scope/invitations': typeof SScopeInvitationsRoute
   '/s/$scope/join-links': typeof SScopeJoinLinksRoute
   '/s/$scope/members': typeof SScopeMembersRoute
-  '/s/$scope/settings': typeof SScopeSettingsRoute
   '/s/$scope/system-members': typeof SScopeSystemMembersRoute
   '/s/$scope/': typeof SScopeIndexRoute
   '/s/$scope/policies/$policyId': typeof SScopePoliciesPolicyIdRoute
   '/s/$scope/roles/$roleId': typeof SScopeRolesRoleIdRoute
+  '/s/$scope/settings/$key': typeof SScopeSettingsKeyRoute
   '/s/$scope/policies/': typeof SScopePoliciesIndexRoute
   '/s/$scope/roles/': typeof SScopeRolesIndexRoute
+  '/s/$scope/settings/': typeof SScopeSettingsIndexRoute
   '/s/$scope/members_/$userId/permissions': typeof SScopeMembersUserIdPermissionsRoute
 }
 export interface FileRouteTypes {
@@ -213,13 +222,14 @@ export interface FileRouteTypes {
     | '/s/$scope/invitations'
     | '/s/$scope/join-links'
     | '/s/$scope/members'
-    | '/s/$scope/settings'
     | '/s/$scope/system-members'
     | '/s/$scope/'
     | '/s/$scope/policies/$policyId'
     | '/s/$scope/roles/$roleId'
+    | '/s/$scope/settings/$key'
     | '/s/$scope/policies/'
     | '/s/$scope/roles/'
+    | '/s/$scope/settings/'
     | '/s/$scope/members/$userId/permissions'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -234,13 +244,14 @@ export interface FileRouteTypes {
     | '/s/$scope/invitations'
     | '/s/$scope/join-links'
     | '/s/$scope/members'
-    | '/s/$scope/settings'
     | '/s/$scope/system-members'
     | '/s/$scope'
     | '/s/$scope/policies/$policyId'
     | '/s/$scope/roles/$roleId'
+    | '/s/$scope/settings/$key'
     | '/s/$scope/policies'
     | '/s/$scope/roles'
+    | '/s/$scope/settings'
     | '/s/$scope/members/$userId/permissions'
   id:
     | '__root__'
@@ -256,13 +267,14 @@ export interface FileRouteTypes {
     | '/s/$scope/invitations'
     | '/s/$scope/join-links'
     | '/s/$scope/members'
-    | '/s/$scope/settings'
     | '/s/$scope/system-members'
     | '/s/$scope/'
     | '/s/$scope/policies/$policyId'
     | '/s/$scope/roles/$roleId'
+    | '/s/$scope/settings/$key'
     | '/s/$scope/policies/'
     | '/s/$scope/roles/'
+    | '/s/$scope/settings/'
     | '/s/$scope/members_/$userId/permissions'
   fileRoutesById: FileRoutesById
 }
@@ -370,13 +382,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SScopeMembersRouteImport
       parentRoute: typeof SScopeRoute
     }
-    '/s/$scope/settings': {
-      id: '/s/$scope/settings'
-      path: '/settings'
-      fullPath: '/s/$scope/settings'
-      preLoaderRoute: typeof SScopeSettingsRouteImport
-      parentRoute: typeof SScopeRoute
-    }
     '/s/$scope/system-members': {
       id: '/s/$scope/system-members'
       path: '/system-members'
@@ -412,6 +417,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SScopeRolesRoleIdRouteImport
       parentRoute: typeof SScopeRoute
     }
+    '/s/$scope/settings/': {
+      id: '/s/$scope/settings/'
+      path: '/settings'
+      fullPath: '/s/$scope/settings/'
+      preLoaderRoute: typeof SScopeSettingsIndexRouteImport
+      parentRoute: typeof SScopeRoute
+    }
+    '/s/$scope/settings/$key': {
+      id: '/s/$scope/settings/$key'
+      path: '/settings/$key'
+      fullPath: '/s/$scope/settings/$key'
+      preLoaderRoute: typeof SScopeSettingsKeyRouteImport
+      parentRoute: typeof SScopeRoute
+    }
     '/s/$scope/members_/$userId/permissions': {
       id: '/s/$scope/members_/$userId/permissions'
       path: '/members/$userId/permissions'
@@ -427,13 +446,14 @@ interface SScopeRouteChildren {
   SScopeInvitationsRoute: typeof SScopeInvitationsRoute
   SScopeJoinLinksRoute: typeof SScopeJoinLinksRoute
   SScopeMembersRoute: typeof SScopeMembersRoute
-  SScopeSettingsRoute: typeof SScopeSettingsRoute
   SScopeSystemMembersRoute: typeof SScopeSystemMembersRoute
   SScopeIndexRoute: typeof SScopeIndexRoute
   SScopePoliciesPolicyIdRoute: typeof SScopePoliciesPolicyIdRoute
   SScopeRolesRoleIdRoute: typeof SScopeRolesRoleIdRoute
+  SScopeSettingsKeyRoute: typeof SScopeSettingsKeyRoute
   SScopePoliciesIndexRoute: typeof SScopePoliciesIndexRoute
   SScopeRolesIndexRoute: typeof SScopeRolesIndexRoute
+  SScopeSettingsIndexRoute: typeof SScopeSettingsIndexRoute
   SScopeMembersUserIdPermissionsRoute: typeof SScopeMembersUserIdPermissionsRoute
 }
 
@@ -442,13 +462,14 @@ const SScopeRouteChildren: SScopeRouteChildren = {
   SScopeInvitationsRoute: SScopeInvitationsRoute,
   SScopeJoinLinksRoute: SScopeJoinLinksRoute,
   SScopeMembersRoute: SScopeMembersRoute,
-  SScopeSettingsRoute: SScopeSettingsRoute,
   SScopeSystemMembersRoute: SScopeSystemMembersRoute,
   SScopeIndexRoute: SScopeIndexRoute,
   SScopePoliciesPolicyIdRoute: SScopePoliciesPolicyIdRoute,
   SScopeRolesRoleIdRoute: SScopeRolesRoleIdRoute,
+  SScopeSettingsKeyRoute: SScopeSettingsKeyRoute,
   SScopePoliciesIndexRoute: SScopePoliciesIndexRoute,
   SScopeRolesIndexRoute: SScopeRolesIndexRoute,
+  SScopeSettingsIndexRoute: SScopeSettingsIndexRoute,
   SScopeMembersUserIdPermissionsRoute: SScopeMembersUserIdPermissionsRoute,
 }
 

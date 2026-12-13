@@ -28,6 +28,7 @@ public static class SampleDevToolsServiceCollectionExtensions
         // AddGroundUpAuth registers the default sender with TryAdd, so replace it here
         services.Replace(ServiceDescriptor.Scoped<IInvitationEmailSender, DevMailboxInvitationEmailSender>());
         services.AddScoped<IDataSeeder, DevSettingsSeeder>();
+        services.AddScoped<IDataSeeder, DemoSettingsSeeder>();
         return services;
     }
 }
