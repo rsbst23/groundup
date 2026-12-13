@@ -137,7 +137,7 @@ There are no exceptions (since GU-82). Services that need query shapes the gener
 
 3. **Multi-tenancy at the repository layer.** `BaseTenantRepository` automatically filters all queries by the current tenant (from `ITenantContext`). Tenant isolation is enforced transparently — consuming code doesn't need to remember to filter. Access (who may do what) is a separate question, answered at scopes: see **Scoped Access** below.
 
-4. **OperationResult, not exceptions.** Business logic errors return `OperationResult.Fail(...)` instead of throwing exceptions. Exceptions are reserved for infrastructure/cross-cutting errors (e.g., `NotFoundException` for missing entities, mapped to HTTP status codes by middleware).
+4. **OperationResult, not exceptions.** Business logic errors return `OperationResult.Fail(...)` instead of throwing exceptions. Exceptions are reserved for infrastructure/cross-cutting errors (e.g., `NotFoundException` for missing entities, mapped to HTTP status codes by middleware). Validation failures name their fields: see **Errors and Field Errors** below.
 
 5. **Opt-in behaviors.** Audit fields (`IAuditable`), soft delete (`ISoftDeletable`), and tenant scoping (`ITenantEntity`) are interfaces that entities implement to opt in. Nothing is forced on all entities.
 
@@ -463,3 +463,21 @@ Enum values are accepted as the number or the name (`2` or `Revoked`). A value t
 Other 403s (refusals made in service code, such as the role rules) keep their own codes. Clients can show the missing permission instead of a bare 403; the sample web app does.
 
 **Attributed methods return `OperationResult`.** A method with `[RequiresPermission]` or `[RequiresSystemAdmin]` must return `Task<OperationResult>` or `Task<OperationResult<T>>`, so a refusal is always a result, never an exception. `AddAuthorized` throws at registration (and `AuthorizationInterceptor.Create` when called directly) for an interface that breaks the rule, naming the method.
+## Errors and Field Errors (GU-92)
+
+Every refusal is an `OperationResult`: `Success = false`, `StatusCode`, `ErrorCode` (`ErrorCodes`, `AuthErrorCodes`), `Message` and `Errors` (detail messages, or the permission keys a refusal names). A failure tied to request fields also carries `FieldErrors`: one `FieldError(Field, Message, Code)` per failure, so a form can show each error under its field without parsing messages. In JSON:
+
+```json
+{
+  "success": false, "statusCode": 400, "errorCode": "VALIDATION_FAILED", "message": "Validation failed",
+  "errors": ["'Email' is not a valid email address."],
+  "fieldErrors": [{ "field": "email", "message": "'Email' is not a valid email address.", "code": "EmailValidator" }]
+}
+```
+
+- **Field** is the path as the request body names it: each segment in System.Text.Json's camelCase (`email`, `options[0].value`, `urlValue`); empty for a rule on the whole request. **Code** is FluentValidation's error code (the validator's name, `NotEmptyValidator`, `MaximumLengthValidator`, ...) or the rule's `WithErrorCode("...")`, passed through as it is. `Errors` keeps the same messages, so a client that ignores `fieldErrors` still shows them.
+- **From a validator**: `validationResult.ToFailure<T>(message?)` (`GroundUp.Services.Validation`) gives 400 `VALIDATION_FAILED` with the messages and field errors; `BaseService.ValidateAsync` uses it, and so does every GroundUp service that runs a validator itself. Pass a message to keep a specific one (the auth services keep their first failure's message).
+- **From business logic**: `OperationResult<T>.FieldFailure("customerId", "The customer is not in this organization.", "CustomerNotFound")`, 400 by default (a status and an error code can be given).
+- **Passing a failure on**: `inner.AsFailure<T>()` (or `AsFailure()` to the non-generic result) returns the same failure as another result type, with the status, codes, message, errors and field errors. Use it instead of copying the properties, which would drop what the copy does not name; GroundUp itself has no hand-written copies left. Calling it on a success throws `InvalidOperationException`.
+- Exceptions do not carry field errors; the exception middleware's responses are unchanged.
+- The sample web app reads them in `ApiError.fieldErrors`; `fieldErrorsFor(error, fields)` places the first message for each form field and returns the rest, which `ErrorPanel` lists with their field (`placedFields` leaves out those a form shows).

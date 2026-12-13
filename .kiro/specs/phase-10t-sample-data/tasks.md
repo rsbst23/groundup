@@ -11,10 +11,10 @@ Requirements: [requirements.md](requirements.md). Design: [design.md](design.md)
   - [x] 1.4 Unit tests (§7, 92a: paths, codes, object-level rule, messages, `AsFailure` between all types and on success, `BaseService`); integration test: a 400 with `fieldErrors` from an auth endpoint; all suites; commit
   - _Requirements: 1.1 to 1.4, 1.6, 1.7_
 
-- [ ] 2. No layer drops field errors; the web client
-  - [ ] 2.1 The hand-written failure copies become `AsFailure` (98 places in 16 files, and `OrderService`); each place that left `Errors` out checked (§2.3, G6)
-  - [ ] 2.2 Web: `ApiError.fieldErrors`, `fieldErrorsFor`, `ErrorPanel` lists unplaced field errors (§2.4); web tests
-  - [ ] 2.3 ARCHITECTURE.md (field errors) and the API guide's error section; all suites; commit; PR info
+- [x] 2. No layer drops field errors; the web client
+  - [x] 2.1 The hand-written failure copies become `AsFailure` (98 places in 16 files, and `OrderService`); each place that left `Errors` out checked (§2.3, G6)
+  - [x] 2.2 Web: `ApiError.fieldErrors`, `fieldErrorsFor`, `ErrorPanel` lists unplaced field errors (§2.4); web tests
+  - [x] 2.3 ARCHITECTURE.md (field errors) and the API guide's error section; all suites; commit; PR info
   - _Requirements: 1.5, 5.5_
 
 ## PR 92a-2: Tenant-scoped sample data

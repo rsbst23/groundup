@@ -1,4 +1,4 @@
-import { isOperationResult } from './operationResult';
+import { isOperationResult, type FieldError } from './operationResult';
 
 /** Every failed API call ends as one of these, whatever shape the response had. */
 export class ApiError extends Error {
@@ -7,6 +7,8 @@ export class ApiError extends Error {
   readonly errorCode: string | null;
   /** Validation and other detail messages, flattened. */
   readonly errors: string[];
+  /** The failures tied to request fields (GU-92), for a form to show under each field. */
+  readonly fieldErrors: FieldError[];
   readonly correlationId: string | null;
   /** The parsed response body (or its text), for debugging. */
   readonly body: unknown;
@@ -16,6 +18,7 @@ export class ApiError extends Error {
     message: string;
     errorCode?: string | null;
     errors?: string[];
+    fieldErrors?: FieldError[];
     correlationId?: string | null;
     body?: unknown;
   }) {
@@ -24,6 +27,7 @@ export class ApiError extends Error {
     this.status = init.status;
     this.errorCode = init.errorCode ?? null;
     this.errors = init.errors ?? [];
+    this.fieldErrors = init.fieldErrors ?? [];
     this.correlationId = init.correlationId ?? null;
     this.body = init.body ?? null;
   }
@@ -90,6 +94,7 @@ export function parseErrorBody(
       message: stringOrNull(body.message) ?? fallbackMessage,
       errorCode: body.errorCode ?? null,
       errors: body.errors ?? [],
+      fieldErrors: toFieldErrors(body.fieldErrors),
       correlationId,
       body,
     });
@@ -118,4 +123,42 @@ export function parseErrorBody(
   }
 
   return new ApiError({ status, message: fallbackMessage, correlationId, body });
+}
+
+/** The body's field errors, keeping only well-formed entries. */
+function toFieldErrors(value: unknown): FieldError[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.flatMap((entry) =>
+    isObject(entry) && typeof entry.field === 'string' && typeof entry.message === 'string'
+      ? [{ field: entry.field, message: entry.message, code: stringOrNull(entry.code) }]
+      : [],
+  );
+}
+
+/**
+ * The field errors of a failed call for a form (GU-92): the first message for each of `fields`,
+ * and the field errors no field of the form takes (to show above the form). Not an ApiError, or no
+ * field errors: nothing placed, nothing left.
+ */
+export function fieldErrorsFor<F extends string>(
+  error: unknown,
+  fields: readonly F[],
+): { byField: Partial<Record<F, string>>; rest: FieldError[] } {
+  const byField: Partial<Record<F, string>> = {};
+  const rest: FieldError[] = [];
+  if (!(error instanceof ApiError)) {
+    return { byField, rest };
+  }
+  const known = new Set<string>(fields);
+  for (const fieldError of error.fieldErrors) {
+    if (known.has(fieldError.field)) {
+      const field = fieldError.field as F;
+      byField[field] ??= fieldError.message;
+    } else {
+      rest.push(fieldError);
+    }
+  }
+  return { byField, rest };
 }

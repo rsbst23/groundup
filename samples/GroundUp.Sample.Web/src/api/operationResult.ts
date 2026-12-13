@@ -6,6 +6,17 @@ export interface OperationResult<T> {
   errors?: string[] | null;
   statusCode: number;
   errorCode?: string | null;
+  /** The failures tied to request fields (GU-92); null when there are none. */
+  fieldErrors?: FieldError[] | null;
+}
+
+/** One failure tied to a request field (GroundUp.Core FieldError): the field's path as the body names it. */
+export interface FieldError {
+  /** camelCase path, for example `email` or `options[0].value`; empty for a rule on the whole request. */
+  field: string;
+  message: string;
+  /** For example `NotEmptyValidator`, or a custom code; null when none is known. */
+  code: string | null;
 }
 
 /** True for a body shaped like an OperationResult: a boolean `success` and a numeric `statusCode`. */
