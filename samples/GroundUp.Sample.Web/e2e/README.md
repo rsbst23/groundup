@@ -6,6 +6,7 @@ A real browser (Chromium) clicks through the sample web app against the running 
 |---|---|
 | `scoped-access.spec.ts` | Part 7: Scoped access (GU-105) |
 | `scope-per-tab.spec.ts` | Part 8: Each tab in its own scope (GU-112) |
+| `settings.spec.ts` | Part 9: Settings (GU-91) |
 
 ## Running them
 

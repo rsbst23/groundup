@@ -18,8 +18,13 @@ describe('samePageIn', () => {
     [`/s/${from}/roles/r1`, `/s/${to}/roles`],
     [`/s/${from}/policies/p1`, `/s/${to}/policies`],
     [`/s/${from}/members/u1/permissions`, `/s/${to}/members`],
+    [`/s/${from}/settings/x/y`, `/s/${to}/settings`],
   ])('a detail page goes to its list (the id belongs to the old scope): %s', (pathname, expected) => {
     expect(samePageIn(pathname, to)).toBe(expected);
+  });
+
+  it.each([`/s/${from}/settings/demo.count`, `/s/${from}/settings/admin`])('a setting keeps its key (the same in every scope): %s', (pathname) => {
+    expect(samePageIn(pathname, to)).toBe(pathname.replace(from, to));
   });
 
   it.each([`/s/${from}/`, `/s/${from}`, '/session', '/', `/s/${from}/unknown`])('otherwise the home page: %s', (pathname) => {

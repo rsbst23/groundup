@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" font-family="Roboto, Arial, sans-serif" font-size="14">
+  <title>GU-91 mockup 3: the editor in a row, by data type</title>
+  <rect width="1200" height="640" fill="#f5f5f5"/>
+  <text x="32" y="44" font-size="22">Editors (the "value" cell of a row you may change)</text>
+  <text x="32" y="68" fill="#757575" font-size="13">SAVE sends the value; CLEAR sends an empty value (the scope inherits again). Server errors (type, range, option) show under the editor.</text>
+
+  <g font-size="13">
+    <!-- Bool -->
+    <rect x="32" y="90" width="560" height="64" rx="4" fill="#fff" stroke="#e0e0e0"/>
+    <text x="48" y="118" font-weight="500">Bool</text><text x="48" y="138" fill="#9e9e9e" font-size="11">demo.enabled</text>
+    <rect x="200" y="108" width="38" height="22" rx="11" fill="#90caf9"/><circle cx="227" cy="119" r="9" fill="#1976d2"/><text x="248" y="124">On</text>
+
+    <!-- Int / Long / Decimal -->
+    <rect x="608" y="90" width="560" height="64" rx="4" fill="#fff" stroke="#e0e0e0"/>
+    <text x="624" y="118" font-weight="500">Int, Long, Decimal</text><text x="624" y="138" fill="#9e9e9e" font-size="11">demo.count</text>
+    <rect x="776" y="102" width="120" height="34" rx="4" fill="#fff" stroke="#bdbdbd"/><text x="788" y="124">100</text>
+    <text x="906" y="124" fill="#757575" font-size="12">0 to 100</text>
+
+    <!-- String -->
+    <rect x="32" y="166" width="560" height="74" rx="4" fill="#fff" stroke="#e0e0e0"/>
+    <text x="48" y="194" font-weight="500">String</text><text x="48" y="214" fill="#9e9e9e" font-size="11">demo.text</text>
+    <rect x="200" y="178" width="300" height="34" rx="4" fill="#fff" stroke="#d32f2f"/><text x="212" y="200">hello world!</text>
+    <text x="200" y="230" fill="#d32f2f" font-size="12">Letters and spaces only (the rule's message) · 12 / 50</text>
+
+    <!-- Options -->
+    <rect x="608" y="166" width="560" height="74" rx="4" fill="#fff" stroke="#e0e0e0"/>
+    <text x="624" y="194" font-weight="500">Options</text><text x="624" y="214" fill="#9e9e9e" font-size="11">demo.color</text>
+    <rect x="776" y="178" width="200" height="34" rx="4" fill="#fff" stroke="#bdbdbd"/><text x="788" y="200">Green ▾</text>
+    <text x="776" y="230" fill="#757575" font-size="12">The options' labels; the value sent is the option's value</text>
+
+    <!-- Multiple -->
+    <rect x="32" y="252" width="560" height="74" rx="4" fill="#fff" stroke="#e0e0e0"/>
+    <text x="48" y="280" font-weight="500">Several options</text><text x="48" y="300" fill="#9e9e9e" font-size="11">demo.channels</text>
+    <rect x="200" y="264" width="300" height="34" rx="4" fill="#fff" stroke="#bdbdbd"/>
+    <rect x="208" y="271" width="56" height="20" rx="10" fill="#eeeeee"/><text x="216" y="285" font-size="11">Email ✕</text>
+    <rect x="270" y="271" width="50" height="20" rx="10" fill="#eeeeee"/><text x="278" y="285" font-size="11">SMS ✕</text><text x="478" y="286">▾</text>
+    <text x="200" y="316" fill="#757575" font-size="12">Sent as a JSON array: ["email","sms"]</text>
+
+    <!-- Date / DateTime -->
+    <rect x="608" y="252" width="560" height="74" rx="4" fill="#fff" stroke="#e0e0e0"/>
+    <text x="624" y="280" font-weight="500">Date, DateTime</text><text x="624" y="300" fill="#9e9e9e" font-size="11">demo.start-date</text>
+    <rect x="776" y="264" width="150" height="34" rx="4" fill="#fff" stroke="#bdbdbd"/><text x="788" y="286">2026-12-31 📅</text>
+    <rect x="936" y="264" width="210" height="34" rx="4" fill="#fff" stroke="#bdbdbd"/><text x="948" y="286">2026-12-31 09:30 🕒</text>
+    <text x="776" y="316" fill="#757575" font-size="12">Browser pickers; sent as yyyy-MM-dd and ISO 8601 (UTC)</text>
+
+    <!-- Json -->
+    <rect x="32" y="338" width="560" height="120" rx="4" fill="#fff" stroke="#e0e0e0"/>
+    <text x="48" y="366" font-weight="500">Json</text><text x="48" y="386" fill="#9e9e9e" font-size="11">demo.layout</text>
+    <rect x="200" y="350" width="370" height="80" rx="4" fill="#fff" stroke="#bdbdbd"/>
+    <text x="212" y="372" font-family="monospace" font-size="12">{ "columns": 3,</text>
+    <text x="212" y="390" font-family="monospace" font-size="12">  "dense": true }</text>
+    <text x="200" y="448" fill="#2e7d32" font-size="12">Valid JSON (checked as you type; SAVE is off while it is not)</text>
+
+    <!-- Secret -->
+    <rect x="608" y="338" width="560" height="120" rx="4" fill="#fff" stroke="#e0e0e0"/>
+    <text x="624" y="366" font-weight="500">Secret</text><text x="624" y="386" fill="#9e9e9e" font-size="11">demo.api-key</text>
+    <text x="776" y="370">Set</text><text x="812" y="370" fill="#1976d2" font-size="13">REPLACE…</text>
+    <rect x="776" y="384" width="260" height="34" rx="4" fill="#fff" stroke="#bdbdbd"/><text x="788" y="406" fill="#9e9e9e">New value  ••••••</text>
+    <text x="776" y="440" fill="#757575" font-size="12">Never shown, only replaced or cleared. "Not set" when there is none.</text>
+
+    <!-- Read-only / not allowed / not readable -->
+    <rect x="32" y="470" width="1136" height="110" rx="4" fill="#fff" stroke="#e0e0e0"/>
+    <text x="48" y="498" font-weight="500">No editor</text>
+    <text x="48" y="526">Read-only setting</text><text x="260" y="526">standard</text><text x="340" y="526" fill="#9e9e9e" font-size="12">🔒 read-only (set by the application)</text>
+    <text x="48" y="550">Level not allowed</text><text x="260" y="550" fill="#9e9e9e">Not set at this level</text><text x="440" y="550" fill="#757575" font-size="12">(inherits 100 from Acme)</text>
+    <text x="48" y="574">No rights to read</text><text x="260" y="574" fill="#616161">Set</text><text x="300" y="574" fill="#9e9e9e" font-size="12">or "Not set"; no value</text>
+    <text x="700" y="526">No rights to change</text><text x="880" y="526">100</text><text x="920" y="526" fill="#9e9e9e" font-size="12">(no SAVE / CLEAR)</text>
+  </g>
+  <text x="32" y="612" fill="#757575" font-size="12">Values are shown the same way outside the editor: Off/On, option labels, chips, dates in the browser's format, JSON on one line.</text>
+</svg>

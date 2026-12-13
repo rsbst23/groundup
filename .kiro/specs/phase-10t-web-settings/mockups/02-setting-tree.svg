@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" font-family="Roboto, Arial, sans-serif" font-size="14">
+  <title>GU-91 mockup 2: one setting over the tree, rooted at the tab's scope</title>
+  <rect width="1200" height="900" fill="#f5f5f5"/>
+  <rect width="1200" height="64" fill="#1976d2"/>
+  <text x="24" y="40" fill="#fff" font-size="20" font-weight="500">GroundUp Sample</text>
+  <rect x="230" y="16" width="220" height="32" rx="16" fill="#1565c0" stroke="#90caf9"/>
+  <text x="248" y="37" fill="#fff" font-weight="500">Acme</text><text x="365" y="37" fill="#fff" font-weight="500">CHANGE</text>
+  <rect y="64" width="200" height="836" fill="#fff" stroke="#e0e0e0"/>
+  <g fill="#424242"><text x="24" y="100">Home</text><text x="24" y="136">Members</text><text x="24" y="172">Roles</text><text x="24" y="208">Policies</text><text x="24" y="244" fill="#1976d2" font-weight="500">Settings</text></g>
+
+  <text x="232" y="96" fill="#1976d2" font-size="13">‹ Settings</text>
+  <text x="232" y="126" font-size="24">Count</text>
+  <text x="232" y="148" fill="#757575" font-size="13">demo.count · Whole number, 0 to 100 · Default 1 · Can be set at System, Tenant, Workspace</text>
+  <text x="232" y="168" fill="#757575" font-size="13">How many items each page shows.</text>
+
+  <!-- Above -->
+  <text x="232" y="204" font-weight="500" font-size="15">Above Acme</text>
+  <rect x="232" y="214" width="938" height="48" fill="#fafafa" stroke="#e0e0e0"/>
+  <text x="248" y="243" fill="#616161">System</text><text x="330" y="243" fill="#9e9e9e" font-size="12">system</text>
+  <text x="560" y="243" fill="#616161">50</text>
+  <text x="1010" y="243" fill="#1976d2" font-size="13">OPEN SYSTEM ↗</text>
+  <text x="232" y="280" fill="#757575" font-size="12">Read-only here. OPEN goes to that scope's page for this setting (Ctrl-click: a new tab). Without rights there: "Set" or "Not set", no value.</text>
+
+  <!-- Here -->
+  <text x="232" y="318" font-weight="500" font-size="15">Here: Acme</text>
+  <rect x="232" y="328" width="938" height="72" fill="#fff" stroke="#1976d2"/>
+  <text x="248" y="360">Acme</text><text x="300" y="360" fill="#9e9e9e" font-size="12">tenant</text>
+  <rect x="560" y="342" width="120" height="36" rx="4" fill="#fff" stroke="#bdbdbd"/><text x="574" y="365">100</text>
+  <rect x="694" y="342" width="70" height="36" rx="4" fill="#1976d2"/><text x="711" y="365" fill="#fff" font-weight="500">SAVE</text>
+  <rect x="774" y="342" width="70" height="36" rx="4" fill="#fff" stroke="#1976d2"/><text x="788" y="365" fill="#1976d2" font-weight="500">CLEAR</text>
+  <text x="560" y="392" fill="#757575" font-size="12">Set here; without it Acme would use System's 50.</text>
+
+  <!-- Below -->
+  <text x="232" y="438" font-weight="500" font-size="15">Below Acme</text>
+  <rect x="980" y="420" width="38" height="22" rx="11" fill="#bdbdbd"/><circle cx="991" cy="431" r="9" fill="#fafafa" stroke="#9e9e9e"/>
+  <text x="1026" y="436" font-size="13">Only show overrides</text>
+
+  <rect x="232" y="452" width="938" height="380" fill="#fff" stroke="#e0e0e0"/>
+  <text x="248" y="478" font-weight="500" font-size="13" fill="#424242">Child organizations · 2</text>
+  <line x1="232" y1="488" x2="1170" y2="488" stroke="#eeeeee"/>
+  <text x="248" y="514">▾  Acme West</text>
+  <rect x="560" y="497" width="120" height="30" rx="4" fill="#fff" stroke="#bdbdbd"/><text x="572" y="517">200</text>
+  <text x="694" y="517" fill="#1976d2" font-size="13">SAVE · CLEAR</text><text x="820" y="517" fill="#757575" font-size="12">set here</text>
+  <text x="272" y="548" fill="#424242" font-size="12" font-weight="500">Workspaces under Acme West · 3</text>
+  <text x="272" y="574" font-size="13">Case 7</text><text x="560" y="574" fill="#757575" font-size="13">Inherits 200 from Acme West</text><text x="900" y="574" fill="#1976d2" font-size="13">SET</text>
+  <line x1="232" y1="590" x2="1170" y2="590" stroke="#eeeeee"/>
+  <text x="248" y="614">▸  Acme East</text><text x="560" y="614" fill="#757575" font-size="13">Inherits 100 from Acme</text><text x="900" y="614" fill="#1976d2" font-size="13">SET</text>
+  <line x1="232" y1="630" x2="1170" y2="630" stroke="#e0e0e0"/>
+
+  <text x="248" y="656" font-weight="500" font-size="13" fill="#424242">Workspaces · 1,240</text>
+  <rect x="440" y="640" width="220" height="28" rx="4" fill="#fff" stroke="#bdbdbd"/><text x="450" y="659" fill="#9e9e9e" font-size="12">Search workspaces</text>
+  <line x1="232" y1="676" x2="1170" y2="676" stroke="#eeeeee"/>
+  <text x="248" y="700">Case 1042</text>
+  <rect x="560" y="684" width="120" height="30" rx="4" fill="#fff" stroke="#bdbdbd"/><text x="572" y="704">80</text>
+  <text x="694" y="704" fill="#1976d2" font-size="13">SAVE · CLEAR</text><text x="820" y="704" fill="#757575" font-size="12">set here</text>
+  <line x1="232" y1="720" x2="1170" y2="720" stroke="#eeeeee"/>
+  <text x="248" y="744">Case 1043</text><text x="560" y="744" fill="#757575" font-size="13">Inherits 100 from Acme</text><text x="900" y="744" fill="#9e9e9e" font-size="12">you cannot change it here</text>
+  <line x1="232" y1="760" x2="1170" y2="760" stroke="#eeeeee"/>
+  <text x="248" y="784" fill="#616161">Case 2001</text><text x="560" y="784" fill="#616161" font-size="13">Set (you cannot read it)</text>
+  <text x="248" y="816" fill="#1976d2" font-size="13">SHOW MORE  (3 of 1,240)</text>
+
+  <g fill="#757575" font-size="12">
+    <text x="232" y="852">• Each level under a scope is its own list: paged, searchable when it has more than a page. ▸ opens a branch; an empty one says "Nothing below".</text>
+    <text x="232" y="870">• Only show overrides: each open list keeps the scopes with their own value. SET opens the editor in the row; CLEAR makes the scope inherit again.</text>
+    <text x="232" y="888">• A level the setting cannot be set at says "Not set at this level" with no editor. Rows the caller sees but cannot change have no buttons.</text>
+  </g>
+</svg>
