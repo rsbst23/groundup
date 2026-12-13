@@ -1504,7 +1504,7 @@ public sealed class AuthControllerTests
 
     // The scope rules are tested in AuthSessionServiceScopeTests; these check the HTTP adapter.
 
-    private const string WorkspaceClaim = "workspace:0195a3c1-0000-7000-8000-000000000042";
+    private const string TeamClaim = "team:0195a3c1-0000-7000-8000-000000000042";
 
     [Fact]
     public async Task Me_PassesTenantAndScopeClaim_AndReturnsTheScope()
@@ -1514,10 +1514,10 @@ public sealed class AuthControllerTests
         {
             new Claim("sub", TestUserId.ToString()),
             new Claim("tid", TestTenantId.ToString()),
-            new Claim("scp", WorkspaceClaim)
+            new Claim("scp", TeamClaim)
         });
-        var scope = new SessionScopeDto("workspace", Guid.NewGuid(), "Case 1", [new ScopeItemDto("tenant", TestTenantId, "Acme")]);
-        _authSessionService.DescribeScopeAsync(Arg.Any<Guid>(), TestTenantId, WorkspaceClaim, Arg.Any<CancellationToken>()).Returns(scope);
+        var scope = new SessionScopeDto("team", Guid.NewGuid(), "Case 1", [new ScopeItemDto("tenant", TestTenantId, "Acme")]);
+        _authSessionService.DescribeScopeAsync(Arg.Any<Guid>(), TestTenantId, TeamClaim, Arg.Any<CancellationToken>()).Returns(scope);
 
         // Act
         var result = await _sut.Me(new RequestScope());
@@ -1537,9 +1537,9 @@ public sealed class AuthControllerTests
             new Claim("sub", TestUserId.ToString()),
             new Claim("tid", TestTenantId.ToString()),
             new Claim("auth_time", authTime.ToUnixTimeSeconds().ToString()),
-            new Claim("scp", WorkspaceClaim)
+            new Claim("scp", TeamClaim)
         });
-        _authSessionService.RefreshTokenAsync(TestUserId, TestTenantId, Arg.Any<DateTimeOffset>(), WorkspaceClaim)
+        _authSessionService.RefreshTokenAsync(TestUserId, TestTenantId, Arg.Any<DateTimeOffset>(), TeamClaim)
             .Returns(OperationResult<string>.Ok(TestToken));
 
         // Act
@@ -1562,17 +1562,17 @@ public sealed class AuthControllerTests
             new Claim("tid", TestTenantId.ToString()),
             new Claim("auth_time", authTime.ToUnixTimeSeconds().ToString())
         });
-        _authSessionService.SetScopeAsync(TestUserId, "workspace", scopeId, Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
+        _authSessionService.SetScopeAsync(TestUserId, "team", scopeId, Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<string>.Ok(TestToken));
 
         // Act
-        var result = await _sut.SetScope(new SetScopeRequestDto("workspace", scopeId));
+        var result = await _sut.SetScope(new SetScopeRequestDto("team", scopeId));
 
         // Assert
         result.Should().BeOfType<OkResult>();
         await _authSessionService.Received(1).SetScopeAsync(
             TestUserId,
-            "workspace",
+            "team",
             scopeId,
             Arg.Is<DateTimeOffset?>(d => d.HasValue && d.Value.ToUnixTimeSeconds() == authTime.ToUnixTimeSeconds()),
             Arg.Any<CancellationToken>());
@@ -1584,11 +1584,11 @@ public sealed class AuthControllerTests
     {
         // Arrange
         SetAuthenticatedUser(new[] { new Claim("sub", TestUserId.ToString()), new Claim("tid", TestTenantId.ToString()) });
-        _authSessionService.SetScopeAsync(TestUserId, "workspace", Arg.Any<Guid>(), Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
+        _authSessionService.SetScopeAsync(TestUserId, "team", Arg.Any<Guid>(), Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<string>.Fail("Session has reached its maximum lifetime.", 401, GroundUp.Core.ErrorCodes.ReauthRequired));
 
         // Act
-        var result = await _sut.SetScope(new SetScopeRequestDto("workspace", Guid.NewGuid()));
+        var result = await _sut.SetScope(new SetScopeRequestDto("team", Guid.NewGuid()));
 
         // Assert
         var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
@@ -1604,7 +1604,7 @@ public sealed class AuthControllerTests
         SetAuthenticatedExternalIdpUser(new[] { new Claim("sub", TestUserId.ToString()) });
 
         // Act
-        var result = await _sut.SetScope(new SetScopeRequestDto("workspace", Guid.NewGuid()));
+        var result = await _sut.SetScope(new SetScopeRequestDto("team", Guid.NewGuid()));
 
         // Assert
         result.Should().BeOfType<UnauthorizedResult>();
@@ -1618,23 +1618,23 @@ public sealed class AuthControllerTests
         SetAuthenticatedUser(new[] { new Claim("sub", TestUserId.ToString()), new Claim("tid", TestTenantId.ToString()) });
         var page = new GroundUp.Core.Models.PaginatedData<ScopeItemDto>
         {
-            Items = [new ScopeItemDto("workspace", Guid.NewGuid(), "Case 1")],
+            Items = [new ScopeItemDto("team", Guid.NewGuid(), "Case 1")],
             PageNumber = 2,
             PageSize = 5,
             TotalRecords = 6
         };
         _authSessionService.ListSwitchableScopesAsync(
-                TestUserId, "workspace", TestTenantId, Arg.Any<GroundUp.Core.Models.FilterParams>(), Arg.Any<CancellationToken>())
+                TestUserId, "team", TestTenantId, Arg.Any<GroundUp.Core.Models.FilterParams>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<GroundUp.Core.Models.PaginatedData<ScopeItemDto>>.Ok(page));
 
         // Act
-        var result = await _sut.GetMyScopes("workspace", TestTenantId, pageNumber: 2, pageSize: 5, searchTerm: "case");
+        var result = await _sut.GetMyScopes("team", TestTenantId, pageNumber: 2, pageSize: 5, searchTerm: "case");
 
         // Assert
         result.Should().BeOfType<OkObjectResult>().Which.Value.Should().Be(page);
         await _authSessionService.Received(1).ListSwitchableScopesAsync(
             TestUserId,
-            "workspace",
+            "team",
             TestTenantId,
             Arg.Is<GroundUp.Core.Models.FilterParams>(f => f.PageNumber == 2 && f.PageSize == 5 && f.SearchTerm == "case"),
             Arg.Any<CancellationToken>());

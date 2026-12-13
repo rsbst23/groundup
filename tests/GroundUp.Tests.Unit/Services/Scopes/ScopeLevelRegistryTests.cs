@@ -67,7 +67,7 @@ public sealed class ScopeLevelRegistryTests
 
         (await _sut.GetAsync(System.Id)).Should().Be(System);
         (await _sut.GetAsync(Guid.NewGuid())).Should().BeNull();
-        (await _sut.GetAsync("workspace")).Should().BeNull();
+        (await _sut.GetAsync("team")).Should().BeNull();
     }
 
     [Fact]

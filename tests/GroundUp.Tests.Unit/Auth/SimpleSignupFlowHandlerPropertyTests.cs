@@ -318,7 +318,7 @@ public static class SimpleSignupArbitraries
 {
     private static readonly string[] ValidSlugs =
     {
-        "community", "default-org", "workspace", "shared-team",
+        "community", "default-org", "home-base", "shared-team",
         "public-space", "main-org", "team-alpha", "dev-hub"
     };
 

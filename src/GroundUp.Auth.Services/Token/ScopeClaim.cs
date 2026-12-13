@@ -2,7 +2,7 @@ namespace GroundUp.Auth.Services.Token;
 
 /// <summary>
 /// The optional session-scope claim (GU-105): <c>scp</c> = <c>{levelKey}:{scopeId}</c>, written only
-/// when the current scope is below the tenant (a workspace, for example). The token's <c>tid</c> is
+/// when the current scope is below the tenant (a team, for example). The token's <c>tid</c> is
 /// always the scope's owning tenant. Set by <c>POST /auth/set-scope</c>, kept by refresh, and
 /// cleared by set-tenant.
 /// </summary>

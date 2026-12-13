@@ -27,21 +27,21 @@ public sealed class ScopeHierarchyStartupCheckTests
     public async Task StartAsync_ApplicationLevelWithoutHierarchy_Throws()
     {
         var services = new ServiceCollection();
-        services.AddGroundUpScopes(l => l.AddLevel("workspace", "Workspace", ScopeLevelKeys.Tenant, inheritsRoles: false));
+        services.AddGroundUpScopes(l => l.AddLevel("team", "Team", ScopeLevelKeys.Tenant, inheritsRoles: false));
 
         var act = () => StartCheckAsync(services);
 
-        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*workspace*AddScopeHierarchy*");
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*team*AddScopeHierarchy*");
     }
 
     [Fact]
     public async Task StartAsync_ApplicationLevelWithItsHierarchy_Starts()
     {
         var services = new ServiceCollection();
-        services.AddGroundUpScopes(l => l.AddLevel("workspace", "Workspace", ScopeLevelKeys.Tenant, inheritsRoles: false));
-        var workspace = Substitute.For<IScopeHierarchy>();
-        workspace.LevelKey.Returns("workspace");
-        services.AddScoped(_ => workspace);
+        services.AddGroundUpScopes(l => l.AddLevel("team", "Team", ScopeLevelKeys.Tenant, inheritsRoles: false));
+        var team = Substitute.For<IScopeHierarchy>();
+        team.LevelKey.Returns("team");
+        services.AddScoped(_ => team);
 
         await StartCheckAsync(services);
     }

@@ -19,8 +19,8 @@ public sealed class DefaultScopeChainProviderTests
     private static readonly ScopeLevelDto TenantLevel =
         new(Guid.NewGuid(), ScopeLevelKeys.Tenant, "Tenant", null, SystemLevel.Id, true, true, 1);
 
-    private static readonly ScopeLevelDto WorkspaceLevel =
-        new(Guid.NewGuid(), "workspace", "Workspace", null, TenantLevel.Id, false, false, 2);
+    private static readonly ScopeLevelDto TeamLevel =
+        new(Guid.NewGuid(), "team", "Team", null, TenantLevel.Id, false, false, 2);
 
     private readonly ICurrentScope _currentScope = Substitute.For<ICurrentScope>();
     private readonly IScopeChainService _chains = Substitute.For<IScopeChainService>();
@@ -34,17 +34,17 @@ public sealed class DefaultScopeChainProviderTests
     private DefaultScopeChainProvider Create() => new(_currentScope, _chains, _registry);
 
     [Fact]
-    public async Task GetScopeChainAsync_WorkspaceInChildTenant_IsTheWholeChainMostSpecificFirst()
+    public async Task GetScopeChainAsync_TeamInChildTenant_IsTheWholeChainMostSpecificFirst()
     {
         // Arrange: Case 1042 → Acme West → Acme → System
-        var workspace = new ScopeRef(WorkspaceLevel.Id, Guid.NewGuid());
+        var team = new ScopeRef(TeamLevel.Id, Guid.NewGuid());
         var acmeWest = new ScopeRef(TenantLevel.Id, Guid.NewGuid());
         var acme = new ScopeRef(TenantLevel.Id, Guid.NewGuid());
         var system = new ScopeRef(SystemLevel.Id, ScopeIds.System);
-        _currentScope.GetAsync(Arg.Any<CancellationToken>()).Returns(workspace);
-        _chains.GetChainAsync(workspace, Arg.Any<CancellationToken>()).Returns(new ScopeChain(
+        _currentScope.GetAsync(Arg.Any<CancellationToken>()).Returns(team);
+        _chains.GetChainAsync(team, Arg.Any<CancellationToken>()).Returns(new ScopeChain(
         [
-            new ScopeNode(workspace, "workspace", "Case 1042", acmeWest),
+            new ScopeNode(team, "team", "Case 1042", acmeWest),
             new ScopeNode(acmeWest, "tenant", "Acme West", acme),
             new ScopeNode(acme, "tenant", "Acme", system),
             new ScopeNode(system, "system", "System", null)
@@ -55,7 +55,7 @@ public sealed class DefaultScopeChainProviderTests
 
         // Assert
         result.Select(e => (e.LevelId, e.ScopeId)).Should().Equal(
-            (workspace.LevelId, workspace.ScopeId),
+            (team.LevelId, team.ScopeId),
             (acmeWest.LevelId, acmeWest.ScopeId),
             (acme.LevelId, acme.ScopeId),
             (SystemLevel.Id, ScopeIds.System));

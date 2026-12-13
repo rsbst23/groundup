@@ -3,16 +3,16 @@ using GroundUp.Core.Scopes;
 namespace GroundUp.Core.Entities.Scopes;
 
 /// <summary>
-/// A kind of scope (System, Tenant, Workspace, or a level the application defines). Levels are
+/// A kind of scope: System, Tenant, or a level the application defines (a team, say). Levels are
 /// registered in code with <c>AddGroundUpScopes</c> and synced to this table at startup; scopes (each
-/// tenant, each workspace) are rows of their own tables. Shared by settings, auth and later modules.
+/// tenant, each team) are rows of their own tables. Shared by settings, auth and later modules.
 /// </summary>
 public sealed class ScopeLevel : BaseEntity, IAuditable
 {
-    /// <summary>Stable key, unique and lower case (for example "system", "tenant", "workspace").</summary>
+    /// <summary>Stable key, unique and lower case (for example "system", "tenant", "team").</summary>
     public string Key { get; set; } = string.Empty;
 
-    /// <summary>Display name (for example "System", "Tenant", "Workspace").</summary>
+    /// <summary>Display name (for example "System", "Tenant", "Team").</summary>
     public string Name { get; set; } = string.Empty;
 
     /// <summary>Optional description of this level.</summary>
@@ -26,7 +26,7 @@ public sealed class ScopeLevel : BaseEntity, IAuditable
 
     /// <summary>
     /// Whether roles held at the parent scope also count at a scope of this level (Tenant: yes;
-    /// Workspace: no, access there is explicit).
+    /// Team: no, access there is explicit).
     /// </summary>
     public bool InheritsRoles { get; set; }
 

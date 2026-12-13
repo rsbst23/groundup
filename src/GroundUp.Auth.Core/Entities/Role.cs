@@ -21,7 +21,7 @@ public sealed class Role : BaseEntity, IAuditable
     public string? Description { get; set; }
 
     /// <summary>
-    /// The category label of this role (System, Application, or Workspace). Kept until the web console
+    /// The category label of this role (System, Application, or Custom). Kept until the web console
     /// moves to assignable levels (GU-105c); <see cref="AssignableLevelId"/> carries the meaning.
     /// </summary>
     public RoleType RoleType { get; set; }

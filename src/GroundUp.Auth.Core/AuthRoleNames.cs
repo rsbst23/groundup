@@ -30,7 +30,7 @@ public static class AuthRoleNames
 
     /// <summary>
     /// The name of a level's built-in Admin: <c>{levelName} Admin</c> ("System Admin", "Tenant Admin",
-    /// "Workspace Admin").
+    /// "Team Admin").
     /// </summary>
     /// <param name="levelName">The level's display name.</param>
     public static string AdminOf(string levelName) => $"{levelName} Admin";

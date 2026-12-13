@@ -21,6 +21,23 @@ public sealed class SetupOptions
     /// Rate limiting options for setup endpoints.
     /// </summary>
     public SetupRateLimitOptions RateLimit { get; set; } = new();
+
+    /// <summary>
+    /// The Keycloak names the setup wizard uses (GU-115): chosen by the application, never by GroundUp.
+    /// </summary>
+    public SetupKeycloakOptions Keycloak { get; set; } = new();
+}
+
+/// <summary>
+/// Bound from the "GroundUp:Setup:Keycloak" configuration section.
+/// </summary>
+public sealed class SetupKeycloakOptions
+{
+    /// <summary>
+    /// The clientId of the service-account client the wizard creates in the realm for GroundUp's admin
+    /// calls (for example <c>my-app-admin</c>). Required: the application names it.
+    /// </summary>
+    public string AdminClientId { get; set; } = string.Empty;
 }
 
 /// <summary>

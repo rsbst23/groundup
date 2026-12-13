@@ -144,13 +144,13 @@ public sealed class RoleRepositoryBridgeTests : IClassFixture<RoleRepositoryBrid
         await using var context = _db.CreateContext();
         var tenant = Guid.NewGuid();
 
-        var created = await Repository(context, tenant).AddAsync(new RoleDto(Guid.Empty, "Viewer", null, RoleType.Workspace, Guid.NewGuid(), true));
+        var created = await Repository(context, tenant).AddAsync(new RoleDto(Guid.Empty, "Viewer", null, RoleType.Custom, Guid.NewGuid(), true));
 
         var row = await context.Roles.AsNoTracking().SingleAsync(r => r.Id == created.Data!.Id);
         row.OwnerScopeId.Should().Be(tenant);
         row.OwnerLevelId.Should().Be(TestLevels.TenantId);
         row.AssignableLevelId.Should().Be(TestLevels.TenantId);
-        row.RoleType.Should().Be(RoleType.Workspace);
+        row.RoleType.Should().Be(RoleType.Custom);
         row.IsBuiltIn.Should().BeFalse("a tenant never creates a built-in role");
     }
 

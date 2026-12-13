@@ -91,7 +91,7 @@ public static class AuthErrorCodes
     public const string InvitationRequired = "INVITATION_REQUIRED";
 
     /// <summary>
-    /// The role cannot be assigned at this scope: its level is another level (for example a Workspace
+    /// The role cannot be assigned at this scope: its level is another level (for example a Team
     /// role at a tenant) (400, GU-105).
     /// </summary>
     public const string RoleNotAssignableHere = "ROLE_NOT_ASSIGNABLE_HERE";

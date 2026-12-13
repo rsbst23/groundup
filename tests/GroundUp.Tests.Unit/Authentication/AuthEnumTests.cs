@@ -46,7 +46,7 @@ public sealed class AuthEnumTests
     [Theory]
     [InlineData(RoleType.System, 0)]
     [InlineData(RoleType.Application, 1)]
-    [InlineData(RoleType.Workspace, 2)]
+    [InlineData(RoleType.Custom, 2)]
     public void RoleType_HasCorrectIntegerValues(RoleType member, int expectedValue)
     {
         ((int)member).Should().Be(expectedValue);

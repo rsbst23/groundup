@@ -22,7 +22,7 @@ public sealed class PermissionCacheVersions
     /// <summary>
     /// The scope's current version (0 until the first bump).
     /// </summary>
-    /// <param name="scopeId">The scope (a tenant id, a workspace id, or the System scope id).</param>
+    /// <param name="scopeId">The scope (a tenant id, a team id, or the System scope id).</param>
     public long Current(Guid scopeId) => _versions.TryGetValue(scopeId, out var version) ? version : 0;
 
     /// <summary>

@@ -13,7 +13,7 @@ namespace GroundUp.Core.Abstractions;
 /// </summary>
 public interface IScopeHierarchy
 {
-    /// <summary>The key of the level this hierarchy serves (for example "workspace").</summary>
+    /// <summary>The key of the level this hierarchy serves (for example "team").</summary>
     string LevelKey { get; }
 
     /// <summary>

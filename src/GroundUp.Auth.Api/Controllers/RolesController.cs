@@ -79,7 +79,7 @@ public sealed class RolesController : BaseController
         => ToActionResult(await _roleService.GetAsync(id, cancellationToken));
 
     /// <summary>
-    /// Creates a role (type Application or Workspace). Needs <c>auth.roles.write</c>.
+    /// Creates a role (type Application or Custom). Needs <c>auth.roles.write</c>.
     /// 409 <c>ROLE_NAME_TAKEN</c> when the name is used, ignoring case.
     /// </summary>
     [HttpPost]

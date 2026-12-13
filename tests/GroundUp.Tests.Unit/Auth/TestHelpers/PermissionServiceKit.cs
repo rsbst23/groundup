@@ -15,7 +15,7 @@ namespace GroundUp.Tests.Unit.Auth.TestHelpers;
 
 /// <summary>
 /// Substitutes and builders for <see cref="PermissionService"/> tests (GU-103, GU-105). Levels: System,
-/// Tenant (inherits roles, nests) and Workspace (does not inherit). Every tenant's chain is the tenant
+/// Tenant (inherits roles, nests) and Team (does not inherit). Every tenant's chain is the tenant
 /// then System unless <see cref="GivenChain"/> says otherwise. The grants substitute answers like the
 /// repository: the configured grants whose scope is among the requested ones.
 /// </summary>
@@ -23,7 +23,7 @@ internal sealed class PermissionServiceKit
 {
     public static readonly Guid SystemLevelId = new("10000000-0000-0000-0000-000000000001");
     public static readonly Guid TenantLevelId = new("10000000-0000-0000-0000-000000000002");
-    public static readonly Guid WorkspaceLevelId = new("10000000-0000-0000-0000-000000000003");
+    public static readonly Guid TeamLevelId = new("10000000-0000-0000-0000-000000000003");
 
     public static readonly ScopeRef SystemScope = new(SystemLevelId, ScopeIds.System);
 
@@ -31,7 +31,7 @@ internal sealed class PermissionServiceKit
     [
         new(SystemLevelId, ScopeLevelKeys.System, "System", null, null, false, false, 0),
         new(TenantLevelId, ScopeLevelKeys.Tenant, "Tenant", null, SystemLevelId, true, true, 1),
-        new(WorkspaceLevelId, "workspace", "Workspace", null, TenantLevelId, false, false, 2)
+        new(TeamLevelId, "team", "Team", null, TenantLevelId, false, false, 2)
     ];
 
     private readonly Dictionary<Guid, List<ScopedGrantDto>> _grants = new();
@@ -72,7 +72,7 @@ internal sealed class PermissionServiceKit
 
     public static ScopeRef Tenant(Guid tenantId) => new(TenantLevelId, tenantId);
 
-    public static ScopeRef Workspace(Guid workspaceId) => new(WorkspaceLevelId, workspaceId);
+    public static ScopeRef Team(Guid teamId) => new(TeamLevelId, teamId);
 
     /// <summary>Sets the current scope (what <c>HasPermissionAsync</c> checks at).</summary>
     public void GivenCurrentScope(ScopeRef? scope) => CurrentScope.GetAsync(Arg.Any<CancellationToken>()).Returns(scope);
@@ -88,12 +88,12 @@ internal sealed class PermissionServiceKit
     public void GivenChain(params Guid[] tenants)
         => _chains[tenants[0]] = TenantChain(tenants);
 
-    /// <summary>A workspace under the given tenant chain (the workspace's tenant first).</summary>
-    public void GivenWorkspace(Guid workspaceId, params Guid[] tenants)
+    /// <summary>A team under the given tenant chain (the team's tenant first).</summary>
+    public void GivenTeam(Guid teamId, params Guid[] tenants)
     {
         var tenantChain = TenantChain(tenants);
-        var node = new ScopeNode(Workspace(workspaceId), "workspace", "Workspace " + workspaceId, tenantChain.Scope.Scope);
-        _chains[workspaceId] = new ScopeChain([node, .. tenantChain.Nodes]);
+        var node = new ScopeNode(Team(teamId), "team", "Team " + teamId, tenantChain.Scope.Scope);
+        _chains[teamId] = new ScopeChain([node, .. tenantChain.Nodes]);
     }
 
     /// <summary>The scope has no chain (unknown, or a broken chain).</summary>

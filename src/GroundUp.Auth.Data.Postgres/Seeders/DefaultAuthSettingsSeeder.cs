@@ -54,7 +54,7 @@ public sealed class DefaultAuthSettingsSeeder : IDataSeeder
         await _settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
             Key: "auth.keycloak.shared-realm-name",
             DataType: SettingDataType.String,
-            DefaultValue: "groundup",
+            DefaultValue: null,
             DisplayName: "Shared Realm Name",
             Description: "The Keycloak realm name used for shared (non-enterprise) authentication.",
             Category: "Keycloak",

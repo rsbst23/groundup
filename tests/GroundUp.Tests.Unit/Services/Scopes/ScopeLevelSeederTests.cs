@@ -29,16 +29,16 @@ public sealed class ScopeLevelSeederTests
     {
         // Arrange
         var options = new ScopeLevelOptions();
-        new ScopeLevelBuilder(options).AddLevel("workspace", "Workspace", ScopeLevelKeys.Tenant, inheritsRoles: false);
+        new ScopeLevelBuilder(options).AddLevel("team", "Team", ScopeLevelKeys.Tenant, inheritsRoles: false);
         IReadOnlyList<ScopeLevelDefinition>? synced = null;
         _repository.SyncAsync(Arg.Do<IReadOnlyList<ScopeLevelDefinition>>(d => synced = d), Arg.Any<CancellationToken>())
-            .Returns(new ScopeLevelSyncResult(["workspace"], [], []));
+            .Returns(new ScopeLevelSyncResult(["team"], [], []));
 
         // Act
         await CreateSeeder(options).SeedAsync();
 
         // Assert
-        synced!.Select(d => d.Key).Should().Equal("system", "tenant", "workspace");
+        synced!.Select(d => d.Key).Should().Equal("system", "tenant", "team");
         Received.InOrder(() =>
         {
             _repository.SyncAsync(Arg.Any<IReadOnlyList<ScopeLevelDefinition>>(), Arg.Any<CancellationToken>());

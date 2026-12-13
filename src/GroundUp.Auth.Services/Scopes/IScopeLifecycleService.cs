@@ -5,7 +5,7 @@ namespace GroundUp.Auth.Services.Scopes;
 
 /// <summary>
 /// Access when an application creates or deletes a scope of its own levels (GU-105 design §7), for
-/// example a workspace. The application saves and deletes its own rows; this service keeps the auth
+/// example a team. The application saves and deletes its own rows; this service keeps the auth
 /// data in step: the creator becomes the new scope's Admin, and a deleted scope leaves no memberships,
 /// assignments, roles or policies behind. Organization provisioning uses it for new tenants.
 /// <para>

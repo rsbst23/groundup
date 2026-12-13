@@ -52,7 +52,7 @@ public static class PermissionKeysAuth
 
     /// <summary>
     /// Use the management rights held at a scope in the scopes below it too. Where a level does not
-    /// inherit roles (a workspace under a tenant), a right held above, such as <see cref="RolesAssign"/>
+    /// inherit roles (a team under a tenant), a right held above, such as <see cref="RolesAssign"/>
     /// or <see cref="MembersManage"/>, counts below only together with this key at the same scope.
     /// Built-in Admins hold every key, so an Admin above can always manage the scopes below.
     /// </summary>

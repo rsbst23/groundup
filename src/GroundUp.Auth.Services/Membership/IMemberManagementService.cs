@@ -129,7 +129,7 @@ public interface IMemberManagementService
     /// <summary>
     /// As <see cref="GetEffectivePermissionsAsync(Guid, FilterParams, Guid?, CancellationToken)"/>, at
     /// <paramref name="at"/>: the current scope when null, else any scope at or below it (GU-105, for
-    /// example a workspace of the current tenant).
+    /// example a team of the current tenant).
     /// </summary>
     /// <returns>A page of rows; 404 when the user is not a member of the current scope, or the scope is not at or below it.</returns>
     [RequiresPermission(PermissionKeysAuth.MembersRead, PermissionKeysAuth.PermissionsRead)]

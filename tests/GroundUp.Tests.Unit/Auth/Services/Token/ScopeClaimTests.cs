@@ -13,11 +13,11 @@ public sealed class ScopeClaimTests
     {
         var id = Guid.NewGuid();
 
-        var value = ScopeClaim.Format("workspace", id);
+        var value = ScopeClaim.Format("team", id);
 
-        value.Should().Be($"workspace:{id}");
+        value.Should().Be($"team:{id}");
         ScopeClaim.TryParse(value, out var key, out var scopeId).Should().BeTrue();
-        key.Should().Be("workspace");
+        key.Should().Be("team");
         scopeId.Should().Be(id);
     }
 
@@ -35,10 +35,10 @@ public sealed class ScopeClaimTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    [InlineData("workspace")]
-    [InlineData("workspace:")]
-    [InlineData("workspace:not-a-guid")]
-    [InlineData("workspace:00000000-0000-0000-0000-000000000000")]
+    [InlineData("team")]
+    [InlineData("team:")]
+    [InlineData("team:not-a-guid")]
+    [InlineData("team:00000000-0000-0000-0000-000000000000")]
     [InlineData(":0195a3c1-0000-7000-8000-000000000042")]
     public void TryParse_MalformedValue_IsFalse(string? value)
     {

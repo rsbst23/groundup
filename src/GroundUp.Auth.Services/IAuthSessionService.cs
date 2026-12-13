@@ -106,8 +106,8 @@ public interface IAuthSessionService
     /// <c>auth.scopes.manage-below</c>); otherwise the children where the user is an Active member.
     /// </summary>
     /// <param name="userId">The authenticated user's identifier.</param>
-    /// <param name="levelKey">The level to list (below Tenant, for example "workspace").</param>
-    /// <param name="parentScopeId">The parent scope (for a workspace, its tenant).</param>
+    /// <param name="levelKey">The level to list (below Tenant, for example "team").</param>
+    /// <param name="parentScopeId">The parent scope (for a team, its tenant).</param>
     /// <param name="filter">Paging and search by name.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The page; 404 for an unknown level or parent; 400 for System or Tenant; 403 when the user may not enter the parent.</returns>

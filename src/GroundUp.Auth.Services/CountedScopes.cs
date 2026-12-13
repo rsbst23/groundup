@@ -6,7 +6,7 @@ namespace GroundUp.Auth.Services;
 /// <summary>
 /// The scopes whose role assignments count at a scope (GU-105 design §5.1): the scope itself, then each
 /// parent while the level of the scope just visited inherits roles. With Tenant inheriting and
-/// Workspace not:
+/// Team not:
 /// <list type="bullet">
 ///   <item>Acme West → [Acme West, Acme, System].</item>
 ///   <item>Case 1042 → [Case 1042].</item>

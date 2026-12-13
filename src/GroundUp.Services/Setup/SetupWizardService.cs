@@ -37,6 +37,7 @@ internal sealed class SetupWizardService : ISetupWizardService
     private readonly IOptions<SetupTransactionLogOptions> _transactionLogOptions;
     private readonly KeycloakAdminHttpClient _keycloakClient;
     private readonly IOptions<BootstrapOptions> _bootstrapOptions;
+    private readonly IOptions<SetupOptions> _setupOptions;
     private readonly IIdentityBootstrapService _identityBootstrapService;
     private readonly IIdentityProviderAdminService _identityProviderAdminService;
     private readonly ILogger<SetupWizardService> _logger;
@@ -49,6 +50,7 @@ internal sealed class SetupWizardService : ISetupWizardService
         IOptions<SetupTransactionLogOptions> transactionLogOptions,
         KeycloakAdminHttpClient keycloakClient,
         IOptions<BootstrapOptions> bootstrapOptions,
+        IOptions<SetupOptions> setupOptions,
         IIdentityBootstrapService identityBootstrapService,
         IIdentityProviderAdminService identityProviderAdminService,
         ILogger<SetupWizardService> logger)
@@ -60,6 +62,7 @@ internal sealed class SetupWizardService : ISetupWizardService
         _transactionLogOptions = transactionLogOptions;
         _keycloakClient = keycloakClient;
         _bootstrapOptions = bootstrapOptions;
+        _setupOptions = setupOptions;
         _identityBootstrapService = identityBootstrapService;
         _identityProviderAdminService = identityProviderAdminService;
         _logger = logger;
@@ -229,7 +232,8 @@ internal sealed class SetupWizardService : ISetupWizardService
             var accessToken = tokenResponse.AccessToken;
 
             // 5. Check if client already exists
-            const string adminClientId = "groundup-admin-client";
+            // The application names its admin client (GroundUp:Setup:Keycloak:AdminClientId, GU-115)
+            var adminClientId = _setupOptions.Value.Keycloak.AdminClientId;
             var existingClient = await _keycloakClient.GetClientByClientIdAsync(
                 baseUrl, realm, accessToken, adminClientId, ct);
 
@@ -797,7 +801,7 @@ internal sealed class SetupWizardService : ISetupWizardService
         await _settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
             Key: "auth.keycloak.shared-realm-name",
             DataType: SettingDataType.String,
-            DefaultValue: "groundup",
+            DefaultValue: null!,
             DisplayName: "Shared Realm Name",
             Description: "The Keycloak realm name shared across tenants.",
             Category: null,

@@ -143,9 +143,9 @@ internal sealed class RoleService : IRoleService
             return validation.ToFailure<TenantRoleDto>(validation.Errors[0].ErrorMessage);
         }
 
-        if (request.RoleType is not (RoleType.Application or RoleType.Workspace))
+        if (request.RoleType is not (RoleType.Application or RoleType.Custom))
         {
-            return OperationResult<TenantRoleDto>.BadRequest("A role's type must be Application or Workspace.");
+            return OperationResult<TenantRoleDto>.BadRequest("A role's type must be Application or Custom.");
         }
 
         // The repository makes the current scope the owner; the role is assigned at its level, or at a

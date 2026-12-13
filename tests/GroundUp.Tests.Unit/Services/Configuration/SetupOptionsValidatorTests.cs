@@ -6,7 +6,7 @@ namespace GroundUp.Tests.Unit.Services.Configuration;
 
 /// <summary>
 /// Unit tests for <see cref="SetupOptionsValidator"/>.
-/// Validates the 4096-byte floor clamp for MaxRequestBodyBytes.
+/// Validates the 4096-byte floor clamp for MaxRequestBodyBytes and the required admin client id.
 /// </summary>
 public sealed class SetupOptionsValidatorTests
 {
@@ -16,7 +16,7 @@ public sealed class SetupOptionsValidatorTests
     public void Validate_MaxRequestBodyBytesBelow4096_ClampsTo4096()
     {
         // Arrange
-        var options = new SetupOptions { MaxRequestBodyBytes = 1000 };
+        var options = Options(1000);
 
         // Act
         var result = _validator.Validate(null, options);
@@ -30,7 +30,7 @@ public sealed class SetupOptionsValidatorTests
     public void Validate_MaxRequestBodyBytesAbove4096_Unchanged()
     {
         // Arrange
-        var options = new SetupOptions { MaxRequestBodyBytes = 65536 };
+        var options = Options(65536);
 
         // Act
         var result = _validator.Validate(null, options);
@@ -44,7 +44,7 @@ public sealed class SetupOptionsValidatorTests
     public void Validate_MaxRequestBodyBytesExactly4096_Unchanged()
     {
         // Arrange
-        var options = new SetupOptions { MaxRequestBodyBytes = 4096 };
+        var options = Options(4096);
 
         // Act
         var result = _validator.Validate(null, options);
@@ -55,10 +55,10 @@ public sealed class SetupOptionsValidatorTests
     }
 
     [Fact]
-    public void Validate_AlwaysReturnsSuccess()
+    public void Validate_ZeroBodySize_ClampsWithoutFailing()
     {
         // Arrange — even with a zero value, the validator clamps but never fails
-        var options = new SetupOptions { MaxRequestBodyBytes = 0 };
+        var options = Options(0);
 
         // Act
         var result = _validator.Validate(null, options);
@@ -67,4 +67,20 @@ public sealed class SetupOptionsValidatorTests
         result.Succeeded.Should().BeTrue();
         options.MaxRequestBodyBytes.Should().Be(4096);
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Validate_NoAdminClientId_FailsNamingTheKey(string adminClientId)
+    {
+        var options = new SetupOptions { Keycloak = { AdminClientId = adminClientId } };
+
+        var result = _validator.Validate(null, options);
+
+        result.Failed.Should().BeTrue();
+        result.FailureMessage.Should().Contain("GroundUp:Setup:Keycloak:AdminClientId is required");
+    }
+
+    private static SetupOptions Options(int maxRequestBodyBytes)
+        => new() { MaxRequestBodyBytes = maxRequestBodyBytes, Keycloak = { AdminClientId = "test-admin" } };
 }

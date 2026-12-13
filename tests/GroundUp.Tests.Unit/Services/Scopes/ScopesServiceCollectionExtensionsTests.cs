@@ -18,14 +18,14 @@ public sealed class ScopesServiceCollectionExtensionsTests
     {
         var services = new ServiceCollection();
 
-        services.AddGroundUpScopes(l => l.AddLevel("workspace", "Workspace", "tenant", inheritsRoles: false));
-        services.AddGroundUpScopes(l => l.AddLevel("folder", "Folder", "workspace", inheritsRoles: true));
+        services.AddGroundUpScopes(l => l.AddLevel("team", "Team", "tenant", inheritsRoles: false));
+        services.AddGroundUpScopes(l => l.AddLevel("folder", "Folder", "team", inheritsRoles: true));
 
         services.Count(d => d.ServiceType == typeof(IScopeLevelRegistry)).Should().Be(1);
         services.Count(d => d.ImplementationType == typeof(ScopeLevelSeeder)).Should().Be(1);
         using var provider = services.BuildServiceProvider();
         provider.GetRequiredService<IOptions<ScopeLevelOptions>>().Value.GetDefinitions()
-            .Select(d => d.Key).Should().Equal("system", "tenant", "workspace", "folder");
+            .Select(d => d.Key).Should().Equal("system", "tenant", "team", "folder");
     }
 
     [Fact]
@@ -47,11 +47,11 @@ public sealed class ScopesServiceCollectionExtensionsTests
     public void AddGroundUpScopes_InvalidRegistration_FailsWhenTheOptionsAreRead()
     {
         var services = new ServiceCollection();
-        services.AddGroundUpScopes(l => l.AddLevel("workspace", "Workspace", "team", inheritsRoles: false));
+        services.AddGroundUpScopes(l => l.AddLevel("team", "Team", "region", inheritsRoles: false));
         using var provider = services.BuildServiceProvider();
 
         var act = () => provider.GetRequiredService<IOptions<ScopeLevelOptions>>().Value;
 
-        act.Should().Throw<OptionsValidationException>().WithMessage("*'team', which is not registered*");
+        act.Should().Throw<OptionsValidationException>().WithMessage("*'region', which is not registered*");
     }
 }

@@ -22,7 +22,7 @@ public sealed class KeycloakAdminHttpClient
     };
 
     /// <summary>
-    /// The minimum required realm-management role list for the groundup-admin-client
+    /// The minimum required realm-management role list for the application's admin client
     /// service account.
     /// </summary>
     public static readonly string[] RequiredRealmManagementRoles =

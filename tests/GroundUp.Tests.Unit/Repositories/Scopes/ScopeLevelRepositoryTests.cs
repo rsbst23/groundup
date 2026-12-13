@@ -31,13 +31,13 @@ public sealed class ScopeLevelRepositoryTests : IDisposable
     public async Task SyncAsync_EmptyTable_InsertsEveryLevelWithParents()
     {
         // Arrange
-        var definitions = WithWorkspace().GetDefinitions();
+        var definitions = WithTeam().GetDefinitions();
 
         // Act
         var result = await SyncAsync(definitions);
 
         // Assert
-        result.Inserted.Should().Equal("system", "tenant", "workspace");
+        result.Inserted.Should().Equal("system", "tenant", "team");
         result.Updated.Should().BeEmpty();
         result.Unregistered.Should().BeEmpty();
 
@@ -45,19 +45,19 @@ public sealed class ScopeLevelRepositoryTests : IDisposable
         var levels = await context.Set<ScopeLevel>().AsNoTracking().ToDictionaryAsync(l => l.Key);
         levels["system"].ParentLevelId.Should().BeNull();
         levels["tenant"].ParentLevelId.Should().Be(levels["system"].Id);
-        levels["workspace"].ParentLevelId.Should().Be(levels["tenant"].Id);
+        levels["team"].ParentLevelId.Should().Be(levels["tenant"].Id);
         levels["tenant"].InheritsRoles.Should().BeTrue();
         levels["tenant"].AllowsNesting.Should().BeTrue();
-        levels["workspace"].InheritsRoles.Should().BeFalse();
-        levels["workspace"].Name.Should().Be("Workspace");
-        levels["workspace"].DisplayOrder.Should().Be(2);
+        levels["team"].InheritsRoles.Should().BeFalse();
+        levels["team"].Name.Should().Be("Team");
+        levels["team"].DisplayOrder.Should().Be(2);
     }
 
     [Fact]
     public async Task SyncAsync_SecondRunWithSameDefinitions_ChangesNothing()
     {
         // Arrange
-        var definitions = WithWorkspace().GetDefinitions();
+        var definitions = WithTeam().GetDefinitions();
         await SyncAsync(definitions);
         var idsBefore = await GetIdsAsync();
 
@@ -74,37 +74,37 @@ public sealed class ScopeLevelRepositoryTests : IDisposable
     public async Task SyncAsync_ChangedRegistration_UpdatesNameFlagsAndKeepsId()
     {
         // Arrange
-        await SyncAsync(WithWorkspace().GetDefinitions());
+        await SyncAsync(WithTeam().GetDefinitions());
         var idsBefore = await GetIdsAsync();
         var changed = new ScopeLevelOptions();
         new ScopeLevelBuilder(changed).AddLevel(
-            "workspace", "Case", ScopeLevelKeys.Tenant, inheritsRoles: true, allowsNesting: true, description: "A case",
+            "team", "Case", ScopeLevelKeys.Tenant, inheritsRoles: true, allowsNesting: true, description: "A case",
             membershipRule: MembershipRule.None);
 
         // Act
         var result = await SyncAsync(changed.GetDefinitions());
 
         // Assert
-        result.Updated.Should().Equal("workspace");
+        result.Updated.Should().Equal("team");
         await using var context = CreateContext();
-        var workspace = await context.Set<ScopeLevel>().AsNoTracking().SingleAsync(l => l.Key == "workspace");
-        workspace.Id.Should().Be(idsBefore["workspace"]);
-        workspace.Name.Should().Be("Case");
-        workspace.Description.Should().Be("A case");
-        workspace.InheritsRoles.Should().BeTrue();
-        workspace.AllowsNesting.Should().BeTrue();
-        workspace.MembershipRule.Should().Be(MembershipRule.None);
+        var team = await context.Set<ScopeLevel>().AsNoTracking().SingleAsync(l => l.Key == "team");
+        team.Id.Should().Be(idsBefore["team"]);
+        team.Name.Should().Be("Case");
+        team.Description.Should().Be("A case");
+        team.InheritsRoles.Should().BeTrue();
+        team.AllowsNesting.Should().BeTrue();
+        team.MembershipRule.Should().Be(MembershipRule.None);
     }
 
     [Fact]
     public async Task SyncAsync_ChangedParent_RepointsTheLevel()
     {
-        // Arrange: "folder" under workspace, then moved under tenant
-        var first = WithWorkspace();
-        new ScopeLevelBuilder(first).AddLevel("folder", "Folder", "workspace", inheritsRoles: true);
+        // Arrange: "folder" under team, then moved under tenant
+        var first = WithTeam();
+        new ScopeLevelBuilder(first).AddLevel("folder", "Folder", "team", inheritsRoles: true);
         await SyncAsync(first.GetDefinitions());
 
-        var second = WithWorkspace();
+        var second = WithTeam();
         new ScopeLevelBuilder(second).AddLevel("folder", "Folder", ScopeLevelKeys.Tenant, inheritsRoles: true);
 
         // Act
@@ -122,14 +122,14 @@ public sealed class ScopeLevelRepositoryTests : IDisposable
     public async Task SyncAsync_RowWithoutRegistration_IsLeftAloneAndReported()
     {
         // Arrange
-        await SyncAsync(WithWorkspace().GetDefinitions());
+        await SyncAsync(WithTeam().GetDefinitions());
 
-        // Act: the application no longer registers the workspace level
+        // Act: the application no longer registers the team level
         var result = await SyncAsync(new ScopeLevelOptions().GetDefinitions());
 
         // Assert
-        result.Unregistered.Should().Equal("workspace");
-        (await GetIdsAsync()).Should().ContainKey("workspace");
+        result.Unregistered.Should().Equal("team");
+        (await GetIdsAsync()).Should().ContainKey("team");
     }
 
     [Fact]
@@ -152,21 +152,21 @@ public sealed class ScopeLevelRepositoryTests : IDisposable
     public async Task GetAllAsync_ReturnsLevelsByDisplayOrder()
     {
         // Arrange
-        await SyncAsync(WithWorkspace().GetDefinitions());
+        await SyncAsync(WithTeam().GetDefinitions());
         await using var context = CreateContext();
 
         // Act
         var levels = await new ScopeLevelRepository(context, SqliteUniqueConstraintDetector.Instance).GetAllAsync();
 
         // Assert
-        levels.Select(l => l.Key).Should().Equal("system", "tenant", "workspace");
+        levels.Select(l => l.Key).Should().Equal("system", "tenant", "team");
         levels[1].ParentLevelId.Should().Be(levels[0].Id);
     }
 
-    private static ScopeLevelOptions WithWorkspace()
+    private static ScopeLevelOptions WithTeam()
     {
         var options = new ScopeLevelOptions();
-        new ScopeLevelBuilder(options).AddLevel("workspace", "Workspace", ScopeLevelKeys.Tenant, inheritsRoles: false);
+        new ScopeLevelBuilder(options).AddLevel("team", "Team", ScopeLevelKeys.Tenant, inheritsRoles: false);
         return options;
     }
 

@@ -6,21 +6,21 @@ using GroundUp.Core.Scopes;
 namespace GroundUp.Tests.Unit.Auth.Services;
 
 /// <summary>
-/// GU-105 design §5.1: the counted scopes of a chain. System → Tenant (inherits, nests) → Workspace
+/// GU-105 design §5.1: the counted scopes of a chain. System → Tenant (inherits, nests) → Team
 /// (does not inherit) → Item (inherits).
 /// </summary>
 public sealed class CountedScopesTests
 {
     private static readonly ScopeLevelDto System = Level(ScopeLevelKeys.System, inherits: false, parent: null);
     private static readonly ScopeLevelDto Tenant = Level(ScopeLevelKeys.Tenant, inherits: true, parent: System.Id);
-    private static readonly ScopeLevelDto Workspace = Level("workspace", inherits: false, parent: Tenant.Id);
-    private static readonly ScopeLevelDto Item = Level("item", inherits: true, parent: Workspace.Id);
-    private static readonly Dictionary<Guid, ScopeLevelDto> Levels = new[] { System, Tenant, Workspace, Item }.ToDictionary(l => l.Id);
+    private static readonly ScopeLevelDto Team = Level("team", inherits: false, parent: Tenant.Id);
+    private static readonly ScopeLevelDto Item = Level("item", inherits: true, parent: Team.Id);
+    private static readonly Dictionary<Guid, ScopeLevelDto> Levels = new[] { System, Tenant, Team, Item }.ToDictionary(l => l.Id);
 
     private static readonly ScopeRef SystemScope = new(System.Id, ScopeIds.System);
     private static readonly ScopeRef Acme = new(Tenant.Id, Guid.NewGuid());
     private static readonly ScopeRef AcmeWest = new(Tenant.Id, Guid.NewGuid());
-    private static readonly ScopeRef Case1042 = new(Workspace.Id, Guid.NewGuid());
+    private static readonly ScopeRef Case1042 = new(Team.Id, Guid.NewGuid());
     private static readonly ScopeRef Exhibit = new(Item.Id, Guid.NewGuid());
 
     [Fact]
@@ -32,11 +32,11 @@ public sealed class CountedScopesTests
         => CountedScopes.Of(Chain(AcmeWest, Acme, SystemScope), Levels).Should().Equal(AcmeWest, Acme, SystemScope);
 
     [Fact]
-    public void Workspace_StopsAtItself()
+    public void Team_StopsAtItself()
         => CountedScopes.Of(Chain(Case1042, AcmeWest, Acme, SystemScope), Levels).Should().Equal(Case1042);
 
     [Fact]
-    public void InheritingLevelBelowAWorkspace_StopsAtTheWorkspace()
+    public void InheritingLevelBelowATeam_StopsAtTheTeam()
         => CountedScopes.Of(Chain(Exhibit, Case1042, AcmeWest, Acme, SystemScope), Levels).Should().Equal(Exhibit, Case1042);
 
     [Fact]

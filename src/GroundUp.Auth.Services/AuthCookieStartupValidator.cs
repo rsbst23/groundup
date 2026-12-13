@@ -14,7 +14,7 @@ namespace GroundUp.Auth.Services;
 ///   stops the application: auth cookies would travel over plain HTTP. In Development it logs a warning.</item>
 ///   <item>A single-label <c>auth.application.default-domain</c> (for example <c>localhost</c>) logs a
 ///   warning: browsers drop a cookie whose Domain is a single label on subdomain hosts, so subdomain
-///   tenants cannot sign in. Use a two-part domain such as <c>groundup.test</c>.</item>
+///   tenants cannot sign in. Use a two-part domain such as <c>example.test</c>.</item>
 /// </list>
 /// </summary>
 public sealed class AuthCookieStartupValidator : IHostedService
@@ -107,7 +107,7 @@ public sealed class AuthCookieStartupValidator : IHostedService
             _logger.LogWarning(
                 "auth.application.default-domain is the single-label domain '{Domain}'. Browsers drop the auth cookie on " +
                 "subdomain hosts (for example tenant.{Domain}), so subdomain tenants cannot sign in. Use a domain with at " +
-                "least two labels, such as groundup.test.",
+                "least two labels, such as example.test.",
                 domain,
                 domain);
         }

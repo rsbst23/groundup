@@ -97,10 +97,10 @@ public sealed class RolesApiTests : AuthFlowTestBase
     {
         var org = await SeedOrganizationAsync();
 
-        var response = await SendAsync(HttpMethod.Post, "/api/roles", org.AdminToken, new { name = "Space", roleType = (int)RoleType.Workspace });
+        var response = await SendAsync(HttpMethod.Post, "/api/roles", org.AdminToken, new { name = "Space", roleType = (int)RoleType.Custom });
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
-        (await DataAsync(response)).GetProperty("roleType").GetInt32().Should().Be((int)RoleType.Workspace);
+        (await DataAsync(response)).GetProperty("roleType").GetInt32().Should().Be((int)RoleType.Custom);
     }
 
     [Fact]
