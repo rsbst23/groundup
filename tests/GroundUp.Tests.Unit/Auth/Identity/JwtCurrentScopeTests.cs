@@ -17,7 +17,7 @@ public sealed class JwtCurrentScopeTests
 {
     private static readonly ScopeLevelDto System = new(Guid.NewGuid(), "system", "System", null, null, false, false, 0);
     private static readonly ScopeLevelDto Tenant = new(Guid.NewGuid(), "tenant", "Tenant", null, System.Id, true, true, 1);
-    private static readonly ScopeLevelDto Workspace = new(Guid.NewGuid(), "workspace", "Workspace", null, Tenant.Id, false, false, 2);
+    private static readonly ScopeLevelDto Team = new(Guid.NewGuid(), "team", "Team", null, Tenant.Id, false, false, 2);
 
     private readonly ITenantContext _tenantContext = Substitute.For<ITenantContext>();
     private readonly IScopeLevelRegistry _levels = Substitute.For<IScopeLevelRegistry>();
@@ -28,7 +28,7 @@ public sealed class JwtCurrentScopeTests
     {
         _levels.GetAsync("system", Arg.Any<CancellationToken>()).Returns(System);
         _levels.GetAsync("tenant", Arg.Any<CancellationToken>()).Returns(Tenant);
-        _levels.GetAsync("workspace", Arg.Any<CancellationToken>()).Returns(Workspace);
+        _levels.GetAsync("team", Arg.Any<CancellationToken>()).Returns(Team);
         _tenantContext.TenantId.Returns(_tenantId);
     }
 
@@ -43,11 +43,11 @@ public sealed class JwtCurrentScopeTests
     [Fact]
     public async Task GetAsync_ScopeClaim_IsThatScope()
     {
-        var workspaceId = Guid.NewGuid();
+        var teamId = Guid.NewGuid();
 
-        var scope = await CreateSut(new Claim("scp", $"workspace:{workspaceId}")).GetAsync();
+        var scope = await CreateSut(new Claim("scp", $"team:{teamId}")).GetAsync();
 
-        scope.Should().Be(new ScopeRef(Workspace.Id, workspaceId));
+        scope.Should().Be(new ScopeRef(Team.Id, teamId));
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public sealed class JwtCurrentScopeTests
     }
 
     [Theory]
-    [InlineData("workspace:not-a-guid")]
+    [InlineData("team:not-a-guid")]
     [InlineData("nothing-here")]
     public async Task GetAsync_MalformedClaim_FallsBackToTheTenant(string value)
     {
@@ -91,7 +91,7 @@ public sealed class JwtCurrentScopeTests
     [Fact]
     public async Task GetAsync_UnauthenticatedPrincipalWithClaim_IgnoresTheClaim()
     {
-        _httpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("scp", $"workspace:{Guid.NewGuid()}")]));
+        _httpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("scp", $"team:{Guid.NewGuid()}")]));
         var accessor = Substitute.For<IHttpContextAccessor>();
         accessor.HttpContext.Returns(_httpContext);
 

@@ -18,7 +18,7 @@ public sealed class LevelAdminSeederTests : IDisposable
 {
     private static readonly ScopeLevelDto System = new(Guid.NewGuid(), "system", "System", null, null, false, false, 0);
     private static readonly ScopeLevelDto Tenant = new(Guid.NewGuid(), "tenant", "Tenant", null, System.Id, true, true, 1);
-    private static readonly ScopeLevelDto Workspace = new(Guid.NewGuid(), "workspace", "Workspace", null, Tenant.Id, false, false, 2);
+    private static readonly ScopeLevelDto Team = new(Guid.NewGuid(), "team", "Team", null, Tenant.Id, false, false, 2);
 
     private readonly AuthDbContext _dbContext;
     private readonly IScopeLevelRegistry _levels = Substitute.For<IScopeLevelRegistry>();
@@ -31,7 +31,7 @@ public sealed class LevelAdminSeederTests : IDisposable
         _dbContext = new AuthDbContext(options);
         _dbContext.Database.OpenConnection();
         _dbContext.Database.EnsureCreated();
-        GivenLevels(System, Tenant, Workspace);
+        GivenLevels(System, Tenant, Team);
     }
 
     public void Dispose()
@@ -69,7 +69,7 @@ public sealed class LevelAdminSeederTests : IDisposable
         Assert.Equal(AuthRoleNames.SystemAdmin, superAdmin.Name);
         Assert.Equal(RoleType.System, superAdmin.RoleType);
         Assert.Equal(AuthRoleNames.TenantAdmin, roles.Single(r => r.AssignableLevelId == Tenant.Id).Name);
-        Assert.Equal("Workspace Admin", roles.Single(r => r.AssignableLevelId == Workspace.Id).Name);
+        Assert.Equal("Team Admin", roles.Single(r => r.AssignableLevelId == Team.Id).Name);
         Assert.Empty(await _dbContext.RolePolicies.ToListAsync());
     }
 
@@ -86,11 +86,11 @@ public sealed class LevelAdminSeederTests : IDisposable
     public async Task SeedAsync_LevelRenamed_RenamesItsAdmin()
     {
         await CreateSut().SeedAsync();
-        GivenLevels(System, Tenant, Workspace with { Name = "Case" });
+        GivenLevels(System, Tenant, Team with { Name = "Case" });
 
         await CreateSut().SeedAsync();
 
-        var role = await _dbContext.Roles.AsNoTracking().SingleAsync(r => r.AssignableLevelId == Workspace.Id);
+        var role = await _dbContext.Roles.AsNoTracking().SingleAsync(r => r.AssignableLevelId == Team.Id);
         Assert.Equal("Case Admin", role.Name);
     }
 
@@ -99,7 +99,7 @@ public sealed class LevelAdminSeederTests : IDisposable
     {
         GivenLevels(System, Tenant);
         await CreateSut().SeedAsync();
-        GivenLevels(System, Tenant, Workspace);
+        GivenLevels(System, Tenant, Team);
 
         await CreateSut().SeedAsync();
 

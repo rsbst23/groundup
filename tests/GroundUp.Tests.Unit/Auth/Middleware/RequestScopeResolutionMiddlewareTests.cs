@@ -20,7 +20,7 @@ public sealed class RequestScopeResolutionMiddlewareTests
     private static readonly Guid UserId = Guid.NewGuid();
     private static readonly Guid TokenTenant = Guid.NewGuid();
     private static readonly Guid OtherTenant = Guid.NewGuid();
-    private static readonly ScopeRef Workspace = new(Guid.NewGuid(), Guid.NewGuid());
+    private static readonly ScopeRef Team = new(Guid.NewGuid(), Guid.NewGuid());
 
     private readonly IRequestScopeResolver _resolver = Substitute.For<IRequestScopeResolver>();
 
@@ -40,7 +40,7 @@ public sealed class RequestScopeResolutionMiddlewareTests
     [Fact]
     public async Task InvokeAsync_SignedOut_HeaderIgnored()
     {
-        var (context, tenant, _) = Create(authenticated: false, header: $"workspace:{Workspace.ScopeId}");
+        var (context, tenant, _) = Create(authenticated: false, header: $"team:{Team.ScopeId}");
 
         (await RunAsync(context)).Should().BeTrue();
         tenant.TenantId.Should().Be(Guid.Empty);
@@ -50,15 +50,15 @@ public sealed class RequestScopeResolutionMiddlewareTests
     [Fact]
     public async Task InvokeAsync_HeaderAllowed_TheRequestRunsInItsScopeAndOrganization()
     {
-        var (context, tenant, scope) = Create(tokenTenant: TokenTenant, header: $"workspace:{Workspace.ScopeId}");
-        _resolver.ResolveAsync(UserId, $"workspace:{Workspace.ScopeId}", Arg.Any<RequestTokenFacts>(), Arg.Any<CancellationToken>())
-            .Returns(RequestScopeResult.Ok(Workspace, OtherTenant));
+        var (context, tenant, scope) = Create(tokenTenant: TokenTenant, header: $"team:{Team.ScopeId}");
+        _resolver.ResolveAsync(UserId, $"team:{Team.ScopeId}", Arg.Any<RequestTokenFacts>(), Arg.Any<CancellationToken>())
+            .Returns(RequestScopeResult.Ok(Team, OtherTenant));
 
         (await RunAsync(context)).Should().BeTrue();
 
         tenant.TenantId.Should().Be(OtherTenant);
-        scope.Scope.Should().Be(Workspace);
-        scope.LevelKey.Should().Be("workspace");
+        scope.Scope.Should().Be(Team);
+        scope.LevelKey.Should().Be("team");
         await _resolver.Received(1).ResolveAsync(
             UserId, Arg.Any<string>(), Arg.Is<RequestTokenFacts>(t => t.TenantId == TokenTenant), Arg.Any<CancellationToken>());
     }
@@ -66,7 +66,7 @@ public sealed class RequestScopeResolutionMiddlewareTests
     [Fact]
     public async Task InvokeAsync_HeaderRefused_StopsWithTheRefusal()
     {
-        var (context, _, _) = Create(tokenTenant: TokenTenant, header: $"workspace:{Workspace.ScopeId}");
+        var (context, _, _) = Create(tokenTenant: TokenTenant, header: $"team:{Team.ScopeId}");
         _resolver.ResolveAsync(default, default!, default!, default).ReturnsForAnyArgs(
             RequestScopeResult.Refused(404, AuthErrorCodes.ScopeNotFound, "Scope not found."));
 
@@ -95,7 +95,7 @@ public sealed class RequestScopeResolutionMiddlewareTests
     [Fact]
     public async Task InvokeAsync_HeaderOnSignOut_Ignored()
     {
-        var (context, tenant, _) = Create(tokenTenant: TokenTenant, header: $"workspace:{Workspace.ScopeId}", method: "POST", path: "/auth/logout");
+        var (context, tenant, _) = Create(tokenTenant: TokenTenant, header: $"team:{Team.ScopeId}", method: "POST", path: "/auth/logout");
 
         (await RunAsync(context)).Should().BeTrue();
         tenant.TenantId.Should().Be(TokenTenant);

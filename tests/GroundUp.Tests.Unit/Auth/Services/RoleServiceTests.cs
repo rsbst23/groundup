@@ -320,10 +320,10 @@ public sealed class RoleServiceTests
     [Fact]
     public async Task CreateAsync_Valid_TrimsAddsAndPublishes()
     {
-        var created = new RoleDto(Guid.NewGuid(), "Viewer", null, RoleType.Workspace, TenantId, false);
+        var created = new RoleDto(Guid.NewGuid(), "Viewer", null, RoleType.Custom, TenantId, false);
         _roles.AddAsync(Arg.Any<RoleDto>(), Arg.Any<CancellationToken>()).Returns(OperationResult<RoleDto>.Ok(created, "Created", 201));
 
-        var result = await _sut.CreateAsync(new CreateRoleDto("  Viewer ", "  ", RoleType.Workspace));
+        var result = await _sut.CreateAsync(new CreateRoleDto("  Viewer ", "  ", RoleType.Custom));
 
         result.StatusCode.Should().Be(201);
         result.Data.Should().Be(TenantRoleDto.From(created, isDefault: false) with
@@ -331,7 +331,7 @@ public sealed class RoleServiceTests
             OwnerLevelKey = ScopeLevelKeys.Tenant, OwnerScopeId = TenantId, OwnerName = "Tenant " + TenantId, AssignableLevelKey = ScopeLevelKeys.Tenant
         });
         await _roles.Received(1).AddAsync(
-            Arg.Is<RoleDto>(r => r.Name == "Viewer" && r.Description == null && r.RoleType == RoleType.Workspace && r.TenantId == TenantId && !r.IsSystem),
+            Arg.Is<RoleDto>(r => r.Name == "Viewer" && r.Description == null && r.RoleType == RoleType.Custom && r.TenantId == TenantId && !r.IsSystem),
             Arg.Any<CancellationToken>());
         await _eventBus.Received(1).PublishAsync(
             Arg.Is<EntityCreatedEvent<RoleDto>>(e => e.Entity == created && e.TenantId == TenantId && e.UserId == CallerId),

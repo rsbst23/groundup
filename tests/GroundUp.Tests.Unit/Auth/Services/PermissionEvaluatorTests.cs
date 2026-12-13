@@ -80,7 +80,7 @@ public sealed class PermissionEvaluatorTests
     {
         // GU-105: a tenant's own role that happens to be called "TenantAdmin" is an ordinary role
         PermissionEvaluator.Evaluate([Role(Acme, "TenantAdmin")]).AllowAll.Should().BeFalse();
-        PermissionEvaluator.Evaluate([TenantAdmin(Acme) with { RoleName = "Workspace Admin" }]).AllowAll.Should().BeTrue();
+        PermissionEvaluator.Evaluate([TenantAdmin(Acme) with { RoleName = "Team Admin" }]).AllowAll.Should().BeTrue();
     }
 
     [Fact]

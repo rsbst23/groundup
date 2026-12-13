@@ -25,10 +25,10 @@ public sealed class SettingsAuthorizerTests
 
     private static readonly Guid SystemLevelId = Guid.NewGuid();
     private static readonly Guid TenantLevelId = Guid.NewGuid();
-    private static readonly Guid WorkspaceLevelId = Guid.NewGuid();
+    private static readonly Guid TeamLevelId = Guid.NewGuid();
     private static readonly ScopeRef System = new(SystemLevelId, ScopeIds.System);
     private static readonly ScopeRef Tenant = new(TenantLevelId, Guid.NewGuid());
-    private static readonly ScopeRef Workspace = new(WorkspaceLevelId, Guid.NewGuid());
+    private static readonly ScopeRef Team = new(TeamLevelId, Guid.NewGuid());
 
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IPermissionService _permissions = Substitute.For<IPermissionService>();
@@ -46,11 +46,11 @@ public sealed class SettingsAuthorizerTests
 
         var systemNode = new ScopeNode(System, ScopeLevelKeys.System, "System", null);
         var tenantNode = new ScopeNode(Tenant, ScopeLevelKeys.Tenant, "Acme", System);
-        var workspaceNode = new ScopeNode(Workspace, "workspace", "Case A", Tenant);
+        var teamNode = new ScopeNode(Team, "team", "Case A", Tenant);
         _chains.GetChainAsync(System, Arg.Any<CancellationToken>()).Returns(new ScopeChain([systemNode]));
         _chains.GetChainAsync(Tenant, Arg.Any<CancellationToken>()).Returns(new ScopeChain([tenantNode, systemNode]));
-        _chains.GetChainAsync(Workspace, Arg.Any<CancellationToken>()).Returns(new ScopeChain([workspaceNode, tenantNode, systemNode]));
-        InScope(Workspace);
+        _chains.GetChainAsync(Team, Arg.Any<CancellationToken>()).Returns(new ScopeChain([teamNode, tenantNode, systemNode]));
+        InScope(Team);
     }
 
     private SettingsAuthorizer Create(bool withBootstrap = true)
@@ -66,7 +66,7 @@ public sealed class SettingsAuthorizerTests
     private void Decide(string key, ScopeRef scope, EffectiveDecision decision)
         => _permissions.GetDecisionAtScopeAsync(_userId, key, scope, Arg.Any<CancellationToken>()).Returns(decision);
 
-    private Task<SettingsAuthorizationResult> WriteAsync(ScopeRef scope, string levelKey = "workspace")
+    private Task<SettingsAuthorizationResult> WriteAsync(ScopeRef scope, string levelKey = "team")
         => Create().AuthorizeWriteAsync(SessionKey, scope.LevelId, levelKey, scope.ScopeId);
 
     // ── Setup exception ───────────────────────────────────────────
@@ -175,7 +175,7 @@ public sealed class SettingsAuthorizerTests
     {
         SignedOut();
 
-        Assert.Equal(SettingsAuthorizationResult.Unauthenticated, await WriteAsync(Workspace));
+        Assert.Equal(SettingsAuthorizationResult.Unauthenticated, await WriteAsync(Team));
     }
 
     [Fact]
@@ -183,7 +183,7 @@ public sealed class SettingsAuthorizerTests
     {
         MakeSystemAdmin();
 
-        Assert.Equal(SettingsAuthorizationResult.Allowed, await WriteAsync(Workspace));
+        Assert.Equal(SettingsAuthorizationResult.Allowed, await WriteAsync(Team));
     }
 
     [Fact]
@@ -200,15 +200,15 @@ public sealed class SettingsAuthorizerTests
         MakeSystemAdmin();
         InScope(System);
 
-        Assert.Equal(SettingsAuthorizationResult.Allowed, await WriteAsync(Workspace));
+        Assert.Equal(SettingsAuthorizationResult.Allowed, await WriteAsync(Team));
     }
 
     [Fact]
     public async Task Write_ManageAtTheScope_Allowed()
     {
-        Decide(PermissionKeysAuth.SettingsManage, Workspace, EffectiveDecision.Allowed);
+        Decide(PermissionKeysAuth.SettingsManage, Team, EffectiveDecision.Allowed);
 
-        Assert.Equal(SettingsAuthorizationResult.Allowed, await WriteAsync(Workspace));
+        Assert.Equal(SettingsAuthorizationResult.Allowed, await WriteAsync(Team));
     }
 
     [Fact]
@@ -216,7 +216,7 @@ public sealed class SettingsAuthorizerTests
     {
         Decide(PermissionKeysAuth.SettingsManage, Tenant, EffectiveDecision.Allowed);
 
-        Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Workspace));
+        Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Team));
     }
 
     [Fact]
@@ -224,7 +224,7 @@ public sealed class SettingsAuthorizerTests
     {
         Decide(PermissionKeysAuth.SettingsManageBelow, Tenant, EffectiveDecision.Allowed);
 
-        Assert.Equal(SettingsAuthorizationResult.Allowed, await WriteAsync(Workspace));
+        Assert.Equal(SettingsAuthorizationResult.Allowed, await WriteAsync(Team));
     }
 
     [Fact]
@@ -233,24 +233,24 @@ public sealed class SettingsAuthorizerTests
         InScope(System);
         Decide(PermissionKeysAuth.SettingsManageBelow, System, EffectiveDecision.Allowed);
 
-        Assert.Equal(SettingsAuthorizationResult.Allowed, await WriteAsync(Workspace));
+        Assert.Equal(SettingsAuthorizationResult.Allowed, await WriteAsync(Team));
     }
 
     [Fact]
     public async Task Write_ManageBelowAtTheScopeItself_DoesNotCount()
     {
-        Decide(PermissionKeysAuth.SettingsManageBelow, Workspace, EffectiveDecision.Allowed);
+        Decide(PermissionKeysAuth.SettingsManageBelow, Team, EffectiveDecision.Allowed);
 
-        Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Workspace));
+        Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Team));
     }
 
     [Fact]
     public async Task Write_DenyAtTheScope_BeatsManageBelowAbove()
     {
-        Decide(PermissionKeysAuth.SettingsManage, Workspace, EffectiveDecision.Denied);
+        Decide(PermissionKeysAuth.SettingsManage, Team, EffectiveDecision.Denied);
         Decide(PermissionKeysAuth.SettingsManageBelow, Tenant, EffectiveDecision.Allowed);
 
-        Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Workspace));
+        Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Team));
     }
 
     [Fact]
@@ -260,7 +260,7 @@ public sealed class SettingsAuthorizerTests
         Decide(PermissionKeysAuth.SettingsManageBelow, Tenant, EffectiveDecision.Denied);
         Decide(PermissionKeysAuth.SettingsManageBelow, System, EffectiveDecision.Allowed);
 
-        Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Workspace));
+        Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Team));
     }
 
     [Fact]
@@ -275,15 +275,15 @@ public sealed class SettingsAuthorizerTests
     public async Task Write_NoRequestScope_Forbidden()
     {
         InScope(null);
-        Decide(PermissionKeysAuth.SettingsManage, Workspace, EffectiveDecision.Allowed);
+        Decide(PermissionKeysAuth.SettingsManage, Team, EffectiveDecision.Allowed);
 
-        Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Workspace));
+        Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Team));
     }
 
     [Fact]
     public async Task Write_UnknownScope_Forbidden()
     {
-        var unknown = new ScopeRef(WorkspaceLevelId, Guid.NewGuid());
+        var unknown = new ScopeRef(TeamLevelId, Guid.NewGuid());
         MakeSystemAdmin();
 
         Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(unknown));
@@ -292,9 +292,9 @@ public sealed class SettingsAuthorizerTests
     [Fact]
     public async Task Delete_ManageAtTheScope_Allowed()
     {
-        Decide(PermissionKeysAuth.SettingsManage, Workspace, EffectiveDecision.Allowed);
+        Decide(PermissionKeysAuth.SettingsManage, Team, EffectiveDecision.Allowed);
 
-        var result = await Create().AuthorizeDeleteAsync(SessionKey, WorkspaceLevelId, "workspace", Workspace.ScopeId);
+        var result = await Create().AuthorizeDeleteAsync(SessionKey, TeamLevelId, "team", Team.ScopeId);
 
         Assert.Equal(SettingsAuthorizationResult.Allowed, result);
     }
@@ -304,7 +304,7 @@ public sealed class SettingsAuthorizerTests
     {
         Decide(PermissionKeysAuth.SettingsManageBelow, Tenant, EffectiveDecision.Allowed);
 
-        Assert.True(await Create().CanManageAsync(Workspace));
+        Assert.True(await Create().CanManageAsync(Team));
         Assert.False(await Create().CanManageAsync(Tenant));
     }
 
@@ -315,9 +315,9 @@ public sealed class SettingsAuthorizerTests
     [InlineData(PermissionKeysAuth.SettingsManage)]
     public async Task CanRead_ReadOrManageAtTheScope_True(string key)
     {
-        Decide(key, Workspace, EffectiveDecision.Allowed);
+        Decide(key, Team, EffectiveDecision.Allowed);
 
-        Assert.True(await Create().CanReadAsync(Workspace));
+        Assert.True(await Create().CanReadAsync(Team));
     }
 
     [Theory]
@@ -327,17 +327,17 @@ public sealed class SettingsAuthorizerTests
     {
         Decide(key, Tenant, EffectiveDecision.Allowed);
 
-        Assert.True(await Create().CanReadAsync(Workspace));
+        Assert.True(await Create().CanReadAsync(Team));
     }
 
     [Fact]
     public async Task CanRead_ReadDeniedAtTheScope_BeatsReadBelowAbove()
     {
-        Decide(PermissionKeysAuth.SettingsRead, Workspace, EffectiveDecision.Denied);
-        Decide(PermissionKeysAuth.SettingsManage, Workspace, EffectiveDecision.Allowed);
+        Decide(PermissionKeysAuth.SettingsRead, Team, EffectiveDecision.Denied);
+        Decide(PermissionKeysAuth.SettingsManage, Team, EffectiveDecision.Allowed);
         Decide(PermissionKeysAuth.SettingsReadBelow, Tenant, EffectiveDecision.Allowed);
 
-        Assert.False(await Create().CanReadAsync(Workspace));
+        Assert.False(await Create().CanReadAsync(Team));
     }
 
     [Fact]
@@ -351,7 +351,7 @@ public sealed class SettingsAuthorizerTests
     [Fact]
     public async Task CanRead_NothingGranted_False()
     {
-        Assert.False(await Create().CanReadAsync(Workspace));
+        Assert.False(await Create().CanReadAsync(Team));
     }
 
     [Fact]
@@ -359,7 +359,7 @@ public sealed class SettingsAuthorizerTests
     {
         SignedOut();
 
-        Assert.False(await Create().CanReadAsync(Workspace));
+        Assert.False(await Create().CanReadAsync(Team));
     }
 
     // ── Children in the settings tree ─────────────────────────────

@@ -4,7 +4,7 @@ using GroundUp.Core.Entities;
 namespace GroundUp.Auth.Core.Entities;
 
 /// <summary>
-/// A user's membership at one scope (GU-105): the System scope, a tenant, a workspace, and so on.
+/// A user's membership at one scope (GU-105): the System scope, a tenant, a team, and so on.
 /// Replaces <c>UserTenant</c>. Levels and scopes live outside the auth context, so
 /// <see cref="LevelId"/> and <see cref="ScopeId"/> have no foreign key.
 /// </summary>

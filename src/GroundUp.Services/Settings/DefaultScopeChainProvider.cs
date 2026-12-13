@@ -7,7 +7,7 @@ namespace GroundUp.Services.Settings;
 /// <summary>
 /// Default implementation of <see cref="IScopeChainProvider"/>: the chain of the current scope
 /// (<see cref="ICurrentScope"/>) through the registered hierarchies, most specific first, for example
-/// Workspace → Tenant → parent tenants → System. Settings use the whole chain whatever the levels'
+/// Team → Tenant → parent tenants → System. Settings use the whole chain whatever the levels'
 /// <c>InheritsRoles</c> flags: values cascade down every level.
 /// <para>
 /// When the chain cannot be built (an unknown or broken scope), the chain is the current scope and

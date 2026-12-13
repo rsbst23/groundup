@@ -172,6 +172,7 @@ public class AuthFlowTestFixture : WebApplicationFactory<Program>, IAsyncLifetim
     {
         builder.UseSetting("GroundUp:Auth:JwtSigningKey", TestSigningKey);
         builder.UseSetting("GroundUp:Auth:CleanupIntervalMinutes", "60");
+        builder.UseSetting("GroundUp:Setup:Keycloak:AdminClientId", "test-admin");
         builder.UseSetting("GroundUp:Auth:TokenExpirationMinutes", "60");
         builder.UseSetting("GroundUp:Auth:AbsoluteSessionLifetimeMinutes", "480");
         builder.UseSetting("GroundUp:Auth:CookieSecure", "false"); // Allow HTTP in test server

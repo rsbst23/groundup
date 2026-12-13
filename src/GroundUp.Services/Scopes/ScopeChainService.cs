@@ -10,7 +10,7 @@ namespace GroundUp.Services.Scopes;
 /// <see cref="IScopeChainService"/> over the registered <see cref="IScopeHierarchy"/> implementations.
 /// <para>
 /// The walk asks each level's hierarchy once (<see cref="IScopeHierarchy.GetAncestorsAsync"/> returns a
-/// tenant and its parent tenants in one read), so Workspace → Tenant → Tenant → System is two queries.
+/// tenant and its parent tenants in one read), so Team → Tenant → Tenant → System is two queries.
 /// Every parent must be at the level's registered parent level, or at the same level when the level
 /// allows nesting. Chains are cached for <see cref="CacheDuration"/>; a rename or a move shows after
 /// that at the latest, or at once on this instance after <see cref="Evict"/>.

@@ -41,7 +41,7 @@ public sealed class RolePolicyListsApiTests : AdminApiTestBase
         await context.Roles.Where(r => r.Id == alpha)
             .ExecuteUpdateAsync(u => u.SetProperty(r => r.Description, "first role").SetProperty(r => r.RoleType, RoleType.Application));
         await context.Roles.Where(r => r.Id == beta)
-            .ExecuteUpdateAsync(u => u.SetProperty(r => r.Description, "zeta words").SetProperty(r => r.RoleType, RoleType.Workspace));
+            .ExecuteUpdateAsync(u => u.SetProperty(r => r.Description, "zeta words").SetProperty(r => r.RoleType, RoleType.Custom));
         await context.Tenants.Where(t => t.Id == org.TenantId)
             .ExecuteUpdateAsync(u => u.SetProperty(t => t.DefaultRoleId, alpha));
 
@@ -104,7 +104,7 @@ public sealed class RolePolicyListsApiTests : AdminApiTestBase
     {
         var s = await SeedAsync();
 
-        (await RoleNamesAsync(s.Org, "filters[roleType]=Workspace")).Should().Equal("Beta");
+        (await RoleNamesAsync(s.Org, "filters[roleType]=Custom")).Should().Equal("Beta");
         // The built-in TenantAdmin is an Application role, as organization provisioning created it before GU-105
         (await RoleNamesAsync(s.Org, "filters[roleType]=1")).Should().Equal("Alpha", AuthRoleNames.TenantAdmin, WorkspaceAdmin);
         (await RoleNamesAsync(s.Org, "filters[isSystem]=true")).Should().Equal(AuthRoleNames.TenantAdmin, WorkspaceAdmin);

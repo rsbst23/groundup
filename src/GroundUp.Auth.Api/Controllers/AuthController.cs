@@ -482,7 +482,7 @@ public sealed class AuthController : ControllerBase
     }
 
     /// <summary>
-    /// Selects the session's current scope (GU-105), for example a workspace inside the current tenant,
+    /// Selects the session's current scope (GU-105), for example a team inside the current tenant,
     /// and reissues the auth cookie the way set-tenant does: <c>tid</c> becomes the scope's owning tenant
     /// and <c>scp</c> the scope. A tenant-level scope is the same as set-tenant. Requires a GroundUp token.
     /// </summary>
@@ -517,9 +517,9 @@ public sealed class AuthController : ControllerBase
 
     /// <summary>
     /// Lists the scopes of a level below the tenant that the user can switch to under a parent scope,
-    /// for a scope picker (GU-105). The parent is at the level's parent level (for a workspace, its tenant).
+    /// for a scope picker (GU-105). The parent is at the level's parent level (for a team, its tenant).
     /// </summary>
-    /// <param name="level">The level to list, for example <c>workspace</c>.</param>
+    /// <param name="level">The level to list, for example <c>team</c>.</param>
     /// <param name="parent">The parent scope id.</param>
     /// <param name="pageNumber">Page number, from 1.</param>
     /// <param name="pageSize">Page size, at most 100.</param>

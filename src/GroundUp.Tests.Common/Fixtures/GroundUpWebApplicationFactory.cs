@@ -76,6 +76,8 @@ public abstract class GroundUpWebApplicationFactory<TEntryPoint, TContext>
         // Set required configuration values that startup validation expects
         builder.UseSetting("GroundUp:Auth:JwtSigningKey", "integration-test-signing-key-that-is-at-least-32-bytes-long!");
         builder.UseSetting("GroundUp:Auth:CleanupIntervalMinutes", "60");
+        // The application names its Keycloak admin client (GU-115); a neutral one for tests
+        builder.UseSetting("GroundUp:Setup:Keycloak:AdminClientId", "test-admin");
 
         builder.ConfigureTestServices(services =>
         {

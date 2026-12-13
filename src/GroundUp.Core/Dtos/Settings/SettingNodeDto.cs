@@ -5,7 +5,7 @@ namespace GroundUp.Core.Dtos.Settings;
 /// from, and what the caller may do there.
 /// </summary>
 /// <param name="LevelId">The level id (for a write).</param>
-/// <param name="LevelKey">The level key, for example "workspace".</param>
+/// <param name="LevelKey">The level key, for example "team".</param>
 /// <param name="ScopeId">The scope id.</param>
 /// <param name="Name">The scope's name.</param>
 /// <param name="HasValue">Whether a value is set at this scope.</param>

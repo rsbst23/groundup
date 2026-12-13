@@ -346,7 +346,7 @@ public sealed class RoleRepository : TenantScopedRepository<Role, RoleDto>, IRol
     /// <inheritdoc />
     /// <remarks>
     /// SYSTEM BYPASS: as the overload without a tenant. Only the Tenant level's built-in Admin reports
-    /// <paramref name="tenantId"/>; the Admins of other levels (a workspace's, say) are not tenant roles.
+    /// <paramref name="tenantId"/>; the Admins of other levels (a team's, say) are not tenant roles.
     /// </remarks>
     public async Task<OperationResult<RoleDto>> FindByIdAnyTenantAsync(
         Guid roleId,

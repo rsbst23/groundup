@@ -18,12 +18,12 @@ public sealed class SettingsServiceReadAuthorizationTests : IDisposable
 {
     private readonly SettingsTestFixture _fixture = new();
     private readonly ISettingsAuthorizer _authorizer = Substitute.For<ISettingsAuthorizer>();
-    private readonly SettingScopeEntry _workspace = new(Guid.NewGuid(), Guid.NewGuid());
+    private readonly SettingScopeEntry _team = new(Guid.NewGuid(), Guid.NewGuid());
     private readonly SettingScopeEntry _system = new(Guid.NewGuid(), ScopeIds.System);
 
     public SettingsServiceReadAuthorizationTests()
     {
-        _fixture.ScopeChainProvider.GetScopeChainAsync(Arg.Any<CancellationToken>()).Returns([_workspace, _system]);
+        _fixture.ScopeChainProvider.GetScopeChainAsync(Arg.Any<CancellationToken>()).Returns([_team, _system]);
     }
 
     public void Dispose() => _fixture.Dispose();
@@ -39,7 +39,7 @@ public sealed class SettingsServiceReadAuthorizationTests : IDisposable
             _authorizer);
 
     private void CanRead(bool allowed)
-        => _authorizer.CanReadAsync(new ScopeRef(_workspace.LevelId, _workspace.ScopeId), Arg.Any<CancellationToken>()).Returns(allowed);
+        => _authorizer.CanReadAsync(new ScopeRef(_team.LevelId, _team.ScopeId), Arg.Any<CancellationToken>()).Returns(allowed);
 
     [Fact]
     public async Task GetAllForScopeAsync_NotAllowedAtTheMostSpecificScope_PermissionRequired()

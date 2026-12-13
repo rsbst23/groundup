@@ -608,6 +608,7 @@ public sealed class SetupStatusComputationTests : IDisposable
             transactionLogOptions,
             keycloakClient,
             bootstrapOptions,
+            Options.Create(new SetupOptions { Keycloak = { AdminClientId = "test-admin" } }),
             _identityBootstrapService,
             _identityProviderAdminService,
             NullLogger<SetupWizardService>.Instance);

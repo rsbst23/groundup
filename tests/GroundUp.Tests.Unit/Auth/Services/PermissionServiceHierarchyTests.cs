@@ -10,8 +10,8 @@ namespace GroundUp.Tests.Unit.Auth.Services;
 /// <summary>
 /// GU-103 Requirement 4 and GU-105 Requirement 5: <see cref="PermissionService.HasPermissionAtScopeAsync"/>
 /// over a scope's counted scopes, its cache and versions, and the explanation read.
-/// Acme is the parent of Acme West, which is the parent of Case Tenant; Case 1042 is a workspace in
-/// Acme West (Workspace does not inherit roles).
+/// Acme is the parent of Acme West, which is the parent of Case Tenant; Case 1042 is a team in
+/// Acme West (Team does not inherit roles).
 /// </summary>
 public sealed class PermissionServiceHierarchyTests
 {
@@ -30,7 +30,7 @@ public sealed class PermissionServiceHierarchyTests
         _kit.GivenChain(CaseTenant, AcmeWest, Acme);
         _kit.GivenChain(AcmeWest, Acme);
         _kit.GivenChain(Acme);
-        _kit.GivenWorkspace(Case1042, AcmeWest, Acme);
+        _kit.GivenTeam(Case1042, AcmeWest, Acme);
         _sut = _kit.Create();
     }
 
@@ -86,20 +86,20 @@ public sealed class PermissionServiceHierarchyTests
     }
 
     [Fact]
-    public async Task TenantAdmin_DoesNotCountInAWorkspace()
+    public async Task TenantAdmin_DoesNotCountInATeam()
     {
         _kit.GivenGrants(UserId, TenantAdmin(AcmeWest), Allow(Acme, Key));
 
-        (await _sut.HasPermissionAtScopeAsync(UserId, Key, Workspace(Case1042))).Should().BeFalse(
-            "Workspace does not inherit roles: only roles assigned at the workspace count there");
+        (await _sut.HasPermissionAtScopeAsync(UserId, Key, Team(Case1042))).Should().BeFalse(
+            "Team does not inherit roles: only roles assigned at the team count there");
     }
 
     [Fact]
-    public async Task WorkspaceAssignment_CountsInTheWorkspaceOnly()
+    public async Task TeamAssignment_CountsInTheTeamOnly()
     {
         _kit.GivenGrants(UserId, Allow(Case1042, Key));
 
-        (await _sut.HasPermissionAtScopeAsync(UserId, Key, Workspace(Case1042))).Should().BeTrue();
+        (await _sut.HasPermissionAtScopeAsync(UserId, Key, Team(Case1042))).Should().BeTrue();
         (await Check(AcmeWest)).Should().BeFalse();
     }
 
@@ -110,7 +110,7 @@ public sealed class PermissionServiceHierarchyTests
         _kit.GivenGrants(UserId, Deny(Acme, Key));
 
         (await Check(CaseTenant)).Should().BeTrue();
-        (await _sut.HasPermissionAtScopeAsync(UserId, Key, Workspace(Case1042))).Should().BeTrue("D18: every scope, every level");
+        (await _sut.HasPermissionAtScopeAsync(UserId, Key, Team(Case1042))).Should().BeTrue("D18: every scope, every level");
         await _kit.Chains.DidNotReceiveWithAnyArgs().GetChainAsync(default, default);
         await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetScopedGrantsAsync(default, default!, default);
     }
@@ -146,9 +146,9 @@ public sealed class PermissionServiceHierarchyTests
     }
 
     [Fact]
-    public async Task Workspace_ReadsTheWorkspaceGrantsOnly()
+    public async Task Team_ReadsTheTeamGrantsOnly()
     {
-        await _sut.HasPermissionAtScopeAsync(UserId, Key, Workspace(Case1042));
+        await _sut.HasPermissionAtScopeAsync(UserId, Key, Team(Case1042));
 
         await _kit.UserRoles.Received(1).GetScopedGrantsAsync(
             UserId,
@@ -169,17 +169,17 @@ public sealed class PermissionServiceHierarchyTests
     }
 
     [Fact]
-    public async Task OwnerAtSystemBumped_ReloadsAWorkspaceEntry()
+    public async Task OwnerAtSystemBumped_ReloadsATeamEntry()
     {
-        // A role owned at System and assigned at the workspace: the workspace's counted scopes stop at
-        // the workspace, but the entry stores every version of the full chain (design §5.5)
+        // A role owned at System and assigned at the team: the team's counted scopes stop at
+        // the team, but the entry stores every version of the full chain (design §5.5)
         _kit.GivenGrants(UserId, Allow(Case1042, Key));
-        (await _sut.HasPermissionAtScopeAsync(UserId, Key, Workspace(Case1042))).Should().BeTrue();
+        (await _sut.HasPermissionAtScopeAsync(UserId, Key, Team(Case1042))).Should().BeTrue();
 
         _kit.GivenGrants(UserId, Deny(Case1042, Key));
         _kit.Versions.Bump(ScopeIds.System);
 
-        (await _sut.HasPermissionAtScopeAsync(UserId, Key, Workspace(Case1042))).Should().BeFalse();
+        (await _sut.HasPermissionAtScopeAsync(UserId, Key, Team(Case1042))).Should().BeFalse();
     }
 
     [Fact]

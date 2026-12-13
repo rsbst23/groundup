@@ -5,7 +5,7 @@ namespace GroundUp.Auth.Services;
 /// <see cref="PermissionCacheKeys.For"/>, with the <see cref="PermissionCacheVersions"/> read before
 /// loading (GU-96, GU-105 design §5.5). An entry is reloaded when the user's version or the version of
 /// any scope of the full chain has moved on. The full chain, not only the counted scopes: a role
-/// assigned at a workspace may be owned at System, and a change there must reach the workspace entry.
+/// assigned at a team may be owned at System, and a change there must reach the team entry.
 /// </summary>
 /// <param name="UserVersion">The user's version when loading started.</param>
 /// <param name="ScopeVersions">Each chain scope's version when loading started, in chain order.</param>

@@ -350,6 +350,7 @@ public sealed class WizardIdempotencyAndRotationPropertyTests
             transactionLogOptions,
             keycloakClient,
             bootstrapOptions,
+            Options.Create(new SetupOptions { Keycloak = { AdminClientId = "test-admin" } }),
             identityBootstrapService,
             identityProviderAdminService,
             NullLogger<SetupWizardService>.Instance);

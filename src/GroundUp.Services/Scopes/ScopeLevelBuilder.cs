@@ -3,7 +3,7 @@ using GroundUp.Core.Scopes;
 namespace GroundUp.Services.Scopes;
 
 /// <summary>
-/// Registers an application's levels: <c>services.AddGroundUpScopes(l => l.AddLevel("workspace", "Workspace", parentKey: "tenant", inheritsRoles: false))</c>.
+/// Registers an application's levels: <c>services.AddGroundUpScopes(l => l.AddLevel("team", "Team", parentKey: "tenant", inheritsRoles: false))</c>.
 /// </summary>
 public sealed class ScopeLevelBuilder
 {

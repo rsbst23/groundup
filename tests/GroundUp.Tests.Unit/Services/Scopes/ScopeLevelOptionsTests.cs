@@ -58,24 +58,24 @@ public sealed class ScopeLevelOptionsTests
     {
         var options = new ScopeLevelOptions();
         new ScopeLevelBuilder(options)
-            .AddLevel("workspace", "Workspace", ScopeLevelKeys.Tenant, inheritsRoles: false, allowsNesting: true, description: "A project",
+            .AddLevel("team", "Team", ScopeLevelKeys.Tenant, inheritsRoles: false, allowsNesting: true, description: "A team",
                 membershipRule: MembershipRule.Parent);
 
-        var workspace = options.GetDefinitions().Single(d => d.Key == "workspace");
+        var team = options.GetDefinitions().Single(d => d.Key == "team");
 
-        workspace.Name.Should().Be("Workspace");
-        workspace.ParentKey.Should().Be(ScopeLevelKeys.Tenant);
-        workspace.InheritsRoles.Should().BeFalse();
-        workspace.AllowsNesting.Should().BeTrue();
-        workspace.Description.Should().Be("A project");
-        workspace.MembershipRule.Should().Be(MembershipRule.Parent);
+        team.Name.Should().Be("Team");
+        team.ParentKey.Should().Be(ScopeLevelKeys.Tenant);
+        team.InheritsRoles.Should().BeFalse();
+        team.AllowsNesting.Should().BeTrue();
+        team.Description.Should().Be("A team");
+        team.MembershipRule.Should().Be(MembershipRule.Parent);
     }
 
     [Fact]
     public void GetDefinitions_MembershipRuleNotGiven_AnyAncestor()
     {
         var options = new ScopeLevelOptions();
-        new ScopeLevelBuilder(options).AddLevel("workspace", "Workspace", ScopeLevelKeys.Tenant, inheritsRoles: false);
+        new ScopeLevelBuilder(options).AddLevel("team", "Team", ScopeLevelKeys.Tenant, inheritsRoles: false);
 
         options.GetDefinitions().Should().OnlyContain(d => d.MembershipRule == MembershipRule.AnyAncestor);
     }
@@ -85,14 +85,14 @@ public sealed class ScopeLevelOptionsTests
     {
         var options = new ScopeLevelOptions();
         new ScopeLevelBuilder(options)
-            .AddLevel("workspace", "Workspace", ScopeLevelKeys.Tenant, inheritsRoles: false)
-            .AddLevel("folder-2", "Folder", "workspace", inheritsRoles: true);
+            .AddLevel("team", "Team", ScopeLevelKeys.Tenant, inheritsRoles: false)
+            .AddLevel("folder-2", "Folder", "team", inheritsRoles: true);
 
         _validator.Validate(null, options).Succeeded.Should().BeTrue();
     }
 
     [Theory]
-    [InlineData("Workspace")]
+    [InlineData("Team")]
     [InlineData("2nd")]
     [InlineData("work space")]
     [InlineData("work_space")]
@@ -136,8 +136,8 @@ public sealed class ScopeLevelOptionsTests
     {
         var options = new ScopeLevelOptions();
         new ScopeLevelBuilder(options)
-            .AddLevel("workspace", "Workspace", ScopeLevelKeys.Tenant, inheritsRoles: false)
-            .AddLevel("workspace", "Workspace again", ScopeLevelKeys.Tenant, inheritsRoles: false);
+            .AddLevel("team", "Team", ScopeLevelKeys.Tenant, inheritsRoles: false)
+            .AddLevel("team", "Team again", ScopeLevelKeys.Tenant, inheritsRoles: false);
 
         var result = _validator.Validate(null, options);
 
@@ -149,12 +149,12 @@ public sealed class ScopeLevelOptionsTests
     public void Validate_UnknownParent_Fails()
     {
         var options = new ScopeLevelOptions();
-        new ScopeLevelBuilder(options).AddLevel("workspace", "Workspace", "team", inheritsRoles: false);
+        new ScopeLevelBuilder(options).AddLevel("team", "Team", "region", inheritsRoles: false);
 
         var result = _validator.Validate(null, options);
 
         result.Failed.Should().BeTrue();
-        result.FailureMessage.Should().Contain("'team', which is not registered");
+        result.FailureMessage.Should().Contain("'region', which is not registered");
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public sealed class ScopeLevelOptionsTests
         var options = new ScopeLevelOptions();
         new ScopeLevelBuilder(options)
             .WithoutTenantLevel()
-            .AddLevel("workspace", "Workspace", ScopeLevelKeys.Tenant, inheritsRoles: false);
+            .AddLevel("team", "Team", ScopeLevelKeys.Tenant, inheritsRoles: false);
 
         _validator.Validate(null, options).Failed.Should().BeTrue();
     }
@@ -200,7 +200,7 @@ public sealed class ScopeLevelOptionsTests
     public void Validate_MissingName_Fails(string name)
     {
         var options = new ScopeLevelOptions();
-        new ScopeLevelBuilder(options).AddLevel("workspace", name, ScopeLevelKeys.Tenant, inheritsRoles: false);
+        new ScopeLevelBuilder(options).AddLevel("team", name, ScopeLevelKeys.Tenant, inheritsRoles: false);
 
         var result = _validator.Validate(null, options);
 

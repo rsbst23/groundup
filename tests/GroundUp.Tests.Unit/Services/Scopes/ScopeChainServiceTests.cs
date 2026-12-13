@@ -18,11 +18,11 @@ public sealed class ScopeChainServiceTests
 {
     private static readonly ScopeLevelDto System = new(Guid.NewGuid(), "system", "System", null, null, false, false, 0);
     private static readonly ScopeLevelDto Tenant = new(Guid.NewGuid(), "tenant", "Tenant", null, System.Id, true, true, 1);
-    private static readonly ScopeLevelDto Workspace = new(Guid.NewGuid(), "workspace", "Workspace", null, Tenant.Id, false, false, 2);
+    private static readonly ScopeLevelDto Team = new(Guid.NewGuid(), "team", "Team", null, Tenant.Id, false, false, 2);
 
     private readonly IScopeLevelRegistry _registry = Substitute.For<IScopeLevelRegistry>();
     private readonly FakeHierarchy _tenants = new("tenant");
-    private readonly FakeHierarchy _workspaces = new("workspace");
+    private readonly FakeHierarchy _teams = new("team");
     private readonly MemoryCache _cache = new(new MemoryCacheOptions());
 
     private readonly Guid _acme = Guid.NewGuid();
@@ -31,7 +31,7 @@ public sealed class ScopeChainServiceTests
 
     public ScopeChainServiceTests()
     {
-        foreach (var level in new[] { System, Tenant, Workspace })
+        foreach (var level in new[] { System, Tenant, Team })
         {
             _registry.GetAsync(level.Id, Arg.Any<CancellationToken>()).Returns(level);
             _registry.GetAsync(level.Key, Arg.Any<CancellationToken>()).Returns(level);
@@ -40,11 +40,11 @@ public sealed class ScopeChainServiceTests
         _tenants.Add(_acmeWest, "Acme West", "tenant", _acme);
         _tenants.Add(_acme, "Acme", "system", ScopeIds.System);
         _tenants.AncestorsInOneRead = true;
-        _workspaces.Add(_case1042, "Case 1042", "tenant", _acmeWest);
+        _teams.Add(_case1042, "Case 1042", "tenant", _acmeWest);
     }
 
     private ScopeChainService Create(params IScopeHierarchy[] extra)
-        => new(_registry, [new SystemScopeHierarchy(), _tenants, _workspaces, .. extra], _cache, NullLogger<ScopeChainService>.Instance);
+        => new(_registry, [new SystemScopeHierarchy(), _tenants, _teams, .. extra], _cache, NullLogger<ScopeChainService>.Instance);
 
     [Fact]
     public async Task GetChainAsync_System_IsSystemAlone()
@@ -59,12 +59,12 @@ public sealed class ScopeChainServiceTests
     }
 
     [Fact]
-    public async Task GetChainAsync_Workspace_WalksTenantsUpToSystemMostSpecificFirst()
+    public async Task GetChainAsync_Team_WalksTenantsUpToSystemMostSpecificFirst()
     {
-        var chain = await Create().GetChainAsync(new ScopeRef(Workspace.Id, _case1042));
+        var chain = await Create().GetChainAsync(new ScopeRef(Team.Id, _case1042));
 
         chain!.Nodes.Select(n => n.Name).Should().Equal("Case 1042", "Acme West", "Acme", "System");
-        chain.Nodes.Select(n => n.LevelKey).Should().Equal("workspace", "tenant", "tenant", "system");
+        chain.Nodes.Select(n => n.LevelKey).Should().Equal("team", "tenant", "tenant", "system");
         chain.Nodes[0].Parent.Should().Be(new ScopeRef(Tenant.Id, _acmeWest));
         chain.Nodes[1].Parent.Should().Be(new ScopeRef(Tenant.Id, _acme));
         chain.Nodes[2].Parent.Should().Be(new ScopeRef(System.Id, ScopeIds.System));
@@ -84,31 +84,31 @@ public sealed class ScopeChainServiceTests
     [Fact]
     public async Task GetChainAsync_OneReadPerLevel()
     {
-        await Create().GetChainAsync(new ScopeRef(Workspace.Id, _case1042));
+        await Create().GetChainAsync(new ScopeRef(Team.Id, _case1042));
 
-        _workspaces.AncestorCalls.Should().Be(1);
+        _teams.AncestorCalls.Should().Be(1);
         _tenants.AncestorCalls.Should().Be(1);
     }
 
     [Fact]
     public async Task GetChainAsync_UnknownScope_IsNull()
     {
-        (await Create().GetChainAsync(new ScopeRef(Workspace.Id, Guid.NewGuid()))).Should().BeNull();
+        (await Create().GetChainAsync(new ScopeRef(Team.Id, Guid.NewGuid()))).Should().BeNull();
     }
 
     [Fact]
-    public async Task GetChainAsync_WorkspaceOfUnknownTenant_IsNull()
+    public async Task GetChainAsync_TeamOfUnknownTenant_IsNull()
     {
         var orphan = Guid.NewGuid();
-        _workspaces.Add(orphan, "Orphan", "tenant", Guid.NewGuid());
+        _teams.Add(orphan, "Orphan", "tenant", Guid.NewGuid());
 
-        (await Create().GetChainAsync(new ScopeRef(Workspace.Id, orphan))).Should().BeNull();
+        (await Create().GetChainAsync(new ScopeRef(Team.Id, orphan))).Should().BeNull();
     }
 
     [Fact]
     public async Task GetChainAsync_UnregisteredLevel_IsNull()
     {
-        _registry.GetAsync(Arg.Is<Guid>(id => id != System.Id && id != Tenant.Id && id != Workspace.Id), Arg.Any<CancellationToken>())
+        _registry.GetAsync(Arg.Is<Guid>(id => id != System.Id && id != Tenant.Id && id != Team.Id), Arg.Any<CancellationToken>())
             .Returns((ScopeLevelDto?)null);
 
         (await Create().GetChainAsync(new ScopeRef(Guid.NewGuid(), Guid.NewGuid()))).Should().BeNull();
@@ -119,15 +119,15 @@ public sealed class ScopeChainServiceTests
     {
         var service = new ScopeChainService(_registry, [new SystemScopeHierarchy(), _tenants], _cache, NullLogger<ScopeChainService>.Instance);
 
-        (await service.GetChainAsync(new ScopeRef(Workspace.Id, _case1042))).Should().BeNull();
+        (await service.GetChainAsync(new ScopeRef(Team.Id, _case1042))).Should().BeNull();
     }
 
     [Fact]
     public async Task GetChainAsync_ParentAtALevelTheRegistrationsDoNotAllow_IsNull()
     {
-        // A tenant may not sit under a workspace
+        // A tenant may not sit under a team
         var odd = Guid.NewGuid();
-        _tenants.Add(odd, "Odd", "workspace", _case1042);
+        _tenants.Add(odd, "Odd", "team", _case1042);
 
         (await Create().GetChainAsync(new ScopeRef(Tenant.Id, odd))).Should().BeNull();
     }
@@ -135,11 +135,11 @@ public sealed class ScopeChainServiceTests
     [Fact]
     public async Task GetChainAsync_SameLevelParentWithoutNesting_IsNull()
     {
-        // Workspaces do not nest
+        // Teams do not nest
         var child = Guid.NewGuid();
-        _workspaces.Add(child, "Sub", "workspace", _case1042);
+        _teams.Add(child, "Sub", "team", _case1042);
 
-        (await Create().GetChainAsync(new ScopeRef(Workspace.Id, child))).Should().BeNull();
+        (await Create().GetChainAsync(new ScopeRef(Team.Id, child))).Should().BeNull();
     }
 
     [Fact]
@@ -169,26 +169,26 @@ public sealed class ScopeChainServiceTests
     [Fact]
     public async Task GetChainAsync_SecondCall_ComesFromTheCache()
     {
-        var scope = new ScopeRef(Workspace.Id, _case1042);
+        var scope = new ScopeRef(Team.Id, _case1042);
         await Create().GetChainAsync(scope);
 
         var again = await Create().GetChainAsync(scope);
 
         again.Should().NotBeNull();
-        _workspaces.AncestorCalls.Should().Be(1);
+        _teams.AncestorCalls.Should().Be(1);
     }
 
     [Fact]
     public async Task Evict_NextCallWalksAgain()
     {
-        var scope = new ScopeRef(Workspace.Id, _case1042);
+        var scope = new ScopeRef(Team.Id, _case1042);
         var service = Create();
         await service.GetChainAsync(scope);
 
         service.Evict(scope);
         await service.GetChainAsync(scope);
 
-        _workspaces.AncestorCalls.Should().Be(2);
+        _teams.AncestorCalls.Should().Be(2);
     }
 
     [Fact]
@@ -196,11 +196,11 @@ public sealed class ScopeChainServiceTests
     {
         var missing = Guid.NewGuid();
         var service = Create();
-        await service.GetChainAsync(new ScopeRef(Workspace.Id, missing));
+        await service.GetChainAsync(new ScopeRef(Team.Id, missing));
 
-        _workspaces.Add(missing, "Late", "tenant", _acmeWest);
+        _teams.Add(missing, "Late", "tenant", _acmeWest);
 
-        (await service.GetChainAsync(new ScopeRef(Workspace.Id, missing))).Should().NotBeNull();
+        (await service.GetChainAsync(new ScopeRef(Team.Id, missing))).Should().NotBeNull();
     }
 
     [Fact]
@@ -216,10 +216,10 @@ public sealed class ScopeChainServiceTests
     [Fact]
     public void SelectHierarchies_OtherLevels_LastRegistrationWins()
     {
-        var first = new FakeHierarchy("workspace");
-        var second = new FakeHierarchy("workspace");
+        var first = new FakeHierarchy("team");
+        var second = new FakeHierarchy("team");
 
-        ScopeChainService.SelectHierarchies([first, second])["workspace"].Should().BeSameAs(second);
+        ScopeChainService.SelectHierarchies([first, second])["team"].Should().BeSameAs(second);
     }
 
     /// <summary>An in-memory hierarchy that counts its reads.</summary>

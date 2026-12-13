@@ -4,11 +4,11 @@ Requirements: [requirements.md](requirements.md). Design: [design.md](design.md)
 
 ## PR 115a: Neutral framework
 
-- [ ] 1. `RoleType.Custom` and neutral wording
-  - [ ] 1.1 `RoleType.Custom = 2`; `RoleService`, the roles API's comments, `CreateRoleDto`, the web's role type names and labels; tests (design §2)
-  - [ ] 1.2 Neutral wording in `src/` (comments, messages, `example.test`); the framework's own test levels and names (`team`, `test-realm`, `test-app`, `test-admin`)
-  - [ ] 1.3 Names from the application: `SetupOptions.Keycloak.AdminClientId` (validated at startup), no realm default, `GROUNDUP_DESIGN_CONNECTION`; the app's `appsettings` sets today's values (G2)
-  - [ ] 1.4 All suites; commit; PR info
+- [x] 1. `RoleType.Custom` and neutral wording
+  - [x] 1.1 `RoleType.Custom = 2`; `RoleService`, the roles API's comments, `CreateRoleDto`, the web's role type names and labels; tests (design §2)
+  - [x] 1.2 Neutral wording in `src/` (comments, messages, `example.test`); the framework's own test levels and names (`team`, `test-realm`, `test-app`, `test-admin`)
+  - [x] 1.3 Names from the application: `SetupOptions.Keycloak.AdminClientId` (validated at startup), no realm default, `GROUNDUP_DESIGN_CONNECTION`; the app's `appsettings` sets today's values (G2)
+  - [x] 1.4 All suites; commit; PR info
   - _Requirements: 1_
 
 ## PR 115b: Project Tracker's place and names
