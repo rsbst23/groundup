@@ -8,7 +8,7 @@ Development only. It is not part of `groundup.sln` and is never packed.
 
 ## Run it
 
-1. Start Docker (Postgres and Keycloak) from the repo root:
+1. Start Docker (Postgres and Keycloak) from `apps/ProjectTracker`:
    ```powershell
    docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d
    ```

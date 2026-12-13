@@ -12,7 +12,7 @@ This is a modular, enterprise-grade foundational framework for .NET 8+ distribut
 
 ## Project Naming Convention
 
-Only the framework's API layer project uses `.Api` in its name (`GroundUp.Api`). All other framework projects use `GroundUp.*` without `.Api`, because they work equally well in SDK-only scenarios where no API layer is present. Applications built on GroundUp (`apps/`) have their own names, such as `ProjectTracker.*`; the framework knows no application concept.
+Only the framework's API layer project uses `.Api` in its name (`GroundUp.Api`). All other framework projects use `GroundUp.*` without `.Api`, because they work equally well in SDK-only scenarios where no API layer is present. Applications built on GroundUp (`apps/`) have their own names, such as `ProjectTracker.*`; the framework knows no application concept. No project under `src/` or `tests/` references one under `apps/` (LayerRulesTests checks it). Project Tracker's dev stack (compose files, `keycloak/realm.json`) is in `apps/ProjectTracker/`; `scripts/` resets and sets it up.
 
 | Project | Purpose |
 |---|---|
@@ -25,9 +25,13 @@ Only the framework's API layer project uses `.Api` in its name (`GroundUp.Api`).
 | GroundUp.Api | Base controllers, middleware, API infrastructure (the framework's only .Api project) |
 | ProjectTracker.Api | Project Tracker's API, an application built on GroundUp (`apps/ProjectTracker`) |
 | ProjectTracker.Web | Project Tracker's web app |
+| ProjectTracker.Tests.Unit | Project Tracker's unit tests |
 | ProjectTracker.Tests.Integration | Project Tracker's integration tests |
+| GroundUp.Tests.Common | Test helpers for any app: GroundUpWebApplicationFactory, IntegrationTestBase, TestAuthHandler (`src/`) |
+| GroundUp.Auth.Tests.Common | Auth test helpers for any app: GroundUpAuthWebApplicationFactory, TestIdTokenValidator (`src/`) |
 | GroundUp.Tests.Unit | Unit tests (xUnit + NSubstitute) |
-| GroundUp.Tests.Integration | Integration tests (xUnit + Testcontainers) |
+| GroundUp.Tests.Integration | Integration tests (xUnit + Testcontainers), run on GroundUp.Tests.Host |
+| GroundUp.Tests.Host | The framework's own test host: HostDbContext, TestItem, Team; never packed |
 
 ## Project Dependency Rules
 

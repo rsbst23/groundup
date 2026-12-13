@@ -6,7 +6,7 @@ import type { TestUser } from './users';
  * master login is the dev stack's (docker-compose.keycloak.yml; scripts/dev-setup.ps1 uses the same).
  */
 const KEYCLOAK = process.env.E2E_KEYCLOAK_URL ?? 'http://localhost:8080';
-const REALM = process.env.E2E_KEYCLOAK_REALM ?? 'groundup';
+const REALM = process.env.E2E_KEYCLOAK_REALM ?? 'project-tracker';
 const ADMIN_USER = process.env.E2E_KEYCLOAK_ADMIN ?? 'admin';
 const ADMIN_PASSWORD = process.env.E2E_KEYCLOAK_ADMIN_PASSWORD ?? 'admin';
 

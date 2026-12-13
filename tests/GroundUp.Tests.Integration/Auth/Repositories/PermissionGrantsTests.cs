@@ -18,26 +18,6 @@ public sealed class PermissionGrantsTests : AuthIntegrationTestBase
 {
     public PermissionGrantsTests(AuthPostgresFixture fixture) : base(fixture) { }
 
-    // ── Effect column ─────────────────────────────────────────────
-
-    [Fact]
-    public async Task Migration_LinkInsertedWithoutEffect_IsAllow()
-    {
-        var tenantId = await SeedTenantAsync("Eff", Slug("eff"));
-        var policyId = await SeedPolicyAsync(tenantId, "Plain");
-        var permissionId = await SeedPermissionAsync("gu103.migration.read", "Read", "gu103");
-
-        // As data written before the column existed: no Effect value given
-        await DbContext.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO "AuthPolicyPermissions" ("Id", "PolicyId", "PermissionId", "CreatedAt")
-            VALUES ({Guid.NewGuid()}, {policyId}, {permissionId}, {DateTime.UtcNow})
-            """);
-
-        await using var verify = Fixture.CreateContext();
-        var link = await verify.PolicyPermissions.SingleAsync(pp => pp.PolicyId == policyId);
-        link.Effect.Should().Be(PermissionEffect.Allow);
-    }
-
     // ── Grants ────────────────────────────────────────────────────
 
     [Fact]

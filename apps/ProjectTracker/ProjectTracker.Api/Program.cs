@@ -21,7 +21,7 @@ using GroundUp.Services.Settings;
 var builder = WebApplication.CreateBuilder(args);
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? "Host=localhost;Port=5432;Database=groundup;Username=groundup;Password=groundup_dev";
+    ?? "Host=localhost;Port=5432;Database=project_tracker;Username=project_tracker;Password=project_tracker_dev";
 
 // GroundUp framework services
 builder.Services.AddGroundUpPostgres<ProjectTrackerDbContext>(connectionString);

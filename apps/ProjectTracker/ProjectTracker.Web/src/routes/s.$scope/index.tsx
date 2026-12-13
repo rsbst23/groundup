@@ -31,8 +31,8 @@ function Home() {
           <Link href="/swagger" target="_blank" rel="noreferrer">
             Swagger (the sample API, through this host)
           </Link>
-          <Link href="http://localhost:8080/admin/master/console/#/groundup" target="_blank" rel="noreferrer">
-            Keycloak admin console (groundup realm)
+          <Link href="http://localhost:8080/admin/master/console/#/project-tracker" target="_blank" rel="noreferrer">
+            Keycloak admin console (project-tracker realm)
           </Link>
           <Link href={`${repo}/apps/ProjectTracker/ProjectTracker.Web/TESTING.md`} target="_blank" rel="noreferrer">
             Testing manual for this app

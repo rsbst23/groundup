@@ -22,11 +22,17 @@ groundup.sln
 │   └── ProjectTracker/                  # Project Tracker, an application built on GroundUp (GU-114)
 │       ├── ProjectTracker.Api           # Its API: entities, services, controllers, Program.cs
 │       ├── ProjectTracker.Web           # Its web app (React, Vite)
-│       └── ProjectTracker.Tests.Integration
+│       ├── ProjectTracker.Tests.Unit
+│       ├── ProjectTracker.Tests.Integration
+│       ├── docker-compose*.yml          # Its dev stack: Postgres, Keycloak, Mailpit
+│       └── keycloak/                    # Its dev realm (realm.json)
 └── tests/
     ├── GroundUp.Tests.Unit           # Unit tests (xUnit + NSubstitute + FsCheck)
-    └── GroundUp.Tests.Integration    # Integration tests (xUnit + Testcontainers)
+    ├── GroundUp.Tests.Integration    # Integration tests (xUnit + Testcontainers), run on the host below
+    └── GroundUp.Tests.Host           # The framework's own test host (never packed)
 ```
+
+`src/` also holds two test helper packages for applications' tests: `GroundUp.Tests.Common` and `GroundUp.Auth.Tests.Common`. The framework knows no application concept: no project under `src/` or `tests/` references one under `apps/` (LayerRulesTests checks it).
 
 ## Projects
 
@@ -73,11 +79,11 @@ Base service layer with FluentValidation pipeline, domain event publishing via `
 
 ### GroundUp.Api
 
-Base controllers, middleware (exception handling, correlation ID), health checks, and API infrastructure. This is a **class library, not a web project** — it provides reusable HTTP adapter components that a consuming web application references. Controllers are thin — zero business logic, zero security checks. They convert `OperationResult<T>` to `ActionResult`. Depends on Core and Services.
+Base controllers, middleware (exception handling, correlation ID), health checks, and API infrastructure. This is a **class library, not a web project** — it provides reusable HTTP adapter components that a consuming web application references. Controllers are thin — zero business logic, zero security checks. They convert `OperationResult<T>` to `ActionResult`. Depends on Core and Services. It includes the settings admin endpoints (`/api/setting-definitions`, `/api/setting-groups`, `/api/setting-levels`, namespace `GroundUp.Api.Controllers.Settings`); an application gets them by registering `ISettingsAdminService`.
 
 ### ProjectTracker.Api
 
-A sample ASP.NET Core web application that wires up all framework modules. Used for manual testing during development and as a reference for how consuming applications use GroundUp. References all src projects.
+Project Tracker's API (GU-114), an ASP.NET Core application built on all framework modules. It is the reference for how applications use GroundUp. Its migrations (`Data/Migrations`) and its dev names (database `project_tracker`, realm `project-tracker`) are its own.
 
 ### ProjectTracker.Web
 
@@ -89,7 +95,11 @@ Unit tests using xUnit, NSubstitute for mocking, FluentAssertions for readable a
 
 ### GroundUp.Tests.Integration
 
-Integration tests using xUnit, Testcontainers for real Postgres instances (never EF InMemory), and the ASP.NET Core test host.
+Integration tests using xUnit, Testcontainers for real Postgres instances (never EF InMemory), and the ASP.NET Core test host. They run on `GroundUp.Tests.Host` (`HostDbContext`, the `TestItem` entity with every data type, and a `team` level under Tenant), never on an application.
+
+### Testing an application
+
+An application's integration tests derive a factory from `GroundUpWebApplicationFactory<TProgram, TContext>` (`GroundUp.Tests.Common`), or from `GroundUpAuthWebApplicationFactory<TProgram, TContext>` (`GroundUp.Auth.Tests.Common`) when they sign users in. The auth factory runs the application on a Testcontainers Postgres with its DbContext and `AuthDbContext` migrated, replaces the identity provider with mocks and issues test tokens, so the tests need no Keycloak. `ProjectTracker.Tests.Integration` shows both.
 
 ## Dependency Graph
 
@@ -233,7 +243,7 @@ Settings are cached in memory. A change made through `ISettingsService` clears t
 | `AuthState` | login flow state across the redirect to Keycloak | Lax (Strict would drop it on the return from Keycloak) | host only | 10 minutes |
 | `CsrfToken` | antiforgery cookie token | Strict | host only | browser session |
 
-A single-label default domain such as `localhost` logs a warning: browsers drop the cookie on subdomain hosts, so subdomain tenants need a domain such as `groundup.test`.
+A single-label default domain such as `localhost` logs a warning: browsers drop the cookie on subdomain hosts, so subdomain tenants need a domain such as `example.test`.
 
 **CSRF.** A POST, PUT, PATCH or DELETE authenticated by the `AuthToken` cookie must send the token from `GET /auth/csrf` in the `X-CSRF-Token` header, or it gets `403 CSRF_VALIDATION_FAILED`. A browser client calls `/auth/csrf` once after sign-in, keeps the token in memory, and calls it again after a 403. Requests with an `Authorization: Bearer` header (mobile apps, services, MCP clients) need no CSRF token.
 

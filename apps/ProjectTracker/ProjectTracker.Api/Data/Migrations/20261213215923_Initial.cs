@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace GroundUp.Tests.Host.Data.Migrations
+namespace ProjectTracker.Api.Data.Migrations
 {
     /// <inheritdoc />
     public partial class Initial : Migration
@@ -29,6 +29,25 @@ namespace GroundUp.Tests.Host.Data.Migrations
                 {
                     table.PrimaryKey("PK_BootstrapState", x => x.Id);
                     table.CheckConstraint("CK_BootstrapState_Singleton", "\"Id\" = '00000000-0000-0000-0000-000000000001'");
+                });
+
+            migrationBuilder.CreateTable(
+                name: "Customers",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    Name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    Email = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    Phone = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
+                    TenantId = table.Column<Guid>(type: "uuid", nullable: false),
+                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Customers", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -102,7 +121,30 @@ namespace GroundUp.Tests.Host.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "Teams",
+                name: "TodoItems",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    Title = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    Description = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                    IsComplete = table.Column<bool>(type: "boolean", nullable: false),
+                    DueDate = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    TenantId = table.Column<Guid>(type: "uuid", nullable: false),
+                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_TodoItems", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "Workspaces",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -116,38 +158,41 @@ namespace GroundUp.Tests.Host.Data.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Teams", x => x.Id);
+                    table.PrimaryKey("PK_Workspaces", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
-                name: "TestItems",
+                name: "Orders",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    Name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    Code = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
-                    Count = table.Column<int>(type: "integer", nullable: false),
-                    BigNumber = table.Column<long>(type: "bigint", nullable: false),
-                    Amount = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
-                    Weight = table.Column<double>(type: "double precision", nullable: false),
-                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
-                    Kind = table.Column<int>(type: "integer", nullable: false),
-                    OccurredAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    DueOn = table.Column<DateOnly>(type: "date", nullable: true),
-                    Discount = table.Column<int>(type: "integer", nullable: true),
-                    OwnerId = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrderNumber = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    CustomerId = table.Column<Guid>(type: "uuid", nullable: false),
+                    OrderDate = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    Total = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
+                    Status = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    ItemCount = table.Column<int>(type: "integer", nullable: false),
+                    IsUrgent = table.Column<bool>(type: "boolean", nullable: false),
+                    Priority = table.Column<int>(type: "integer", nullable: false),
+                    ShippingWeight = table.Column<double>(type: "double precision", nullable: false),
+                    TrackingNumber = table.Column<long>(type: "bigint", nullable: false),
+                    ShipDate = table.Column<DateOnly>(type: "date", nullable: true),
+                    DiscountPercent = table.Column<int>(type: "integer", nullable: true),
                     TenantId = table.Column<Guid>(type: "uuid", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     CreatedBy = table.Column<string>(type: "text", nullable: true),
                     UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
-                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
-                    DeletedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    DeletedBy = table.Column<string>(type: "text", nullable: true)
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_TestItems", x => x.Id);
+                    table.PrimaryKey("PK_Orders", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_Orders_Customers_CustomerId",
+                        column: x => x.CustomerId,
+                        principalTable: "Customers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -281,6 +326,21 @@ namespace GroundUp.Tests.Host.Data.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_Customers_TenantId",
+                table: "Customers",
+                column: "TenantId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Orders_CustomerId",
+                table: "Orders",
+                column: "CustomerId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Orders_TenantId",
+                table: "Orders",
+                column: "TenantId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_ScopeLevels_Key",
                 table: "ScopeLevels",
                 column: "Key",
@@ -351,16 +411,17 @@ namespace GroundUp.Tests.Host.Data.Migrations
                 columns: new[] { "Operation", "Stage" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_Teams_TenantId",
-                table: "Teams",
+                name: "IX_TodoItems_TenantId",
+                table: "TodoItems",
                 column: "TenantId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_TestItems_TenantId",
-                table: "TestItems",
+                name: "IX_Workspaces_TenantId",
+                table: "Workspaces",
                 column: "TenantId");
 
-            // The singleton row the setup flow reads and updates (added by hand, as the configuration has no seed data)
+            // The singleton row the setup flow reads and updates. Added by hand: the configuration has
+            // no seed data (SQLite unit tests treat xmin as a real column).
             migrationBuilder.InsertData(
                 table: "BootstrapState",
                 columns: new[] { "Id", "IsComplete", "CompletedAt", "CompletedBy", "CreatedAt", "CreatedBy", "UpdatedAt", "UpdatedBy" },
@@ -372,6 +433,9 @@ namespace GroundUp.Tests.Host.Data.Migrations
         {
             migrationBuilder.DropTable(
                 name: "BootstrapState");
+
+            migrationBuilder.DropTable(
+                name: "Orders");
 
             migrationBuilder.DropTable(
                 name: "SettingDefinitionLevels");
@@ -386,10 +450,13 @@ namespace GroundUp.Tests.Host.Data.Migrations
                 name: "SetupTransactionLogs");
 
             migrationBuilder.DropTable(
-                name: "Teams");
+                name: "TodoItems");
 
             migrationBuilder.DropTable(
-                name: "TestItems");
+                name: "Workspaces");
+
+            migrationBuilder.DropTable(
+                name: "Customers");
 
             migrationBuilder.DropTable(
                 name: "ScopeLevels");

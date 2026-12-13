@@ -13,7 +13,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$compose = @('-f', (Join-Path $root 'docker-compose.yml'), '-f', (Join-Path $root 'docker-compose.keycloak.yml'))
+$app = Join-Path $root 'apps/ProjectTracker'
+$compose = @('-f', (Join-Path $app 'docker-compose.yml'), '-f', (Join-Path $app 'docker-compose.keycloak.yml'))
 
 # A UUID v7 (time-ordered, as the app creates them): 48 bits of Unix milliseconds, version 7, variant 10.
 function New-UuidV7 {
@@ -53,6 +54,6 @@ END
 `$`$;
 "@
 
-$sql | docker compose @compose exec -T postgres psql -U groundup -d groundup -v ON_ERROR_STOP=1
+$sql | docker compose @compose exec -T postgres psql -U project_tracker -d project_tracker -v ON_ERROR_STOP=1
 if ($LASTEXITCODE -ne 0) { throw 'The child organization could not be added.' }
 Write-Host 'Done. Sign in as a Tenant Admin of the parent and open the scope picker (CHANGE) to enter it.'
