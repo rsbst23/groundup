@@ -6,10 +6,10 @@ using ProjectTracker.Api.Entities;
 using ProjectTracker.Api.Validators;
 using GroundUp.Services.Validation;
 
-namespace GroundUp.Tests.Unit.Sample;
+namespace ProjectTracker.Tests.Unit.Validators;
 
-/// <summary>The sample's validators (GU-92): one test per rule, with its field and code.</summary>
-public sealed class SampleValidatorsTests
+/// <summary>Project Tracker's validators (GU-92): one test per rule, with its field and code.</summary>
+public sealed class ValidatorsTests
 {
     private static IReadOnlyList<FieldError> Errors<T>(AbstractValidator<T> validator, T dto) => validator.Validate(dto).ToFieldErrors();
 

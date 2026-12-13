@@ -6,7 +6,7 @@ using ProjectTracker.Api.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
-namespace GroundUp.Tests.Unit.Services.Settings;
+namespace ProjectTracker.Tests.Unit.Settings;
 
 /// <summary>
 /// Tests that the DefaultSettingsSeeder is idempotent — running it multiple times
