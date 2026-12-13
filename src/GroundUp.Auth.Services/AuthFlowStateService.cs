@@ -3,6 +3,7 @@ using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Core.Results;
+using GroundUp.Services.Validation;
 
 namespace GroundUp.Auth.Services;
 
@@ -37,11 +38,8 @@ public sealed class AuthFlowStateService : IAuthFlowStateService
         var validationResult = await _validator.ValidateAsync(request, cancellationToken);
         if (!validationResult.IsValid)
         {
-            var errors = validationResult.Errors
-                .Select(e => e.ErrorMessage)
-                .ToList();
-            return OperationResult<AuthFlowStateDto>.BadRequest(
-                string.Join("; ", errors));
+            return validationResult.ToFailure<AuthFlowStateDto>(
+                string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)));
         }
 
         var lifetime = request.Lifetime ?? DefaultLifetime;

@@ -10,6 +10,7 @@ using GroundUp.Core.Scopes;
 using GroundUp.Auth.Services.Scopes;
 using GroundUp.Auth.Services.Roles;
 using GroundUp.Data.Abstractions;
+using GroundUp.Services.Validation;
 using Microsoft.Extensions.Logging;
 
 namespace GroundUp.Auth.Services;
@@ -83,9 +84,7 @@ internal sealed class OrganizationProvisioningService : IOrganizationProvisionin
         var validation = await _createValidator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
         {
-            return OperationResult<OrganizationProvisioningResult>.BadRequest(
-                validation.Errors[0].ErrorMessage,
-                validation.Errors.Select(e => e.ErrorMessage).ToList());
+            return validation.ToFailure<OrganizationProvisioningResult>(validation.Errors[0].ErrorMessage);
         }
 
         return await ProvisionAsync(

@@ -12,6 +12,7 @@ using GroundUp.Core.Results;
 using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using GroundUp.Events;
+using GroundUp.Services.Validation;
 using Microsoft.Extensions.Logging;
 
 namespace GroundUp.Auth.Services.Policies;
@@ -149,8 +150,7 @@ internal sealed class PolicyService : IPolicyService
         var validation = await _createValidator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
         {
-            return OperationResult<PolicyDetailDto>.BadRequest(
-                validation.Errors[0].ErrorMessage, validation.Errors.Select(e => e.ErrorMessage).ToList());
+            return validation.ToFailure<PolicyDetailDto>(validation.Errors[0].ErrorMessage);
         }
 
         var permissions = await ResolveEntriesAsync(
@@ -242,8 +242,7 @@ internal sealed class PolicyService : IPolicyService
         var validation = await _updateValidator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
         {
-            return OperationResult<PolicyDetailDto>.BadRequest(
-                validation.Errors[0].ErrorMessage, validation.Errors.Select(e => e.ErrorMessage).ToList());
+            return validation.ToFailure<PolicyDetailDto>(validation.Errors[0].ErrorMessage);
         }
 
         var tenantId = writable.Data.ScopeId;
@@ -280,8 +279,7 @@ internal sealed class PolicyService : IPolicyService
         var validation = await _setPermissionsValidator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
         {
-            return OperationResult<PolicyDetailDto>.BadRequest(
-                validation.Errors[0].ErrorMessage, validation.Errors.Select(e => e.ErrorMessage).ToList());
+            return validation.ToFailure<PolicyDetailDto>(validation.Errors[0].ErrorMessage);
         }
 
         var permissions = await ResolveEntriesAsync(

@@ -9,6 +9,7 @@ using GroundUp.Core;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Services.Validation;
 using Microsoft.Extensions.Logging;
 
 namespace GroundUp.Auth.Services.JoinLinks;
@@ -57,8 +58,7 @@ internal sealed class JoinLinkService : IJoinLinkService
         var validation = await _validator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
         {
-            return OperationResult<CreatedJoinLinkDto>.BadRequest(
-                validation.Errors[0].ErrorMessage, validation.Errors.Select(e => e.ErrorMessage).ToList());
+            return validation.ToFailure<CreatedJoinLinkDto>(validation.Errors[0].ErrorMessage);
         }
 
         var role = await GetGrantableRoleAsync(request.RoleId, tenant.Data!.Id, cancellationToken);

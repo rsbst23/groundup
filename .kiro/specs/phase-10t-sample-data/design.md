@@ -50,7 +50,7 @@ public static class ValidationResultExtensions
 ### 2.3 Where it is used
 
 - `BaseService.ValidateAsync` returns `validationResult.ToFailure<TDto>()`.
-- The twelve services that validate themselves (`AuthFlowStateService`, the invitation and join-link services and flow handlers, `LoginFlowHandler`, `NewOrganizationFlowHandler`, `OrganizationProvisioningService`, `PolicyService`, `RoleService`, `SimpleSignupFlowHandler`, `SettingsService`) replace their `BadRequest(..., Errors.Select(...))` with `ToFailure`.
+- The six services that run FluentValidation validators themselves (`AuthFlowStateService`, `InvitationService`, `JoinLinkService`, `OrganizationProvisioningService`, `PolicyService`, `RoleService`; nine places) replace their `BadRequest(..., Errors.Select(...))` with `ToFailure`. The flow handlers' `ValidateAsync` is the ID token check and `SettingsService`'s is `ISettingWriteValidator` (G8), not FluentValidation: unchanged.
 - Some copies leave `Errors` out on purpose or by accident (`Fail(x.Message, x.StatusCode, x.ErrorCode)`); with `AsFailure` they carry them. Each such place is checked in the commit: the errors are the same user-facing messages the inner call already returns elsewhere, so passing them on is the intended behaviour; a place where they must not travel keeps its explicit `Fail`.
 - Every hand-written copy of a failure into another result type (`Fail(x.Message, x.StatusCode, x.ErrorCode, x.Errors)`, 98 places in 16 files, plus `BadRequest(x.Message, x.Errors)` in `OrderService`) becomes `x.AsFailure<T>()`, so no layer drops field errors. A mechanical change, one commit.
 - `ExceptionHandlingMiddleware` is unchanged: exceptions do not carry field errors (no `ValidationException` is added).
@@ -168,7 +168,7 @@ ARCHITECTURE.md: field errors (shape, `ToFailure`, `FieldFailure`, `AsFailure`, 
 
 | PR | Contents |
 |---|---|
-| 92a-1 | Field errors: Core types and factories, the Services helper, `BaseService`, the twelve services, the `AsFailure` conversions, web `ApiError` and `ErrorPanel`, tests, ARCHITECTURE and API guide |
+| 92a-1 | Field errors: Core types and factories, the Services helper, `BaseService`, the services that validate themselves, the `AsFailure` conversions, web `ApiError` and `ErrorPanel`, tests, ARCHITECTURE and API guide |
 | 92a-2 | Tenant-scoped sample data, the migration, sample validators, the order's customer check, the filter binding check, integration tests |
 | 92b | Mockups; the data pages with Customers and Todo items |
 | 92c | Orders and Workspaces, TESTING.md Part 10, Playwright |

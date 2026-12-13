@@ -12,6 +12,7 @@ using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using GroundUp.Data.Abstractions;
+using GroundUp.Services.Validation;
 using Microsoft.Extensions.Logging;
 
 namespace GroundUp.Auth.Services.Invitations;
@@ -87,8 +88,7 @@ internal sealed class InvitationService : IInvitationService
         var validation = await _validator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
         {
-            return OperationResult<InvitationDto>.BadRequest(
-                validation.Errors[0].ErrorMessage, validation.Errors.Select(e => e.ErrorMessage).ToList());
+            return validation.ToFailure<InvitationDto>(validation.Errors[0].ErrorMessage);
         }
 
         var roleResult = await GetGrantableRoleAsync(request.RoleId, tenant.Id, cancellationToken);

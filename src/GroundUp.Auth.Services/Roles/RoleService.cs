@@ -11,6 +11,7 @@ using GroundUp.Core.Results;
 using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using GroundUp.Events;
+using GroundUp.Services.Validation;
 using Microsoft.Extensions.Logging;
 
 namespace GroundUp.Auth.Services.Roles;
@@ -139,8 +140,7 @@ internal sealed class RoleService : IRoleService
         var validation = await _createValidator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
         {
-            return OperationResult<TenantRoleDto>.BadRequest(
-                validation.Errors[0].ErrorMessage, validation.Errors.Select(e => e.ErrorMessage).ToList());
+            return validation.ToFailure<TenantRoleDto>(validation.Errors[0].ErrorMessage);
         }
 
         if (request.RoleType is not (RoleType.Application or RoleType.Workspace))
@@ -199,8 +199,7 @@ internal sealed class RoleService : IRoleService
         var validation = await _updateValidator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
         {
-            return OperationResult<TenantRoleDto>.BadRequest(
-                validation.Errors[0].ErrorMessage, validation.Errors.Select(e => e.ErrorMessage).ToList());
+            return validation.ToFailure<TenantRoleDto>(validation.Errors[0].ErrorMessage);
         }
 
         var existing = role.Data!.Role;

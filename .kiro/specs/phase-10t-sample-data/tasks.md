@@ -4,11 +4,11 @@ Requirements: [requirements.md](requirements.md). Design: [design.md](design.md)
 
 ## PR 92a-1: Field errors
 
-- [ ] 1. Field errors in Core and Services
-  - [ ] 1.1 `FieldError`; `FieldErrors` on both result types; `ValidationFailed`, `FieldFailure`, `AsFailure` (design §2.1)
-  - [ ] 1.2 `ValidationResultExtensions` (`ToFieldErrors`, `ToFailure`) in `GroundUp.Services` (§2.2); `BaseService.ValidateAsync` uses it
-  - [ ] 1.3 The twelve services that validate themselves use `ToFailure`, keeping their messages (§2.3)
-  - [ ] 1.4 Unit tests (§7, 92a: paths, codes, object-level rule, messages, `AsFailure` between all types and on success, `BaseService`); integration test: a 400 with `fieldErrors` from an auth endpoint; all suites; commit
+- [x] 1. Field errors in Core and Services
+  - [x] 1.1 `FieldError`; `FieldErrors` on both result types; `ValidationFailed`, `FieldFailure`, `AsFailure` (design §2.1)
+  - [x] 1.2 `ValidationResultExtensions` (`ToFieldErrors`, `ToFailure`) in `GroundUp.Services` (§2.2); `BaseService.ValidateAsync` uses it
+  - [x] 1.3 The services that run FluentValidation themselves (six classes, nine places) use `ToFailure`, keeping their messages (§2.3)
+  - [x] 1.4 Unit tests (§7, 92a: paths, codes, object-level rule, messages, `AsFailure` between all types and on success, `BaseService`); integration test: a 400 with `fieldErrors` from an auth endpoint; all suites; commit
   - _Requirements: 1.1 to 1.4, 1.6, 1.7_
 
 - [ ] 2. No layer drops field errors; the web client

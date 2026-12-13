@@ -1,6 +1,7 @@
 using FluentValidation;
 using GroundUp.Core.Results;
 using GroundUp.Events;
+using GroundUp.Services.Validation;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GroundUp.Services;
@@ -44,7 +45,7 @@ public abstract class BaseService
     /// <summary>
     /// Validates a DTO using the FluentValidation validator registered in DI.
     /// Returns null if validation passes or no validator is registered for the type.
-    /// Returns a BadRequest OperationResult if validation fails.
+    /// Returns a 400 OperationResult with the messages and the field errors (GU-92) if validation fails.
     /// </summary>
     /// <typeparam name="TDto">The DTO type to validate.</typeparam>
     /// <param name="dto">The DTO instance to validate.</param>
@@ -62,11 +63,7 @@ public abstract class BaseService
         if (validationResult.IsValid)
             return null;
 
-        var errors = validationResult.Errors
-            .Select(e => e.ErrorMessage)
-            .ToList();
-
-        return OperationResult<TDto>.BadRequest("Validation failed", errors);
+        return validationResult.ToFailure<TDto>();
     }
 
     /// <summary>

@@ -65,6 +65,20 @@ public sealed class BaseServiceTests
     #region ValidateAsync Tests
 
     [Fact]
+    public async Task ValidateAsync_Failure_FieldErrorsWithPathsAndCodes()
+    {
+        var dto = new ServiceTestDto { Id = Guid.NewGuid(), Name = "" };
+        _validator.ValidateAsync(Arg.Any<ServiceTestDto>(), Arg.Any<CancellationToken>())
+            .Returns(new ValidationResult([new ValidationFailure("Name", "Name is required") { ErrorCode = "NotEmptyValidator" }]));
+
+        var result = await _service.AddAsync(dto);
+
+        result.FieldErrors.Should().Equal(new FieldError("name", "Name is required", "NotEmptyValidator"));
+        result.Errors.Should().Equal("Name is required");
+        await _repository.DidNotReceive().AddAsync(Arg.Any<ServiceTestDto>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task ValidateAsync_NoValidatorRegistered_SkipsValidationAndCallsRepo()
     {
         // Arrange
