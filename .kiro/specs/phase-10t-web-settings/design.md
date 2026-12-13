@@ -79,7 +79,7 @@ One query: `WHERE SettingDefinitionId IN (...) AND ScopeId IN (entry scope ids)`
 
 ```csharp
 public sealed record SettingNodeDto(
-    string LevelKey, Guid ScopeId, string Name,
+    Guid LevelId, string LevelKey, Guid ScopeId, string Name,   // LevelId for PUT
     bool HasValue, string? Value, Guid? ValueId,      // Value null when secret or not readable
     string? EffectiveValue, string? SourceLevelKey, Guid? SourceScopeId,
     bool CanRead, bool CanEdit, bool LevelAllowed, bool CanHaveChildren);
@@ -94,7 +94,7 @@ public sealed record SettingChainDto(SettingDefinitionDto Definition, IReadOnlyL
 1. Request scope R, its chain (`IScopeChainService`), the definition.
 2. `CanReadAsync(R)` or `403`.
 3. One values query (section 3) for the chain's entries.
-4. For each node, System first: its own value, the effective value from the nearest node at or above it with a value, `CanRead` and `CanEdit` (`CanManageAsync` and the subtree rule: only R and nothing above can be editable here, so entries above R are `CanEdit = false` without a check). Values the caller may not read, and secrets, are left out (`HasValue` stays).
+4. For each node, System first: its own value (decrypted and with secret references handled as the list reads do), the effective value from the nearest node at or above it with a value, `CanRead` and `CanEdit` (`CanManageAsync` and the subtree rule: only R and nothing above can be editable here, so entries above R are `CanEdit = false` without a check). `CanEdit` is also false for a read-only setting and a level the key does not allow (`LevelAllowed = false`). Values the caller may not read, and secrets, are left out (`HasValue` stays). A key with `IsVisible = false` is still answered (lists hide it, reads by key do not).
 
 ### 4.3 `GET /api/settings/{key}/values/children?parentLevel=&parentScopeId=&level=`
 
@@ -126,7 +126,8 @@ Chain endpoint: the definition, the chain (cached), one values query, a cached d
 | Scope fits level | `SetAsync`, `DeleteValueAsync` | System: scope must be `ScopeIds.System`; other levels: `IScopeChainService.GetChainAsync` finds the scope at that level; else `400` |
 | Event masking | `SetAsync`, `DeleteValueAsync` | For `IsSecret`, `OldValue` and `NewValue` are the mask (`***REDACTED***`) |
 | `IsVisible = false` | list reads | Left out; `GetAsync<T>` and `GetTypedValueAsync` by key unchanged |
-| `CustomValidatorType` | entity, DTOs, configuration, mapper | Removed; the sample adds a migration dropping the column |
+| `CustomValidatorType` | entity, DTOs, configuration, mapper | Removed; the sample adds a migration dropping the column (an application owns its settings migrations and does the same) |
+| A deleted scope's values | `ISettingsService.DeleteValuesForScopeAsync(ScopeRef)` (new; one `ExecuteDelete`, then a `SettingChangedEvent` per removed key for the cache) | Called by the application when it deletes a scope of its own level, next to `IScopeLifecycleService.OnScopeDeletedAsync`; the sample's `WorkspaceService` does. No permission check: the caller has already been allowed to delete the scope |
 
 ## 6. Paged lists (91b, D9)
 
@@ -138,7 +139,7 @@ Chain endpoint: the definition, the chain (cached), one values query, a cached d
 | `GET /api/settings/definitions` | same, plus `dataType` | `group`, `dataType` | key, name |
 | `GET /api/settings/groups` | `key`, `name`, `displayOrder` (default) | none | key, name |
 
-Definitions are paged in the database, then the page's values are read with one query (section 3). `GET /api/settings/groups/{groupKey}` stays (a group is small) but goes through the same code with the group filter. `GET /api/settings/levels` returns the scope levels, unchanged.
+Definitions are paged in the database, then the page's values are read with one query (section 3). `ResolvedSettingDto` gains `SourceLevelKey` and `SourceName`, taken from the chain (no extra query), so the list can say where a value comes from. `GET /api/settings/groups/{groupKey}` stays (a group is small) but goes through the same code with the group filter. `GET /api/settings/levels` returns the scope levels, unchanged.
 
 ## 7. HTTP summary
 
@@ -173,9 +174,13 @@ Definitions are paged in the database, then the page's values are read with one 
 - Editors by data type (D10), in `features/settings/valueEditor.tsx`, with pure conversion helpers (`toEditorValue`, `fromEditorValue`) unit-tested per type.
 - Mockups before code (D13): the key's page (above, here, below, a secret, a multi-select) and the list.
 
+### 8.4 Demo settings (sample, Development)
+
+`DevSettingsSeeder` adds a `demo` group, allowed at System, Tenant and Workspace: `demo.text` (String, max 50), `demo.count` (Int, 0 to 100), `demo.big-number` (Long), `demo.ratio` (Decimal), `demo.enabled` (Bool), `demo.start-date` (Date), `demo.reminder-at` (DateTime), `demo.layout` (Json), `demo.color` (options red/green/blue), `demo.channels` (multiple options email/sms/push), `demo.api-key` (secret), `demo.locked` (read-only, with a System default). Idempotent (`EnsureDefinitionAsync`).
+
 ## 9. Admin pages (91d)
 
-`/s/{scope}/settings/admin`: tabs **Definitions**, **Groups** (paged, sortable, searchable tables; create, edit, delete) and **Levels** (read-only, the scope levels). Visible in the navigation for System Admins; others get the page's "System Admin required" message (`ROLE_REQUIRED` from the API). The definition form follows requirement 6.2; options are edited in a small table; allowed levels are checkboxes from the scope levels.
+`/s/{scope}/settings/admin` (a **Settings admin** item in the navigation for System Admins): tabs **Definitions**, **Groups** (paged, sortable, searchable tables; create, edit, delete) and **Levels** (read-only, the scope levels). Visible in the navigation for System Admins; others get the page's "System Admin required" message (`ROLE_REQUIRED` from the API). The definition form follows requirement 6.2; options are edited in a small table; allowed levels are checkboxes from the scope levels.
 
 ## 10. Tests
 

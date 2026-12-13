@@ -55,7 +55,7 @@ What exists (checked against main after GU-112):
 
 ### Requirement 3: A key's values along the chain and below (91b)
 
-1. `GET /api/settings/{key}/values` returns the key's definition and the **chain** from System down to the request's scope: each entry with its level, scope id, display name, the value set there (masked when secret) and its value id, whether it is the effective source, and `canEdit`. Entries the caller may not read show that a value is set or not, without the value.
+1. `GET /api/settings/{key}/values` returns the key's definition and the **chain** from System down to the request's scope: each entry with its level (id and key), scope id, display name, the value set there (decrypted as the list reads do; masked when secret) and its value id, whether it is the effective source, and `canEdit` (false for a read-only setting or a level the key does not allow). Entries the caller may not read show that a value is set or not, without the value. A key hidden from lists (`IsVisible = false`) can still be read by key.
 2. `GET /api/settings/{key}/values/children?levelKey=&scopeId=` returns a **page** of the children of a node at or below the request's scope (`FilterParams`: search by name, paging; `overridesOnly=true` keeps children with their own value). Each child has its own value or none, its effective value and source, `canEdit`, and whether it has children. One values query per page.
 3. Children are listed when the caller may read settings at the parent or below (`settings.read-below` at the parent or above, D3), or is a member of them; otherwise only their memberships, as the scope picker does.
 4. A node outside the request's scope's subtree is `404` (System Admins may ask for any node).
@@ -69,7 +69,8 @@ What exists (checked against main after GU-112):
 4. **CustomValidatorType** (D6): the property and its column are removed (migration).
 5. **Scope fits level** (D7): System with another scope id, or a scope the level's hierarchy does not know, is `400`.
 6. **Event masking** (D8): `SettingChangedEvent` for a secret carries the mask instead of `OldValue` and `NewValue`.
-7. **Paged lists** (D9): `GET /api/settings`, the sample's definitions and groups lists take `FilterParams` and return `PaginatedData` with the paging headers; field maps in the design. `/api/settings` filters by group.
+7. **Paged lists** (D9): `GET /api/settings`, the sample's definitions and groups lists take `FilterParams` and return `PaginatedData` with the paging headers; field maps in the design. `/api/settings` filters by group, and each row names where its value comes from (the source scope's level key and name).
+8. **A deleted scope leaves no values**: the settings service removes a scope's values (`DeleteValuesForScopeAsync`), and the sample calls it when it deletes a workspace, as it calls the auth module's `OnScopeDeletedAsync`. Applications that delete scopes of their own levels do the same (documented).
 
 ### Requirement 5: Settings page (91c)
 
@@ -82,10 +83,11 @@ What exists (checked against main after GU-112):
 3. Input controls follow D10. A secret shows "set" or "not set" and takes a new value only. A read-only setting shows its value without controls.
 4. Without read permission the pages say which permission is missing.
 5. Moving the tab to another scope (picker, top bar) keeps the key's page (the "same page" rule of GU-112 covers `settings/{key}`).
+6. **Demo settings** (sample, Development only): a `demo` group with one setting per data type, one with options, one with multiple options, a secret and a read-only one, allowed at System, Tenant and Workspace, so every editor and the tree can be tried without SQL.
 
 ### Requirement 6: Admin pages (91d)
 
-1. **`/s/{scope}/settings/admin`** (System Admins; others see the missing role): tabs for **groups** and **definitions**, each a paged, sortable, searchable table with create, edit and delete. Levels are the scope levels (GU-105), shown read-only.
+1. **`/s/{scope}/settings/admin`** (System Admins, who also get it in the navigation; others see the missing role): tabs for **groups** and **definitions**, each a paged, sortable, searchable table with create, edit and delete. Levels are the scope levels (GU-105), shown read-only.
 2. The definition form: basics (key, name, description, group, category, data type, default), validation (required, min/max, length, regex, message), options (value, label, order; allow multiple), allowed levels, visibility and read-only, dependency (`DependsOnKey/Operator/Value`).
 3. Refusals (`ROLE_REQUIRED`, `409` in use, `400` validation) through ErrorPanel.
 
@@ -95,4 +97,4 @@ What exists (checked against main after GU-112):
 2. Integration tests (sample host): writes and reads across the hierarchy (an organization's admin in a workspace with and without `settings.manage-below`; a child tenant through inheritance; a Deny; a scope above refused); the chain and children endpoints (`overridesOnly`, children shown with `settings.read-below`, 404 outside the subtree); two tabs (two scopes, one token) reading different effective values; paged lists; the `CustomValidatorType` migration.
 3. Query counts (D12): single key at depth 5; a list page; a children page with about 10,000 workspaces.
 4. Web tests: API functions, input-control conversion per data type, tree state, URL state. Playwright: TESTING.md Part 9 scripted.
-5. Docs: ARCHITECTURE.md (settings authorization, the "-below" permissions, chain and cost), the API guide (its Part 11 and 14.4), TESTING.md **Part 9**, BUILD_PHASES.md.
+5. Docs: ARCHITECTURE.md (settings authorization, the "-below" permissions, chain and cost, removing a deleted scope's values, the `CustomValidatorType` column an application's migration drops), the API guide (its Part 11 and 14.4), TESTING.md **Part 9**, BUILD_PHASES.md.
