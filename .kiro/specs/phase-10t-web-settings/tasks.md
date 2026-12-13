@@ -31,7 +31,7 @@ Requirements: [requirements.md](requirements.md). Design: [design.md](design.md)
 
 ## PR 91c: Settings pages
 
-- [ ] 4. Mockups: the list and the key's page (above, here, below; a secret, a multi-select, a level not allowed, a value not readable). Stop for review.
+- [x] 4. Mockups: the list and the key's page (above, here, below; a secret, a multi-select, a level not allowed, a value not readable). Stop for review.
 - [ ] 5. The list page and the demo settings
   - [ ] 5.1 `DevSettingsSeeder` demo group (§8.4)
   - [ ] 5.2 `api/settings.ts`; `routes/s.$scope/settings.index.tsx` with `ListTable`; `samePageIn` keeps `settings/{key}` and `settings/admin`
