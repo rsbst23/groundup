@@ -9,6 +9,7 @@ using GroundUp.Core;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Services.Validation;
 using Microsoft.Extensions.Logging;
 
 namespace GroundUp.Auth.Services.JoinLinks;
@@ -57,8 +58,7 @@ internal sealed class JoinLinkService : IJoinLinkService
         var validation = await _validator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
         {
-            return OperationResult<CreatedJoinLinkDto>.BadRequest(
-                validation.Errors[0].ErrorMessage, validation.Errors.Select(e => e.ErrorMessage).ToList());
+            return validation.ToFailure<CreatedJoinLinkDto>(validation.Errors[0].ErrorMessage);
         }
 
         var role = await GetGrantableRoleAsync(request.RoleId, tenant.Data!.Id, cancellationToken);
@@ -172,14 +172,14 @@ internal sealed class JoinLinkService : IJoinLinkService
         var role = await _rolePolicy.FindAssignableInTenantAsync(roleId, tenantId, cancellationToken);
         if (!role.Success || role.Data is null)
         {
-            return OperationResult<RoleDto>.Fail(role.Message, role.StatusCode, role.ErrorCode);
+            return role.AsFailure<RoleDto>();
         }
 
         var check = await _rolePolicy.CheckAsync(
             _currentUser.UserId, Guid.Empty, role.Data, RoleChange.Assign, RoleAssignmentSource.JoinLink, cancellationToken);
         return check.Success
             ? OperationResult<RoleDto>.Ok(role.Data)
-            : OperationResult<RoleDto>.Fail(check.Message, check.StatusCode, check.ErrorCode);
+            : check.AsFailure<RoleDto>();
     }
 
     private static OperationResult<T> Fail<T>(string message, int statusCode, string? errorCode)

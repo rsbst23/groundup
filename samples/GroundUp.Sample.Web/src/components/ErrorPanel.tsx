@@ -15,16 +15,26 @@ interface ErrorPanelProps {
   error: unknown;
   /** Shown above the message, for example "Could not load members". */
   title?: string;
+  /** Fields a form shows its own errors under (GU-92): their field errors are not listed again here. */
+  placedFields?: readonly string[];
 }
 
 /** Shows any error from an API call: status, message, error code, details and the correlation ID. */
-export function ErrorPanel({ error, title }: ErrorPanelProps) {
+export function ErrorPanel({ error, title, placedFields = [] }: ErrorPanelProps) {
   const startSignIn = useStartSignIn();
   const apiError = error instanceof ApiError ? error : null;
   // A permission or role refusal names what is missing (GU-98); the keys are then not listed again
   const refusal = apiError ? refusalText(apiError) : undefined;
   const message = refusal ?? (error instanceof Error ? error.message : String(error));
   const status = apiError ? (apiError.status === 0 ? 'No response' : `HTTP ${apiError.status}`) : null;
+  // With field errors (GU-92), list those a form does not show, with their field; otherwise the plain details
+  const details = !apiError || refusal
+    ? []
+    : apiError.fieldErrors.length > 0
+      ? apiError.fieldErrors
+          .filter((e) => !placedFields.includes(e.field))
+          .map((e) => (e.field ? `${e.field}: ${e.message}` : e.message))
+      : apiError.errors;
 
   return (
     <Alert
@@ -49,9 +59,9 @@ export function ErrorPanel({ error, title }: ErrorPanelProps) {
         {apiError?.errorCode && <Chip size="small" label={apiError.errorCode} />}
         <Typography variant="body2">{message}</Typography>
       </Box>
-      {apiError && !refusal && apiError.errors.length > 0 && (
+      {details.length > 0 && (
         <Box component="ul" sx={{ m: 0, mt: 1, pl: 3 }}>
-          {apiError.errors.map((detail) => (
+          {details.map((detail) => (
             <li key={detail}>
               <Typography variant="body2">{detail}</Typography>
             </li>

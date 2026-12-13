@@ -33,7 +33,7 @@ public class OrderService : BaseService, IOrderService
     {
         var error = await ValidateAsync(dto, ct);
         if (error is not null)
-            return OperationResult<OrderDetailDto>.BadRequest(error.Message, error.Errors);
+            return error.AsFailure<OrderDetailDto>();
 
         var result = await _repository.CreateOrderAsync(dto, ct);
         if (result.Success)
@@ -47,7 +47,7 @@ public class OrderService : BaseService, IOrderService
     {
         var error = await ValidateAsync(dto, ct);
         if (error is not null)
-            return OperationResult<OrderDetailDto>.BadRequest(error.Message, error.Errors);
+            return error.AsFailure<OrderDetailDto>();
 
         var result = await _repository.UpdateOrderAsync(id, dto, ct);
         if (result.Success)

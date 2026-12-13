@@ -82,7 +82,7 @@ internal sealed class ScopeDirectoryService : IScopeDirectoryService
         var childLevel = await ChildLevelAsync(parentLevel, childLevelKey, cancellationToken);
         if (!childLevel.Success || childLevel.Data is null)
         {
-            return OperationResult<PaginatedData<ScopeItemDto>>.Fail(childLevel.Message, childLevel.StatusCode, childLevel.ErrorCode);
+            return childLevel.AsFailure<PaginatedData<ScopeItemDto>>();
         }
 
         var level = childLevel.Data;

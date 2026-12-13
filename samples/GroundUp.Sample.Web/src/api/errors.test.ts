@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, parseErrorBody } from './errors';
+import { ApiError, fieldErrorsFor, parseErrorBody } from './errors';
 
 describe('parseErrorBody', () => {
   it('reads an OperationResult', () => {
@@ -85,5 +85,44 @@ describe('parseErrorBody', () => {
     const error = parseErrorBody(418, '', { teapot: true }, null);
 
     expect(error.message).toBe('HTTP 418');
+  });
+});
+
+describe('field errors (GU-92)', () => {
+  const body = {
+    success: false,
+    message: 'Validation failed',
+    statusCode: 400,
+    errorCode: 'VALIDATION_FAILED',
+    errors: ["'Name' must not be empty.", "'Email' is not a valid email address.", 'Too late.'],
+    fieldErrors: [
+      { field: 'name', message: "'Name' must not be empty.", code: 'NotEmptyValidator' },
+      { field: 'email', message: "'Email' is not a valid email address.", code: 'EmailValidator' },
+      { field: '', message: 'Too late.', code: null },
+      { field: 'name', message: 'A second rule on name.', code: 'MaximumLengthValidator' },
+      { nonsense: true },
+    ],
+  };
+
+  it('reads the field errors of an OperationResult, dropping malformed entries', () => {
+    const error = parseErrorBody(400, 'Bad Request', body, null);
+    expect(error.fieldErrors).toHaveLength(4);
+    expect(error.fieldErrors[1]).toEqual({ field: 'email', message: "'Email' is not a valid email address.", code: 'EmailValidator' });
+    expect(error.fieldErrors[2]!.code).toBeNull();
+  });
+
+  it('has none without them', () => {
+    expect(parseErrorBody(404, '', { success: false, message: 'x', statusCode: 404 }, null).fieldErrors).toEqual([]);
+    expect(parseErrorBody(400, '', { success: false, message: 'x', statusCode: 400, fieldErrors: 'no' }, null).fieldErrors).toEqual([]);
+  });
+
+  it('places the first message per form field and returns the rest', () => {
+    const { byField, rest } = fieldErrorsFor(parseErrorBody(400, '', body, null), ['name', 'phone'] as const);
+    expect(byField).toEqual({ name: "'Name' must not be empty." });
+    expect(rest.map((e) => e.field)).toEqual(['email', '']);
+  });
+
+  it('places nothing for other errors', () => {
+    expect(fieldErrorsFor(new Error('boom'), ['name'])).toEqual({ byField: {}, rest: [] });
   });
 });

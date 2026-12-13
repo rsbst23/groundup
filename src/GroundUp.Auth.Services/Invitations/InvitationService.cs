@@ -12,6 +12,7 @@ using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using GroundUp.Data.Abstractions;
+using GroundUp.Services.Validation;
 using Microsoft.Extensions.Logging;
 
 namespace GroundUp.Auth.Services.Invitations;
@@ -87,8 +88,7 @@ internal sealed class InvitationService : IInvitationService
         var validation = await _validator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
         {
-            return OperationResult<InvitationDto>.BadRequest(
-                validation.Errors[0].ErrorMessage, validation.Errors.Select(e => e.ErrorMessage).ToList());
+            return validation.ToFailure<InvitationDto>(validation.Errors[0].ErrorMessage);
         }
 
         var roleResult = await GetGrantableRoleAsync(request.RoleId, tenant.Id, cancellationToken);
@@ -125,7 +125,7 @@ internal sealed class InvitationService : IInvitationService
                     userId, role.Id, tenant.Id, RoleAssignmentSource.Invitation, deferEvents: true, cancellationToken: ct);
                 if (!granted.Success || granted.Data is null)
                 {
-                    throw new AbortException(OperationResult.Fail(granted.Message, granted.StatusCode, granted.ErrorCode));
+                    throw new AbortException(granted.AsFailure());
                 }
 
                 grant = granted.Data;
@@ -138,7 +138,7 @@ internal sealed class InvitationService : IInvitationService
                 {
                     throw new AbortException(added.StatusCode == 409
                         ? InvitationPending()
-                        : OperationResult.Fail(added.Message, added.StatusCode, added.ErrorCode));
+                        : added.AsFailure());
                 }
 
                 invitation = added.Data;
@@ -197,7 +197,7 @@ internal sealed class InvitationService : IInvitationService
             new UserDto(Guid.Empty, null, email, email, IsActive: true), ct);
         if (!created.Success || created.Data is null)
         {
-            throw new AbortException(OperationResult.Fail(created.Message, created.StatusCode, created.ErrorCode));
+            throw new AbortException(created.AsFailure());
         }
 
         return created.Data.Id;
@@ -228,7 +228,7 @@ internal sealed class InvitationService : IInvitationService
                 {
                     throw new AbortException(added.StatusCode == 409
                         ? InvitationPending()
-                        : OperationResult.Fail(added.Message, added.StatusCode, added.ErrorCode));
+                        : added.AsFailure());
                 }
 
                 break;
@@ -337,7 +337,7 @@ internal sealed class InvitationService : IInvitationService
                     var deactivated = await _userTenantRepository.DeactivateMembershipAsync(invitation.UserId, tenantId, ct);
                     if (!deactivated.Success)
                     {
-                        throw new AbortException(OperationResult.Fail(deactivated.Message, deactivated.StatusCode, deactivated.ErrorCode));
+                        throw new AbortException(deactivated.AsFailure());
                     }
 
                     removedRoles = deactivated.Data ?? [];
@@ -401,7 +401,7 @@ internal sealed class InvitationService : IInvitationService
         var role = await _rolePolicy.FindAssignableInTenantAsync(roleId, tenantId, cancellationToken);
         if (!role.Success || role.Data is null)
         {
-            return OperationResult<RoleDto>.Fail(role.Message, role.StatusCode, role.ErrorCode);
+            return role.AsFailure<RoleDto>();
         }
 
         var check = await _rolePolicy.CheckAsync(
@@ -470,10 +470,10 @@ internal sealed class InvitationService : IInvitationService
         422, AuthErrorCodes.InvitationUrlNotConfigured);
 
     private static OperationResult<T> Fail<T>(OperationResult source)
-        => OperationResult<T>.Fail(source.Message, source.StatusCode, source.ErrorCode, source.Errors);
+        => source.AsFailure<T>();
 
     private static OperationResult<T> Fail<T, TSource>(OperationResult<TSource> source)
-        => OperationResult<T>.Fail(source.Message, source.StatusCode, source.ErrorCode, source.Errors);
+        => source.AsFailure<T>();
 
     /// <summary>Stops the transaction with a business result; it rolls back.</summary>
     private sealed class AbortException(OperationResult result) : Exception(result.Message)

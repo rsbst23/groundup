@@ -67,7 +67,7 @@ public class WorkspaceService : BaseService
 
         var allowed = await _lifecycle.CanCreateUnderAsync(tenant.Value, _currentUser.UserId, ct);
         if (!allowed.Success)
-            return OperationResult<WorkspaceDto>.Fail(allowed.Message, allowed.StatusCode, allowed.ErrorCode);
+            return allowed.AsFailure<WorkspaceDto>();
 
         var result = await _repository.AddAsync(dto, ct);
         if (!result.Success || result.Data is null)
@@ -78,7 +78,7 @@ public class WorkspaceService : BaseService
         if (!access.Success)
         {
             await _repository.DeleteAsync(result.Data.Id, ct);
-            return OperationResult<WorkspaceDto>.Fail(access.Message, access.StatusCode, access.ErrorCode, access.Errors);
+            return access.AsFailure<WorkspaceDto>();
         }
 
         await PublishEventSafelyAsync(new EntityCreatedEvent<WorkspaceDto> { Entity = result.Data }, ct);
@@ -103,7 +103,7 @@ public class WorkspaceService : BaseService
         // Only a workspace of the current tenant (the repository's tenant filter)
         var existing = await _repository.GetByIdAsync(id, ct);
         if (!existing.Success)
-            return OperationResult.Fail(existing.Message, existing.StatusCode, existing.ErrorCode);
+            return existing.AsFailure();
 
         // Its access data goes first; if that is refused the workspace stays
         var workspaceLevel = await _levels.GetAsync(WorkspaceScopeHierarchy.Key, ct);

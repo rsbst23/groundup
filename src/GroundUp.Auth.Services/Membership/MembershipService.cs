@@ -100,7 +100,7 @@ public sealed class MembershipService : IMembershipService
         var ended = await _cascade.EndAsync(membership.Data, cancellationToken);
         if (!ended.Success)
         {
-            return OperationResult<LeaveTenantResult>.Fail(ended.Message, ended.StatusCode, ended.ErrorCode);
+            return ended.AsFailure<LeaveTenantResult>();
         }
 
         // 5. Session outcome

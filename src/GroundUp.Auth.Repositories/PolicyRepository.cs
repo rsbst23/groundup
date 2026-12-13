@@ -300,7 +300,7 @@ public sealed class PolicyRepository : TenantScopedRepository<Policy, PolicyDto>
         var policyResult = await GetByIdAsync(policyId, cancellationToken);
         if (!policyResult.Success)
         {
-            return OperationResult<PolicyPermissionChangesDto>.Fail(policyResult.Message, policyResult.StatusCode, policyResult.ErrorCode);
+            return policyResult.AsFailure<PolicyPermissionChangesDto>();
         }
 
         var links = Context.Set<PolicyPermission>();

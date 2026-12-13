@@ -555,19 +555,7 @@ public sealed class SettingsService : ISettingsService
     /// </summary>
     private static OperationResult<object?> BoxResult<T>(OperationResult<T> result)
     {
-        if (!result.Success)
-        {
-            return new OperationResult<object?>
-            {
-                Success = false,
-                StatusCode = result.StatusCode,
-                Message = result.Message,
-                Errors = result.Errors,
-                ErrorCode = result.ErrorCode
-            };
-        }
-
-        return OperationResult<object?>.Ok(result.Data);
+        return result.Success ? OperationResult<object?>.Ok(result.Data) : result.AsFailure<object?>();
     }
 
     /// <summary>

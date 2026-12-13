@@ -123,7 +123,7 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
         var target = await FindRoleAtAsync(roleId, at, cancellationToken);
         if (!target.Success)
         {
-            return OperationResult.Fail(target.Message, target.StatusCode, target.ErrorCode);
+            return target.AsFailure();
         }
 
         var (role, scope) = target.Data;
@@ -141,14 +141,14 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
         };
         if (!guard.Success)
         {
-            return OperationResult.Fail(guard.Message, guard.StatusCode, guard.ErrorCode);
+            return guard.AsFailure();
         }
 
         // An admin removing a role removes it whatever the source. (GU-69: except IdP-group grants.)
         var removed = await _userRoleRepository.RemoveAssignmentsAsync(userId, role.Id, scope.ScopeId, source: null, cancellationToken);
         if (!removed.Success)
         {
-            return OperationResult.Fail(removed.Message, removed.StatusCode, removed.ErrorCode);
+            return removed.AsFailure();
         }
 
         if (removed.Data!.Count == 0)
@@ -175,7 +175,7 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
         var chain = await _policy.ResolveTargetAsync(null, _currentScope, cancellationToken);
         if (!chain.Success || chain.Data is null)
         {
-            return OperationResult<IReadOnlyList<EntityRefDto>>.Fail(chain.Message, chain.StatusCode, chain.ErrorCode);
+            return chain.AsFailure<IReadOnlyList<EntityRefDto>>();
         }
 
         var scope = chain.Data.Scope;
@@ -183,7 +183,7 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
             chain.Data, new FilterParams { PageSize = PaginationParams.DefaultMaxPageSize, SortBy = "name" }, cancellationToken);
         if (!page.Success || page.Data is null)
         {
-            return OperationResult<IReadOnlyList<EntityRefDto>>.Fail(page.Message, page.StatusCode, page.ErrorCode);
+            return page.AsFailure<IReadOnlyList<EntityRefDto>>();
         }
 
         // Each candidate through the same rules as a grant (the permission checks behind them are cached)
@@ -243,7 +243,7 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
         var roleResult = await _policy.FindAssignableInTenantAsync(roleId, tenantId, cancellationToken);
         if (!roleResult.Success || roleResult.Data is null)
         {
-            return OperationResult<RoleGrantResult>.Fail(roleResult.Message, roleResult.StatusCode, roleResult.ErrorCode);
+            return roleResult.AsFailure<RoleGrantResult>();
         }
 
         if (await AuthScopeRefs.ForTenantAsync(_levels, tenantId, cancellationToken) is not { } scope)
@@ -307,7 +307,7 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
         var removed = await _userRoleRepository.RemoveAssignmentsAsync(userId, roleId: null, tenantId, source, cancellationToken);
         if (!removed.Success)
         {
-            return OperationResult.Fail(removed.Message, removed.StatusCode, removed.ErrorCode);
+            return removed.AsFailure();
         }
 
         if (removed.Data!.Count > 0)
@@ -359,7 +359,7 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
             cancellationToken);
         return transaction.Success && granted is not null
             ? granted
-            : OperationResult<RoleGrantResult>.Fail(transaction.Message, transaction.StatusCode, transaction.ErrorCode);
+            : transaction.AsFailure<RoleGrantResult>();
     }
 
     private async Task<OperationResult<RoleGrantResult>> GrantCheckedAsync(
@@ -399,7 +399,7 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
         existing = await FindAssignmentAsync(userId, role.Id, scope, source, cancellationToken);
         return existing is not null
             ? OperationResult<RoleGrantResult>.Ok(new RoleGrantResult(existing, Created: false))
-            : OperationResult<RoleGrantResult>.Fail(added.Message, added.StatusCode, added.ErrorCode);
+            : added.AsFailure<RoleGrantResult>();
     }
 
     private async Task<UserRoleDto?> FindAssignmentAsync(
@@ -417,8 +417,8 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
         Guid userId, Guid tenantId, IReadOnlyList<UserRoleDto> removed, CancellationToken cancellationToken)
         => _accessRevoker.EndAccessAsync(userId, tenantId, removed, cancellationToken);
     private static OperationResult<T> Fail<T>(OperationResult source)
-        => OperationResult<T>.Fail(source.Message, source.StatusCode, source.ErrorCode, source.Errors);
+        => source.AsFailure<T>();
 
     private static OperationResult<T> Fail<T, TSource>(OperationResult<TSource> source)
-        => OperationResult<T>.Fail(source.Message, source.StatusCode, source.ErrorCode, source.Errors);
+        => source.AsFailure<T>();
 }

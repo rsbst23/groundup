@@ -12,6 +12,7 @@ using GroundUp.Core.Results;
 using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using GroundUp.Events;
+using GroundUp.Services.Validation;
 using Microsoft.Extensions.Logging;
 
 namespace GroundUp.Auth.Services.Policies;
@@ -99,13 +100,13 @@ internal sealed class PolicyService : IPolicyService
         var chain = await CurrentChainAsync(cancellationToken);
         if (!chain.Success)
         {
-            return OperationResult<PaginatedData<TenantPolicyDto>>.Fail(chain.Message, chain.StatusCode, chain.ErrorCode);
+            return chain.AsFailure<PaginatedData<TenantPolicyDto>>();
         }
 
         var page = await _policyRepository.ListAtAsync(chain.Data!, filterParams, cancellationToken);
         if (!page.Success || page.Data is null)
         {
-            return OperationResult<PaginatedData<TenantPolicyDto>>.Fail(page.Message, page.StatusCode, page.ErrorCode);
+            return page.AsFailure<PaginatedData<TenantPolicyDto>>();
         }
 
         return OperationResult<PaginatedData<TenantPolicyDto>>.Ok(new PaginatedData<TenantPolicyDto>
@@ -123,7 +124,7 @@ internal sealed class PolicyService : IPolicyService
         var chain = await CurrentChainAsync(cancellationToken);
         if (!chain.Success)
         {
-            return OperationResult<PolicyDetailDto>.Fail(chain.Message, chain.StatusCode, chain.ErrorCode);
+            return chain.AsFailure<PolicyDetailDto>();
         }
 
         var detail = await _policyRepository.GetDetailAsync(policyId, chain.Data!, cancellationToken);
@@ -140,7 +141,7 @@ internal sealed class PolicyService : IPolicyService
         var chain = await CurrentChainAsync(cancellationToken);
         if (!chain.Success)
         {
-            return OperationResult<PolicyDetailDto>.Fail(chain.Message, chain.StatusCode, chain.ErrorCode);
+            return chain.AsFailure<PolicyDetailDto>();
         }
 
         var scopeId = chain.Data!.Scope.Scope.ScopeId;
@@ -149,15 +150,14 @@ internal sealed class PolicyService : IPolicyService
         var validation = await _createValidator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
         {
-            return OperationResult<PolicyDetailDto>.BadRequest(
-                validation.Errors[0].ErrorMessage, validation.Errors.Select(e => e.ErrorMessage).ToList());
+            return validation.ToFailure<PolicyDetailDto>(validation.Errors[0].ErrorMessage);
         }
 
         var permissions = await ResolveEntriesAsync(
             request.PermissionKeys, request.DeniedPermissionKeys, AllowsSystemOnly(chain.Data), cancellationToken);
         if (!permissions.Success)
         {
-            return OperationResult<PolicyDetailDto>.Fail(permissions.Message, permissions.StatusCode, permissions.ErrorCode, permissions.Errors);
+            return permissions.AsFailure<PolicyDetailDto>();
         }
 
         // Only an Allow grants anything; a Deny restricts and needs no hold (GU-103 D7)
@@ -165,7 +165,7 @@ internal sealed class PolicyService : IPolicyService
             _currentUser.UserId, permissions.Data!.Where(p => p.Effect == PermissionEffect.Allow).Select(p => p.Key), cancellationToken);
         if (!held.Success)
         {
-            return OperationResult<PolicyDetailDto>.Fail(held.Message, held.StatusCode, held.ErrorCode, held.Errors);
+            return held.AsFailure<PolicyDetailDto>();
         }
 
         PolicyDto? created = null;
@@ -181,7 +181,7 @@ internal sealed class PolicyService : IPolicyService
                 {
                     throw new AbortException(added.StatusCode == 409
                         ? NameTaken(request.Name)
-                        : OperationResult.Fail(added.Message, added.StatusCode, added.ErrorCode));
+                        : added.AsFailure());
                 }
 
                 created = added.Data;
@@ -193,7 +193,7 @@ internal sealed class PolicyService : IPolicyService
                 var replaced = await _policyRepository.ReplacePermissionsAsync(created.Id, ToTarget(permissions.Data), ct);
                 if (!replaced.Success || replaced.Data is null)
                 {
-                    throw new AbortException(OperationResult.Fail(replaced.Message, replaced.StatusCode, replaced.ErrorCode));
+                    throw new AbortException(replaced.AsFailure());
                 }
 
                 links = replaced.Data;
@@ -201,14 +201,14 @@ internal sealed class PolicyService : IPolicyService
         }
         catch (AbortException abort)
         {
-            return OperationResult<PolicyDetailDto>.Fail(abort.Result.Message, abort.Result.StatusCode, abort.Result.ErrorCode, abort.Result.Errors);
+            return abort.Result.AsFailure<PolicyDetailDto>();
         }
 
         if (!transaction.Success || created is null)
         {
             return transaction.StatusCode == 409
                 ? FailFrom<PolicyDetailDto>(NameTaken(request.Name))
-                : OperationResult<PolicyDetailDto>.Fail(transaction.Message, transaction.StatusCode, transaction.ErrorCode);
+                : transaction.AsFailure<PolicyDetailDto>();
         }
 
         // A new policy is used by no role yet, so nobody's permissions changed; no cache bump needed
@@ -219,7 +219,7 @@ internal sealed class PolicyService : IPolicyService
         var detail = await _policyRepository.GetDetailAsync(created.Id, cancellationToken);
         return detail.Success && detail.Data is not null
             ? OperationResult<PolicyDetailDto>.Ok(detail.Data, "Created", 201)
-            : OperationResult<PolicyDetailDto>.Fail(detail.Message, detail.StatusCode, detail.ErrorCode);
+            : detail.AsFailure<PolicyDetailDto>();
     }
 
     /// <inheritdoc />
@@ -242,8 +242,7 @@ internal sealed class PolicyService : IPolicyService
         var validation = await _updateValidator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
         {
-            return OperationResult<PolicyDetailDto>.BadRequest(
-                validation.Errors[0].ErrorMessage, validation.Errors.Select(e => e.ErrorMessage).ToList());
+            return validation.ToFailure<PolicyDetailDto>(validation.Errors[0].ErrorMessage);
         }
 
         var tenantId = writable.Data.ScopeId;
@@ -253,7 +252,7 @@ internal sealed class PolicyService : IPolicyService
         {
             return updated.StatusCode == 409
                 ? FailFrom<PolicyDetailDto>(NameTaken(request.Name))
-                : OperationResult<PolicyDetailDto>.Fail(updated.Message, updated.StatusCode, updated.ErrorCode);
+                : updated.AsFailure<PolicyDetailDto>();
         }
 
         await PublishAsync(new EntityUpdatedEvent<PolicyDto> { Entity = updated.Data, TenantId = tenantId, UserId = _currentUser.UserId }, cancellationToken);
@@ -280,15 +279,14 @@ internal sealed class PolicyService : IPolicyService
         var validation = await _setPermissionsValidator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
         {
-            return OperationResult<PolicyDetailDto>.BadRequest(
-                validation.Errors[0].ErrorMessage, validation.Errors.Select(e => e.ErrorMessage).ToList());
+            return validation.ToFailure<PolicyDetailDto>(validation.Errors[0].ErrorMessage);
         }
 
         var permissions = await ResolveEntriesAsync(
             request.PermissionKeys, request.DeniedPermissionKeys, AllowsSystemOnly(writable.Data.Chain), cancellationToken);
         if (!permissions.Success)
         {
-            return OperationResult<PolicyDetailDto>.Fail(permissions.Message, permissions.StatusCode, permissions.ErrorCode, permissions.Errors);
+            return permissions.AsFailure<PolicyDetailDto>();
         }
 
         // Design §5.6: a System policy used by a role assigned below System cannot gain System-only keys
@@ -315,14 +313,14 @@ internal sealed class PolicyService : IPolicyService
         var held = await _holdGuard.CheckHoldsAsync(_currentUser.UserId, newAllows.Concat(liftedDenies).Distinct(StringComparer.Ordinal), cancellationToken);
         if (!held.Success)
         {
-            return OperationResult<PolicyDetailDto>.Fail(held.Message, held.StatusCode, held.ErrorCode, held.Errors);
+            return held.AsFailure<PolicyDetailDto>();
         }
 
         var tenantId = writable.Data.ScopeId;
         var replaced = await _policyRepository.ReplacePermissionsAsync(policyId, ToTarget(permissions.Data), cancellationToken);
         if (!replaced.Success || replaced.Data is null)
         {
-            return OperationResult<PolicyDetailDto>.Fail(replaced.Message, replaced.StatusCode, replaced.ErrorCode);
+            return replaced.AsFailure<PolicyDetailDto>();
         }
 
         if (replaced.Data.HasChanges)
@@ -343,7 +341,7 @@ internal sealed class PolicyService : IPolicyService
         var writable = await FindWritableDetailAsync(policyId, cancellationToken);
         if (!writable.Success)
         {
-            return OperationResult.Fail(writable.Message, writable.StatusCode, writable.ErrorCode);
+            return writable.AsFailure();
         }
 
         var policy = writable.Data!.Detail;
@@ -399,7 +397,7 @@ internal sealed class PolicyService : IPolicyService
         var chain = await CurrentChainAsync(cancellationToken);
         if (!chain.Success)
         {
-            return OperationResult<WritablePolicy>.Fail(chain.Message, chain.StatusCode, chain.ErrorCode);
+            return chain.AsFailure<WritablePolicy>();
         }
 
         var scoped = await _policyRepository.GetAtAsync(policyId, chain.Data!, cancellationToken);
@@ -435,7 +433,7 @@ internal sealed class PolicyService : IPolicyService
         var found = await _permissionRepository.GetByKeysAsync(wanted, cancellationToken);
         if (!found.Success || found.Data is null)
         {
-            return OperationResult<List<PermissionDto>>.Fail(found.Message, found.StatusCode, found.ErrorCode);
+            return found.AsFailure<List<PermissionDto>>();
         }
 
         var known = found.Data.Select(p => p.Key).ToHashSet(StringComparer.Ordinal);
@@ -466,7 +464,7 @@ internal sealed class PolicyService : IPolicyService
         var resolved = await ResolveKeysAsync((allowedKeys ?? []).Concat(denied), allowSystemOnly, cancellationToken);
         if (!resolved.Success || resolved.Data is null)
         {
-            return OperationResult<List<PolicyPermissionEntryDto>>.Fail(resolved.Message, resolved.StatusCode, resolved.ErrorCode, resolved.Errors);
+            return resolved.AsFailure<List<PolicyPermissionEntryDto>>();
         }
 
         return OperationResult<List<PolicyPermissionEntryDto>>.Ok(resolved.Data
@@ -510,10 +508,10 @@ internal sealed class PolicyService : IPolicyService
         => OperationResult.Fail($"A policy named '{name}' already exists here.", 409, AuthErrorCodes.PolicyNameTaken);
 
     private static OperationResult<T> FailFrom<T>(OperationResult source)
-        => OperationResult<T>.Fail(source.Message, source.StatusCode, source.ErrorCode, source.Errors);
+        => source.AsFailure<T>();
 
     private static OperationResult<T> FailFrom<T, TSource>(OperationResult<TSource> source)
-        => OperationResult<T>.Fail(source.Message, source.StatusCode, source.ErrorCode, source.Errors);
+        => source.AsFailure<T>();
 
     private static string Trim(string? value) => (value ?? string.Empty).Trim();
 

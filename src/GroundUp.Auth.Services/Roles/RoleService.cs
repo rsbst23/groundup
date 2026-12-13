@@ -11,6 +11,7 @@ using GroundUp.Core.Results;
 using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using GroundUp.Events;
+using GroundUp.Services.Validation;
 using Microsoft.Extensions.Logging;
 
 namespace GroundUp.Auth.Services.Roles;
@@ -139,8 +140,7 @@ internal sealed class RoleService : IRoleService
         var validation = await _createValidator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
         {
-            return OperationResult<TenantRoleDto>.BadRequest(
-                validation.Errors[0].ErrorMessage, validation.Errors.Select(e => e.ErrorMessage).ToList());
+            return validation.ToFailure<TenantRoleDto>(validation.Errors[0].ErrorMessage);
         }
 
         if (request.RoleType is not (RoleType.Application or RoleType.Workspace))
@@ -154,7 +154,7 @@ internal sealed class RoleService : IRoleService
         var assignable = await AssignableLevelAsync(request.AssignableLevelKey, scope, cancellationToken);
         if (!assignable.Success || assignable.Data is null)
         {
-            return OperationResult<TenantRoleDto>.Fail(assignable.Message, assignable.StatusCode, assignable.ErrorCode);
+            return assignable.AsFailure<TenantRoleDto>();
         }
 
         var newRole = new RoleDto(Guid.Empty, request.Name, request.Description, request.RoleType, scope.Scope.ScopeId, IsSystem: false);
@@ -199,8 +199,7 @@ internal sealed class RoleService : IRoleService
         var validation = await _updateValidator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
         {
-            return OperationResult<TenantRoleDto>.BadRequest(
-                validation.Errors[0].ErrorMessage, validation.Errors.Select(e => e.ErrorMessage).ToList());
+            return validation.ToFailure<TenantRoleDto>(validation.Errors[0].ErrorMessage);
         }
 
         var existing = role.Data!.Role;
@@ -238,7 +237,7 @@ internal sealed class RoleService : IRoleService
         var role = await FindWritableAsync(roleId, cancellationToken);
         if (!role.Success)
         {
-            return OperationResult.Fail(role.Message, role.StatusCode, role.ErrorCode);
+            return role.AsFailure();
         }
 
         var existing = role.Data!.Role;
@@ -257,7 +256,7 @@ internal sealed class RoleService : IRoleService
                 var usage = await _roleRepository.GetUsageAsync(roleId, ct);
                 if (!usage.Success || usage.Data is null)
                 {
-                    throw new AbortException(OperationResult.Fail(usage.Message, usage.StatusCode, usage.ErrorCode));
+                    throw new AbortException(usage.AsFailure());
                 }
 
                 if (!usage.Data.IsUnused)
@@ -313,7 +312,7 @@ internal sealed class RoleService : IRoleService
         var defaultRoleId = await _tenantRepository.GetDefaultRoleIdAsync(tenantId, cancellationToken);
         if (!defaultRoleId.Success)
         {
-            return OperationResult<TenantRoleDto?>.Fail(defaultRoleId.Message, defaultRoleId.StatusCode, defaultRoleId.ErrorCode);
+            return defaultRoleId.AsFailure<TenantRoleDto?>();
         }
 
         if (defaultRoleId.Data is not { } roleId)
@@ -369,13 +368,13 @@ internal sealed class RoleService : IRoleService
             _currentUser.UserId, Guid.Empty, existing, chain.Scope.Scope, RoleChange.Assign, RoleAssignmentSource.DefaultRole, cancellationToken);
         if (!allowed.Success)
         {
-            return OperationResult<TenantRoleDto>.Fail(allowed.Message, allowed.StatusCode, allowed.ErrorCode, allowed.Errors);
+            return allowed.AsFailure<TenantRoleDto>();
         }
 
         var set = await _tenantRepository.SetDefaultRoleIdAsync(tenantId, roleId, cancellationToken);
         if (!set.Success)
         {
-            return OperationResult<TenantRoleDto>.Fail(set.Message, set.StatusCode, set.ErrorCode, set.Errors);
+            return set.AsFailure<TenantRoleDto>();
         }
 
         await PublishSafelyAsync(new EntityUpdatedEvent<RoleDto> { Entity = existing, TenantId = tenantId, UserId = _currentUser.UserId }, cancellationToken);
@@ -389,7 +388,7 @@ internal sealed class RoleService : IRoleService
         var chain = await CurrentChainAsync(cancellationToken);
         if (!chain.Success)
         {
-            return OperationResult.Fail(chain.Message, chain.StatusCode, chain.ErrorCode);
+            return chain.AsFailure();
         }
 
         if (chain.Data!.Scope.LevelKey != ScopeLevelKeys.Tenant)
@@ -401,7 +400,7 @@ internal sealed class RoleService : IRoleService
         var current = await _tenantRepository.GetDefaultRoleIdAsync(tenantId, cancellationToken);
         if (!current.Success)
         {
-            return OperationResult.Fail(current.Message, current.StatusCode, current.ErrorCode);
+            return current.AsFailure();
         }
 
         if (current.Data is not { } previousRoleId)
@@ -488,7 +487,7 @@ internal sealed class RoleService : IRoleService
             cancellationToken);
         if (!held.Success)
         {
-            return OperationResult<RolePolicyDto>.Fail(held.Message, held.StatusCode, held.ErrorCode, held.Errors);
+            return held.AsFailure<RolePolicyDto>();
         }
 
         var attached = await _roleRepository.AssignPolicyAsync(roleId, policyId, role.Data.Chain, cancellationToken);
@@ -516,13 +515,13 @@ internal sealed class RoleService : IRoleService
         var role = await FindWritableAsync(roleId, cancellationToken);
         if (!role.Success)
         {
-            return OperationResult.Fail(role.Message, role.StatusCode, role.ErrorCode);
+            return role.AsFailure();
         }
 
         if (role.Data!.Role.IsSystem)
         {
             var refused = BuiltInPolicies<RolePolicyDto>(role.Data.Role);
-            return OperationResult.Fail(refused.Message, refused.StatusCode, refused.ErrorCode);
+            return refused.AsFailure();
         }
 
         // GU-103: detaching lifts the policy's Denies for the role's holders, so the caller must hold
@@ -543,7 +542,7 @@ internal sealed class RoleService : IRoleService
         var removed = await _roleRepository.RemovePolicyAsync(roleId, policyId, cancellationToken);
         if (!removed.Success || removed.Data is null)
         {
-            return OperationResult.Fail(removed.Message, removed.StatusCode, removed.ErrorCode);
+            return removed.AsFailure();
         }
 
         var scopeId = role.Data.Chain.Scope.Scope.ScopeId;
@@ -571,7 +570,7 @@ internal sealed class RoleService : IRoleService
         var grants = await _roleRepository.GetPermissionGrantsAsync(roleId, cancellationToken);
         if (!grants.Success || grants.Data is null)
         {
-            return OperationResult<RolePermissionsDto>.Fail(grants.Message, grants.StatusCode, grants.ErrorCode);
+            return grants.AsFailure<RolePermissionsDto>();
         }
 
         var keys = grants.Data.Select(g => g.PermissionKey).Distinct(StringComparer.Ordinal).ToList();
@@ -681,7 +680,7 @@ internal sealed class RoleService : IRoleService
         var visible = await FindVisibleAsync(roleId, cancellationToken);
         if (!visible.Success)
         {
-            return OperationResult<WritableRole>.Fail(visible.Message, visible.StatusCode, visible.ErrorCode);
+            return visible.AsFailure<WritableRole>();
         }
 
         var (chain, scoped) = visible.Data;
@@ -734,7 +733,7 @@ internal sealed class RoleService : IRoleService
         => OperationResult<T>.Fail($"A role named '{name}' already exists here.", 409, AuthErrorCodes.RoleNameTaken);
 
     private static OperationResult<T> Fail<T, TSource>(OperationResult<TSource> source)
-        => OperationResult<T>.Fail(source.Message, source.StatusCode, source.ErrorCode, source.Errors);
+        => source.AsFailure<T>();
 
     private Task PublishSafelyAsync<TEvent>(TEvent @event, CancellationToken cancellationToken)
         where TEvent : IEvent

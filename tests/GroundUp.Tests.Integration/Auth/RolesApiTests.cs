@@ -104,6 +104,23 @@ public sealed class RolesApiTests : AuthFlowTestBase
     }
 
     [Fact]
+    public async Task Create_EmptyName_FieldErrorsNameTheField()
+    {
+        var org = await SeedOrganizationAsync();
+        var response = await SendAsync(HttpMethod.Post, "/api/roles", org.AdminToken, new { name = "", roleType = (int)RoleType.Application });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var body = await BodyAsync(response);
+        body.GetProperty("errorCode").GetString().Should().Be("VALIDATION_FAILED");
+        // The message stays the first failure's (GU-92 keeps the auth services' messages)
+        body.GetProperty("message").GetString().Should().Be("'Name' must not be empty.");
+        var fieldError = body.GetProperty("fieldErrors").EnumerateArray().Should().ContainSingle().Subject;
+        fieldError.GetProperty("field").GetString().Should().Be("name");
+        fieldError.GetProperty("code").GetString().Should().Be("NotEmptyValidator");
+        fieldError.GetProperty("message").GetString().Should().Be("'Name' must not be empty.");
+    }
+
+    [Fact]
     public async Task Create_SystemType_BadRequest()
     {
         var org = await SeedOrganizationAsync();

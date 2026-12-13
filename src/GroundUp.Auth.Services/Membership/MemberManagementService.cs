@@ -140,7 +140,7 @@ internal sealed class MemberManagementService : IMemberManagementService
         var here = await CheckAddHereAsync(cancellationToken);
         return here.Success && here.Data is { } target
             ? await AddCheckedAsync(userId, target, cancellationToken)
-            : OperationResult<MembershipDto>.Fail(here.Message, here.StatusCode, here.ErrorCode);
+            : here.AsFailure<MembershipDto>();
     }
 
     /// <inheritdoc />
@@ -162,7 +162,7 @@ internal sealed class MemberManagementService : IMemberManagementService
         var here = await CheckAddHereAsync(cancellationToken);
         if (!here.Success || here.Data is not { } target)
         {
-            return OperationResult<IReadOnlyList<AddMemberOutcomeDto>>.Fail(here.Message, here.StatusCode, here.ErrorCode);
+            return here.AsFailure<IReadOnlyList<AddMemberOutcomeDto>>();
         }
 
         // The role is checked once for the caller, before anyone is added
@@ -177,7 +177,7 @@ internal sealed class MemberManagementService : IMemberManagementService
             var canGrant = await _userRoleService.CanGrantRoleAsync(role, cancellationToken);
             if (!canGrant.Success)
             {
-                return OperationResult<IReadOnlyList<AddMemberOutcomeDto>>.Fail(canGrant.Message, canGrant.StatusCode, canGrant.ErrorCode);
+                return canGrant.AsFailure<IReadOnlyList<AddMemberOutcomeDto>>();
             }
 
             if (!canGrant.Data)
@@ -220,7 +220,7 @@ internal sealed class MemberManagementService : IMemberManagementService
         var here = await CheckAddHereAsync(cancellationToken);
         if (!here.Success || here.Data is not { } target)
         {
-            return OperationResult<PaginatedData<AddableMemberDto>>.Fail(here.Message, here.StatusCode, here.ErrorCode);
+            return here.AsFailure<PaginatedData<AddableMemberDto>>();
         }
 
         var above = target.Rule == MembershipRule.Parent
@@ -230,7 +230,7 @@ internal sealed class MemberManagementService : IMemberManagementService
             above.Select(n => n.Scope).ToList(), target.Chain.Scope.Scope, filterParams, cancellationToken);
         if (!page.Success || page.Data is null)
         {
-            return OperationResult<PaginatedData<AddableMemberDto>>.Fail(page.Message, page.StatusCode, page.ErrorCode);
+            return page.AsFailure<PaginatedData<AddableMemberDto>>();
         }
 
         return OperationResult<PaginatedData<AddableMemberDto>>.Ok(new PaginatedData<AddableMemberDto>
@@ -329,7 +329,7 @@ internal sealed class MemberManagementService : IMemberManagementService
         var guard = await _lastAdminGuard.CanLeaveScopeAsync(userId, chain, cancellationToken);
         if (!guard.Success)
         {
-            return OperationResult.Fail(guard.Message, guard.StatusCode, guard.ErrorCode);
+            return guard.AsFailure();
         }
 
         // A pending member's invitation goes first, so its link can never re-activate the membership
@@ -385,7 +385,7 @@ internal sealed class MemberManagementService : IMemberManagementService
         var member = await _userTenantRepository.GetMemberAsync(currentScopeId, userId, cancellationToken);
         if (!member.Success)
         {
-            return OperationResult<PaginatedData<EffectivePermissionDto>>.Fail(member.Message, member.StatusCode, member.ErrorCode);
+            return member.AsFailure<PaginatedData<EffectivePermissionDto>>();
         }
 
         // The target is the current scope, or a scope at or below it (agreed with Rob in task 10)
@@ -404,7 +404,7 @@ internal sealed class MemberManagementService : IMemberManagementService
         var catalogue = await _permissionRepository.ListAllAsync(cancellationToken);
         if (!catalogue.Success || catalogue.Data is null)
         {
-            return OperationResult<PaginatedData<EffectivePermissionDto>>.Fail(catalogue.Message, catalogue.StatusCode, catalogue.ErrorCode);
+            return catalogue.AsFailure<PaginatedData<EffectivePermissionDto>>();
         }
 
         var scopeNames = report.Chain.Nodes.ToDictionary(n => n.Scope.ScopeId, n => n.Name);
@@ -461,7 +461,7 @@ internal sealed class MemberManagementService : IMemberManagementService
                     var moved = await _membershipRepository.SetParentAsync(existing.Data.Id, parent?.Id, ct);
                     if (!moved.Success)
                     {
-                        outcome = OperationResult<MembershipDto>.Fail(moved.Message, moved.StatusCode, moved.ErrorCode);
+                        outcome = moved.AsFailure<MembershipDto>();
                         return;
                     }
                 }
@@ -469,7 +469,7 @@ internal sealed class MemberManagementService : IMemberManagementService
                 changed = reactivated.Success;
                 outcome = reactivated.Success
                     ? OperationResult<MembershipDto>.Ok(existing.Data with { Status = MembershipStatus.Active, ParentMembershipId = parent?.Id })
-                    : OperationResult<MembershipDto>.Fail(reactivated.Message, reactivated.StatusCode, reactivated.ErrorCode);
+                    : reactivated.AsFailure<MembershipDto>();
                 return;
             }
 
@@ -480,7 +480,7 @@ internal sealed class MemberManagementService : IMemberManagementService
 
         if (!transaction.Success)
         {
-            return OperationResult<MembershipDto>.Fail(transaction.Message, transaction.StatusCode, transaction.ErrorCode);
+            return transaction.AsFailure<MembershipDto>();
         }
 
         if (changed)
@@ -499,7 +499,7 @@ internal sealed class MemberManagementService : IMemberManagementService
         var revoked = await _invitationRepository.RevokePendingForUserAsync(tenantId, userId, _currentUser.UserId, cancellationToken);
         if (!revoked.Success || revoked.Data is null)
         {
-            return OperationResult.Fail(revoked.Message, revoked.StatusCode, revoked.ErrorCode);
+            return revoked.AsFailure();
         }
 
         foreach (var invitationId in revoked.Data)
@@ -518,7 +518,7 @@ internal sealed class MemberManagementService : IMemberManagementService
         var assignments = await _userRoleRepository.GetAllForTenantAsync(userId, scope.ScopeId, cancellationToken);
         if (!assignments.Success || assignments.Data is null)
         {
-            return OperationResult.Fail(assignments.Message, assignments.StatusCode, assignments.ErrorCode);
+            return assignments.AsFailure();
         }
 
         foreach (var assignment in assignments.Data.DistinctBy(a => a.RoleId))

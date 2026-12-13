@@ -58,13 +58,13 @@ public sealed class MembershipCascade
         var subtree = await _memberships.GetSubtreeAsync(top.UserId, top.Id, cancellationToken);
         if (!subtree.Success || subtree.Data is null)
         {
-            return OperationResult.Fail(subtree.Message, subtree.StatusCode, subtree.ErrorCode);
+            return subtree.AsFailure();
         }
         IReadOnlyList<MembershipDto> below = subtree.Data.Count == 0 ? [top] : subtree.Data;
         var plan = await PlanAsync(top, below, cancellationToken);
         if (!plan.Success || plan.Data is null)
         {
-            return OperationResult.Fail(plan.Message, plan.StatusCode, plan.ErrorCode);
+            return plan.AsFailure();
         }
         var removed = new List<(Guid ScopeId, List<UserRoleDto> Rows)>();
         OperationResult transaction;
@@ -120,7 +120,7 @@ public sealed class MembershipCascade
                     var all = await _memberships.GetForUserAsync(top.UserId, cancellationToken: cancellationToken);
                     if (!all.Success || all.Data is null)
                     {
-                        return OperationResult<CascadePlan>.Fail(all.Message, all.StatusCode, all.ErrorCode);
+                        return all.AsFailure<CascadePlan>();
                     }
                     byScope = all.Data.ToDictionary(m => (m.LevelId, m.ScopeId));
                 }
@@ -193,7 +193,7 @@ public sealed class MembershipCascade
                 var rows = await _userRoles.RemoveAssignmentsAsync(membership.UserId, roleId: null, membership.ScopeId, source: null, ct);
                 if (!rows.Success || rows.Data is null)
                 {
-                    throw new CascadeAbortedException(OperationResult.Fail(rows.Message, rows.StatusCode, rows.ErrorCode));
+                    throw new CascadeAbortedException(rows.AsFailure());
                 }
                 removed.Add((membership.ScopeId, rows.Data));
             }

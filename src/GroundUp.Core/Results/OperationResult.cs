@@ -39,6 +39,12 @@ public sealed class OperationResult<T>
     public string? ErrorCode { get; init; }
 
     /// <summary>
+    /// The failures tied to request fields (GU-92), for a form to show under each field. Null when
+    /// there are none; the same messages are also in <see cref="Errors"/>.
+    /// </summary>
+    public IReadOnlyList<FieldError>? FieldErrors { get; init; }
+
+    /// <summary>
     /// Creates a successful result with the specified data.
     /// </summary>
     /// <param name="data">The result data.</param>
@@ -91,4 +97,82 @@ public sealed class OperationResult<T>
     /// <returns>A 403 <see cref="OperationResult{T}"/>.</returns>
     public static OperationResult<T> Forbidden(string message = "Forbidden") =>
         Fail(message, 403, Core.ErrorCodes.Forbidden);
+
+    /// <summary>
+    /// Creates a 400 validation failure with field errors (GU-92): <see cref="Errors"/> holds their
+    /// messages, <see cref="FieldErrors"/> the fields.
+    /// </summary>
+    /// <param name="fieldErrors">The failures, one per field rule.</param>
+    /// <param name="message">The overall message. Defaults to "Validation failed".</param>
+    /// <returns>A 400 <see cref="OperationResult{T}"/> with <see cref="Core.ErrorCodes.ValidationFailed"/>.</returns>
+    public static OperationResult<T> ValidationFailed(IReadOnlyList<FieldError> fieldErrors, string message = "Validation failed") =>
+        new()
+        {
+            Success = false,
+            Message = message,
+            StatusCode = 400,
+            ErrorCode = Core.ErrorCodes.ValidationFailed,
+            Errors = fieldErrors.Select(e => e.Message).ToList(),
+            FieldErrors = fieldErrors,
+        };
+
+    /// <summary>
+    /// Creates a failure for one field from business logic (GU-92), for example a reference to a
+    /// record the caller cannot see.
+    /// </summary>
+    /// <param name="field">The field's path as the request body names it (camelCase).</param>
+    /// <param name="message">The message, also the result's message.</param>
+    /// <param name="code">An optional machine-readable code for the field.</param>
+    /// <param name="statusCode">The HTTP status code. Defaults to 400.</param>
+    /// <param name="errorCode">The result's error code. Defaults to <see cref="Core.ErrorCodes.ValidationFailed"/>.</param>
+    /// <returns>A failed <see cref="OperationResult{T}"/> with one field error.</returns>
+    public static OperationResult<T> FieldFailure(
+        string field, string message, string? code = null, int statusCode = 400, string errorCode = Core.ErrorCodes.ValidationFailed) =>
+        new()
+        {
+            Success = false,
+            Message = message,
+            StatusCode = statusCode,
+            ErrorCode = errorCode,
+            Errors = [message],
+            FieldErrors = [new FieldError(field, message, code)],
+        };
+
+    /// <summary>
+    /// This failure as a failure of another result type, with the same status, codes, message, errors
+    /// and field errors. Use it to pass on a failure instead of copying its properties.
+    /// </summary>
+    /// <typeparam name="TOther">The data type of the result to return.</typeparam>
+    /// <returns>A failed <see cref="OperationResult{TOther}"/>.</returns>
+    /// <exception cref="InvalidOperationException">This result is a success.</exception>
+    public OperationResult<TOther> AsFailure<TOther>()
+    {
+        EnsureFailed();
+        return new()
+        {
+            Success = false, Message = Message, StatusCode = StatusCode, ErrorCode = ErrorCode, Errors = Errors, FieldErrors = FieldErrors,
+        };
+    }
+
+    /// <summary>
+    /// This failure as a non-generic failure, with the same status, codes, message, errors and field errors.
+    /// </summary>
+    /// <returns>A failed <see cref="OperationResult"/>.</returns>
+    /// <exception cref="InvalidOperationException">This result is a success.</exception>
+    public OperationResult AsFailure()
+    {
+        EnsureFailed();
+        return new()
+        {
+            Success = false, Message = Message, StatusCode = StatusCode, ErrorCode = ErrorCode, Errors = Errors, FieldErrors = FieldErrors,
+        };
+    }
+
+    private void EnsureFailed()
+    {
+        if (Success)
+        {
+            throw new InvalidOperationException("AsFailure was called on a successful result.");
+        }
+    }
 }
