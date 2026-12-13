@@ -155,6 +155,68 @@ test.describe.serial('Part 9: settings', () => {
       await admin.context.close().catch(() => undefined);
     }
   });
+  test('9.6 Sam defines a setting; Alice sees it but not the admin page; Sam deletes it', async ({ browser }) => {
+    const groupName = `E2E Group ${runId}`;
+    const key = `e2e.color-${runId}`;
+    const name = `E2E Color ${runId}`;
+    const admin = await openBrowser(browser, sam);
+    try {
+      await signIn(admin);
+      const { page } = admin;
+      await openArea(page, 'Settings admin');
+
+      await page.getByRole('tab', { name: 'Groups' }).click();
+      await page.getByRole('button', { name: 'New group' }).click();
+      let dialog = page.getByRole('dialog', { name: 'New group' });
+      await dialog.getByRole('textbox', { name: /^Key/ }).fill(`e2e-${runId}`);
+      await dialog.getByRole('textbox', { name: /^Name/ }).fill(groupName);
+      await dialog.getByRole('button', { name: 'Create' }).click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByRole('row').filter({ hasText: groupName })).toBeVisible();
+
+      await page.getByRole('tab', { name: 'Definitions' }).click();
+      await page.getByRole('button', { name: 'New setting' }).click();
+      dialog = page.getByRole('dialog', { name: 'New setting' });
+      await dialog.getByRole('textbox', { name: /^Key/ }).fill(key);
+      await dialog.getByRole('textbox', { name: /^Name/ }).fill(name);
+      await pickOption(page, dialog, 'Group', groupName);
+      for (const [index, value] of ['red', 'blue'].entries()) {
+        await dialog.getByRole('button', { name: 'Add option' }).click();
+        await dialog.getByRole('group', { name: `Option ${index + 1}` }).getByLabel('Value').fill(value);
+      }
+      await dialog.getByRole('button', { name: 'Create' }).click();
+      await expect(dialog).toBeHidden();
+      await page.getByLabel('Search name or key').fill(key);
+      await expect(page.getByRole('row').filter({ hasText: key })).toContainText(groupName);
+
+      // The same key again: refused (400), with the API's message in the dialog
+      await page.getByRole('button', { name: 'New setting' }).click();
+      await dialog.getByRole('textbox', { name: /^Key/ }).fill(key);
+      await dialog.getByRole('textbox', { name: /^Name/ }).fill('Again');
+      await dialog.getByRole('button', { name: 'Create' }).click();
+      await expect(dialog.getByRole('alert')).toContainText('already exists');
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+      // Alice sees the new setting with its default (none), and her organization can set it
+      await alice.page.goto(`${orgPath}/settings`);
+      await alice.page.getByLabel('Search name or key').fill(key);
+      await expect(alice.page.getByRole('link', { name, exact: true })).toBeVisible();
+      await alice.page.goto(`${orgPath}/settings/admin`);
+      await expect(alice.page.getByText('System Admin required')).toBeVisible();
+      await expect(alice.page.getByRole('navigation').getByRole('link', { name: 'Settings admin' })).toHaveCount(0);
+
+      // Sam deletes the setting, then the group
+      await page.getByRole('row').filter({ hasText: key }).getByRole('button', { name: 'Delete' }).click();
+      await page.getByRole('dialog', { name: 'Delete setting' }).getByRole('button', { name: 'Delete' }).click();
+      await expect(page.getByRole('row').filter({ hasText: key })).toHaveCount(0);
+      await page.getByRole('tab', { name: 'Groups' }).click();
+      await page.getByRole('row').filter({ hasText: groupName }).getByRole('button', { name: 'Delete' }).click();
+      await page.getByRole('dialog', { name: 'Delete group' }).getByRole('button', { name: 'Delete' }).click();
+      await expect(page.getByRole('row').filter({ hasText: groupName })).toHaveCount(0);
+    } finally {
+      await admin.context.close().catch(() => undefined);
+    }
+  });
 });
 
 /** A scope's row on a setting's page, by its name and level. */

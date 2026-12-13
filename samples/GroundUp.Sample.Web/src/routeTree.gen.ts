@@ -29,6 +29,7 @@ import { Route as SScopeRolesIndexRouteImport } from './routes/s.$scope/roles.in
 import { Route as SScopeRolesRoleIdRouteImport } from './routes/s.$scope/roles.$roleId'
 import { Route as SScopeSettingsIndexRouteImport } from './routes/s.$scope/settings.index'
 import { Route as SScopeSettingsKeyRouteImport } from './routes/s.$scope/settings.$key'
+import { Route as SScopeSettingsAdminRouteImport } from './routes/s.$scope/settings.admin'
 import { Route as SScopeMembersUserIdPermissionsRouteImport } from './routes/s.$scope/members_.$userId.permissions'
 
 const IndexRoute = IndexRouteImport.update({
@@ -131,6 +132,11 @@ const SScopeSettingsKeyRoute = SScopeSettingsKeyRouteImport.update({
   path: '/settings/$key',
   getParentRoute: () => SScopeRoute,
 } as any)
+const SScopeSettingsAdminRoute = SScopeSettingsAdminRouteImport.update({
+  id: '/settings/admin',
+  path: '/settings/admin',
+  getParentRoute: () => SScopeRoute,
+} as any)
 const SScopeMembersUserIdPermissionsRoute =
   SScopeMembersUserIdPermissionsRouteImport.update({
     id: '/members_/$userId/permissions',
@@ -156,6 +162,7 @@ export interface FileRoutesByFullPath {
   '/s/$scope/policies/$policyId': typeof SScopePoliciesPolicyIdRoute
   '/s/$scope/roles/$roleId': typeof SScopeRolesRoleIdRoute
   '/s/$scope/settings/$key': typeof SScopeSettingsKeyRoute
+  '/s/$scope/settings/admin': typeof SScopeSettingsAdminRoute
   '/s/$scope/policies/': typeof SScopePoliciesIndexRoute
   '/s/$scope/roles/': typeof SScopeRolesIndexRoute
   '/s/$scope/settings/': typeof SScopeSettingsIndexRoute
@@ -178,6 +185,7 @@ export interface FileRoutesByTo {
   '/s/$scope/policies/$policyId': typeof SScopePoliciesPolicyIdRoute
   '/s/$scope/roles/$roleId': typeof SScopeRolesRoleIdRoute
   '/s/$scope/settings/$key': typeof SScopeSettingsKeyRoute
+  '/s/$scope/settings/admin': typeof SScopeSettingsAdminRoute
   '/s/$scope/policies': typeof SScopePoliciesIndexRoute
   '/s/$scope/roles': typeof SScopeRolesIndexRoute
   '/s/$scope/settings': typeof SScopeSettingsIndexRoute
@@ -202,6 +210,7 @@ export interface FileRoutesById {
   '/s/$scope/policies/$policyId': typeof SScopePoliciesPolicyIdRoute
   '/s/$scope/roles/$roleId': typeof SScopeRolesRoleIdRoute
   '/s/$scope/settings/$key': typeof SScopeSettingsKeyRoute
+  '/s/$scope/settings/admin': typeof SScopeSettingsAdminRoute
   '/s/$scope/policies/': typeof SScopePoliciesIndexRoute
   '/s/$scope/roles/': typeof SScopeRolesIndexRoute
   '/s/$scope/settings/': typeof SScopeSettingsIndexRoute
@@ -227,6 +236,7 @@ export interface FileRouteTypes {
     | '/s/$scope/policies/$policyId'
     | '/s/$scope/roles/$roleId'
     | '/s/$scope/settings/$key'
+    | '/s/$scope/settings/admin'
     | '/s/$scope/policies/'
     | '/s/$scope/roles/'
     | '/s/$scope/settings/'
@@ -249,6 +259,7 @@ export interface FileRouteTypes {
     | '/s/$scope/policies/$policyId'
     | '/s/$scope/roles/$roleId'
     | '/s/$scope/settings/$key'
+    | '/s/$scope/settings/admin'
     | '/s/$scope/policies'
     | '/s/$scope/roles'
     | '/s/$scope/settings'
@@ -272,6 +283,7 @@ export interface FileRouteTypes {
     | '/s/$scope/policies/$policyId'
     | '/s/$scope/roles/$roleId'
     | '/s/$scope/settings/$key'
+    | '/s/$scope/settings/admin'
     | '/s/$scope/policies/'
     | '/s/$scope/roles/'
     | '/s/$scope/settings/'
@@ -431,6 +443,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SScopeSettingsKeyRouteImport
       parentRoute: typeof SScopeRoute
     }
+    '/s/$scope/settings/admin': {
+      id: '/s/$scope/settings/admin'
+      path: '/settings/admin'
+      fullPath: '/s/$scope/settings/admin'
+      preLoaderRoute: typeof SScopeSettingsAdminRouteImport
+      parentRoute: typeof SScopeRoute
+    }
     '/s/$scope/members_/$userId/permissions': {
       id: '/s/$scope/members_/$userId/permissions'
       path: '/members/$userId/permissions'
@@ -451,6 +470,7 @@ interface SScopeRouteChildren {
   SScopePoliciesPolicyIdRoute: typeof SScopePoliciesPolicyIdRoute
   SScopeRolesRoleIdRoute: typeof SScopeRolesRoleIdRoute
   SScopeSettingsKeyRoute: typeof SScopeSettingsKeyRoute
+  SScopeSettingsAdminRoute: typeof SScopeSettingsAdminRoute
   SScopePoliciesIndexRoute: typeof SScopePoliciesIndexRoute
   SScopeRolesIndexRoute: typeof SScopeRolesIndexRoute
   SScopeSettingsIndexRoute: typeof SScopeSettingsIndexRoute
@@ -467,6 +487,7 @@ const SScopeRouteChildren: SScopeRouteChildren = {
   SScopePoliciesPolicyIdRoute: SScopePoliciesPolicyIdRoute,
   SScopeRolesRoleIdRoute: SScopeRolesRoleIdRoute,
   SScopeSettingsKeyRoute: SScopeSettingsKeyRoute,
+  SScopeSettingsAdminRoute: SScopeSettingsAdminRoute,
   SScopePoliciesIndexRoute: SScopePoliciesIndexRoute,
   SScopeRolesIndexRoute: SScopeRolesIndexRoute,
   SScopeSettingsIndexRoute: SScopeSettingsIndexRoute,

@@ -405,6 +405,8 @@ export interface SettingOptionDto {
   value: string;
   label: string;
   displayOrder: number;
+  isDefault: boolean;
+  parentOptionValue: string | null;
 }
 
 export interface SettingDefinitionDto {
@@ -430,9 +432,27 @@ export interface SettingDefinitionDto {
   maxLength: number | null;
   regexPattern: string | null;
   validationMessage: string | null;
+  dependsOnKey: string | null;
+  dependsOnOperator: string | null;
+  dependsOnValue: string | null;
   allowedLevelIds: string[];
   options: SettingOptionDto[];
 }
+
+/** An option in POST/PUT /api/settings/definitions. */
+export interface SettingOptionRequest {
+  value: string;
+  label: string;
+  displayOrder: number;
+  isDefault: boolean;
+  parentOptionValue: string | null;
+}
+
+/** The body of POST and PUT /api/settings/definitions (Create/UpdateSettingDefinitionDto). */
+export type SettingDefinitionRequest = Omit<SettingDefinitionDto, 'id' | 'options'> & { options: SettingOptionRequest[] };
+
+/** The body of POST and PUT /api/settings/groups (Create/UpdateSettingGroupDto). */
+export type SettingGroupRequest = Omit<SettingGroupDto, 'id'>;
 
 /** A row of GET /api/settings: the value that applies at the tab's scope, and where it comes from. */
 export interface ResolvedSettingDto {
