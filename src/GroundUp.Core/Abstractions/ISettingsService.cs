@@ -111,6 +111,15 @@ public interface ISettingsService
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Deletes every setting value stored at <paramref name="scope"/> (GU-91). An application calls it
+    /// when it deletes a scope of its own level (next to the auth module's <c>OnScopeDeletedAsync</c>),
+    /// so the scope leaves no values behind. Not checked: the caller was already allowed to delete the scope.
+    /// </summary>
+    /// <param name="scope">The deleted scope.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<OperationResult> DeleteValuesForScopeAsync(Scopes.ScopeRef scope, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Resolves a single setting to a typed value using the scope chain
     /// from <see cref="IScopeChainProvider"/>. Convenience overload that
     /// avoids the caller needing to build a scope chain manually.

@@ -402,10 +402,10 @@ public sealed class SettingsServiceSetAsyncTests : IDisposable
         // Act
         var result = await service.SetAsync("OptionalMinLen", "", levelId, null);
 
-        // Assert — per Req 3.2, empty values are persisted as null
+        // Assert — an empty value clears the value, so the scope inherits (GU-91); length rules do not apply
         result.Success.Should().BeTrue();
-        result.Data.Should().NotBeNull();
-        result.Data!.Value.Should().BeNull();
+        result.Data.Should().BeNull();
+        context.Set<GroundUp.Core.Entities.Settings.SettingValue>().Should().BeEmpty();
     }
 
     public void Dispose() => _fixture.Dispose();

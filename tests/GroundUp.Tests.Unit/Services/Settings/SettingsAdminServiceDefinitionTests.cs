@@ -137,7 +137,6 @@ public sealed class SettingsAdminServiceDefinitionTests : IDisposable
             DependsOnKey: null,
             DependsOnOperator: null,
             DependsOnValue: null,
-            CustomValidatorType: null,
             Options: new List<CreateSettingOptionDto>
             {
                 new("light", "Light", 0, true, null),
@@ -209,7 +208,6 @@ public sealed class SettingsAdminServiceDefinitionTests : IDisposable
             DependsOnKey: null,
             DependsOnOperator: null,
             DependsOnValue: null,
-            CustomValidatorType: null,
             Options: null,
             AllowedLevelIds: null);
 
@@ -273,7 +271,6 @@ public sealed class SettingsAdminServiceDefinitionTests : IDisposable
             DependsOnKey: null,
             DependsOnOperator: null,
             DependsOnValue: null,
-            CustomValidatorType: null,
             Options: new List<CreateSettingOptionDto>
             {
                 new("dark", "Dark", 0, true, null),
@@ -345,7 +342,6 @@ public sealed class SettingsAdminServiceDefinitionTests : IDisposable
             DependsOnKey: null,
             DependsOnOperator: null,
             DependsOnValue: null,
-            CustomValidatorType: null,
             Options: null,
             AllowedLevelIds: null);
 

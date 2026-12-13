@@ -3,6 +3,7 @@ using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Enums;
+using GroundUp.Core.Models;
 using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using GroundUp.Data.Postgres;
@@ -260,34 +261,74 @@ public sealed class SettingsRepositoryRuntimeTests : IDisposable
     }
 
     [Fact]
-    public async Task GetValueAsync_And_GetValuesForDefinitionsAsync_FilterByKeys()
+    public async Task GetValuesAsync_OnlyTheDefinitionsAndEntriesAsked_ExactPairs()
     {
         // Arrange
         var first = await SeedDefinitionAsync("a.key");
         var second = await SeedDefinitionAsync("b.key");
         var tenantId = Guid.NewGuid();
+        var otherTenantId = Guid.NewGuid();
         await using (var context = CreateContext())
         {
             var writer = CreateRepository(context);
             await writer.UpsertValueAsync(first, _systemLevelId, ScopeIds.System, "sys");
             await writer.UpsertValueAsync(first, _tenantLevelId, tenantId, "ten");
-            await writer.UpsertValueAsync(second, _systemLevelId, ScopeIds.System, "other");
+            await writer.UpsertValueAsync(first, _tenantLevelId, otherTenantId, "other tenant");
+            await writer.UpsertValueAsync(second, _systemLevelId, ScopeIds.System, "other key");
         }
 
         await using var readContext = CreateContext();
         var sut = CreateRepository(readContext);
+        var chain = new[] { new SettingScopeEntry(_tenantLevelId, tenantId), new SettingScopeEntry(_systemLevelId, ScopeIds.System) };
 
         // Act
-        var tenantValue = await sut.GetValueAsync(first, _tenantLevelId, tenantId);
-        var otherTenant = await sut.GetValueAsync(first, _tenantLevelId, Guid.NewGuid());
-        var systemValue = await sut.GetValueAsync(first, _systemLevelId, ScopeIds.System);
-        var batch = await sut.GetValuesForDefinitionsAsync(new[] { first });
+        var values = await sut.GetValuesAsync([first], chain);
+        var wrongLevel = await sut.GetValuesAsync([first], [new SettingScopeEntry(_systemLevelId, tenantId)]);
+        var none = await sut.GetValuesAsync([first], []);
 
         // Assert
-        tenantValue!.Value.Should().Be("ten");
-        otherTenant.Should().BeNull();
-        systemValue!.Value.Should().Be("sys");
-        batch.Select(v => v.Value).Should().BeEquivalentTo(new[] { "sys", "ten" });
+        values.Select(v => v.Value).Should().BeEquivalentTo(["sys", "ten"]);
+        wrongLevel.Should().BeEmpty("the pair must match, not only the scope id");
+        none.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task DeleteValueAsync_ByDefinitionLevelAndScope_ReturnsTheRemovedValue()
+    {
+        var definition = await SeedDefinitionAsync("del.key");
+        await using (var context = CreateContext())
+        {
+            await CreateRepository(context).UpsertValueAsync(definition, _systemLevelId, ScopeIds.System, "sys");
+        }
+
+        await using var deleteContext = CreateContext();
+        var sut = CreateRepository(deleteContext);
+
+        (await sut.DeleteValueAsync(definition, _systemLevelId, ScopeIds.System))!.Value.Should().Be("sys");
+        (await sut.DeleteValueAsync(definition, _systemLevelId, ScopeIds.System)).Should().BeNull();
+        (await ReadValuesAsync(definition)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task DeleteValuesForScopeAsync_RemovesEveryKeyAtTheScopeOnly()
+    {
+        var first = await SeedDefinitionAsync("scope.a");
+        var second = await SeedDefinitionAsync("scope.b");
+        var tenantId = Guid.NewGuid();
+        await using (var context = CreateContext())
+        {
+            var writer = CreateRepository(context);
+            await writer.UpsertValueAsync(first, _tenantLevelId, tenantId, "1");
+            await writer.UpsertValueAsync(second, _tenantLevelId, tenantId, "2");
+            await writer.UpsertValueAsync(first, _systemLevelId, ScopeIds.System, "kept");
+        }
+
+        await using var deleteContext = CreateContext();
+        var keys = await CreateRepository(deleteContext).DeleteValuesForScopeAsync(_tenantLevelId, tenantId);
+
+        keys.Should().BeEquivalentTo(["scope.a", "scope.b"]);
+        (await ReadValuesAsync(first)).Select(v => v.Value).Should().Equal("kept");
+        (await ReadValuesAsync(second)).Should().BeEmpty();
     }
 
     #endregion

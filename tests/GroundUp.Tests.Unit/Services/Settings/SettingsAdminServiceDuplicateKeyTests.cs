@@ -84,7 +84,6 @@ public sealed class SettingsAdminServiceDuplicateKeyTests : IDisposable
             DependsOnKey: null,
             DependsOnOperator: null,
             DependsOnValue: null,
-            CustomValidatorType: null,
             Options: null,
             AllowedLevelIds: null);
 

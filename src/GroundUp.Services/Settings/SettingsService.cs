@@ -35,6 +35,7 @@ public sealed class SettingsService : ISettingsService
     private readonly SettingsCacheKeyTracker _cacheKeyTracker;
     private readonly List<ISettingWriteValidator> _writeValidators;
     private readonly ISettingsAuthorizer _authorizer;
+    private readonly IScopeChainService? _chains;
 
     private const string SecretMask = "***REDACTED***";
 
@@ -62,6 +63,10 @@ public sealed class SettingsService : ISettingsService
     /// <param name="writeValidators">
     /// Optional cross-value validators run by <c>SetAsync</c> after the built-in checks.
     /// </param>
+    /// <param name="chains">
+    /// Scope chains, to refuse a value for a scope its level does not know (GU-91). Registered with the
+    /// settings module; optional for code that builds the service by hand.
+    /// </param>
     public SettingsService(
         ISettingsRepository repository,
         IEventBus eventBus,
@@ -72,8 +77,10 @@ public sealed class SettingsService : ISettingsService
         ISettingsAuthorizer authorizer,
         ISettingEncryptionProvider? encryptionProvider = null,
         ISecretResolver? secretResolver = null,
-        IEnumerable<ISettingWriteValidator>? writeValidators = null)
+        IEnumerable<ISettingWriteValidator>? writeValidators = null,
+        IScopeChainService? chains = null)
     {
+        _chains = chains;
         _writeValidators = writeValidators?.ToList() ?? [];
         _repository = repository;
         _eventBus = eventBus;
@@ -164,11 +171,37 @@ public sealed class SettingsService : ISettingsService
                 $"Level '{levelId}' is not allowed for setting '{key}'");
         }
 
-        // Validation: IsRequired
-        if (definition.IsRequired && string.IsNullOrEmpty(value))
+        // Scope fits level (GU-91): a scope the level's hierarchy does not know is refused
+        if (levelKey != ScopeLevelKeys.System
+            && _chains is not null
+            && await _chains.GetChainAsync(new ScopeRef(levelId, effectiveScopeId), cancellationToken) is null)
         {
             return OperationResult<SettingValueDto>.BadRequest(
-                $"Setting '{key}' requires a value");
+                $"There is no scope '{effectiveScopeId}' at the '{levelKey}' level for setting '{key}'");
+        }
+
+        // An empty value clears the value here, so the scope inherits again (GU-91). A required
+        // setting keeps its System value: there is nothing above it to inherit.
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            if (definition.IsRequired && levelKey == ScopeLevelKeys.System)
+            {
+                return OperationResult<SettingValueDto>.BadRequest($"Setting '{key}' requires a value");
+            }
+
+            var removed = await _repository.DeleteValueAsync(definition.Id, levelId, effectiveScopeId, cancellationToken);
+            if (removed is not null)
+            {
+                await PublishChangeAsync(definition, levelId, effectiveScopeId, removed.Value, null, cancellationToken);
+            }
+
+            return OperationResult<SettingValueDto>.Ok(null, $"Cleared '{key}' here; the value is inherited.");
+        }
+
+        // Validation: data type, options, multiple values (GU-91)
+        if (SettingValueValidator.Validate(definition, value) is { } typeError)
+        {
+            return OperationResult<SettingValueDto>.BadRequest(typeError);
         }
 
         // Validation: MinValue / MaxValue (numeric types, only when value is not empty)
@@ -220,15 +253,9 @@ public sealed class SettingsService : ISettingsService
             }
         }
 
-        // Encryption: short-circuit null/empty/whitespace (Req 3.2)
+        // Encryption (an empty value never gets here: it clears the value above)
         var valueToStore = value;
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            // Persist null without calling Encrypt — the provider's contract
-            // throws on null/empty/whitespace, so we short-circuit here.
-            valueToStore = null;
-        }
-        else if (definition.IsEncrypted)
+        if (definition.IsEncrypted)
         {
             if (_encryptionProvider is null)
             {
@@ -244,22 +271,7 @@ public sealed class SettingsService : ISettingsService
             definition.Id, levelId, effectiveScopeId, valueToStore, cancellationToken);
         var oldValue = change.OldValue;
 
-        // Publish event (fire-and-forget)
-        try
-        {
-            await _eventBus.PublishAsync(new SettingChangedEvent
-            {
-                SettingKey = key,
-                LevelId = levelId,
-                ScopeId = effectiveScopeId,
-                OldValue = oldValue,
-                NewValue = value
-            }, cancellationToken);
-        }
-        catch
-        {
-            // Fire-and-forget: event publishing failures do not affect the operation result
-        }
+        await PublishChangeAsync(definition, levelId, effectiveScopeId, oldValue, value, cancellationToken);
 
         return OperationResult<SettingValueDto>.Ok(change.Value);
     }
@@ -296,24 +308,55 @@ public sealed class SettingsService : ISettingsService
             return OperationResult.NotFound($"Setting value '{settingValueId}' not found");
         }
 
-        // Publish event (fire-and-forget)
+        var definition = await _repository.GetDefinitionByKeyAsync(settingKey, cancellationToken);
+        await PublishChangeAsync(settingKey, definition?.IsSecret ?? false, levelId, scopeId, oldValue, null, cancellationToken);
+
+        return OperationResult.Ok();
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult> DeleteValuesForScopeAsync(ScopeRef scope, CancellationToken cancellationToken = default)
+    {
+        var keys = await _repository.DeleteValuesForScopeAsync(scope.LevelId, scope.ScopeId, cancellationToken);
+
+        // One event per key, so the cache drops what it held for them. The old values are gone with
+        // the scope; the events carry none
+        foreach (var key in keys)
+        {
+            await PublishChangeAsync(key, isSecret: true, scope.LevelId, scope.ScopeId, null, null, cancellationToken);
+        }
+
+        return OperationResult.Ok();
+    }
+
+    /// <summary>
+    /// Publishes <see cref="SettingChangedEvent"/> (fire-and-forget). A secret's values are masked
+    /// (GU-91), so no handler or log sees them.
+    /// </summary>
+    private Task PublishChangeAsync(
+        SettingDefinitionDto definition, Guid levelId, Guid scopeId, string? oldValue, string? newValue,
+        CancellationToken cancellationToken)
+        => PublishChangeAsync(definition.Key, definition.IsSecret, levelId, scopeId, oldValue, newValue, cancellationToken);
+
+    private async Task PublishChangeAsync(
+        string key, bool isSecret, Guid levelId, Guid scopeId, string? oldValue, string? newValue,
+        CancellationToken cancellationToken)
+    {
         try
         {
             await _eventBus.PublishAsync(new SettingChangedEvent
             {
-                SettingKey = settingKey,
+                SettingKey = key,
                 LevelId = levelId,
                 ScopeId = scopeId,
-                OldValue = oldValue,
-                NewValue = null
+                OldValue = isSecret && oldValue is not null ? SecretMask : oldValue,
+                NewValue = isSecret && newValue is not null ? SecretMask : newValue
             }, cancellationToken);
         }
         catch
         {
             // Fire-and-forget: event publishing failures do not affect the operation result
         }
-
-        return OperationResult.Ok();
     }
 
     /// <summary>
@@ -581,30 +624,9 @@ public sealed class SettingsService : ISettingsService
             return OperationResult<T>.NotFound($"Setting '{key}' not found");
         }
 
-        var allowedLevelIds = definition.AllowedLevelIds.ToHashSet();
-
-        string? effectiveValue = null;
-
-        if (scopeChain is { Count: > 0 })
-        {
-            foreach (var entry in scopeChain)
-            {
-                if (!allowedLevelIds.Contains(entry.LevelId))
-                {
-                    continue;
-                }
-
-                var settingValue = await _repository.GetValueAsync(definition.Id, entry.LevelId, entry.ScopeId, cancellationToken);
-
-                if (settingValue is not null)
-                {
-                    effectiveValue = settingValue.Value;
-                    break;
-                }
-            }
-        }
-
-        effectiveValue ??= definition.DefaultValue;
+        // The chain's values in one query (GU-91), the most specific allowed one wins
+        var values = await _repository.GetValuesAsync([definition.Id], scopeChain, cancellationToken);
+        var effectiveValue = ResolveEffectiveValue(definition, values, scopeChain).Value;
 
         // Req 3.4: short-circuit null/empty/whitespace before calling Decrypt
         if (definition.IsEncrypted && !string.IsNullOrWhiteSpace(effectiveValue))
@@ -646,11 +668,12 @@ public sealed class SettingsService : ISettingsService
         IReadOnlyList<SettingScopeEntry> scopeChain,
         CancellationToken cancellationToken)
     {
-        var definitions = await _repository.GetAllDefinitionsAsync(cancellationToken);
+        // Lists leave out hidden definitions (GU-91); a read by key still finds them
+        var definitions = (await _repository.GetAllDefinitionsAsync(cancellationToken)).Where(d => d.IsVisible).ToList();
 
         var definitionIds = definitions.Select(d => d.Id).ToList();
 
-        var allValues = await _repository.GetValuesForDefinitionsAsync(definitionIds, cancellationToken);
+        var allValues = await _repository.GetValuesAsync(definitionIds, scopeChain, cancellationToken);
 
         var results = new List<ResolvedSettingDto>(definitions.Count);
 
@@ -724,11 +747,11 @@ public sealed class SettingsService : ISettingsService
                 $"Setting group '{groupKey}' not found");
         }
 
-        var definitions = await _repository.GetDefinitionsByGroupAsync(group.Id, cancellationToken);
+        var definitions = (await _repository.GetDefinitionsByGroupAsync(group.Id, cancellationToken)).Where(d => d.IsVisible).ToList();
 
         var definitionIds = definitions.Select(d => d.Id).ToList();
 
-        var allValues = await _repository.GetValuesForDefinitionsAsync(definitionIds, cancellationToken);
+        var allValues = await _repository.GetValuesAsync(definitionIds, scopeChain, cancellationToken);
 
         var results = new List<ResolvedSettingDto>(definitions.Count);
 
@@ -828,10 +851,12 @@ public sealed class SettingsService : ISettingsService
                     continue;
                 }
 
+                // A row without a value (written before empty writes deleted, GU-91) is no value
                 var match = allValues.FirstOrDefault(v =>
                     v.SettingDefinitionId == definition.Id &&
                     v.LevelId == entry.LevelId &&
-                    v.ScopeId == entry.ScopeId);
+                    v.ScopeId == entry.ScopeId &&
+                    v.Value is not null);
 
                 if (match is not null)
                 {

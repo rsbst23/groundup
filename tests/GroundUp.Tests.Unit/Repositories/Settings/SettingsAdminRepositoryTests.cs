@@ -178,12 +178,12 @@ public sealed class SettingsAdminRepositoryTests : IDisposable
 
     private static CreateSettingDefinitionDto DefinitionDto(string key) => new(
         key, SettingDataType.String, null, null, key, null, null, null, 0,
-        true, false, false, false, false, false, null, null, null, null, null, null, null, null, null, null,
+        true, false, false, false, false, false, null, null, null, null, null, null, null, null, null,
         Options: null, AllowedLevelIds: null);
 
     private static UpdateSettingDefinitionDto UpdateDto(string key) => new(
         key, SettingDataType.String, null, null, key, null, null, null, 0,
-        true, false, false, false, false, false, null, null, null, null, null, null, null, null, null, null,
+        true, false, false, false, false, false, null, null, null, null, null, null, null, null, null,
         Options: null, AllowedLevelIds: null);
 
     private async Task<Guid> SeedLevelAsync(string name, Guid? parentId = null)

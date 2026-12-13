@@ -167,7 +167,6 @@ public sealed class SettingsAdminCrudTests : IAsyncLifetime
             DependsOnKey: null,
             DependsOnOperator: null,
             DependsOnValue: null,
-            CustomValidatorType: null,
             Options: options,
             AllowedLevelIds: new List<Guid> { level.Id });
 
@@ -318,7 +317,6 @@ public sealed class SettingsAdminCrudTests : IAsyncLifetime
             DependsOnKey: null,
             DependsOnOperator: null,
             DependsOnValue: null,
-            CustomValidatorType: null,
             Options: null,
             AllowedLevelIds: new List<Guid> { allowedLevelId });
 

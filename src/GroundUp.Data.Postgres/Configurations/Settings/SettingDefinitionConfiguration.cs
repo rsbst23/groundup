@@ -97,8 +97,5 @@ public class SettingDefinitionConfiguration : IEntityTypeConfiguration<SettingDe
         builder.Property(e => e.DependsOnValue)
             .HasMaxLength(1000);
 
-        // ── Custom validation ─────────────────────────────────
-        builder.Property(e => e.CustomValidatorType)
-            .HasMaxLength(500);
     }
 }

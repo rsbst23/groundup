@@ -1,4 +1,5 @@
 using GroundUp.Core.Dtos.Settings;
+using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 
 namespace GroundUp.Data.Abstractions;
@@ -51,22 +52,37 @@ public interface ISettingsRepository
     Task<IReadOnlyList<SettingDefinitionDto>> GetDefinitionsByGroupAsync(Guid groupId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Returns the stored value for a definition at one level and scope, or null.
+    /// Returns the stored values of the given definitions at the given (level, scope) entries, in one
+    /// query (GU-91): a scope chain's values, or a page of scopes' values.
+    /// </summary>
+    /// <param name="definitionIds">The definition ids.</param>
+    /// <param name="entries">The (level, scope) pairs to read.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<IReadOnlyList<SettingValueDto>> GetValuesAsync(
+        IReadOnlyCollection<Guid> definitionIds,
+        IReadOnlyCollection<SettingScopeEntry> entries,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes the stored value of a definition at one level and scope (GU-91: an empty write).
     /// </summary>
     /// <param name="definitionId">The definition id.</param>
     /// <param name="levelId">The level id.</param>
-    /// <param name="scopeId">The scope id (for example the tenant id); the System scope id for system-wide values.</param>
+    /// <param name="scopeId">The scope id.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    Task<SettingValueDto?> GetValueAsync(
+    /// <returns>The deleted value, or null when there was none.</returns>
+    Task<SettingValueDto?> DeleteValueAsync(
         Guid definitionId, Guid levelId, Guid scopeId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Returns every stored value of the given definitions, at all levels and scopes, in one query.
+    /// Deletes every stored value at one scope, of any definition (GU-91: the scope was deleted).
     /// </summary>
-    /// <param name="definitionIds">The definition ids.</param>
+    /// <param name="levelId">The scope's level id.</param>
+    /// <param name="scopeId">The scope id.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    Task<IReadOnlyList<SettingValueDto>> GetValuesForDefinitionsAsync(
-        IReadOnlyCollection<Guid> definitionIds, CancellationToken cancellationToken = default);
+    /// <returns>The keys of the definitions whose value was deleted.</returns>
+    Task<IReadOnlyList<string>> DeleteValuesForScopeAsync(
+        Guid levelId, Guid scopeId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Inserts or updates the value of a definition at one level and scope. When a concurrent caller

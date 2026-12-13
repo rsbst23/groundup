@@ -67,9 +67,10 @@ public sealed class SettingsServiceEncryptionTests : IDisposable
         // Act
         var result = await service.SetAsync("EncSetting", value!, levelId, null);
 
-        // Assert
+        // Assert: an empty value clears the value (GU-91), nothing is stored or encrypted
         result.Success.Should().BeTrue();
-        result.Data!.Value.Should().BeNull();
+        result.Data.Should().BeNull();
+        context.Set<GroundUp.Core.Entities.Settings.SettingValue>().Should().BeEmpty();
         _fixture.EncryptionProvider.DidNotReceive().Encrypt(Arg.Any<string>());
     }
 
@@ -286,9 +287,9 @@ public sealed class SettingsServiceEncryptionTests : IDisposable
         // Act
         var result = await service.SetAsync("EncWhitespace", "   ", levelId, null);
 
-        // Assert — whitespace persists as null without needing the provider
+        // Assert — whitespace clears the value without needing the provider (GU-91)
         result.Success.Should().BeTrue();
-        result.Data!.Value.Should().BeNull();
+        result.Data.Should().BeNull();
     }
 
     #endregion

@@ -121,9 +121,17 @@ internal static class SettingValueConverter
             400);
     }
 
+    /// <summary>The ISO 8601 forms a DateTime value may take: round-trip, and with or without seconds and fractions.</summary>
+    private static readonly string[] DateTimeFormats =
+        ["O", "yyyy-MM-dd'T'HH:mm:ssK", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK", "yyyy-MM-dd'T'HH:mmK"];
+
+    /// <summary>Parses an ISO 8601 date and time (GU-91: what the settings pages and the write check accept).</summary>
+    internal static bool TryParseDateTime(string value, out System.DateTime parsed)
+        => System.DateTime.TryParseExact(value, DateTimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out parsed);
+
     private static OperationResult<T> ConvertDateTime<T>(string value, string settingKey)
     {
-        if (System.DateTime.TryParseExact(value, "O", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var parsed))
+        if (TryParseDateTime(value, out var parsed))
         {
             if (parsed is T typed)
             {

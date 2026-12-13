@@ -119,11 +119,11 @@ Chain endpoint: the definition, the chain (cached), one values query, a cached d
 
 | Check | Where | Answer |
 |---|---|---|
-| Empty or whitespace value | `SetAsync` | Deletes the row at (level, scope) if any, publishes `SettingChangedEvent` (`NewValue` null); `200` with the effective value afterwards |
+| Empty or whitespace value | `SetAsync` | Deletes the row at (level, scope) if any, publishes `SettingChangedEvent` (`NewValue` null); `200` with no data ("cleared"). A required setting at System is `400` (nothing above it to inherit) |
 | Data type | `SettingValueValidator` (new, Services) using `SettingValueConverter`'s parsing | Bool `true`/`false`; Int/Long/Decimal invariant culture; Date `yyyy-MM-dd`; DateTime ISO 8601; Json parses; `400` "'{name}' must be a {type}" |
 | Options | same | Each value must be an option's value |
 | AllowMultiple | same | A JSON array of strings (of options when there are options) |
-| Scope fits level | `SetAsync`, `DeleteValueAsync` | System: scope must be `ScopeIds.System`; other levels: `IScopeChainService.GetChainAsync` finds the scope at that level; else `400` |
+| Scope fits level | `SetAsync` (a delete by id may remove a value whose scope is gone) | System: scope must be `ScopeIds.System`; other levels: `IScopeChainService.GetChainAsync` finds the scope at that level; else `400` (with the auth module the authorizer, which needs the chain too, answers `403` first) |
 | Event masking | `SetAsync`, `DeleteValueAsync` | For `IsSecret`, `OldValue` and `NewValue` are the mask (`***REDACTED***`) |
 | `IsVisible = false` | list reads | Left out; `GetAsync<T>` and `GetTypedValueAsync` by key unchanged |
 | `CustomValidatorType` | entity, DTOs, configuration, mapper | Removed; the sample adds a migration dropping the column (an application owns its settings migrations and does the same) |

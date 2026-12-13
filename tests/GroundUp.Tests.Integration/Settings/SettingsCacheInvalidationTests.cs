@@ -169,7 +169,6 @@ public sealed class SettingsCacheInvalidationTests : IAsyncLifetime
             DependsOnKey: null,
             DependsOnOperator: null,
             DependsOnValue: null,
-            CustomValidatorType: null,
             Options: null,
             AllowedLevelIds: allowedLevelIds.ToList());
 

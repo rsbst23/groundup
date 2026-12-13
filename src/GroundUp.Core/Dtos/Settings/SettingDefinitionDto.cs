@@ -32,7 +32,6 @@ namespace GroundUp.Core.Dtos.Settings;
 /// <param name="DependsOnKey">Key of the setting this definition depends on.</param>
 /// <param name="DependsOnOperator">Comparison operator for the dependency.</param>
 /// <param name="DependsOnValue">Value to compare against for the dependency.</param>
-/// <param name="CustomValidatorType">Fully qualified type name for custom validation logic.</param>
 /// <param name="AllowedLevelIds">Ids of the levels where a value may be set. Empty when none; never null.</param>
 /// <param name="Options">Selectable options, ordered by display order then value. Empty when none; never null.</param>
 public record SettingDefinitionDto(
@@ -61,6 +60,5 @@ public record SettingDefinitionDto(
     string? DependsOnKey,
     string? DependsOnOperator,
     string? DependsOnValue,
-    string? CustomValidatorType,
     IReadOnlyList<Guid> AllowedLevelIds,
     IReadOnlyList<SettingOptionDto> Options);
