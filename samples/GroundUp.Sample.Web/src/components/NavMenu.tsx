@@ -1,7 +1,7 @@
 import List from '@mui/material/List';
 import ListItemButton, { type ListItemButtonOwnProps } from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
-import { createLink } from '@tanstack/react-router';
+import { createLink, useLocation } from '@tanstack/react-router';
 import { forwardRef, type AnchorHTMLAttributes } from 'react';
 import { useTabScope } from '../features/scopes/useTabScope';
 import { useSession } from '../features/session/sessionQuery';
@@ -25,6 +25,7 @@ const scopedAreas = [
 ] as const;
 
 const systemMembers = { to: '/s/$scope/system-members', label: 'System members' } as const;
+const settingsAdmin = { to: '/s/$scope/settings/admin', label: 'Settings admin' } as const;
 
 const unscopedAreas = [
   { to: '/wizard', label: 'Setup' },
@@ -37,8 +38,13 @@ const unscopedAreas = [
 export function NavMenu() {
   const { me } = useSession();
   const scope = useTabScope();
-  // System members is for System Admins only; the API refuses everyone else anyway
-  const scoped = me?.isSystemAdmin ? [...scopedAreas.slice(0, 2), systemMembers, ...scopedAreas.slice(2)] : scopedAreas;
+  // Settings covers a setting's page but not Settings admin, which has its own item
+  const onSettingsAdmin = useLocation({ select: (l) => l.pathname.endsWith('/settings/admin') });
+  // System members and Settings admin are for System Admins only; the API refuses everyone else anyway
+  const settingsAt = scopedAreas.findIndex((a) => a.label === 'Settings') + 1;
+  const scoped = me?.isSystemAdmin
+    ? [...scopedAreas.slice(0, 2), systemMembers, ...scopedAreas.slice(2, settingsAt), settingsAdmin, ...scopedAreas.slice(settingsAt)]
+    : scopedAreas;
   return (
     <List component="nav" dense>
       {scoped.map((area) =>
@@ -54,7 +60,7 @@ export function NavMenu() {
             params={{ scope }}
             preload="intent"
             activeOptions={{ exact: area.to === '/s/$scope' }}
-            activeProps={{ selected: true }}
+            activeProps={{ selected: !(onSettingsAdmin && area.label === 'Settings') }}
           >
             <ListItemText primary={area.label} />
           </ListItemLink>

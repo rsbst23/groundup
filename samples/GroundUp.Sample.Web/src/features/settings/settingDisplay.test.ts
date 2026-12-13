@@ -7,14 +7,15 @@ export function definition(overrides: Partial<SettingDefinitionDto> = {}): Setti
     id: 'd1', key: 'demo.x', dataType: SettingDataType.String, defaultValue: null, groupId: null, displayName: 'X',
     description: null, placeholder: null, category: null, displayOrder: 0, isVisible: true, isReadOnly: false,
     allowMultiple: false, isEncrypted: false, isSecret: false, isRequired: false, minValue: null, maxValue: null,
-    minLength: null, maxLength: null, regexPattern: null, validationMessage: null, allowedLevelIds: [], options: [],
+    minLength: null, maxLength: null, regexPattern: null, validationMessage: null, dependsOnKey: null, dependsOnOperator: null,
+    dependsOnValue: null, allowedLevelIds: [], options: [],
     ...overrides,
   };
 }
 
 const colors = [
-  { id: 'o1', value: 'red', label: 'Red', displayOrder: 0 },
-  { id: 'o2', value: 'green', label: 'Green', displayOrder: 1 },
+  { id: 'o1', value: 'red', label: 'Red', displayOrder: 0, isDefault: false, parentOptionValue: null },
+  { id: 'o2', value: 'green', label: 'Green', displayOrder: 1, isDefault: false, parentOptionValue: null },
 ];
 
 describe('displayValue', () => {

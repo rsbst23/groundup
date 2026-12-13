@@ -45,10 +45,10 @@ Requirements: [requirements.md](requirements.md). Design: [design.md](design.md)
 
 ## PR 91d: Admin pages
 
-- [ ] 7. Settings admin
-  - [ ] 7.1 `routes/s.$scope/settings.admin.tsx`: Definitions, Groups, Levels (read-only); navigation item for System Admins
-  - [ ] 7.2 The definition form (§9) and the group form; refusals through ErrorPanel
-  - [ ] 7.3 Web tests; Playwright (Sam creates a definition, Alice sees it in the list); TESTING.md; BUILD_PHASES.md; all suites; commit; PR info
+- [x] 7. Settings admin
+  - [x] 7.1 `routes/s.$scope/settings.admin.tsx`: Definitions, Groups, Levels (read-only); navigation item for System Admins
+  - [x] 7.2 The definition form (§9) and the group form; refusals through ErrorPanel
+  - [x] 7.3 Web tests; Playwright (Sam creates a definition, Alice sees it in the list); TESTING.md; BUILD_PHASES.md; all suites; commit; PR info
   - _Requirements: 6, 7.5_
 
 ## After GU-91

@@ -478,7 +478,7 @@ Every page that works in a scope has the scope in its address: `/s/{levelKey}:{s
 
 **Settings** lists every setting with the value that applies in the tab's scope and where it comes from. A setting's page shows its value at the scopes above (read-only, each with a link to open it), at the tab's scope (changeable here), and at the scopes below, one list per level. A value set at a scope applies to every scope below that has none; **Clear** removes it, so the scope inherits again. The `demo.*` settings (group Demo) exist to try every kind of editor. **Scripted:** `e2e/settings.spec.ts` runs every step below in a browser. By hand, start from the end of Part 8: Alice, Tenant Admin of My Test Org with `Case A` and `Case B`; Bob, a member; Sam. The API guide's Part 11 changes System settings through Swagger; 9.5 does the same here.
 
-**You end:** Sam, at System; `demo.text` has no System value.
+**You end:** Sam, at System; `demo.text` has no System value, and the setting and group of 9.6 are deleted.
 
 ### 9.1 A value at the organization (Alice)
 1. As Alice, in My Test Org, **Settings**. **Expected:** "Settings at My Test Org", each setting with **Value here** and **From** (Default for the `demo.*` settings).
@@ -505,6 +505,14 @@ Every page that works in a scope has the scope in its address: `/s/{levelKey}:{s
 2. As Alice, in My Test Org, **Settings** › **Text**. **Expected:** "Inherits Hello from System from System".
 3. As Sam, enter `Hello 2`, **Save**. **Expected:** 400 "Letters and spaces only." (the setting's pattern, checked by the server). **Clear**. **Expected:** "Inherits hello from the default".
 4. **Secret** (`demo.api-key`): the stored value is never sent to the browser; the field is "New API key" and starts empty. **Locked** (`demo.locked`) is read-only: no field anywhere.
+
+### 9.6 Settings admin (Sam and Alice)
+1. As Sam, **Settings admin** (in the navigation for System Admins only). **Expected:** tabs **Definitions** (every setting, hidden ones too, with type, group, levels and flags), **Groups** and **Levels** (System, Tenant, Workspace; read-only, the application registers them in code).
+2. **Groups** › **New group**: key `colors`, name `Colors`, **Create**. **Expected:** the group in the list.
+3. **Definitions** › **New setting**: key `demo.favorite`, name `Favorite`, group Colors; **Add option** twice: `red`, `blue`; keep the three levels; **Create**. **Expected:** the setting in the list with group Colors and "System, Tenant, Workspace". **Create** stays disabled while the key or the name is missing or a field is invalid (an option value twice, a minimum length above the maximum, a bad pattern).
+4. **New setting** with the key `demo.favorite` again. **Expected:** "Could not save the setting", HTTP 400 "A setting definition with key 'demo.favorite' already exists"; **Cancel**.
+5. As Alice, **Settings**: search `favorite`. **Expected:** Favorite in group Colors, with no value. Open http://localhost:5173/ › **Settings admin** is not in her navigation; adding `/admin` to the Settings address shows "System Admin required".
+6. As Sam, **Delete** Favorite (the dialog says its values at every scope go too), then **Groups** › **Delete** Colors (its settings would stay, in no group). **Expected:** both gone.
 
 ---
 ## Parts to Come
