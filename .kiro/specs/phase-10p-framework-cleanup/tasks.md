@@ -38,12 +38,12 @@ Requirements: [requirements.md](requirements.md). Design: [design.md](design.md)
 
 ## PR 115d: Migrations and Project Tracker's environment
 
-- [ ] 5. One migration per DbContext; the app's own environment
-  - [ ] 5.1 Old migrations deleted; `Initial` for `ProjectTrackerDbContext`, `AuthDbContext` (startup: the host), `HostDbContext`; hand-written SQL in the old ones checked (schema kept in the model, data moves dropped) (§5)
-  - [ ] 5.2 Data-move tests deleted; the constraint tests as `Auth/Schema/AuthSchemaTests.cs`
-  - [ ] 5.3 The dev environment in `apps/ProjectTracker/` with its names (database, realm, clients, domains); `appsettings`, scripts, `vite.config.ts`, e2e defaults, `.env.example`, `DevSettingsSeeder` (§5, D8, G3, G7)
-  - [ ] 5.4 TESTING.md (hosts file, Keycloak, reset once), the API guide's reset section, CLAUDE.md, ARCHITECTURE.md, the steering file, BUILD_PHASES.md (§6)
-  - [ ] 5.5 `dev-reset`, `dev-setup`, a fresh start; all suites, e2e included; commit; PR info
+- [x] 5. One migration per DbContext; the app's own environment
+  - [x] 5.1 Old migrations deleted; `Initial` for `ProjectTrackerDbContext`, `AuthDbContext` (startup: the host), `HostDbContext`; hand-written SQL in the old ones checked (schema kept in the model, data moves dropped) (§5)
+  - [x] 5.2 Data-move tests deleted; the constraint tests as `Auth/Schema/AuthSchemaTests.cs`
+  - [x] 5.3 The dev environment in `apps/ProjectTracker/` with its names (database, realm, clients, domains); `appsettings`, scripts, `vite.config.ts`, e2e defaults, `.env.example`, `DevSettingsSeeder` (§5, D8, G3, G7)
+  - [x] 5.4 TESTING.md (hosts file, Keycloak, reset once), the API guide's reset section, CLAUDE.md, ARCHITECTURE.md, the steering file, BUILD_PHASES.md (§6)
+  - [x] 5.5 `dev-reset`, `dev-setup`, a fresh start; all suites, e2e included; commit; PR info
   - _Requirements: 4, 5_
 
 ## After GU-115

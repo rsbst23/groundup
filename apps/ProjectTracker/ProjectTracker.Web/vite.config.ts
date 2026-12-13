@@ -21,8 +21,8 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       // A busy port must fail: Keycloak only accepts the registered redirect URI.
       strictPort: true,
-      // Subdomain tenants (testing manual, subdomain part) use hosts like acme.groundup.test.
-      allowedHosts: ['localhost', '.groundup.test'],
+      // Subdomain tenants (testing manual, subdomain part) use hosts like acme.projecttracker.test.
+      allowedHosts: ['localhost', '.projecttracker.test'],
       proxy: Object.fromEntries(
         proxiedPrefixes.map((prefix) => [prefix, { target, changeOrigin: false, xfwd: true }]),
       ),

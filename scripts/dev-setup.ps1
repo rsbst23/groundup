@@ -1,8 +1,8 @@
 # Runs the setup wizard against the local dev environment: the five /setup calls of the API guide's
 # Part 1, so a fresh environment needs no manual setup. Keycloak needs nothing by hand either: the
-# realm comes from keycloak/realm.json, and the wizard's Keycloak step creates the app's admin client
-# (groundup-admin-client) with the Keycloak master login. It also gives the Keycloak console admin an
-# email address (KC_ADMIN_EMAIL or KC_SMTP_FROM from .env), for Test connection. See keycloak/keycloak.md.
+# realm comes from apps/ProjectTracker/keycloak/realm.json, and the wizard's Keycloak step creates the app's admin client
+# (project-tracker-admin) with the Keycloak master login. It also gives the Keycloak console admin an
+# email address (KC_ADMIN_EMAIL or KC_SMTP_FROM from apps/ProjectTracker/.env), for Test connection. See apps/ProjectTracker/keycloak/keycloak.md.
 #
 # Usage, from anywhere, with the app running (F5):
 #   .\scripts\dev-setup.ps1
@@ -29,10 +29,10 @@ function Get-StatusCode($exception) {
     return 0
 }
 
-# Reads KEY=VALUE lines from the repo's .env (the file docker compose uses). Comments and blanks are skipped.
+# Reads KEY=VALUE lines from apps/ProjectTracker/.env (the file docker compose uses). Comments and blanks are skipped.
 function Read-DotEnv {
     $values = @{}
-    $path = Join-Path (Split-Path -Parent $PSScriptRoot) '.env'
+    $path = Join-Path (Split-Path -Parent $PSScriptRoot) 'apps/ProjectTracker/.env'
     if (-not (Test-Path $path)) { return $values }
     foreach ($line in Get-Content $path) {
         if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$') { $values[$Matches[1]] = $Matches[2].Trim('"', "'") }
@@ -42,12 +42,12 @@ function Read-DotEnv {
 
 # Gives the Keycloak console admin (master realm) an email address, so Realm settings > Email >
 # Test connection works. Keycloak's startup admin can't get one from environment variables.
-# The address: KC_ADMIN_EMAIL in .env, else KC_SMTP_FROM, else admin@groundup.local (Mailpit catches it).
+# The address: KC_ADMIN_EMAIL in .env, else KC_SMTP_FROM, else admin@projecttracker.local (Mailpit catches it).
 function Set-KeycloakAdminEmail {
     $envValues = Read-DotEnv
     $email = if ($envValues['KC_ADMIN_EMAIL']) { $envValues['KC_ADMIN_EMAIL'] }
              elseif ($envValues['KC_SMTP_FROM']) { $envValues['KC_SMTP_FROM'] }
-             else { 'admin@groundup.local' }
+             else { 'admin@projecttracker.local' }
 
     Write-Host "=== Keycloak console admin email ($email) ===" -ForegroundColor Cyan
 
@@ -103,8 +103,8 @@ if ($state -eq 'complete') {
 
 $headers = @{ Authorization = "Bearer $BootstrapToken" }
 $steps = @(
-    @{ Name = 'App identity'; Path = 'app-identity'; Body = @{ applicationName = 'GroundUp Dev'; defaultDomain = 'localhost' } },
-    @{ Name = 'Identity provider'; Path = 'identity-provider'; Body = @{ publicBaseUrl = $KeycloakUrl; internalBaseUrl = $KeycloakUrl; sharedRealmName = 'groundup'; appClientId = 'groundup-app' } },
+    @{ Name = 'App identity'; Path = 'app-identity'; Body = @{ applicationName = 'Project Tracker (dev)'; defaultDomain = 'localhost' } },
+    @{ Name = 'Identity provider'; Path = 'identity-provider'; Body = @{ publicBaseUrl = $KeycloakUrl; internalBaseUrl = $KeycloakUrl; sharedRealmName = 'project-tracker'; appClientId = 'project-tracker-app' } },
     @{ Name = 'Keycloak admin client'; Path = 'keycloak-bootstrap'; Body = @{ masterAdminUsername = $KeycloakAdminUsername; masterAdminPassword = $KeycloakAdminPassword } },
     @{ Name = "First admin ($FirstAdminEmail)"; Path = 'first-admin'; Body = @{ email = $FirstAdminEmail; displayName = $FirstAdminDisplayName; password = $FirstAdminPassword } },
     @{ Name = 'Complete'; Path = 'complete'; Body = $null }

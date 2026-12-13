@@ -41,7 +41,7 @@ Parts 1 and 2 need a user who already exists (any user from the API guide); Part
 
 ## Before You Start
 
-Keycloak and Mailpit need no manual setup: the realm, both clients, the redirect URIs and the email settings come from `keycloak/realm.json`. See `keycloak/keycloak.md`.
+Keycloak and Mailpit need no manual setup: the realm, both clients, the redirect URIs and the email settings come from `apps/ProjectTracker/keycloak/realm.json`. See `apps/ProjectTracker/keycloak/keycloak.md`. The dev names are Project Tracker's: database `project_tracker`, realm `project-tracker`, clients `project-tracker-app` and `project-tracker-admin`.
 
 1. **A fresh environment** (the first time, or to start again from empty), from the repo root with the app stopped:
    ```powershell
@@ -56,12 +56,17 @@ Keycloak and Mailpit need no manual setup: the realm, both clients, the redirect
    It runs the setup wizard (Part 4) and creates the first admin, `admin@example.com` / `Admin123!Admin`. Then restart the app (Shift+F5, F5).
 4. **Sign up the test users** (Part 3) after a reset.
 
-**Keeping your data instead:** start the containers with `docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d`, and after pulling new migrations (app stopped) apply them:
+**After GU-115, reset once:** the migrations were squashed into one per context and the dev names changed, so an older database or realm does not carry over. Remove the old containers and their data first (they hold ports 5432 and 8080), then run step 1:
+```powershell
+docker compose -p groundup down -v
+```
+
+**Keeping your data instead:** start the containers from `apps/ProjectTracker` with `docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d`, and after pulling new migrations (app stopped) apply them:
 ```powershell
 dotnet ef database update --project apps/ProjectTracker/ProjectTracker.Api --startup-project apps/ProjectTracker/ProjectTracker.Api --context ProjectTrackerDbContext
+$env:GROUNDUP_DESIGN_CONNECTION = 'Host=localhost;Port=5432;Database=project_tracker;Username=project_tracker;Password=project_tracker_dev'
 dotnet ef database update --project src/GroundUp.Auth.Data.Postgres --startup-project apps/ProjectTracker/ProjectTracker.Api --context AuthDbContext
 ```
-Some migrations do not carry data over. The first is GU-105's `ScopedAccess`, which moves memberships, roles and policies to scopes. When `dotnet ef database update` stops with "run scripts/dev-reset.ps1 first", start from step 1.
 
 ---
 
@@ -531,7 +536,7 @@ Every page that works in a scope has the scope in its address: `/s/{levelKey}:{s
 |---|---|
 | Keycloak's verification email bounces ("Address not found") for an address like `name+alice@yahoo.com` | Yahoo does not accept plus addresses. Use Gmail plus addresses (`name+alice@gmail.com`), or turn off **Verify email** in the realm (the API guide's 13.7) and use the `@example.com` test users; invitations go to the Mailbox either way. Delete the half-registered user in Keycloak before retrying |
 | Keycloak says "Invalid parameter: redirect_uri" | Add the three port 5173 URIs (Before You Start, step 4) |
-| `dotnet ef database update` fails with "GU-105 ScopedAccess: the auth tables have data" | The migration does not carry data over. Reset (Before You Start, step 1) |
+| `dotnet ef database update` fails with "relation ... already exists" on a database from before GU-115 | The migrations were squashed. Reset once (Before You Start, "After GU-115, reset once") |
 | The browser opened before the API was ready, and the page says the API is not reachable | Reload once the API's console shows "Now listening on" |
 | `npm run dev` fails with "Port 5173 is in use" | Another dev server is running. Stop it; the port is fixed because Keycloak only accepts that address |
 | After signing in, the banner still says "Not signed in" | You signed in through Swagger on port 5000. Use Swagger on port 5173 (step 1.3.1) so the cookie is set for the web app |

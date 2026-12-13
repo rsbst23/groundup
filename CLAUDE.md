@@ -35,7 +35,7 @@ groundup/
 ├── BUILD_PHASES.md                    # Phased build plan with verification steps
 ├── README.md
 ├── groundup.sln                       # Single solution referencing all projects
-├── docker-compose.yml                 # Local dev: Postgres, Keycloak, etc.
+├── scripts/                           # Dev scripts for apps/ProjectTracker (reset, setup wizard)
 ├── .github/
 │   └── workflows/                     # CI/CD: build, test, pack, publish (path-filtered)
 │
@@ -116,19 +116,18 @@ groundup/
 │       GroundUp.Events.Kafka/                     # Kafka implementation (future)
 │
 ├── tests/
-│   ├── GroundUp.Api.Tests.Unit/
-│   ├── GroundUp.Api.Tests.Integration/
-│   ├── GroundUp.Settings.Tests.Unit/
-│   ├── GroundUp.Settings.Tests.Integration/
-│   ├── GroundUp.Authentication.Tests.Unit/
-│   ├── GroundUp.Authentication.Tests.Integration/
-│   └── ...
+│   ├── GroundUp.Tests.Unit/
+│   ├── GroundUp.Tests.Integration/
+│   └── GroundUp.Tests.Host/          # The framework's own test host (never packed)
 │
 └── apps/
     └── ProjectTracker/                # Project Tracker, an application built on GroundUp (GU-114)
         ├── ProjectTracker.Api/        # Its API; Program.cs shows how to wire up GroundUp packages
         ├── ProjectTracker.Web/        # Its web app
-        └── ProjectTracker.Tests.Integration/
+        ├── ProjectTracker.Tests.Unit/
+        ├── ProjectTracker.Tests.Integration/
+        ├── docker-compose*.yml        # Its dev stack: Postgres, Keycloak, Mailpit
+        └── keycloak/                  # Its dev realm (realm.json) and notes
 ```
 
 ### Project Dependency Rules
@@ -808,61 +807,25 @@ Each module's extension method registers ONLY its own services. No module regist
 
 ```
 tests/
-├── GroundUp.Api.Tests.Unit/
-│   ├── Services/
-│   │   └── BaseServiceTests.cs
-│   └── Repositories/
-│       └── BaseRepositoryTests.cs
-├── GroundUp.Api.Tests.Integration/
-│   ├── BaseIntegrationTest.cs
-│   ├── CustomWebApplicationFactory.cs
-│   └── Controllers/
-│       └── CrudControllerTests.cs    # Tests generic CRUD via a test entity
+├── GroundUp.Tests.Unit/           # Unit tests of the framework projects; LayerRulesTests enforce the layer rules
+├── GroundUp.Tests.Integration/    # Integration tests, run on GroundUp.Tests.Host
+└── GroundUp.Tests.Host/           # The framework's own test host: HostDbContext, TestItem, Team (never packed)
+
+src/GroundUp.Tests.Common/         # GroundUpWebApplicationFactory, IntegrationTestBase, TestAuthHandler, for any app's tests
+src/GroundUp.Auth.Tests.Common/    # GroundUpAuthWebApplicationFactory and TestIdTokenValidator
+
+apps/ProjectTracker/ProjectTracker.Tests.Unit/
+apps/ProjectTracker/ProjectTracker.Tests.Integration/   # The application's own tests
 ```
 
+The framework knows no application concept: no project under `src/` or `tests/` references one under `apps/` (LayerRulesTests checks it), and the framework's tests run on `GroundUp.Tests.Host`.
 ---
 
 ## Docker & Deployment
 
 ### Local Development
 
-```yaml
-# docker-compose.yml
-services:
-  postgres:
-    image: postgres:16
-    environment:
-      POSTGRES_DB: groundup
-      POSTGRES_USER: groundup
-      POSTGRES_PASSWORD: groundup_dev
-    ports:
-      - "5432:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U groundup"]
-      interval: 5s
-      retries: 5
-
-  keycloak:
-    image: quay.io/keycloak/keycloak:latest
-    command: start-dev
-    environment:
-      KC_DB: postgres
-      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
-      KC_DB_USERNAME: groundup
-      KC_DB_PASSWORD: groundup_dev
-      KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: admin
-    ports:
-      - "8080:8080"
-    depends_on:
-      postgres:
-        condition: service_healthy
-
-volumes:
-  pgdata:
-```
+GroundUp itself needs no running services: its integration tests start their own Postgres and Keycloak containers (Testcontainers). Each application owns its dev stack and its names. Project Tracker's is in `apps/ProjectTracker/`: `docker-compose.yml` (Postgres, database `project_tracker`), `docker-compose.keycloak.yml` (Keycloak and Mailpit) and `keycloak/realm.json` (realm `project-tracker`, client `project-tracker-app`). `scripts/dev-reset.ps1` resets it and `scripts/dev-setup.ps1` runs the setup wizard; see `apps/ProjectTracker/keycloak/keycloak.md`.
 
 ### Production Dockerfile (Multi-stage)
 

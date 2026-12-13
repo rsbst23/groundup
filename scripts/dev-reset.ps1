@@ -2,9 +2,9 @@
 # fresh containers and applies the migrations. Afterwards, start the app (its seeders create the scope
 # levels, permissions and built-in roles) and run scripts/dev-setup.ps1 (the setup wizard).
 #
-# Keycloak is reset too, and imports everything it needs from keycloak/realm.json: the clients
+# Keycloak is reset too, and imports everything it needs from apps/ProjectTracker/keycloak/realm.json: the clients
 # and their redirect URIs, sessions and email (Mailpit, or what
-# .env says). See keycloak/keycloak.md.
+# apps/ProjectTracker/.env says). See apps/ProjectTracker/keycloak/keycloak.md.
 #
 # Usage, from anywhere (stop the app first):
 #   .\scripts\dev-reset.ps1          # asks before deleting
@@ -16,7 +16,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$compose = @('-f', (Join-Path $root 'docker-compose.yml'), '-f', (Join-Path $root 'docker-compose.keycloak.yml'))
+$app = Join-Path $root 'apps/ProjectTracker'
+$compose = @('-f', (Join-Path $app 'docker-compose.yml'), '-f', (Join-Path $app 'docker-compose.keycloak.yml'))
 
 if (-not $Force) {
     $answer = Read-Host 'This deletes ALL local dev data (Postgres and Keycloak volumes). Continue? (y/N)'
@@ -40,7 +41,7 @@ try {
     $deadline = (Get-Date).AddSeconds(90)
     do {
         Start-Sleep -Seconds 2
-        docker compose @compose exec -T postgres pg_isready -U groundup *> $null
+        docker compose @compose exec -T postgres pg_isready -U project_tracker -d project_tracker *> $null
         $ready = $LASTEXITCODE -eq 0
     } until ($ready -or (Get-Date) -gt $deadline)
     if (-not $ready) { throw 'Postgres did not become ready within 90 seconds.' }
@@ -48,7 +49,8 @@ try {
     Write-Host '=== Applying migrations ===' -ForegroundColor Cyan
     dotnet ef database update --project apps/ProjectTracker/ProjectTracker.Api --startup-project apps/ProjectTracker/ProjectTracker.Api --context ProjectTrackerDbContext
     if ($LASTEXITCODE -ne 0) { throw 'The ProjectTrackerDbContext migrations failed.' }
-    # Until GU-104 migrates the auth context at startup
+    # Until GU-104 migrates the auth context at startup. Its design-time factory reads this variable.
+    $env:GROUNDUP_DESIGN_CONNECTION = 'Host=localhost;Port=5432;Database=project_tracker;Username=project_tracker;Password=project_tracker_dev'
     dotnet ef database update --project src/GroundUp.Auth.Data.Postgres --startup-project apps/ProjectTracker/ProjectTracker.Api --context AuthDbContext
     if ($LASTEXITCODE -ne 0) { throw 'The AuthDbContext migrations failed.' }
 
@@ -57,7 +59,7 @@ try {
     Write-Host '  1. Start the app (F5). The seeders run on startup.'
     Write-Host '  2. Run .\scripts\dev-setup.ps1 (the setup wizard), then restart the app.'
     Write-Host 'Keycloak (http://localhost:8080, admin / admin) imports the realm, clients and email settings'
-    Write-Host 'from keycloak/realm.json; Mailpit shows its emails at http://localhost:8025.'
+    Write-Host 'from apps/ProjectTracker/keycloak/realm.json; Mailpit shows its emails at http://localhost:8025.'
 }
 finally {
     Pop-Location
