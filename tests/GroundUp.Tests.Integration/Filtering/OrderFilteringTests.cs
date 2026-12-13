@@ -1,4 +1,5 @@
 using FluentAssertions;
+using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
 using GroundUp.Sample.Data;
 using GroundUp.Sample.Dtos;
@@ -29,7 +30,7 @@ public sealed class OrderFilteringTests
     {
         var context = _fixture.CreateContext();
         OrderTestData.SeedTestOrders(context);
-        var repository = new OrderRepository(context);
+        var repository = new OrderRepository(context, new TenantContextOf(OrderTestData.TenantId));
         return (context, repository);
     }
 
@@ -707,4 +708,9 @@ public sealed class OrderFilteringTests
     }
 
     #endregion
+
+    private sealed class TenantContextOf(Guid tenantId) : ITenantContext
+    {
+        public Guid TenantId { get; } = tenantId;
+    }
 }

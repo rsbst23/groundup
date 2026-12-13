@@ -244,9 +244,13 @@ public abstract class BaseTenantRepository<TEntity, TDto> : BaseRepository<TEnti
     /// unauthenticated request). Tenant-scoped operations fail closed instead of filtering
     /// by an empty tenant id, which would return nothing on reads and write rows with no tenant.
     /// </summary>
-    private bool HasTenant => _tenantContext.TenantId != Guid.Empty;
+    protected bool HasTenant => _tenantContext.TenantId != Guid.Empty;
 
-    private static OperationResult<T> TenantRequired<T>() =>
+    /// <summary>
+    /// 403 <c>TENANT_REQUIRED</c>: the operation needs a current tenant. Derived repositories with their own
+    /// queries return it when <see cref="HasTenant"/> is false, as the base methods do.
+    /// </summary>
+    protected static OperationResult<T> TenantRequired<T>() =>
         OperationResult<T>.Fail(TenantRequiredMessage, 403, ErrorCodes.TenantRequired);
 
     /// <summary>

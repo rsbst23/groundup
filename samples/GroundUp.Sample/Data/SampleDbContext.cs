@@ -22,6 +22,7 @@ public class SampleDbContext : GroundUpDbContext
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Title).IsRequired().HasMaxLength(200);
             entity.Property(e => e.Description).HasMaxLength(1000);
+            entity.HasIndex(e => e.TenantId);
         });
 
         modelBuilder.Entity<Customer>(entity =>
@@ -30,6 +31,7 @@ public class SampleDbContext : GroundUpDbContext
             entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
             entity.Property(e => e.Email).IsRequired().HasMaxLength(200);
             entity.Property(e => e.Phone).HasMaxLength(50);
+            entity.HasIndex(e => e.TenantId);
         });
 
         modelBuilder.Entity<Order>(entity =>
@@ -42,6 +44,7 @@ public class SampleDbContext : GroundUpDbContext
                 .WithMany(c => c.Orders)
                 .HasForeignKey(e => e.CustomerId)
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => e.TenantId);
         });
 
         modelBuilder.Entity<Workspace>(entity =>

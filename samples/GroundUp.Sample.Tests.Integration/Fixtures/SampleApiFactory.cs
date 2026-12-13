@@ -39,6 +39,19 @@ public sealed class SampleApiFactory : GroundUpWebApplicationFactory<Program, Sa
         services.AddScoped<IScopeLifecycleService, AllowAllScopeLifecycle>();
     }
 
+    /// <summary>
+    /// A client signed in (bearer token) to an organization: a new one unless given. The sample's data
+    /// is tenant-scoped (GU-92), so its endpoints need one; a new organization per client keeps tests
+    /// from seeing each other's rows.
+    /// </summary>
+    public HttpClient CreateOrganizationClient(Guid? tenantId = null)
+    {
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
+            "Bearer", TestTokens.Create(tenantId ?? Guid.NewGuid()));
+        return client;
+    }
+
     /// <summary>A scope lifecycle that allows everything and stores nothing.</summary>
     private sealed class AllowAllScopeLifecycle : IScopeLifecycleService
     {
