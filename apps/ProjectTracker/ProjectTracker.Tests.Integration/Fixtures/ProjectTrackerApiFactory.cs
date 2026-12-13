@@ -15,7 +15,7 @@ namespace ProjectTracker.Tests.Integration.Fixtures;
 /// GroundUpWebApplicationFactory with Program and ProjectTrackerDbContext.
 /// Demonstrates the pattern consuming applications follow.
 /// </summary>
-public sealed class SampleApiFactory : GroundUpWebApplicationFactory<Program, ProjectTrackerDbContext>, IAsyncLifetime
+public sealed class ProjectTrackerApiFactory : GroundUpWebApplicationFactory<Program, ProjectTrackerDbContext>, IAsyncLifetime
 {
     /// <summary>
     /// Starts the container and migrates (the base), then runs the scope level seeder: at startup it ran

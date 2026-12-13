@@ -6,44 +6,44 @@ using GroundUp.Auth.Core;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Scopes;
-using ProjectTracker.Api.Data;
+using GroundUp.Tests.Host.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GroundUp.Tests.Integration.Auth;
 
 /// <summary>
-/// GU-105 task 9b through the sample app: creating a workspace makes its creator a member (under their
-/// tenant membership) and its Workspace Admin; only a member of the tenant or a System Admin may create
+/// GU-105 task 9b through the sample app: creating a team makes its creator a member (under their
+/// tenant membership) and its Team Admin; only a member of the tenant or a System Admin may create
 /// one; deleting it removes its memberships and assignments first.
 /// </summary>
 [Collection("AuthFlow")]
-public sealed class WorkspaceLifecycleTests : AdminApiTestBase
+public sealed class TeamLifecycleTests : AdminApiTestBase
 {
-    public WorkspaceLifecycleTests(AuthFlowTestFixture fixture) : base(fixture)
+    public TeamLifecycleTests(AuthFlowTestFixture fixture) : base(fixture)
     {
     }
 
     [Fact]
-    public async Task Create_ByATenantMember_CreatorIsMemberAndWorkspaceAdmin()
+    public async Task Create_ByATenantMember_CreatorIsMemberAndTeamAdmin()
     {
         var org = await SeedOrganizationAsync();
 
-        var response = await SendAsync(HttpMethod.Post, "/api/workspaces", org.MemberToken, new { name = $"Case {org.Suffix}" });
+        var response = await SendAsync(HttpMethod.Post, "/api/teams", org.MemberToken, new { name = $"Case {org.Suffix}" });
 
         response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
-        var workspaceId = (await DataAsync(response)).GetProperty("id").GetGuid();
+        var teamId = (await DataAsync(response)).GetProperty("id").GetGuid();
 
         await using var auth = Fixture.CreateAuthDbContext();
         var tenantMembership = await auth.Memberships.SingleAsync(m => m.UserId == org.MemberId && m.ScopeId == org.TenantId);
-        var membership = await auth.Memberships.SingleAsync(m => m.UserId == org.MemberId && m.ScopeId == workspaceId);
+        var membership = await auth.Memberships.SingleAsync(m => m.UserId == org.MemberId && m.ScopeId == teamId);
         membership.Status.Should().Be(MembershipStatus.Active);
         membership.ParentMembershipId.Should().Be(tenantMembership.Id);
-        membership.LevelId.Should().Be(await WorkspaceLevelIdAsync());
+        membership.LevelId.Should().Be(await TeamLevelIdAsync());
 
-        var assignment = await auth.UserRoles.Include(ur => ur.Role).SingleAsync(ur => ur.UserId == org.MemberId && ur.ScopeId == workspaceId);
+        var assignment = await auth.UserRoles.Include(ur => ur.Role).SingleAsync(ur => ur.UserId == org.MemberId && ur.ScopeId == teamId);
         assignment.Role.IsBuiltIn.Should().BeTrue();
-        assignment.Role.Name.Should().Be(AuthRoleNames.AdminOf("Workspace"));
+        assignment.Role.Name.Should().Be(AuthRoleNames.AdminOf("Team"));
         assignment.Source.Should().Be(RoleAssignmentSource.Provisioning);
     }
 
@@ -54,11 +54,11 @@ public sealed class WorkspaceLifecycleTests : AdminApiTestBase
         var outsider = await SeedUserAsync($"kc-out-{org.Suffix}", $"out-{org.Suffix}@example.com");
         var name = $"Not Mine {org.Suffix}";
 
-        var response = await SendAsync(HttpMethod.Post, "/api/workspaces", Fixture.GenerateTestToken(outsider, org.TenantId), new { name });
+        var response = await SendAsync(HttpMethod.Post, "/api/teams", Fixture.GenerateTestToken(outsider, org.TenantId), new { name });
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         await using var sample = SampleContext();
-        (await sample.Workspaces.AnyAsync(w => w.Name == name)).Should().BeFalse();
+        (await sample.Teams.AnyAsync(w => w.Name == name)).Should().BeFalse();
     }
 
     [Fact]
@@ -69,41 +69,41 @@ public sealed class WorkspaceLifecycleTests : AdminApiTestBase
         var admin = await SeedUserAsync($"kc-sa-{org.Suffix}", $"sa-{org.Suffix}@example.com");
         await SeedSystemAdminAsync(admin);
 
-        var response = await SendAsync(HttpMethod.Post, "/api/workspaces", Fixture.GenerateTestToken(admin, org.TenantId), new { name = $"Ops {org.Suffix}" });
+        var response = await SendAsync(HttpMethod.Post, "/api/teams", Fixture.GenerateTestToken(admin, org.TenantId), new { name = $"Ops {org.Suffix}" });
 
         response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
-        var workspaceId = (await DataAsync(response)).GetProperty("id").GetGuid();
+        var teamId = (await DataAsync(response)).GetProperty("id").GetGuid();
         await using var auth = Fixture.CreateAuthDbContext();
-        (await auth.Memberships.AnyAsync(m => m.ScopeId == workspaceId)).Should().BeFalse();
+        (await auth.Memberships.AnyAsync(m => m.ScopeId == teamId)).Should().BeFalse();
     }
 
     [Fact]
-    public async Task Delete_RemovesTheWorkspacesMembershipsAndAssignments()
+    public async Task Delete_RemovesTheTeamsMembershipsAndAssignments()
     {
         var org = await SeedOrganizationAsync();
-        var created = await SendAsync(HttpMethod.Post, "/api/workspaces", org.MemberToken, new { name = $"Short Lived {org.Suffix}" });
-        var workspaceId = (await DataAsync(created)).GetProperty("id").GetGuid();
+        var created = await SendAsync(HttpMethod.Post, "/api/teams", org.MemberToken, new { name = $"Short Lived {org.Suffix}" });
+        var teamId = (await DataAsync(created)).GetProperty("id").GetGuid();
 
-        var deleted = await SendAsync(HttpMethod.Delete, $"/api/workspaces/{workspaceId}", org.MemberToken);
+        var deleted = await SendAsync(HttpMethod.Delete, $"/api/teams/{teamId}", org.MemberToken);
 
         deleted.StatusCode.Should().Be(HttpStatusCode.OK, await deleted.Content.ReadAsStringAsync());
         await using var auth = Fixture.CreateAuthDbContext();
-        (await auth.Memberships.AnyAsync(m => m.ScopeId == workspaceId)).Should().BeFalse();
-        (await auth.UserRoles.AnyAsync(ur => ur.ScopeId == workspaceId)).Should().BeFalse();
+        (await auth.Memberships.AnyAsync(m => m.ScopeId == teamId)).Should().BeFalse();
+        (await auth.UserRoles.AnyAsync(ur => ur.ScopeId == teamId)).Should().BeFalse();
         (await auth.Memberships.AnyAsync(m => m.UserId == org.MemberId && m.ScopeId == org.TenantId)).Should().BeTrue("the tenant membership stays");
         await using var sample = SampleContext();
-        (await sample.Workspaces.AnyAsync(w => w.Id == workspaceId)).Should().BeFalse();
+        (await sample.Teams.AnyAsync(w => w.Id == teamId)).Should().BeFalse();
     }
 
     // ── Helpers ───────────────────────────────────────────────────
 
-    private ProjectTrackerDbContext SampleContext()
-        => new(new DbContextOptionsBuilder<ProjectTrackerDbContext>().UseNpgsql(Fixture.ConnectionString).Options);
+    private HostDbContext SampleContext()
+        => new(new DbContextOptionsBuilder<HostDbContext>().UseNpgsql(Fixture.ConnectionString).Options);
 
-    private async Task<Guid> WorkspaceLevelIdAsync()
+    private async Task<Guid> TeamLevelIdAsync()
     {
         using var scope = Fixture.Services.CreateScope();
-        return (await scope.ServiceProvider.GetRequiredService<IScopeLevelRegistry>().GetAsync("workspace"))!.Id;
+        return (await scope.ServiceProvider.GetRequiredService<IScopeLevelRegistry>().GetAsync("team"))!.Id;
     }
 
     /// <summary>The built-in System Admin role at System, through a System membership.</summary>

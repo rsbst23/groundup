@@ -30,6 +30,8 @@ public sealed class DefaultTenantAuthFlowFixture : AuthFlowTestFixture
     /// <inheritdoc />
     protected override async Task SeedBeforeHostStartAsync()
     {
+        await base.SeedBeforeHostStartAsync();
+
         await using (var context = CreateAuthDbContext())
         {
             var tenant = new Tenant

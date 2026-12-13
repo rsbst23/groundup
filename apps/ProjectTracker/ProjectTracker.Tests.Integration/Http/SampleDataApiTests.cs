@@ -2,19 +2,19 @@ using System.Net;
 using System.Text.Json;
 using FluentAssertions;
 using ProjectTracker.Api.Data;
-using GroundUp.Tests.Integration.Auth;
+using ProjectTracker.Tests.Integration.Fixtures;
 using Microsoft.EntityFrameworkCore;
 
-namespace GroundUp.Tests.Integration.Sample;
+namespace ProjectTracker.Tests.Integration.Http;
 
 /// <summary>
 /// GU-92: the sample's customers, orders and todo items over HTTP, tenant-scoped, with real
 /// permissions (orders need <c>orders.*</c>; a Tenant Admin holds them), validators and filters.
 /// </summary>
-[Collection("AuthFlow")]
-public sealed class SampleDataApiTests : AdminApiTestBase
+[Collection("Auth")]
+public sealed class SampleDataApiTests : OrganizationApiTestBase
 {
-    public SampleDataApiTests(AuthFlowTestFixture fixture) : base(fixture)
+    public SampleDataApiTests(ProjectTrackerAuthFactory fixture) : base(fixture)
     {
     }
 

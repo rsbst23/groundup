@@ -30,9 +30,9 @@ namespace ProjectTracker.Tests.Integration.Http;
 [Collection("Api")]
 public sealed class DevToolsTests
 {
-    private readonly SampleApiFactory _factory;
+    private readonly ProjectTrackerApiFactory _factory;
 
-    public DevToolsTests(SampleApiFactory factory)
+    public DevToolsTests(ProjectTrackerApiFactory factory)
     {
         _factory = factory;
     }

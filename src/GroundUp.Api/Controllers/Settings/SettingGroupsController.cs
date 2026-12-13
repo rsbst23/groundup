@@ -5,7 +5,7 @@ using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using Microsoft.AspNetCore.Mvc;
 
-namespace ProjectTracker.Api.Controllers.Settings;
+namespace GroundUp.Api.Controllers.Settings;
 
 /// <summary>
 /// Admin CRUD controller for setting groups. Demonstrates the settings admin

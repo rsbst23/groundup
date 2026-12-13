@@ -5,7 +5,7 @@ using GroundUp.Api.HealthChecks;
 using GroundUp.Api.Middleware;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Results;
-using ProjectTracker.Api.Data;
+using GroundUp.Tests.Host.Data;
 using GroundUp.Tests.Common.Fixtures;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -111,7 +111,7 @@ public sealed class HealthCheckIntegrationTests : IAsyncLifetime
 /// registers the BootstrapModeMiddleware, and provides a controllable
 /// <see cref="IBootstrapStateService"/> implementation.
 /// </summary>
-public sealed class HealthCheckApiFactory : GroundUpWebApplicationFactory<Program, ProjectTrackerDbContext>
+public sealed class HealthCheckApiFactory : GroundUpWebApplicationFactory<GroundUp.Tests.Host.Program, HostDbContext>
 {
     /// <summary>
     /// Controls whether the bootstrap state reports setup as complete.

@@ -19,7 +19,7 @@ public sealed class SwaggerCsrfTests : IntegrationTestBase
     private const string Marker = "JSON.parse('";
     private const string InterceptorsMarker = "var interceptors = JSON.parse('";
 
-    public SwaggerCsrfTests(SampleApiFactory factory) : base(factory.CreateClient())
+    public SwaggerCsrfTests(ProjectTrackerApiFactory factory) : base(factory.CreateClient())
     {
     }
 

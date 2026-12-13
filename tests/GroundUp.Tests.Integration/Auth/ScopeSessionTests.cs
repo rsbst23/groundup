@@ -4,8 +4,8 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
 using FluentAssertions;
-using ProjectTracker.Api.Data;
-using ProjectTracker.Api.Entities;
+using GroundUp.Tests.Host.Data;
+using GroundUp.Tests.Host.Teams;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Core.Abstractions;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +15,7 @@ namespace GroundUp.Tests.Integration.Auth;
 
 /// <summary>
 /// The session's current scope over HTTP (GU-105 task 4): <c>POST /auth/set-scope</c> into a sample
-/// workspace, back to the tenant with set-tenant, refresh keeping <c>scp</c>, the <c>/auth/me</c> scope
+/// team, back to the tenant with set-tenant, refresh keeping <c>scp</c>, the <c>/auth/me</c> scope
 /// and the <c>/auth/me/scopes</c> picker list. Who may enter (GU-105 task 9, design §6): a System Admin,
 /// a member of the scope, a holder of a role counted there, or someone who may manage it from above.
 /// </summary>
@@ -27,16 +27,16 @@ public sealed class ScopeSessionTests : AuthFlowTestBase
     }
 
     [Fact]
-    public async Task SetScope_IntoAWorkspaceTheyAreAMemberOf_IssuesTidAndScp_AndMeShowsTheWorkspaceAndItsChain()
+    public async Task SetScope_IntoATeamTheyAreAMemberOf_IssuesTidAndScp_AndMeShowsTheTeamAndItsChain()
     {
         // Arrange
         var (userId, tenantId, token) = await SeedMemberAsync("Scope Corp");
-        var workspaceId = await SeedWorkspaceAsync(tenantId, "Case Alpha");
-        await SeedWorkspaceMembershipAsync(userId, tenantId, workspaceId);
+        var teamId = await SeedTeamAsync(tenantId, "Case Alpha");
+        await SeedTeamMembershipAsync(userId, tenantId, teamId);
 
         // Act: the browser path (cookie and CSRF)
         var request = await CreateCookieRequestWithCsrfAsync(HttpMethod.Post, "/auth/set-scope", token);
-        request.Content = JsonContent.Create(new { levelKey = "workspace", scopeId = workspaceId });
+        request.Content = JsonContent.Create(new { levelKey = "team", scopeId = teamId });
         var response = await Client.SendAsync(request);
 
         // Assert
@@ -45,13 +45,13 @@ public sealed class ScopeSessionTests : AuthFlowTestBase
         newToken.Should().NotBeNullOrEmpty();
         var jwt = new JwtSecurityTokenHandler().ReadJwtToken(newToken);
         jwt.Claims.Single(c => c.Type == "tid").Value.Should().Be(tenantId.ToString());
-        jwt.Claims.Single(c => c.Type == "scp").Value.Should().Be($"workspace:{workspaceId}");
+        jwt.Claims.Single(c => c.Type == "scp").Value.Should().Be($"team:{teamId}");
         jwt.Claims.Single(c => c.Type == "sub").Value.Should().Be(userId.ToString());
 
         using var me = await GetMeAsync(newToken!);
         var scope = me.RootElement.GetProperty("scope");
-        scope.GetProperty("levelKey").GetString().Should().Be("workspace");
-        scope.GetProperty("scopeId").GetGuid().Should().Be(workspaceId);
+        scope.GetProperty("levelKey").GetString().Should().Be("team");
+        scope.GetProperty("scopeId").GetGuid().Should().Be(teamId);
         scope.GetProperty("name").GetString().Should().Be("Case Alpha");
         var chain = scope.GetProperty("chain").EnumerateArray().ToList();
         chain.Select(n => n.GetProperty("levelKey").GetString()).Should().Equal("tenant", "system");
@@ -60,15 +60,15 @@ public sealed class ScopeSessionTests : AuthFlowTestBase
     }
 
     [Fact]
-    public async Task SetTenant_FromAWorkspace_ClearsScp_AndMeShowsTheTenant()
+    public async Task SetTenant_FromATeam_ClearsScp_AndMeShowsTheTenant()
     {
         // Arrange
         var (userId, tenantId, _) = await SeedMemberAsync("Back Corp");
-        var workspaceId = await SeedWorkspaceAsync(tenantId, "Case Beta");
-        var inWorkspace = TokenFor(userId, tenantId, $"workspace:{workspaceId}");
+        var teamId = await SeedTeamAsync(tenantId, "Case Beta");
+        var inTeam = TokenFor(userId, tenantId, $"team:{teamId}");
 
         // Act
-        var request = CreateBearerRequest(HttpMethod.Post, "/auth/set-tenant", inWorkspace);
+        var request = CreateBearerRequest(HttpMethod.Post, "/auth/set-tenant", inTeam);
         request.Content = JsonContent.Create(new { tenantId });
         var response = await Client.SendAsync(request);
 
@@ -84,26 +84,26 @@ public sealed class ScopeSessionTests : AuthFlowTestBase
     }
 
     [Fact]
-    public async Task SetScope_UnknownWorkspace_Returns404()
+    public async Task SetScope_UnknownTeam_Returns404()
     {
         var (_, _, token) = await SeedMemberAsync("Unknown Corp");
 
-        var response = await SetScopeAsync(token, "workspace", Guid.NewGuid());
+        var response = await SetScopeAsync(token, "team", Guid.NewGuid());
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         ExtractAuthCookie(response).Should().BeNull();
     }
 
     [Fact]
-    public async Task SetScope_WorkspaceOfAnotherTenant_Returns403()
+    public async Task SetScope_TeamOfAnotherTenant_Returns403()
     {
         // Arrange: the user is a member of their own tenant only
         var (_, _, token) = await SeedMemberAsync("Home Corp");
         var foreignTenantId = await SeedTenantAsync("Foreign Corp", $"foreign-{Suffix()}");
-        var foreignWorkspaceId = await SeedWorkspaceAsync(foreignTenantId, "Their Case");
+        var foreignTeamId = await SeedTeamAsync(foreignTenantId, "Their Case");
 
         // Act
-        var response = await SetScopeAsync(token, "workspace", foreignWorkspaceId);
+        var response = await SetScopeAsync(token, "team", foreignTeamId);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
@@ -111,24 +111,24 @@ public sealed class ScopeSessionTests : AuthFlowTestBase
     }
 
     [Fact]
-    public async Task SetScope_WorkspaceOfTheirTenantButNotTheirs_Returns403()
+    public async Task SetScope_TeamOfTheirTenantButNotTheirs_Returns403()
     {
         var (_, tenantId, token) = await SeedMemberAsync("Closed Corp");
-        var workspaceId = await SeedWorkspaceAsync(tenantId, "Not Mine");
+        var teamId = await SeedTeamAsync(tenantId, "Not Mine");
 
-        (await SetScopeAsync(token, "workspace", workspaceId)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await SetScopeAsync(token, "team", teamId)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
-    public async Task SetScope_TenantAdmin_EntersAWorkspaceWithoutAMembership()
+    public async Task SetScope_TenantAdmin_EntersATeamWithoutAMembership()
     {
-        // An Admin above may manage below (auth.scopes.manage-below): they can enter the workspace
+        // An Admin above may manage below (auth.scopes.manage-below): they can enter the team
         var (userId, tenantId, token) = await SeedMemberAsync("Admin Scope Corp");
         var adminRoleId = await SeedRoleAsync(tenantId, GroundUp.Auth.Core.AuthRoleNames.TenantAdmin, isSystem: true);
         await AssignRoleToUserAsync(userId, adminRoleId, tenantId);
-        var workspaceId = await SeedWorkspaceAsync(tenantId, "Any Case");
+        var teamId = await SeedTeamAsync(tenantId, "Any Case");
 
-        var response = await SetScopeAsync(token, "workspace", workspaceId);
+        var response = await SetScopeAsync(token, "team", teamId);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
@@ -159,32 +159,32 @@ public sealed class ScopeSessionTests : AuthFlowTestBase
     }
 
     [Fact]
-    public async Task Refresh_InAWorkspace_KeepsScp()
+    public async Task Refresh_InATeam_KeepsScp()
     {
         // Arrange
         var (userId, tenantId, _) = await SeedMemberAsync("Refresh Scope Corp");
-        var workspaceId = await SeedWorkspaceAsync(tenantId, "Case Gamma");
-        var inWorkspace = TokenFor(userId, tenantId, $"workspace:{workspaceId}");
+        var teamId = await SeedTeamAsync(tenantId, "Case Gamma");
+        var inTeam = TokenFor(userId, tenantId, $"team:{teamId}");
 
         // Act
-        var response = await Client.SendAsync(CreateBearerRequest(HttpMethod.Post, "/auth/refresh", inWorkspace));
+        var response = await Client.SendAsync(CreateBearerRequest(HttpMethod.Post, "/auth/refresh", inTeam));
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var jwt = new JwtSecurityTokenHandler().ReadJwtToken(ExtractAuthCookie(response));
-        jwt.Claims.Single(c => c.Type == "scp").Value.Should().Be($"workspace:{workspaceId}");
+        jwt.Claims.Single(c => c.Type == "scp").Value.Should().Be($"team:{teamId}");
         jwt.Claims.Single(c => c.Type == "tid").Value.Should().Be(tenantId.ToString());
     }
 
     [Fact]
-    public async Task Refresh_WorkspaceDeleted_DropsScp()
+    public async Task Refresh_TeamDeleted_DropsScp()
     {
         // Arrange
         var (userId, tenantId, _) = await SeedMemberAsync("Gone Scope Corp");
-        var inWorkspace = TokenFor(userId, tenantId, $"workspace:{Guid.NewGuid()}");
+        var inTeam = TokenFor(userId, tenantId, $"team:{Guid.NewGuid()}");
 
         // Act
-        var response = await Client.SendAsync(CreateBearerRequest(HttpMethod.Post, "/auth/refresh", inWorkspace));
+        var response = await Client.SendAsync(CreateBearerRequest(HttpMethod.Post, "/auth/refresh", inTeam));
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -193,17 +193,17 @@ public sealed class ScopeSessionTests : AuthFlowTestBase
     }
 
     [Fact]
-    public async Task MeScopes_Member_ListsTheWorkspacesTheyAreAMemberOf()
+    public async Task MeScopes_Member_ListsTheTeamsTheyAreAMemberOf()
     {
         // Arrange
         var (userId, tenantId, token) = await SeedMemberAsync("Picker Corp");
-        var first = await SeedWorkspaceAsync(tenantId, "Case One");
-        await SeedWorkspaceAsync(tenantId, "Case Two");
-        await SeedWorkspaceMembershipAsync(userId, tenantId, first);
+        var first = await SeedTeamAsync(tenantId, "Case One");
+        await SeedTeamAsync(tenantId, "Case Two");
+        await SeedTeamMembershipAsync(userId, tenantId, first);
 
         // Act
         var response = await Client.SendAsync(CreateBearerRequest(
-            HttpMethod.Get, $"/auth/me/scopes?level=workspace&parent={tenantId}&pageSize=50", token));
+            HttpMethod.Get, $"/auth/me/scopes?level=team&parent={tenantId}&pageSize=50", token));
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -214,18 +214,18 @@ public sealed class ScopeSessionTests : AuthFlowTestBase
     }
 
     [Fact]
-    public async Task MeScopes_TenantAdmin_ListsEveryWorkspace()
+    public async Task MeScopes_TenantAdmin_ListsEveryTeam()
     {
         // Arrange
         var (userId, tenantId, token) = await SeedMemberAsync("Admin Picker Corp");
         var adminRoleId = await SeedRoleAsync(tenantId, GroundUp.Auth.Core.AuthRoleNames.TenantAdmin, isSystem: true);
         await AssignRoleToUserAsync(userId, adminRoleId, tenantId);
-        var first = await SeedWorkspaceAsync(tenantId, "Case One");
-        var second = await SeedWorkspaceAsync(tenantId, "Case Two");
+        var first = await SeedTeamAsync(tenantId, "Case One");
+        var second = await SeedTeamAsync(tenantId, "Case Two");
 
         // Act
         var response = await Client.SendAsync(CreateBearerRequest(
-            HttpMethod.Get, $"/auth/me/scopes?level=workspace&parent={tenantId}&pageSize=50", token));
+            HttpMethod.Get, $"/auth/me/scopes?level=team&parent={tenantId}&pageSize=50", token));
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -273,14 +273,14 @@ public sealed class ScopeSessionTests : AuthFlowTestBase
         return Fixture.GenerateTestToken(userId, tenantId, additionalClaims: claims);
     }
 
-    private async Task<Guid> SeedWorkspaceAsync(Guid tenantId, string name)
+    private async Task<Guid> SeedTeamAsync(Guid tenantId, string name)
     {
-        var options = new DbContextOptionsBuilder<ProjectTrackerDbContext>().UseNpgsql(Fixture.ConnectionString).Options;
-        await using var context = new ProjectTrackerDbContext(options);
-        var workspace = new Workspace { Name = name, TenantId = tenantId, CreatedAt = DateTime.UtcNow };
-        context.Workspaces.Add(workspace);
+        var options = new DbContextOptionsBuilder<HostDbContext>().UseNpgsql(Fixture.ConnectionString).Options;
+        await using var context = new HostDbContext(options);
+        var team = new Team { Name = name, TenantId = tenantId, CreatedAt = DateTime.UtcNow };
+        context.Teams.Add(team);
         await context.SaveChangesAsync();
-        return workspace.Id;
+        return team.Id;
     }
 
     /// <summary>The built-in System Admin role at System, through a System membership (GU-105).</summary>
@@ -296,13 +296,13 @@ public sealed class ScopeSessionTests : AuthFlowTestBase
         await context.SaveChangesAsync();
     }
 
-    /// <summary>An Active workspace membership under the user's tenant membership (GU-105).</summary>
-    private async Task SeedWorkspaceMembershipAsync(Guid userId, Guid tenantId, Guid workspaceId)
+    /// <summary>An Active team membership under the user's tenant membership (GU-105).</summary>
+    private async Task SeedTeamMembershipAsync(Guid userId, Guid tenantId, Guid teamId)
     {
-        Guid workspaceLevelId;
+        Guid teamLevelId;
         using (var scope = Fixture.Services.CreateScope())
         {
-            workspaceLevelId = (await scope.ServiceProvider.GetRequiredService<IScopeLevelRegistry>().GetAsync("workspace"))!.Id;
+            teamLevelId = (await scope.ServiceProvider.GetRequiredService<IScopeLevelRegistry>().GetAsync("team"))!.Id;
         }
 
         await using var context = Fixture.CreateAuthDbContext();
@@ -310,8 +310,8 @@ public sealed class ScopeSessionTests : AuthFlowTestBase
         context.Memberships.Add(new GroundUp.Auth.Core.Entities.Membership
         {
             UserId = userId,
-            LevelId = workspaceLevelId,
-            ScopeId = workspaceId,
+            LevelId = teamLevelId,
+            ScopeId = teamId,
             ParentMembershipId = parent.Id,
             Status = MembershipStatus.Active
         });

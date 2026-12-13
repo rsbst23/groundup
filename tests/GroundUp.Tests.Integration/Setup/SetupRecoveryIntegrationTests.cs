@@ -3,7 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using FluentAssertions;
 using GroundUp.Core.Entities;
-using ProjectTracker.Api.Data;
+using GroundUp.Tests.Host.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -143,7 +143,7 @@ public sealed class SetupRecoveryIntegrationTests : IAsyncLifetime
         string? externalUserId, string? email)
     {
         using var scope = _factory.Services.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<ProjectTrackerDbContext>();
+        var dbContext = scope.ServiceProvider.GetRequiredService<HostDbContext>();
 
         var entry = new SetupTransactionLog
         {
@@ -164,7 +164,7 @@ public sealed class SetupRecoveryIntegrationTests : IAsyncLifetime
     private async Task VerifyTransactionLogStageAsync(Guid id, string expectedStage)
     {
         using var scope = _factory.Services.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<ProjectTrackerDbContext>();
+        var dbContext = scope.ServiceProvider.GetRequiredService<HostDbContext>();
 
         var entry = await dbContext.Set<SetupTransactionLog>()
             .AsNoTracking()

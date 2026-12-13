@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Test helpers for applications that use GroundUp's auth module (GU-115): an auth-enabled
+       WebApplicationFactory. Separate from GroundUp.Tests.Common, which stays free of the optional
+       auth module. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.*" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="8.*" />
+    <PackageReference Include="NSubstitute" Version="5.*" />
+    <PackageReference Include="Testcontainers.PostgreSql" Version="3.*" />
+    <PackageReference Include="xunit" Version="2.5.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GroundUp.Tests.Common\GroundUp.Tests.Common.csproj" />
+    <ProjectReference Include="..\GroundUp.Data.Postgres\GroundUp.Data.Postgres.csproj" />
+    <ProjectReference Include="..\GroundUp.Auth.Data.Postgres\GroundUp.Auth.Data.Postgres.csproj" />
+    <ProjectReference Include="..\GroundUp.Auth.Services\GroundUp.Auth.Services.csproj" />
+  </ItemGroup>
+
+</Project>

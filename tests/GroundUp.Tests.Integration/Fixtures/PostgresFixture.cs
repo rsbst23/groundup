@@ -1,4 +1,4 @@
-using ProjectTracker.Api.Data;
+using GroundUp.Tests.Host.Data;
 using Microsoft.EntityFrameworkCore;
 using Testcontainers.PostgreSql;
 
@@ -31,11 +31,11 @@ public sealed class PostgresFixture : IAsyncLifetime
     }
 
     /// <summary>
-    /// Creates a fresh <see cref="ProjectTrackerDbContext"/> pointing to a unique database.
+    /// Creates a fresh <see cref="HostDbContext"/> pointing to a unique database.
     /// Calls <c>EnsureCreated()</c> to apply the schema. Each test gets its own
     /// database so tests never interfere with each other.
     /// </summary>
-    public ProjectTrackerDbContext CreateContext()
+    public HostDbContext CreateContext()
     {
         var uniqueDb = $"test_{Guid.NewGuid():N}";
         var builder = new Npgsql.NpgsqlConnectionStringBuilder(ConnectionString)
@@ -43,11 +43,11 @@ public sealed class PostgresFixture : IAsyncLifetime
             Database = uniqueDb
         };
 
-        var options = new DbContextOptionsBuilder<ProjectTrackerDbContext>()
+        var options = new DbContextOptionsBuilder<HostDbContext>()
             .UseNpgsql(builder.ConnectionString)
             .Options;
 
-        var context = new ProjectTrackerDbContext(options);
+        var context = new HostDbContext(options);
         context.Database.EnsureCreated();
         return context;
     }

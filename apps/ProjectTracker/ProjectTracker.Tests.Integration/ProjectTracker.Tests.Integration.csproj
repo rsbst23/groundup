@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\GroundUp.Tests.Common\GroundUp.Tests.Common.csproj" />
+    <ProjectReference Include="..\..\..\src\GroundUp.Auth.Tests.Common\GroundUp.Auth.Tests.Common.csproj" />
     <ProjectReference Include="..\ProjectTracker.Api\ProjectTracker.Api.csproj" />
   </ItemGroup>
 

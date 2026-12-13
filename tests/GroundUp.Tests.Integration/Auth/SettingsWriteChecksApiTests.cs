@@ -18,7 +18,7 @@ namespace GroundUp.Tests.Integration.Auth;
 
 /// <summary>
 /// GU-91 task 2 through the sample app: an empty value clears the value so the scope inherits, values
-/// of the wrong type are refused, a scope of another level is refused, and deleting a workspace
+/// of the wrong type are refused, a scope of another level is refused, and deleting a team
 /// removes its setting values.
 /// </summary>
 [Collection("AuthFlow")]
@@ -37,7 +37,7 @@ public sealed class SettingsWriteChecksApiTests : AdminApiTestBase, IAsyncLifeti
         var ensured = await ActivatorUtilities.CreateInstance<SettingsService>(scope.ServiceProvider, new AllowAllSettingsAuthorizer())
             .EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
                 Key, SettingDataType.Int, "1", "Write checks probe", null, null,
-                "test.settings", "Test settings", [ScopeLevelKeys.System, ScopeLevelKeys.Tenant, "workspace"],
+                "test.settings", "Test settings", [ScopeLevelKeys.System, ScopeLevelKeys.Tenant, "team"],
                 MinValue: "0", MaxValue: "100"));
         ensured.Success.Should().BeTrue(ensured.Message);
     }
@@ -73,32 +73,32 @@ public sealed class SettingsWriteChecksApiTests : AdminApiTestBase, IAsyncLifeti
     }
 
     [Fact]
-    public async Task Put_AWorkspaceIdAtTheTenantLevel_Refused()
+    public async Task Put_ATeamIdAtTheTenantLevel_Refused()
     {
         // The scope's level does not know it: with the auth module the authorizer finds no chain (403)
         var org = await SeedOrganizationAsync();
-        var workspaceId = await CreateWorkspaceAsync(org);
+        var teamId = await CreateTeamAsync(org);
 
-        var response = await PutAsync(org, TenantLevel, workspaceId, "5");
+        var response = await PutAsync(org, TenantLevel, teamId, "5");
 
         response.StatusCode.Should().BeOneOf(HttpStatusCode.BadRequest, HttpStatusCode.Forbidden);
-        (await CountAsync(workspaceId)).Should().Be(0);
+        (await CountAsync(teamId)).Should().Be(0);
     }
 
     [Fact]
-    public async Task DeleteWorkspace_RemovesItsSettingValues()
+    public async Task DeleteTeam_RemovesItsSettingValues()
     {
         var org = await SeedOrganizationAsync();
-        var workspaceId = await CreateWorkspaceAsync(org);
-        var workspaceLevel = await WorkspaceLevelAsync();
-        var put = await PutAsync(org, workspaceLevel, workspaceId, "7", $"workspace:{workspaceId}");
+        var teamId = await CreateTeamAsync(org);
+        var teamLevel = await TeamLevelAsync();
+        var put = await PutAsync(org, teamLevel, teamId, "7", $"team:{teamId}");
         put.StatusCode.Should().Be(HttpStatusCode.OK, await put.Content.ReadAsStringAsync());
-        (await CountAsync(workspaceId)).Should().Be(1);
+        (await CountAsync(teamId)).Should().Be(1);
 
-        var deleted = await SendAsync(HttpMethod.Delete, $"/api/workspaces/{workspaceId}", org.AdminToken);
+        var deleted = await SendAsync(HttpMethod.Delete, $"/api/teams/{teamId}", org.AdminToken);
 
         deleted.StatusCode.Should().Be(HttpStatusCode.OK, await deleted.Content.ReadAsStringAsync());
-        (await CountAsync(workspaceId)).Should().Be(0);
+        (await CountAsync(teamId)).Should().Be(0);
     }
 
     // ── Helpers ───────────────────────────────────────────────────
@@ -129,17 +129,17 @@ public sealed class SettingsWriteChecksApiTests : AdminApiTestBase, IAsyncLifeti
         return await db.Set<SettingValue>().CountAsync(v => v.ScopeId == scopeId && v.SettingDefinition.Key == Key);
     }
 
-    private async Task<Guid> CreateWorkspaceAsync(Organization org)
+    private async Task<Guid> CreateTeamAsync(Organization org)
     {
-        var created = await SendAsync(HttpMethod.Post, "/api/workspaces", org.AdminToken, new { name = $"Checks {org.Suffix}" });
+        var created = await SendAsync(HttpMethod.Post, "/api/teams", org.AdminToken, new { name = $"Checks {org.Suffix}" });
         created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
         return (await DataAsync(created)).GetProperty("id").GetGuid();
     }
 
-    private async Task<Guid> WorkspaceLevelAsync()
+    private async Task<Guid> TeamLevelAsync()
     {
         using var scope = Fixture.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<GroundUpDbContext>();
-        return await db.Set<ScopeLevel>().Where(l => l.Key == "workspace").Select(l => l.Id).SingleAsync();
+        return await db.Set<ScopeLevel>().Where(l => l.Key == "team").Select(l => l.Id).SingleAsync();
     }
 }

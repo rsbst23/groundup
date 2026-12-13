@@ -17,7 +17,7 @@ public sealed class TodoItemSortingTests : IntegrationTestBase
 {
     private const string Endpoint = "/api/todoitems";
 
-    public TodoItemSortingTests(SampleApiFactory factory) : base(factory.CreateOrganizationClient())
+    public TodoItemSortingTests(ProjectTrackerApiFactory factory) : base(factory.CreateOrganizationClient())
     {
     }
 

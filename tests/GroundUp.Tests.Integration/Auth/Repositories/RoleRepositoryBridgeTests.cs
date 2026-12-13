@@ -24,7 +24,7 @@ namespace GroundUp.Tests.Integration.Auth.Repositories;
 /// </summary>
 public sealed class RoleRepositoryBridgeTests : IClassFixture<RoleRepositoryBridgeTests.Database>
 {
-    private static readonly ScopeLevelDto Workspace = new(Guid.NewGuid(), "workspace", "Workspace", null, TestLevels.TenantId, false, false, 2);
+    private static readonly ScopeLevelDto Team = new(Guid.NewGuid(), "team", "Team", null, TestLevels.TenantId, false, false, 2);
 
     private readonly Database _db;
 
@@ -33,14 +33,14 @@ public sealed class RoleRepositoryBridgeTests : IClassFixture<RoleRepositoryBrid
         _db = db;
     }
 
-    /// <summary>Migrated Postgres with the SuperAdmin, TenantAdmin and a Workspace Admin.</summary>
+    /// <summary>Migrated Postgres with the SuperAdmin, TenantAdmin and a Team Admin.</summary>
     public sealed class Database : IAsyncLifetime
     {
         private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder().WithImage("postgres:16-alpine").Build();
 
         public Guid TenantAdminId { get; private set; }
 
-        public Guid WorkspaceAdminId { get; private set; }
+        public Guid TeamAdminId { get; private set; }
 
         public AuthScopeLevels Levels { get; } = new(Registry());
 
@@ -51,19 +51,19 @@ public sealed class RoleRepositoryBridgeTests : IClassFixture<RoleRepositoryBrid
             await context.Database.MigrateAsync();
 
             var (superAdmin, tenantAdmin) = TestLevels.BuiltInAdmins();
-            var workspaceAdmin = new Role
+            var teamAdmin = new Role
             {
-                Name = "Workspace Admin",
+                Name = "Team Admin",
                 RoleType = RoleType.Application,
                 OwnerLevelId = TestLevels.SystemId,
                 OwnerScopeId = ScopeIds.System,
-                AssignableLevelId = Workspace.Id,
+                AssignableLevelId = Team.Id,
                 IsBuiltIn = true
             };
-            context.Roles.AddRange(superAdmin, tenantAdmin, workspaceAdmin);
+            context.Roles.AddRange(superAdmin, tenantAdmin, teamAdmin);
             await context.SaveChangesAsync();
             TenantAdminId = tenantAdmin.Id;
-            WorkspaceAdminId = workspaceAdmin.Id;
+            TeamAdminId = teamAdmin.Id;
         }
 
         public Task DisposeAsync() => _postgres.DisposeAsync().AsTask();
@@ -122,7 +122,7 @@ public sealed class RoleRepositoryBridgeTests : IClassFixture<RoleRepositoryBrid
         var tenant = Guid.NewGuid();
 
         (await repository.FindByIdAnyTenantAsync(_db.TenantAdminId, tenant)).Data!.TenantId.Should().Be(tenant);
-        (await repository.FindByIdAnyTenantAsync(_db.WorkspaceAdminId, tenant)).Data!.TenantId.Should().Be(ScopeIds.System);
+        (await repository.FindByIdAnyTenantAsync(_db.TeamAdminId, tenant)).Data!.TenantId.Should().Be(ScopeIds.System);
     }
 
     [Fact]

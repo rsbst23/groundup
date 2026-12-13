@@ -28,7 +28,7 @@ public sealed class SettingsTreeApiTests : AdminApiTestBase, IAsyncLifetime
 {
     private const string Header = RequestScopeResolutionMiddleware.HeaderName;
     private readonly string _key = $"test.settings.tree.{Guid.NewGuid():N}"[..40];
-    private Guid _workspaceLevelId;
+    private Guid _teamLevelId;
 
     public SettingsTreeApiTests(AuthFlowTestFixture fixture) : base(fixture)
     {
@@ -39,23 +39,23 @@ public sealed class SettingsTreeApiTests : AdminApiTestBase, IAsyncLifetime
         using var scope = Fixture.Services.CreateScope();
         var ensured = await Unrestricted(scope.ServiceProvider).EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
             _key, SettingDataType.Int, "1", "Tree probe", null, null, "test.settings", "Test settings",
-            [ScopeLevelKeys.System, ScopeLevelKeys.Tenant, "workspace"]));
+            [ScopeLevelKeys.System, ScopeLevelKeys.Tenant, "team"]));
         ensured.Success.Should().BeTrue(ensured.Message);
     }
 
     public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
-    public async Task Chain_FromAWorkspace_SystemFirstWithSourcesAndOnlyTheWorkspaceEditable()
+    public async Task Chain_FromATeam_SystemFirstWithSourcesAndOnlyTheTeamEditable()
     {
         var org = await SeedOrganizationAsync();
-        var workspace = await CreateWorkspaceAsync(org, "A");
+        var team = await CreateTeamAsync(org, "A");
         (await PutAsync(org.AdminToken, TenantScope(org), TestLevels.TenantId, org.TenantId, "5")).StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var chain = await DataOf(await GetInAsync($"/api/settings/{_key}/values", org.AdminToken, workspace.Header));
+        var chain = await DataOf(await GetInAsync($"/api/settings/{_key}/values", org.AdminToken, team.Header));
 
         var nodes = chain.GetProperty("chain").EnumerateArray().ToList();
-        nodes.Select(n => n.GetProperty("levelKey").GetString()).Should().Equal(ScopeLevelKeys.System, ScopeLevelKeys.Tenant, "workspace");
+        nodes.Select(n => n.GetProperty("levelKey").GetString()).Should().Equal(ScopeLevelKeys.System, ScopeLevelKeys.Tenant, "team");
         nodes[1].GetProperty("value").GetString().Should().Be("5");
         nodes[2].GetProperty("hasValue").GetBoolean().Should().BeFalse();
         nodes[2].GetProperty("effectiveValue").GetString().Should().Be("5");
@@ -67,15 +67,15 @@ public sealed class SettingsTreeApiTests : AdminApiTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public async Task Chain_ReadOnlyAtTheWorkspace_ScopesAboveSayOnlyThatAValueIsSet()
+    public async Task Chain_ReadOnlyAtTheTeam_ScopesAboveSayOnlyThatAValueIsSet()
     {
         var org = await SeedOrganizationAsync();
-        var workspace = await CreateWorkspaceAsync(org, "A");
-        await AddToWorkspaceAsync(org, workspace, org.MemberId);
-        await GrantAtWorkspaceAsync(org, workspace, org.MemberId, await RoleWithKeysAsync(org, "workspace", PermissionKeysAuth.SettingsRead));
+        var team = await CreateTeamAsync(org, "A");
+        await AddToTeamAsync(org, team, org.MemberId);
+        await GrantAtTeamAsync(org, team, org.MemberId, await RoleWithKeysAsync(org, "team", PermissionKeysAuth.SettingsRead));
         await PutAsync(org.AdminToken, TenantScope(org), TestLevels.TenantId, org.TenantId, "6");
 
-        var chain = await DataOf(await GetInAsync($"/api/settings/{_key}/values", org.MemberToken, workspace.Header));
+        var chain = await DataOf(await GetInAsync($"/api/settings/{_key}/values", org.MemberToken, team.Header));
 
         var tenant = chain.GetProperty("chain").EnumerateArray().Single(n => n.GetProperty("levelKey").GetString() == ScopeLevelKeys.Tenant);
         tenant.GetProperty("canRead").GetBoolean().Should().BeFalse();
@@ -98,12 +98,12 @@ public sealed class SettingsTreeApiTests : AdminApiTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public async Task Children_TenantAdmin_EveryWorkspace_AndOverridesOnly()
+    public async Task Children_TenantAdmin_EveryTeam_AndOverridesOnly()
     {
         var org = await SeedOrganizationAsync();
-        var caseA = await CreateWorkspaceAsync(org, "A");
-        var caseB = await CreateWorkspaceAsync(org, "B");
-        (await PutAsync(org.AdminToken, caseB, _workspaceLevelId, caseB.ScopeId, "9")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var caseA = await CreateTeamAsync(org, "A");
+        var caseB = await CreateTeamAsync(org, "B");
+        (await PutAsync(org.AdminToken, caseB, _teamLevelId, caseB.ScopeId, "9")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await PutAsync(org.AdminToken, TenantScope(org), TestLevels.TenantId, org.TenantId, "4")).StatusCode.Should().Be(HttpStatusCode.OK);
 
         var all = await ChildrenAsync(org.AdminToken, org, overridesOnly: false);
@@ -118,11 +118,11 @@ public sealed class SettingsTreeApiTests : AdminApiTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public async Task Children_ReadBelow_SeesWorkspacesItIsNotIn_ReadOnly()
+    public async Task Children_ReadBelow_SeesTeamsItIsNotIn_ReadOnly()
     {
         var org = await SeedOrganizationAsync();
-        var caseA = await CreateWorkspaceAsync(org, "A");
-        var caseB = await CreateWorkspaceAsync(org, "B");
+        var caseA = await CreateTeamAsync(org, "A");
+        var caseB = await CreateTeamAsync(org, "B");
         await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.SettingsRead, PermissionKeysAuth.SettingsReadBelow);
 
         var children = await ChildrenAsync(org.MemberToken, org, overridesOnly: false);
@@ -132,12 +132,12 @@ public sealed class SettingsTreeApiTests : AdminApiTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public async Task Children_ReadAtTheTenantOnly_OnlyTheWorkspacesItIsIn()
+    public async Task Children_ReadAtTheTenantOnly_OnlyTheTeamsItIsIn()
     {
         var org = await SeedOrganizationAsync();
-        var caseA = await CreateWorkspaceAsync(org, "A");
-        await CreateWorkspaceAsync(org, "B");
-        await AddToWorkspaceAsync(org, caseA, org.MemberId);
+        var caseA = await CreateTeamAsync(org, "A");
+        await CreateTeamAsync(org, "B");
+        await AddToTeamAsync(org, caseA, org.MemberId);
         await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.SettingsRead);
 
         var children = await ChildrenAsync(org.MemberToken, org, overridesOnly: false);
@@ -149,9 +149,9 @@ public sealed class SettingsTreeApiTests : AdminApiTestBase, IAsyncLifetime
     public async Task Children_OfAScopeAboveTheRequestScope_NotFound()
     {
         var org = await SeedOrganizationAsync();
-        var workspace = await CreateWorkspaceAsync(org, "A");
+        var team = await CreateTeamAsync(org, "A");
 
-        var response = await GetInAsync(ChildrenUrl(org, false), org.AdminToken, workspace.Header);
+        var response = await GetInAsync(ChildrenUrl(org, false), org.AdminToken, team.Header);
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
@@ -160,9 +160,9 @@ public sealed class SettingsTreeApiTests : AdminApiTestBase, IAsyncLifetime
     public async Task TwoScopesOneToken_EachReadsItsOwnEffectiveValue()
     {
         var org = await SeedOrganizationAsync();
-        var caseA = await CreateWorkspaceAsync(org, "A");
-        var caseB = await CreateWorkspaceAsync(org, "B");
-        (await PutAsync(org.AdminToken, caseA, _workspaceLevelId, caseA.ScopeId, "7")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var caseA = await CreateTeamAsync(org, "A");
+        var caseB = await CreateTeamAsync(org, "B");
+        (await PutAsync(org.AdminToken, caseA, _teamLevelId, caseA.ScopeId, "7")).StatusCode.Should().Be(HttpStatusCode.OK);
 
         var inA = await DataOf(await GetInAsync($"/api/settings/{_key}", org.AdminToken, caseA.Header));
         var inB = await DataOf(await GetInAsync($"/api/settings/{_key}", org.AdminToken, caseB.Header));
@@ -197,7 +197,7 @@ public sealed class SettingsTreeApiTests : AdminApiTestBase, IAsyncLifetime
         => ActivatorUtilities.CreateInstance<SettingsService>(provider, new AllowAllSettingsAuthorizer());
 
     private string ChildrenUrl(Organization org, bool overridesOnly)
-        => $"/api/settings/{_key}/values/children?parentLevel=tenant&parentScopeId={org.TenantId}&level=workspace&overridesOnly={overridesOnly}";
+        => $"/api/settings/{_key}/values/children?parentLevel=tenant&parentScopeId={org.TenantId}&level=team&overridesOnly={overridesOnly}";
 
     private async Task<List<JsonElement>> ChildrenAsync(string token, Organization org, bool overridesOnly)
         => (await DataOf(await GetInAsync(ChildrenUrl(org, overridesOnly), token, TenantScope(org).Header)))
@@ -224,25 +224,25 @@ public sealed class SettingsTreeApiTests : AdminApiTestBase, IAsyncLifetime
         return Client.SendAsync(request);
     }
 
-    private async Task<Scope> CreateWorkspaceAsync(Organization org, string name)
+    private async Task<Scope> CreateTeamAsync(Organization org, string name)
     {
-        var created = await SendAsync(HttpMethod.Post, "/api/workspaces", org.AdminToken, new { name = $"{name} {org.Suffix}" });
+        var created = await SendAsync(HttpMethod.Post, "/api/teams", org.AdminToken, new { name = $"{name} {org.Suffix}" });
         created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
         var id = (await DataAsync(created)).GetProperty("id").GetGuid();
-        if (_workspaceLevelId == Guid.Empty)
+        if (_teamLevelId == Guid.Empty)
         {
             using var scope = Fixture.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<GroundUpDbContext>();
-            _workspaceLevelId = await db.Set<ScopeLevel>().Where(l => l.Key == "workspace").Select(l => l.Id).SingleAsync();
+            _teamLevelId = await db.Set<ScopeLevel>().Where(l => l.Key == "team").Select(l => l.Id).SingleAsync();
         }
 
-        return new Scope($"workspace:{id}", id);
+        return new Scope($"team:{id}", id);
     }
 
-    private async Task AddToWorkspaceAsync(Organization org, Scope workspace, Guid userId)
+    private async Task AddToTeamAsync(Organization org, Scope team, Guid userId)
     {
         var request = CreateBearerRequest(HttpMethod.Post, "/api/members", org.AdminToken);
-        request.Headers.Add(Header, workspace.Header);
+        request.Headers.Add(Header, team.Header);
         request.Content = JsonContent.Create(new { userId });
         var added = await Client.SendAsync(request);
         added.StatusCode.Should().Be(HttpStatusCode.Created, await added.Content.ReadAsStringAsync());
@@ -268,10 +268,10 @@ public sealed class SettingsTreeApiTests : AdminApiTestBase, IAsyncLifetime
         return roleId;
     }
 
-    private async Task GrantAtWorkspaceAsync(Organization org, Scope workspace, Guid userId, Guid roleId)
+    private async Task GrantAtTeamAsync(Organization org, Scope team, Guid userId, Guid roleId)
     {
         var granted = await SendAsync(HttpMethod.Post,
-            $"/api/members/{userId}/roles/{roleId}?level=workspace&scope={workspace.ScopeId}", org.AdminToken);
+            $"/api/members/{userId}/roles/{roleId}?level=team&scope={team.ScopeId}", org.AdminToken);
         granted.StatusCode.Should().Be(HttpStatusCode.Created, await granted.Content.ReadAsStringAsync());
     }
 }
