@@ -22,6 +22,7 @@ What exists (checked against main after GU-114's brief):
 | D4 | The framework's integration tests run on **`tests/GroundUp.Tests.Host`**, a minimal ASP.NET Core app used only by tests (never packed): every framework module, a neutral level **`team`** under Tenant (roles not inherited), a test entity **`TestItem`** (tenant-scoped, audited, soft-deletable, every data type) with CRUD endpoints, a small `TeamService` that creates and deletes teams through the scope lifecycle. |
 | D5 | Tests of the app's own code move to Project Tracker's test projects; neither framework test project references the app afterwards. |
 | D6 | Migrations are squashed last: one initial migration per DbContext (Project Tracker, auth, the test host). Data-move tests go; constraint tests stay, against the squashed schema. Environments are reset. |
+| D8 | **Names chosen by the application, never by the framework**: the database, the Keycloak realm and clients, the dev domains. The framework requires them and reads them from the application's configuration or the setup wizard; framework-owned keys (the `groundup.setup` settings group, cache keys, `X-GroundUp-*` headers) stay. Project Tracker's dev environment moves into `apps/ProjectTracker/` with its own names: database `project_tracker`, realm `project-tracker`, clients `project-tracker-app` and `project-tracker-admin`, domains `*.projecttracker.test`. |
 | D7 | PRs: **115a** `RoleType.Custom` and neutral wording; **115b** the rename and move to `apps/ProjectTracker`; **115c** the test host and the tests moved; **115d** the migrations. |
 
 ## Requirements
@@ -31,6 +32,10 @@ What exists (checked against main after GU-114's brief):
 1. `RoleType.Workspace` is renamed `RoleType.Custom` ("a role people created in their organization"), value 2; `RoleService`, the roles API's documentation, the web's role pages and every test use the new name. The API's JSON keeps sending the number.
 2. No file under `src/` mentions "workspace" or "project" as an application concept; examples say "a level below the tenant" or use a neutral example (`team`).
 3. Framework tests that name a level for their own setup use neutral names (`team`); tests of the app move in 115c.
+4. The setup wizard's Keycloak admin client id comes from the application's configuration (`GroundUp:Setup:Keycloak:AdminClientId`), no default; startup fails with a message naming the key when it is missing.
+5. The realm name setting has no default value; the wizard asks for it.
+6. `AuthDbContextDesignTimeFactory` reads its connection string from `GROUNDUP_DESIGN_CONNECTION` and stops with a message when it is not set.
+7. Framework messages and tests use neutral names (`example.test`, `test-realm`, `test-app`, `test-admin`).
 
 ### Requirement 2: Project Tracker's place and names (115b)
 
@@ -41,6 +46,8 @@ What exists (checked against main after GU-114's brief):
 
 ### Requirement 3: The framework's own test host (115c)
 
+The auth-enabled test factory is a new package `src/GroundUp.Auth.Tests.Common` (references `GroundUp.Tests.Common` and the auth projects), so `GroundUp.Tests.Common` stays free of the optional auth module.
+
 1. `tests/GroundUp.Tests.Host`: a web app with a `Program` that registers every framework module as an application would (API, Postgres, events, services, scopes with the level `team`, settings, bootstrap, setup, auth, auth API, Keycloak), a `HostDbContext` with the framework's configurations and `TestItem`, and its migrations.
 2. `TestItem`: tenant-scoped, audited, soft-deletable, with a property of each type the filters handle (string, int, long, decimal, double, bool, enum, `DateTime`, `DateOnly`, nullable variants, a Guid reference); repository, service, controller (`/api/test-items`), validator.
 3. `Team` (level `team` under Tenant, roles not inherited) with a `TeamService` and `/api/teams` that create and delete through `IScopeLifecycleService`, as the app's workspaces do.
@@ -48,12 +55,13 @@ What exists (checked against main after GU-114's brief):
 5. Tests of the app's own code move: `SampleDataApiTests`, the workspace lifecycle tests, `DemoSettingsSeederTests`, the app's filtering tests to `ProjectTracker.Tests.Integration` (with an auth-enabled fixture of its own); `SampleValidatorsTests`, `DefaultSettingsSeederTests` to the new `ProjectTracker.Tests.Unit`.
 6. `GroundUp.Tests.Unit` and `GroundUp.Tests.Integration` no longer reference `ProjectTracker.*`; a test fails if one does (in `LayerRulesTests` or beside it).
 
-### Requirement 4: Squashed migrations (115d)
+### Requirement 4: Squashed migrations and Project Tracker's environment (115d)
 
 1. One initial migration per DbContext: Project Tracker's, auth's, the host's; the old ones deleted.
 2. Data-move tests deleted (`Up_` and `Down_` tests of the four auth migration test classes, `SettingsMigrationTests`); the constraint tests (`After_` and the level Admin seeder) kept as schema tests of the squashed migration.
 3. `scripts/dev-reset.ps1`, TESTING.md and the API guide say that an existing environment must be reset once; the troubleshooting entries about old migrations go.
-4. A fresh environment comes up (`dev-reset`, `dev-setup`, the API's startup migration) and every suite passes.
+4. `docker-compose.yml`, `docker-compose.keycloak.yml` and `keycloak/realm.json` move to `apps/ProjectTracker/` with the names of D8; the app's `appsettings`, the scripts, the web's dev server hosts, the e2e defaults and TESTING.md (hosts file, sign-in steps) follow.
+5. A fresh environment comes up (`dev-reset`, `dev-setup`, the API's startup migration) and every suite passes.
 
 ### Requirement 5: Docs
 
