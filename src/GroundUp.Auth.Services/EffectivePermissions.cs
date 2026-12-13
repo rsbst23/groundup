@@ -1,4 +1,5 @@
 using GroundUp.Auth.Core.Dtos;
+using GroundUp.Auth.Core.Enums;
 
 namespace GroundUp.Auth.Services;
 
@@ -31,5 +32,15 @@ public sealed record EffectivePermissions(
     /// </summary>
     /// <param name="permissionKey">The permission key.</param>
     public bool Holds(string permissionKey)
-        => !Denied.Contains(permissionKey) && (AllowAll || Allowed.Contains(permissionKey));
+        => Decide(permissionKey) == EffectiveDecision.Allowed;
+
+    /// <summary>
+    /// The decision for the key: denied by a policy, else allowed by a policy or an Admin role, else
+    /// not granted (GU-91).
+    /// </summary>
+    /// <param name="permissionKey">The permission key.</param>
+    public EffectiveDecision Decide(string permissionKey)
+        => Denied.Contains(permissionKey)
+            ? EffectiveDecision.Denied
+            : AllowAll || Allowed.Contains(permissionKey) ? EffectiveDecision.Allowed : EffectiveDecision.NotGranted;
 }

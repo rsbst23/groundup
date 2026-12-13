@@ -47,7 +47,6 @@ public sealed class SettingsAuthorizationStartupValidator : IHostedService
         using var scope = _scopeFactory.CreateScope();
         var provider = scope.ServiceProvider;
 
-        Check<ISettingsService>(provider, "after AddGroundUpSettings()");
         Check<ISettingsAdminService>(provider, "after AddGroundUpSettings()");
         Check<IMemberManagementService>(provider, "or remove the replacement registration (AddGroundUpAuth registers it)");
         Check<IInvitationService>(provider, "or remove the replacement registration (AddGroundUpAuth registers it)");

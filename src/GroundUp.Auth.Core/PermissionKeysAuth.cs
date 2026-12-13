@@ -67,6 +67,18 @@ public static class PermissionKeysAuth
     public const string SettingsManage = "settings.manage";
 
     /// <summary>
+    /// Read settings in every scope below the one where it is held, and see those scopes in the
+    /// settings tree (GU-91). Does not count at that scope itself: <see cref="SettingsRead"/> does.
+    /// </summary>
+    public const string SettingsReadBelow = "settings.read-below";
+
+    /// <summary>
+    /// Change settings in every scope below the one where it is held (GU-91). Implies
+    /// <see cref="SettingsReadBelow"/>. Does not count at that scope itself: <see cref="SettingsManage"/> does.
+    /// </summary>
+    public const string SettingsManageBelow = "settings.manage-below";
+
+    /// <summary>
     /// Keys that only the system (System Admin) may hold (GU-96). They are not listed in a tenant's
     /// permission catalogue and cannot be added to a tenant policy.
     /// </summary>
@@ -117,5 +129,7 @@ public static class PermissionKeysAuth
 
         (SettingsRead, "Read Settings", "View settings, their definitions and effective values (secret values stay masked)", "settings"),
         (SettingsManage, "Manage Settings", "Create, change and delete setting values at a scope", "settings"),
+        (SettingsReadBelow, "Read Settings Below", "Read settings in every scope below this one, and see those scopes in the settings tree", "settings"),
+        (SettingsManageBelow, "Manage Settings Below", "Change settings in every scope below this one", "settings"),
     };
 }

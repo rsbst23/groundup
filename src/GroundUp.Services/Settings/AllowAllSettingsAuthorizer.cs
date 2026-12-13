@@ -1,5 +1,6 @@
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Enums;
+using GroundUp.Core.Scopes;
 
 namespace GroundUp.Services.Settings;
 
@@ -21,4 +22,16 @@ public sealed class AllowAllSettingsAuthorizer : ISettingsAuthorizer
         string key, Guid levelId, string? levelKey, Guid scopeId,
         CancellationToken cancellationToken = default)
         => Task.FromResult(SettingsAuthorizationResult.Allowed);
+
+    /// <inheritdoc />
+    public Task<bool> CanReadAsync(ScopeRef scope, CancellationToken cancellationToken = default)
+        => Task.FromResult(true);
+
+    /// <inheritdoc />
+    public Task<bool> CanManageAsync(ScopeRef scope, CancellationToken cancellationToken = default)
+        => Task.FromResult(true);
+
+    /// <inheritdoc />
+    public Task<bool> SeesAllChildrenAsync(ScopeRef parent, CancellationToken cancellationToken = default)
+        => Task.FromResult(true);
 }

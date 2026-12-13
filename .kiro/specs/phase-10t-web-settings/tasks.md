@@ -4,11 +4,11 @@ Requirements: [requirements.md](requirements.md). Design: [design.md](design.md)
 
 ## PR 91a: Authorization
 
-- [ ] 1. Permissions and the settings authorizer
-  - [ ] 1.1 `settings.read-below` and `settings.manage-below` in `PermissionKeysAuth` and the catalogue (design §2.1); `IPermissionService.GetDecisionAtScopeAsync` (Allowed, Denied, NotGranted), `HasPermissionAtScopeAsync` built on it
-  - [ ] 1.2 `ISettingsAuthorizer`: `CanReadAsync`, `CanManageAsync`, `SeesAllChildrenAsync`; `AllowAllSettingsAuthorizer`; `SettingsAuthorizer` with the rule of §2.3 and read-only above (§2.4); `ISettingScopeOwnerResolver` and the current-tenant rule removed
-  - [ ] 1.3 Reads checked in `SettingsService` (§2.5): attributes removed from the read methods, `PERMISSION_REQUIRED` refusals; the startup validator
-  - [ ] 1.4 Unit tests (§10, 91a); integration tests for writes and reads across the hierarchy (Tenant Admin in a workspace, `settings.manage` at a workspace only, `settings.manage-below` with a Deny at one workspace, a child tenant, a scope above refused); ARCHITECTURE.md; all suites; commit; PR info
+- [x] 1. Permissions and the settings authorizer
+  - [x] 1.1 `settings.read-below` and `settings.manage-below` in `PermissionKeysAuth` and the catalogue (design §2.1); `IPermissionService.GetDecisionAtScopeAsync` (Allowed, Denied, NotGranted), `HasPermissionAtScopeAsync` built on it
+  - [x] 1.2 `ISettingsAuthorizer`: `CanReadAsync`, `CanManageAsync`, `SeesAllChildrenAsync`; `AllowAllSettingsAuthorizer`; `SettingsAuthorizer` with the rule of §2.3 and read-only above (§2.4); `ISettingScopeOwnerResolver` and the current-tenant rule removed
+  - [x] 1.3 Reads checked in `SettingsService` (§2.5): attributes removed from the read methods, `PERMISSION_REQUIRED` refusals; the startup validator
+  - [x] 1.4 Unit tests (§10, 91a); integration tests for writes and reads across the hierarchy (Tenant Admin in a workspace, `settings.manage` at a workspace only, `settings.manage-below` with a Deny at one workspace, a child tenant, a scope above refused); ARCHITECTURE.md; all suites; commit; PR info
   - _Requirements: 1, 7.1, 7.2_
 
 ## PR 91b-1: Resolution and write checks

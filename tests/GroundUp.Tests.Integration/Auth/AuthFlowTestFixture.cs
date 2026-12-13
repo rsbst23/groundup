@@ -220,13 +220,6 @@ public class AuthFlowTestFixture : WebApplicationFactory<Program>, IAsyncLifetim
             services.RemoveAll<IUnitOfWork>();
             services.AddScoped<IUnitOfWork, AuthDbContextUnitOfWork>();
 
-            // Replace the default scope chain provider with a System-only one. During auth
-            // callbacks there is no tenant context (TenantId is Guid.Empty), so tests resolve
-            // system-level settings like auth.application.default-domain only. The default
-            // provider now also returns the System level when no tenant is active, so this
-            // replacement is redundant and can be removed when convenient.
-            services.RemoveAll<GroundUp.Core.Abstractions.IScopeChainProvider>();
-            services.AddScoped<GroundUp.Core.Abstractions.IScopeChainProvider, AuthFlowTestScopeChainProvider>();
 
             // Register IHttpClientFactory required by AuthController for Keycloak logout
             services.AddHttpClient();
@@ -469,37 +462,5 @@ public class AuthFlowTestFixture : WebApplicationFactory<Program>, IAsyncLifetim
             dbContext.Set<GroundUp.Core.Entities.Settings.SettingValue>().Add(settingValue);
             await dbContext.SaveChangesAsync();
         }
-    }
-}
-
-/// <summary>
-/// Test scope chain provider that always includes the System level for setting resolution.
-/// The default provider returns empty when TenantId is Guid.Empty (during auth callbacks),
-/// preventing system-level settings from being resolved. This provider ensures
-/// auth.application.default-domain (and similar settings) are accessible during tests.
-/// </summary>
-internal sealed class AuthFlowTestScopeChainProvider : GroundUp.Core.Abstractions.IScopeChainProvider
-{
-    private readonly GroundUp.Data.Postgres.GroundUpDbContext _dbContext;
-
-    public AuthFlowTestScopeChainProvider(GroundUp.Data.Postgres.GroundUpDbContext dbContext)
-    {
-        _dbContext = dbContext;
-    }
-
-    public async Task<IReadOnlyList<GroundUp.Core.Models.SettingScopeEntry>> GetScopeChainAsync(
-        CancellationToken cancellationToken = default)
-    {
-        var systemLevel = await _dbContext.Set<GroundUp.Core.Entities.Scopes.ScopeLevel>()
-            .AsNoTracking()
-            .FirstOrDefaultAsync(l => l.Key == ScopeLevelKeys.System, cancellationToken);
-
-        if (systemLevel is null)
-        {
-            return Array.Empty<GroundUp.Core.Models.SettingScopeEntry>();
-        }
-
-        // Return system level with null scope (system-wide setting)
-        return new[] { new GroundUp.Core.Models.SettingScopeEntry(systemLevel.Id, ScopeIds.System) };
     }
 }

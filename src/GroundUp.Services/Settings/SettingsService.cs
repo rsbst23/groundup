@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using GroundUp.Core;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Enums;
@@ -36,6 +37,9 @@ public sealed class SettingsService : ISettingsService
     private readonly ISettingsAuthorizer _authorizer;
 
     private const string SecretMask = "***REDACTED***";
+
+    /// <summary>The permission a refused read names (the auth module's settings.read).</summary>
+    private const string ReadPermission = "settings.read";
 
     /// <summary>
     /// Initializes a new instance of <see cref="SettingsService"/>.
@@ -336,6 +340,11 @@ public sealed class SettingsService : ISettingsService
         IReadOnlyList<SettingScopeEntry> scopeChain,
         CancellationToken cancellationToken = default)
     {
+        if (await RefuseReadAsync<IReadOnlyList<ResolvedSettingDto>>(scopeChain, cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
         var cacheKey = $"settings:all:{ComputeScopeChainHash(scopeChain)}";
 
         try
@@ -371,6 +380,11 @@ public sealed class SettingsService : ISettingsService
         IReadOnlyList<SettingScopeEntry> scopeChain,
         CancellationToken cancellationToken = default)
     {
+        if (await RefuseReadAsync<IReadOnlyList<ResolvedSettingDto>>(scopeChain, cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
         var cacheKey = $"settings:group:{groupKey}:{ComputeScopeChainHash(scopeChain)}";
 
         try
@@ -431,6 +445,14 @@ public sealed class SettingsService : ISettingsService
         string key,
         CancellationToken cancellationToken = default)
     {
+        // The HTTP read is checked here, not with [RequiresPermission]: a "read below" right held above
+        // the request's scope counts too (GU-91)
+        var scopeChain = await _scopeChainProvider.GetScopeChainAsync(cancellationToken);
+        if (await RefuseReadAsync<object?>(scopeChain, cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
         // Look up the definition to determine the DataType
         var definition = await _repository.GetDefinitionByKeyAsync(key, cancellationToken);
 
@@ -442,14 +464,14 @@ public sealed class SettingsService : ISettingsService
         // Dispatch to the correct typed GetAsync based on DataType
         var typed = definition.DataType switch
         {
-            SettingDataType.String => BoxResult(await GetAsync<string>(key, cancellationToken)),
-            SettingDataType.Int => BoxResult(await GetAsync<int>(key, cancellationToken)),
-            SettingDataType.Long => BoxResult(await GetAsync<long>(key, cancellationToken)),
-            SettingDataType.Decimal => BoxResult(await GetAsync<decimal>(key, cancellationToken)),
-            SettingDataType.Bool => BoxResult(await GetAsync<bool>(key, cancellationToken)),
-            SettingDataType.DateTime => BoxResult(await GetAsync<DateTime>(key, cancellationToken)),
-            SettingDataType.Date => BoxResult(await GetAsync<DateOnly>(key, cancellationToken)),
-            SettingDataType.Json => BoxResult(await GetAsync<string>(key, cancellationToken)),
+            SettingDataType.String => BoxResult(await GetAsync<string>(key, scopeChain, cancellationToken)),
+            SettingDataType.Int => BoxResult(await GetAsync<int>(key, scopeChain, cancellationToken)),
+            SettingDataType.Long => BoxResult(await GetAsync<long>(key, scopeChain, cancellationToken)),
+            SettingDataType.Decimal => BoxResult(await GetAsync<decimal>(key, scopeChain, cancellationToken)),
+            SettingDataType.Bool => BoxResult(await GetAsync<bool>(key, scopeChain, cancellationToken)),
+            SettingDataType.DateTime => BoxResult(await GetAsync<DateTime>(key, scopeChain, cancellationToken)),
+            SettingDataType.Date => BoxResult(await GetAsync<DateOnly>(key, scopeChain, cancellationToken)),
+            SettingDataType.Json => BoxResult(await GetAsync<string>(key, scopeChain, cancellationToken)),
             _ => OperationResult<object?>.Fail($"Unsupported data type '{definition.DataType}' for setting '{key}'", 400)
         };
 
@@ -481,6 +503,24 @@ public sealed class SettingsService : ISettingsService
         }
 
         return OperationResult<object?>.Ok(result.Data);
+    }
+
+    /// <summary>
+    /// A 403 PERMISSION_REQUIRED refusal when the caller may not read settings at the chain's most
+    /// specific scope (<see cref="ISettingsAuthorizer.CanReadAsync"/>); null when they may, or when the
+    /// chain is empty (nothing to read).
+    /// </summary>
+    private async Task<OperationResult<T>?> RefuseReadAsync<T>(
+        IReadOnlyList<SettingScopeEntry> scopeChain, CancellationToken cancellationToken)
+    {
+        if (scopeChain.Count == 0
+            || await _authorizer.CanReadAsync(new ScopeRef(scopeChain[0].LevelId, scopeChain[0].ScopeId), cancellationToken))
+        {
+            return null;
+        }
+
+        return OperationResult<T>.Fail(
+            $"You need the permission {ReadPermission}.", 403, ErrorCodes.PermissionRequired, [ReadPermission]);
     }
 
     /// <inheritdoc />

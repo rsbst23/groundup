@@ -44,10 +44,10 @@ builder.Services.AddGroundUpAuth(builder.Configuration);
 builder.Services.AddGroundUpAuthApi();
 builder.Services.AddGroundUpAuthKeycloak();
 
-// Settings authorization: wrap the settings services so their [RequiresPermission] and [RequiresRole]
-// attributes are enforced (listing reads need settings.read, admin writes need SuperAdmin).
-// Startup fails if this is missing while the auth module is registered.
-builder.Services.AddAuthorized<ISettingsService, SettingsService>();
+// Settings authorization: wrap the settings admin service so its [RequiresPermission] and
+// [RequiresSystemAdmin] attributes are enforced (lists need settings.read, changes a System Admin).
+// Startup fails if this is missing while the auth module is registered. The settings service checks
+// its reads and writes itself (ISettingsAuthorizer, GU-91).
 builder.Services.AddAuthorized<ISettingsAdminService, SettingsAdminService>();
 
 // Settings seeder

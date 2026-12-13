@@ -3,7 +3,7 @@ using GroundUp.Core.Enums;
 namespace GroundUp.Core.Abstractions;
 
 /// <summary>
-/// Decides whether the current caller may write or delete a setting value at a given level and
+/// Decides whether the current caller may read, write or delete setting values at a given level and
 /// scope. These rules depend on the call's arguments, so they cannot be expressed with
 /// <c>[RequiresPermission]</c>, which decides from the method name alone.
 /// <para>
@@ -46,4 +46,29 @@ public interface ISettingsAuthorizer
         string? levelKey,
         Guid scopeId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Whether the caller may read settings at <paramref name="scope"/> (GU-91): read rights held
+    /// there, or the "read below" right held above it.
+    /// </summary>
+    /// <param name="scope">The scope.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<bool> CanReadAsync(Scopes.ScopeRef scope, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Whether the caller may change settings at <paramref name="scope"/> (GU-91), with the same rules
+    /// as <see cref="AuthorizeWriteAsync"/> (including "not above the request's scope") but without
+    /// logging a refusal: for flags such as "can edit" on a page.
+    /// </summary>
+    /// <param name="scope">The scope.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<bool> CanManageAsync(Scopes.ScopeRef scope, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Whether the caller sees every child of <paramref name="parent"/> in the settings tree (GU-91),
+    /// not only the ones they are a member of.
+    /// </summary>
+    /// <param name="parent">The parent scope.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<bool> SeesAllChildrenAsync(Scopes.ScopeRef parent, CancellationToken cancellationToken = default);
 }

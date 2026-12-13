@@ -1,4 +1,5 @@
 using GroundUp.Auth.Core.Dtos;
+using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services.Configuration;
 using GroundUp.Core.Abstractions;
@@ -129,20 +130,24 @@ public sealed class PermissionService : IPermissionService
 
     /// <inheritdoc />
     public async Task<bool> HasPermissionAtScopeAsync(Guid userId, string permissionKey, ScopeRef scope, CancellationToken cancellationToken = default)
+        => await GetDecisionAtScopeAsync(userId, permissionKey, scope, cancellationToken) == EffectiveDecision.Allowed;
+
+    /// <inheritdoc />
+    public async Task<EffectiveDecision> GetDecisionAtScopeAsync(Guid userId, string permissionKey, ScopeRef scope, CancellationToken cancellationToken = default)
     {
         if (userId == Guid.Empty)
         {
-            return false;
+            return EffectiveDecision.NotGranted;
         }
 
         // A System Admin is never restricted (D18) and never cached as a set
         if (await IsSystemAdminAsync(userId, cancellationToken))
         {
-            return true;
+            return EffectiveDecision.Allowed;
         }
 
         var permissions = await GetCachedAsync(userId, scope, cancellationToken);
-        return permissions.Holds(permissionKey);
+        return permissions.Decide(permissionKey);
     }
 
     /// <inheritdoc />

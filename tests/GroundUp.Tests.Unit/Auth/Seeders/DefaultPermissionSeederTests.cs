@@ -83,7 +83,7 @@ public sealed class DefaultPermissionSeederTests : IDisposable
         var settingsPermissions = await _dbContext.Permissions
             .Where(p => p.Module == "settings")
             .ToListAsync();
-        Assert.Equal(2, settingsPermissions.Count); // settings.read, settings.manage
+        Assert.Equal(4, settingsPermissions.Count); // settings.read, settings.manage and their -below keys (GU-91)
     }
 
     [Fact]

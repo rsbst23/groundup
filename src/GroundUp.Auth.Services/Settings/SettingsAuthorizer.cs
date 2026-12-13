@@ -1,4 +1,5 @@
 using GroundUp.Auth.Core;
+using GroundUp.Auth.Core.Enums;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Models;
@@ -8,53 +9,60 @@ using Microsoft.Extensions.Logging;
 namespace GroundUp.Auth.Services.Settings;
 
 /// <summary>
-/// Enforcing <see cref="ISettingsAuthorizer"/>. Rules, in order:
+/// Enforcing <see cref="ISettingsAuthorizer"/> (GU-91 design §2). For a scope S:
 /// <list type="number">
-///   <item>While setup is incomplete, an allowlisted key at the System level is allowed without a user
-///   (the setup wizard runs before any user exists).</item>
-///   <item>No signed-in user: <see cref="SettingsAuthorizationResult.Unauthenticated"/>.</item>
-///   <item>System Admin: allowed everywhere.</item>
-///   <item>Tenant level: allowed only for the current tenant, and only with <c>settings.manage</c>
-///   (Tenant Admin holds it through the permission bypass).</item>
-///   <item>Levels below Tenant: the owning tenant comes from <see cref="ISettingScopeOwnerResolver"/>,
-///   then the Tenant rule applies. With no resolver, or no answer, the call is denied.</item>
-///   <item>System level and every other level: System Admin only.</item>
+///   <item>Writes only: while setup is incomplete, an allowlisted key at System is allowed without a
+///   user (the setup wizard runs before any user exists).</item>
+///   <item>No signed-in user: refused (<see cref="SettingsAuthorizationResult.Unauthenticated"/>).</item>
+///   <item>Writes and deletes: S must be the request's scope or below it; a scope above is read-only
+///   for everyone, System Admins included (open that scope to change it).</item>
+///   <item>System Admin: allowed.</item>
+///   <item>At S: <c>settings.manage</c> (reads: <c>settings.read</c> or <c>settings.manage</c>), with
+///   the roles S inherits. A Deny there refuses, even with a right held above.</item>
+///   <item>Above S, nearest first: <c>settings.manage-below</c> (reads: <c>settings.read-below</c> or
+///   <c>settings.manage-below</c>) allowed at an ancestor allows; denied there refuses.</item>
 /// </list>
-/// The method never logs a setting value.
+/// The class never logs a setting value.
 /// </summary>
 public sealed class SettingsAuthorizer : ISettingsAuthorizer
 {
+    private static readonly string[] ReadHere = [PermissionKeysAuth.SettingsRead, PermissionKeysAuth.SettingsManage];
+    private static readonly string[] ReadBelow = [PermissionKeysAuth.SettingsReadBelow, PermissionKeysAuth.SettingsManageBelow];
+    private static readonly string[] ManageHere = [PermissionKeysAuth.SettingsManage];
+    private static readonly string[] ManageBelow = [PermissionKeysAuth.SettingsManageBelow];
+    private static readonly string[] SeeChildren =
+        [PermissionKeysAuth.SettingsReadBelow, PermissionKeysAuth.SettingsManageBelow, PermissionKeysAuth.ScopesManageBelow];
+
     private readonly ICurrentUser _currentUser;
-    private readonly ITenantContext _tenantContext;
     private readonly IPermissionService _permissionService;
+    private readonly IScopeChainService _chains;
+    private readonly ICurrentScope _currentScope;
     private readonly IBootstrapStateService? _bootstrapState;
     private readonly ILogger<SettingsAuthorizer> _logger;
-    private readonly ISettingScopeOwnerResolver? _ownerResolver;
 
     /// <summary>
     /// Initializes a new instance of <see cref="SettingsAuthorizer"/>.
     /// </summary>
     /// <param name="currentUser">The signed-in user.</param>
-    /// <param name="tenantContext">The current tenant.</param>
-    /// <param name="permissionService">Role and permission checks (includes the admin bypass).</param>
+    /// <param name="permissionService">Permission decisions at a scope.</param>
+    /// <param name="chains">Scope chains.</param>
+    /// <param name="currentScope">The request's scope.</param>
     /// <param name="logger">Logger.</param>
-    /// <param name="bootstrapState">Tells whether setup is complete. Optional: when the bootstrap
-    /// module is not registered there is no setup phase, so the setup exception never applies.</param>
-    /// <param name="ownerResolver">Optional resolver for levels below Tenant.</param>
+    /// <param name="bootstrapState">Setup state, for the setup exception; optional.</param>
     public SettingsAuthorizer(
         ICurrentUser currentUser,
-        ITenantContext tenantContext,
         IPermissionService permissionService,
+        IScopeChainService chains,
+        ICurrentScope currentScope,
         ILogger<SettingsAuthorizer> logger,
-        IBootstrapStateService? bootstrapState = null,
-        ISettingScopeOwnerResolver? ownerResolver = null)
+        IBootstrapStateService? bootstrapState = null)
     {
         _currentUser = currentUser;
-        _tenantContext = tenantContext;
         _permissionService = permissionService;
-        _bootstrapState = bootstrapState;
+        _chains = chains;
+        _currentScope = currentScope;
         _logger = logger;
-        _ownerResolver = ownerResolver;
+        _bootstrapState = bootstrapState;
     }
 
     /// <inheritdoc />
@@ -68,6 +76,48 @@ public sealed class SettingsAuthorizer : ISettingsAuthorizer
         string key, Guid levelId, string? levelKey, Guid scopeId,
         CancellationToken cancellationToken = default)
         => AuthorizeAsync("delete", key, levelId, levelKey, scopeId, allowSetupException: false, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<bool> CanReadAsync(ScopeRef scope, CancellationToken cancellationToken = default)
+        => IsAllowedAsync(_currentUser.UserId, scope, ReadHere, ReadBelow, belowRequestScope: false, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<bool> CanManageAsync(ScopeRef scope, CancellationToken cancellationToken = default)
+        => IsAllowedAsync(_currentUser.UserId, scope, ManageHere, ManageBelow, belowRequestScope: true, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<bool> SeesAllChildrenAsync(ScopeRef parent, CancellationToken cancellationToken = default)
+    {
+        var userId = _currentUser.UserId;
+        if (userId == Guid.Empty)
+        {
+            return false;
+        }
+
+        if (await _permissionService.IsSystemAdminAsync(userId, cancellationToken))
+        {
+            return true;
+        }
+
+        // A "below" right at the parent or above covers its children
+        if (await _chains.GetChainAsync(parent, cancellationToken) is not { } chain)
+        {
+            return false;
+        }
+
+        foreach (var node in chain.Nodes)
+        {
+            foreach (var key in SeeChildren)
+            {
+                if (await DecideAsync(userId, key, node.Scope, cancellationToken) == EffectiveDecision.Allowed)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
 
     private async Task<SettingsAuthorizationResult> AuthorizeAsync(
         string action, string key, Guid levelId, string? levelKey, Guid scopeId,
@@ -90,20 +140,7 @@ public sealed class SettingsAuthorizer : ISettingsAuthorizer
             return SettingsAuthorizationResult.Unauthenticated;
         }
 
-        // 3. A System Admin may do everything
-        if (await _permissionService.IsSystemAdminAsync(userId, cancellationToken))
-        {
-            return SettingsAuthorizationResult.Allowed;
-        }
-
-        // 4. Find the tenant that owns the scope (Tenant level: the scope itself)
-        var ownerTenantId = await GetOwnerTenantIdAsync(levelId, levelKey, scopeId, cancellationToken);
-
-        // 5. Tenant rule: current tenant only, with settings.manage
-        if (ownerTenantId is { } owner
-            && owner != Guid.Empty
-            && owner == _tenantContext.TenantId
-            && await HasManagePermissionAsync(userId, levelId, levelKey, scopeId, cancellationToken))
+        if (await IsAllowedAsync(userId, new ScopeRef(levelId, scopeId), ManageHere, ManageBelow, belowRequestScope: true, cancellationToken))
         {
             return SettingsAuthorizationResult.Allowed;
         }
@@ -111,38 +148,75 @@ public sealed class SettingsAuthorizer : ISettingsAuthorizer
         _logger.LogWarning(
             "Settings {Action} denied for user {UserId} on key {SettingKey} at level {LevelKey} (scope {ScopeId})",
             action, userId, key, levelKey, scopeId);
-
         return SettingsAuthorizationResult.Forbidden;
     }
 
-    /// <summary>
-    /// The manage key, checked at the tenant itself for a Tenant-level value (not at the session's
-    /// scope, which may be a workspace below it where tenant roles do not count). For a level below
-    /// Tenant, at the current scope until GU-91 moves this onto the hierarchy.
-    /// </summary>
-    private Task<bool> HasManagePermissionAsync(
-        Guid userId, Guid levelId, string? levelKey, Guid scopeId, CancellationToken cancellationToken)
-        => levelKey == ScopeLevelKeys.Tenant
-            ? _permissionService.HasPermissionAtScopeAsync(userId, PermissionKeysAuth.SettingsManage, new ScopeRef(levelId, scopeId), cancellationToken)
-            : _permissionService.HasPermissionAsync(userId, PermissionKeysAuth.SettingsManage, cancellationToken);
-
-    private async Task<Guid?> GetOwnerTenantIdAsync(
-        Guid levelId, string? levelKey, Guid scopeId, CancellationToken cancellationToken)
+    /// <summary>The rule of the class summary for one scope.</summary>
+    private async Task<bool> IsAllowedAsync(
+        Guid userId, ScopeRef scope, string[] keysHere, string[] keysBelow, bool belowRequestScope,
+        CancellationToken cancellationToken)
     {
-        if (levelKey is null || levelKey == ScopeLevelKeys.System || scopeId == Guid.Empty)
+        if (userId == Guid.Empty || await _chains.GetChainAsync(scope, cancellationToken) is not { } chain)
         {
-            return null;
+            return false;
         }
 
-        if (levelKey == ScopeLevelKeys.Tenant)
+        // Read-only above the request's scope (design §2.4): the request's scope is S or an ancestor
+        if (belowRequestScope && !await IsAtOrBelowRequestScopeAsync(chain, cancellationToken))
         {
-            return scopeId;
+            return false;
         }
 
-        return _ownerResolver is null
-            ? null
-            : await _ownerResolver.GetOwningTenantIdAsync(levelId, levelKey, scopeId, cancellationToken);
+        if (await _permissionService.IsSystemAdminAsync(userId, cancellationToken))
+        {
+            return true;
+        }
+
+        // At S: a Deny refuses, whatever is held above
+        var here = await DecideAnyAsync(userId, keysHere, chain.Scope.Scope, cancellationToken);
+        if (here != EffectiveDecision.NotGranted)
+        {
+            return here == EffectiveDecision.Allowed;
+        }
+
+        // Above S, nearest first
+        foreach (var ancestor in chain.Nodes.Skip(1))
+        {
+            var above = await DecideAnyAsync(userId, keysBelow, ancestor.Scope, cancellationToken);
+            if (above != EffectiveDecision.NotGranted)
+            {
+                return above == EffectiveDecision.Allowed;
+            }
+        }
+
+        return false;
     }
+
+    /// <summary>Denied when any key is denied at the scope, else allowed when any is allowed, else not granted.</summary>
+    private async Task<EffectiveDecision> DecideAnyAsync(Guid userId, string[] keys, ScopeRef scope, CancellationToken cancellationToken)
+    {
+        var allowed = false;
+        foreach (var key in keys)
+        {
+            switch (await DecideAsync(userId, key, scope, cancellationToken))
+            {
+                case EffectiveDecision.Denied:
+                    return EffectiveDecision.Denied;
+                case EffectiveDecision.Allowed:
+                    allowed = true;
+                    break;
+            }
+        }
+
+        return allowed ? EffectiveDecision.Allowed : EffectiveDecision.NotGranted;
+    }
+
+    private Task<EffectiveDecision> DecideAsync(Guid userId, string key, ScopeRef scope, CancellationToken cancellationToken)
+        => _permissionService.GetDecisionAtScopeAsync(userId, key, scope, cancellationToken);
+
+    private async Task<bool> IsAtOrBelowRequestScopeAsync(ScopeChain chain, CancellationToken cancellationToken)
+        => await _currentScope.GetAsync(cancellationToken) is { } requestScope
+           && chain.Nodes.Any(n => n.Scope == requestScope);
 
     private async Task<bool> IsSetupCompleteAsync(CancellationToken cancellationToken)
     {
