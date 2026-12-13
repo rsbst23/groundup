@@ -27,20 +27,20 @@ public sealed class ScopesApiTests : AdminApiTestBase
         var levels = await DataAsync(await SendAsync(HttpMethod.Get, "/api/scopes/levels", org.MemberToken));
         var anonymous = await Client.SendAsync(new HttpRequestMessage(HttpMethod.Get, "/api/scopes/levels"));
 
-        levels.EnumerateArray().Select(l => l.GetProperty("key").GetString()).Should().Contain(["system", "tenant", "workspace"]);
-        var workspace = levels.EnumerateArray().Single(l => l.GetProperty("key").GetString() == "workspace");
-        workspace.GetProperty("inheritsRoles").GetBoolean().Should().BeFalse();
+        levels.EnumerateArray().Select(l => l.GetProperty("key").GetString()).Should().Contain(["system", "tenant", "team"]);
+        var team = levels.EnumerateArray().Single(l => l.GetProperty("key").GetString() == "team");
+        team.GetProperty("inheritsRoles").GetBoolean().Should().BeFalse();
         anonymous.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
-    public async Task Children_TenantAdmin_EveryWorkspace_MemberOnlyTheirs()
+    public async Task Children_TenantAdmin_EveryTeam_MemberOnlyTheirs()
     {
         var org = await SeedOrganizationAsync();
-        var first = await CreateWorkspaceAsync(org.AdminToken, $"Alpha {org.Suffix}");
-        var second = await CreateWorkspaceAsync(org.AdminToken, $"Beta {org.Suffix}");
-        await AddWorkspaceMemberAsync(org, first);
-        var url = $"/api/scopes/tenant/{org.TenantId}/children?level=workspace&pageSize=50";
+        var first = await CreateTeamAsync(org.AdminToken, $"Alpha {org.Suffix}");
+        var second = await CreateTeamAsync(org.AdminToken, $"Beta {org.Suffix}");
+        await AddTeamMemberAsync(org, first);
+        var url = $"/api/scopes/tenant/{org.TenantId}/children?level=team&pageSize=50";
 
         var asAdmin = await DataAsync(await SendAsync(HttpMethod.Get, url, org.AdminToken));
         var asMember = await DataAsync(await SendAsync(HttpMethod.Get, url, org.MemberToken));
@@ -52,7 +52,7 @@ public sealed class ScopesApiTests : AdminApiTestBase
     [Fact]
     public async Task Children_SeveralLevelsUnderTheParent_LevelMustBeNamed()
     {
-        // Tenant nests (child tenants) and has workspaces under it
+        // Tenant nests (child tenants) and has teams under it
         var org = await SeedOrganizationAsync();
 
         var response = await SendAsync(HttpMethod.Get, $"/api/scopes/tenant/{org.TenantId}/children", org.AdminToken);
@@ -85,7 +85,7 @@ public sealed class ScopesApiTests : AdminApiTestBase
     {
         var org = await SeedOrganizationAsync();
 
-        (await SendAsync(HttpMethod.Get, $"/api/scopes/tenant/{Guid.NewGuid()}/children?level=workspace", org.AdminToken))
+        (await SendAsync(HttpMethod.Get, $"/api/scopes/tenant/{Guid.NewGuid()}/children?level=team", org.AdminToken))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await SendAsync(HttpMethod.Get, $"/api/scopes/tenant/{org.TenantId}/children?level=system", org.AdminToken))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -94,20 +94,20 @@ public sealed class ScopesApiTests : AdminApiTestBase
     [Fact]
     public async Task Tree_Member_TheirScopesWithThePathAbove_GreyWhereTheyMayNotEnter()
     {
-        // Task 13: the member is in the tenant and one of its two workspaces
+        // Task 13: the member is in the tenant and one of its two teams
         var org = await SeedOrganizationAsync();
-        var first = await CreateWorkspaceAsync(org.AdminToken, $"Alpha {org.Suffix}");
-        var second = await CreateWorkspaceAsync(org.AdminToken, $"Beta {org.Suffix}");
-        await AddWorkspaceMemberAsync(org, first);
+        var first = await CreateTeamAsync(org.AdminToken, $"Alpha {org.Suffix}");
+        var second = await CreateTeamAsync(org.AdminToken, $"Beta {org.Suffix}");
+        await AddTeamMemberAsync(org, first);
 
         var nodes = (await DataAsync(await SendAsync(HttpMethod.Get, "/api/scopes/tree", org.MemberToken))).EnumerateArray().ToList();
 
         nodes.Select(n => n.GetProperty("scopeId").GetGuid()).Should().Equal(ScopeIds.System, org.TenantId, first);
         nodes.Select(n => n.GetProperty("canEnter").GetBoolean()).Should().Equal(false, true, true);
-        var workspace = nodes[2];
-        workspace.GetProperty("levelKey").GetString().Should().Be("workspace");
-        workspace.GetProperty("parentLevelKey").GetString().Should().Be("tenant");
-        workspace.GetProperty("parentScopeId").GetGuid().Should().Be(org.TenantId);
+        var team = nodes[2];
+        team.GetProperty("levelKey").GetString().Should().Be("team");
+        team.GetProperty("parentLevelKey").GetString().Should().Be("tenant");
+        team.GetProperty("parentScopeId").GetGuid().Should().Be(org.TenantId);
         nodes.Should().NotContain(n => n.GetProperty("scopeId").GetGuid() == second);
     }
 
@@ -125,9 +125,9 @@ public sealed class ScopesApiTests : AdminApiTestBase
     public async Task Search_ScopesTheCallerMayEnter_WithThePathAbove()
     {
         var org = await SeedOrganizationAsync();
-        var first = await CreateWorkspaceAsync(org.AdminToken, $"Alpha {org.Suffix}");
-        var second = await CreateWorkspaceAsync(org.AdminToken, $"Beta {org.Suffix}");
-        await AddWorkspaceMemberAsync(org, first);
+        var first = await CreateTeamAsync(org.AdminToken, $"Alpha {org.Suffix}");
+        var second = await CreateTeamAsync(org.AdminToken, $"Beta {org.Suffix}");
+        await AddTeamMemberAsync(org, first);
 
         var memberAlpha = await SearchIdsAsync($"Alpha {org.Suffix}", org.MemberToken);
         var memberBeta = await SearchIdsAsync($"Beta {org.Suffix}", org.MemberToken);
@@ -184,17 +184,17 @@ public sealed class ScopesApiTests : AdminApiTestBase
     private static List<Guid> Ids(System.Text.Json.JsonElement page)
         => page.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("scopeId").GetGuid()).ToList();
 
-    private async Task<Guid> CreateWorkspaceAsync(string token, string name)
+    private async Task<Guid> CreateTeamAsync(string token, string name)
     {
-        var response = await SendAsync(HttpMethod.Post, "/api/workspaces", token, new { name });
+        var response = await SendAsync(HttpMethod.Post, "/api/teams", token, new { name });
         response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
         return (await DataAsync(response)).GetProperty("id").GetGuid();
     }
 
-    private async Task AddWorkspaceMemberAsync(Organization org, Guid workspaceId)
+    private async Task AddTeamMemberAsync(Organization org, Guid teamId)
     {
         var token = Fixture.GenerateTestToken(
-            org.AdminId, org.TenantId, additionalClaims: [new System.Security.Claims.Claim("scp", $"workspace:{workspaceId}")]);
+            org.AdminId, org.TenantId, additionalClaims: [new System.Security.Claims.Claim("scp", $"team:{teamId}")]);
         (await SendAsync(HttpMethod.Post, "/api/members", token, new { userId = org.MemberId }))
             .StatusCode.Should().Be(HttpStatusCode.Created);
     }

@@ -28,7 +28,7 @@ public sealed class TenantIsolationTests : IntegrationTestBase
         PropertyNameCaseInsensitive = true
     };
 
-    public TenantIsolationTests(SampleApiFactory factory) : base(factory.CreateClient())
+    public TenantIsolationTests(ProjectTrackerApiFactory factory) : base(factory.CreateClient())
     {
     }
 

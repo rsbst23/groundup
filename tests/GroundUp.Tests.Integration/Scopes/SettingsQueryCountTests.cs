@@ -7,7 +7,7 @@ using GroundUp.Core.Scopes;
 using GroundUp.Data.Postgres;
 using GroundUp.Events;
 using GroundUp.Repositories.Settings;
-using ProjectTracker.Api.Scopes;
+using GroundUp.Tests.Host.Teams;
 using GroundUp.Services.Settings;
 using GroundUp.Auth.Data.Postgres.Scopes;
 using GroundUp.Services.Scopes;
@@ -21,7 +21,7 @@ namespace GroundUp.Tests.Integration.Scopes;
 
 /// <summary>
 /// GU-91 design §3: a setting's values for a whole chain are one query, so reading a key, or a list
-/// page, costs the same at depth 7 (a workspace, five tenants, System) as at depth 2. On Postgres,
+/// page, costs the same at depth 7 (a team, five tenants, System) as at depth 2. On Postgres,
 /// counted, not timed.
 /// </summary>
 [Collection("ScopeHierarchy")]
@@ -41,15 +41,15 @@ public sealed class SettingsQueryCountTests : IAsyncLifetime
     {
         var system = await _fixture.LevelIdAsync(ScopeLevelKeys.System);
         var tenant = await _fixture.LevelIdAsync(ScopeLevelKeys.Tenant);
-        var workspace = await _fixture.LevelIdAsync(WorkspaceScopeHierarchy.Key);
-        _deep = [new(workspace, _fixture.Workspace), .. _fixture.LeafChain.Select(id => new SettingScopeEntry(tenant, id)), new(system, ScopeIds.System)];
+        var team = await _fixture.LevelIdAsync(TeamScopeHierarchy.Key);
+        _deep = [new(team, _fixture.Team), .. _fixture.LeafChain.Select(id => new SettingScopeEntry(tenant, id)), new(system, ScopeIds.System)];
         _shallow = [new(tenant, _fixture.Top), new(system, ScopeIds.System)];
 
         await using var context = _fixture.CreateSampleContext();
         var service = CreateService(context);
         var ensured = await service.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
             Key, SettingDataType.Int, "1", "Query count", null, null, "test.query-count", "Query count",
-            [ScopeLevelKeys.System, ScopeLevelKeys.Tenant, WorkspaceScopeHierarchy.Key]));
+            [ScopeLevelKeys.System, ScopeLevelKeys.Tenant, TeamScopeHierarchy.Key]));
         ensured.Success.Should().BeTrue(ensured.Message);
         // Values at System and at the top tenant, so both chains resolve from the database
         (await service.SetAsync(Key, "2", system, null)).Success.Should().BeTrue();
@@ -80,15 +80,15 @@ public sealed class SettingsQueryCountTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task TreeChildren_PageOfTenThousandWorkspaces_SameQueriesOnEveryPage()
+    public async Task TreeChildren_PageOfTenThousandTeams_SameQueriesOnEveryPage()
     {
         var first = await CountTreeAsync(t => t.GetChildrenAsync(
-            Key, ScopeLevelKeys.Tenant, _fixture.Leaf, WorkspaceScopeHierarchy.Key, new FilterParams { PageNumber = 1, PageSize = 50 }, false));
+            Key, ScopeLevelKeys.Tenant, _fixture.Leaf, TeamScopeHierarchy.Key, new FilterParams { PageNumber = 1, PageSize = 50 }, false));
         var later = await CountTreeAsync(t => t.GetChildrenAsync(
-            Key, ScopeLevelKeys.Tenant, _fixture.Leaf, WorkspaceScopeHierarchy.Key, new FilterParams { PageNumber = 50, PageSize = 100 }, false));
+            Key, ScopeLevelKeys.Tenant, _fixture.Leaf, TeamScopeHierarchy.Key, new FilterParams { PageNumber = 50, PageSize = 100 }, false));
 
         first.Result.Success.Should().BeTrue(first.Result.Message);
-        first.Result.Data!.TotalRecords.Should().Be(ScopeHierarchyFixture.WorkspaceCount);
+        first.Result.Data!.TotalRecords.Should().Be(ScopeHierarchyFixture.TeamCount);
         first.Result.Data.Items.Should().HaveCount(50);
         first.Result.Data.Items[0].EffectiveValue.Should().Be("3", "inherited from the top tenant");
         later.Result.Data!.Items.Should().HaveCount(100);
@@ -98,9 +98,9 @@ public sealed class SettingsQueryCountTests : IAsyncLifetime
     [Fact]
     public async Task TreeChain_DepthSeven_FixedQueries()
     {
-        var workspace = await _fixture.LevelIdAsync(WorkspaceScopeHierarchy.Key);
+        var team = await _fixture.LevelIdAsync(TeamScopeHierarchy.Key);
 
-        var chain = await CountTreeAsync(t => t.GetChainAsync(Key), new ScopeRef(workspace, _fixture.Workspace));
+        var chain = await CountTreeAsync(t => t.GetChainAsync(Key), new ScopeRef(team, _fixture.Team));
 
         chain.Result.Data!.Chain.Should().HaveCount(7);
         chain.Count.Should().BeLessThanOrEqualTo(8, "the definition, the chain's two hierarchy reads, the levels and one values query");
@@ -114,7 +114,7 @@ public sealed class SettingsQueryCountTests : IAsyncLifetime
         await using var auth = _fixture.CreateAuthContext(counter);
         IScopeHierarchy[] hierarchies =
         [
-            new SystemScopeHierarchy(), new TenantScopeHierarchy(auth), new WorkspaceScopeHierarchy(sample)
+            new SystemScopeHierarchy(), new TenantScopeHierarchy(auth), new TeamScopeHierarchy(sample)
         ];
         var chains = new ScopeChainService(_fixture.Levels, hierarchies, new MemoryCache(new MemoryCacheOptions()), NullLogger<ScopeChainService>.Instance);
         var request = requestScope ?? new ScopeRef(await _fixture.LevelIdAsync(ScopeLevelKeys.Tenant), _fixture.Top);

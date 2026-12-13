@@ -12,7 +12,7 @@ namespace GroundUp.Tests.Integration.Auth;
 
 /// <summary>
 /// GU-112 through the sample app: each request names its scope in <c>X-GroundUp-Scope</c>, so one
-/// token works in two workspaces, or two organizations, side by side (two browser tabs).
+/// token works in two teams, or two organizations, side by side (two browser tabs).
 /// </summary>
 [Collection("AuthFlow")]
 public sealed class RequestScopeApiTests : AdminApiTestBase
@@ -24,11 +24,11 @@ public sealed class RequestScopeApiTests : AdminApiTestBase
     }
 
     [Fact]
-    public async Task Members_TwoWorkspacesOneToken_EachRequestListsItsWorkspace()
+    public async Task Members_TwoTeamsOneToken_EachRequestListsItsTeam()
     {
         var org = await SeedOrganizationAsync();
-        var caseA = await CreateWorkspaceAsync(org, "Case A");
-        var caseB = await CreateWorkspaceAsync(org, "Case B");
+        var caseA = await CreateTeamAsync(org, "Case A");
+        var caseB = await CreateTeamAsync(org, "Case B");
         (await SendInAsync(HttpMethod.Post, "/api/members", org.AdminToken, caseA, new { userId = org.MemberId }))
             .StatusCode.Should().Be(HttpStatusCode.Created);
 
@@ -66,7 +66,7 @@ public sealed class RequestScopeApiTests : AdminApiTestBase
         var other = await SeedOrganizationAsync();
 
         var notAllowed = await SendInAsync(HttpMethod.Get, "/api/members", org.AdminToken, TenantScope(other));
-        var unknown = await SendInAsync(HttpMethod.Get, "/api/members", org.AdminToken, $"workspace:{Guid.NewGuid()}");
+        var unknown = await SendInAsync(HttpMethod.Get, "/api/members", org.AdminToken, $"team:{Guid.NewGuid()}");
 
         notAllowed.StatusCode.Should().Be(HttpStatusCode.NotFound);
         unknown.StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -92,7 +92,7 @@ public sealed class RequestScopeApiTests : AdminApiTestBase
     public async Task Header_AccessRemoved_NextRequestNotFound()
     {
         var org = await SeedOrganizationAsync();
-        var caseA = await CreateWorkspaceAsync(org, "Case A");
+        var caseA = await CreateTeamAsync(org, "Case A");
         (await SendInAsync(HttpMethod.Post, "/api/members", org.AdminToken, caseA, new { userId = org.MemberId }))
             .StatusCode.Should().Be(HttpStatusCode.Created);
         (await SendInAsync(HttpMethod.Get, "/auth/me", org.MemberToken, caseA)).StatusCode.Should().Be(HttpStatusCode.OK);
@@ -204,13 +204,13 @@ public sealed class RequestScopeApiTests : AdminApiTestBase
         return Client.SendAsync(request);
     }
 
-    /// <summary>Creates a workspace in the organization (its admin becomes the workspace's Admin).</summary>
-    /// <returns>The workspace's scope header value.</returns>
-    private async Task<string> CreateWorkspaceAsync(Organization org, string name)
+    /// <summary>Creates a team in the organization (its admin becomes the team's Admin).</summary>
+    /// <returns>The team's scope header value.</returns>
+    private async Task<string> CreateTeamAsync(Organization org, string name)
     {
-        var created = await SendAsync(HttpMethod.Post, "/api/workspaces", org.AdminToken, new { name = $"{name} {org.Suffix}" });
+        var created = await SendAsync(HttpMethod.Post, "/api/teams", org.AdminToken, new { name = $"{name} {org.Suffix}" });
         created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
-        return $"workspace:{(await DataAsync(created)).GetProperty("id").GetGuid()}";
+        return $"team:{(await DataAsync(created)).GetProperty("id").GetGuid()}";
     }
 
     private static async Task<List<Guid>> MemberIdsAsync(HttpResponseMessage response)

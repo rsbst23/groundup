@@ -33,7 +33,7 @@ public sealed class SettingsScopedAuthorizationTests : AdminApiTestBase, IAsyncL
 
     private readonly List<Guid> _writtenValueIds = [];
     private Guid _tenantLevelId;
-    private Guid _workspaceLevelId;
+    private Guid _teamLevelId;
 
     public SettingsScopedAuthorizationTests(AuthFlowTestFixture fixture) : base(fixture)
     {
@@ -44,7 +44,7 @@ public sealed class SettingsScopedAuthorizationTests : AdminApiTestBase, IAsyncL
         using var scope = Fixture.Services.CreateScope();
         var ensured = await Unrestricted(scope.ServiceProvider).EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
             Key, SettingDataType.Int, "1", "Scoped authorization probe", null, null,
-            "test.settings", "Test settings", [ScopeLevelKeys.System, ScopeLevelKeys.Tenant, "workspace"]));
+            "test.settings", "Test settings", [ScopeLevelKeys.System, ScopeLevelKeys.Tenant, "team"]));
         ensured.Success.Should().BeTrue(ensured.Message);
         _tenantLevelId = TestLevels.TenantId;
     }
@@ -64,79 +64,79 @@ public sealed class SettingsScopedAuthorizationTests : AdminApiTestBase, IAsyncL
     }
 
     [Fact]
-    public async Task TenantAdmin_WorkspaceValueFromTheWorkspace_Succeeds()
+    public async Task TenantAdmin_TeamValueFromTheTeam_Succeeds()
     {
         var org = await SeedOrganizationAsync();
-        var workspace = await CreateWorkspaceAsync(org);
+        var team = await CreateTeamAsync(org);
 
-        var response = await PutAsync(org.AdminToken, workspace, _workspaceLevelId, workspace.ScopeId, "5");
+        var response = await PutAsync(org.AdminToken, team, _teamLevelId, team.ScopeId, "5");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
     }
 
     [Fact]
-    public async Task TenantAdmin_TenantValueFromAWorkspace_ForbiddenAboveTheRequestScope()
+    public async Task TenantAdmin_TenantValueFromATeam_ForbiddenAboveTheRequestScope()
     {
         var org = await SeedOrganizationAsync();
-        var workspace = await CreateWorkspaceAsync(org);
+        var team = await CreateTeamAsync(org);
 
-        var fromWorkspace = await PutAsync(org.AdminToken, workspace, _tenantLevelId, org.TenantId, "5");
+        var fromTeam = await PutAsync(org.AdminToken, team, _tenantLevelId, org.TenantId, "5");
         var fromTenant = await PutAsync(org.AdminToken, TenantScope(org), _tenantLevelId, org.TenantId, "5");
 
-        fromWorkspace.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        fromTeam.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         fromTenant.StatusCode.Should().Be(HttpStatusCode.OK, await fromTenant.Content.ReadAsStringAsync());
     }
 
     [Fact]
-    public async Task ManageAtTheWorkspaceOnly_WorkspaceAllowedTenantRefused()
+    public async Task ManageAtTheTeamOnly_TeamAllowedTenantRefused()
     {
         var org = await SeedOrganizationAsync();
-        var workspace = await CreateWorkspaceAsync(org);
-        await AddToWorkspaceAsync(org, workspace, org.MemberId);
-        var role = await RoleWithKeysAsync(org, "workspace", PermissionEffect.Allow, PermissionKeysAuth.SettingsManage);
-        await GrantAtWorkspaceAsync(org, workspace, org.MemberId, role);
+        var team = await CreateTeamAsync(org);
+        await AddToTeamAsync(org, team, org.MemberId);
+        var role = await RoleWithKeysAsync(org, "team", PermissionEffect.Allow, PermissionKeysAuth.SettingsManage);
+        await GrantAtTeamAsync(org, team, org.MemberId, role);
 
-        var atWorkspace = await PutAsync(org.MemberToken, workspace, _workspaceLevelId, workspace.ScopeId, "6");
+        var atTeam = await PutAsync(org.MemberToken, team, _teamLevelId, team.ScopeId, "6");
         var atTenant = await PutAsync(org.MemberToken, TenantScope(org), _tenantLevelId, org.TenantId, "6");
 
-        atWorkspace.StatusCode.Should().Be(HttpStatusCode.OK, await atWorkspace.Content.ReadAsStringAsync());
+        atTeam.StatusCode.Should().Be(HttpStatusCode.OK, await atTeam.Content.ReadAsStringAsync());
         atTenant.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
-    public async Task ManageBelowAtTheTenant_EveryWorkspace_ExceptOneWithADeny()
+    public async Task ManageBelowAtTheTenant_EveryTeam_ExceptOneWithADeny()
     {
         var org = await SeedOrganizationAsync();
-        var caseA = await CreateWorkspaceAsync(org, "A");
-        var caseB = await CreateWorkspaceAsync(org, "B");
-        await AddToWorkspaceAsync(org, caseA, org.MemberId);
-        await AddToWorkspaceAsync(org, caseB, org.MemberId);
+        var caseA = await CreateTeamAsync(org, "A");
+        var caseB = await CreateTeamAsync(org, "B");
+        await AddToTeamAsync(org, caseA, org.MemberId);
+        await AddToTeamAsync(org, caseB, org.MemberId);
         await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.SettingsManageBelow);
-        var deny = await RoleWithKeysAsync(org, "workspace", PermissionEffect.Deny, PermissionKeysAuth.SettingsManage);
-        await GrantAtWorkspaceAsync(org, caseB, org.MemberId, deny);
+        var deny = await RoleWithKeysAsync(org, "team", PermissionEffect.Deny, PermissionKeysAuth.SettingsManage);
+        await GrantAtTeamAsync(org, caseB, org.MemberId, deny);
 
-        var inA = await PutAsync(org.MemberToken, caseA, _workspaceLevelId, caseA.ScopeId, "7");
-        var inB = await PutAsync(org.MemberToken, caseB, _workspaceLevelId, caseB.ScopeId, "7");
+        var inA = await PutAsync(org.MemberToken, caseA, _teamLevelId, caseA.ScopeId, "7");
+        var inB = await PutAsync(org.MemberToken, caseB, _teamLevelId, caseB.ScopeId, "7");
         var atTenant = await PutAsync(org.MemberToken, TenantScope(org), _tenantLevelId, org.TenantId, "7");
 
         inA.StatusCode.Should().Be(HttpStatusCode.OK, await inA.Content.ReadAsStringAsync());
-        inB.StatusCode.Should().Be(HttpStatusCode.Forbidden, "a Deny at the workspace beats the right held above");
+        inB.StatusCode.Should().Be(HttpStatusCode.Forbidden, "a Deny at the team beats the right held above");
         atTenant.StatusCode.Should().Be(HttpStatusCode.Forbidden, "a below right does not count at the scope it is held at");
     }
 
     [Fact]
-    public async Task ReadBelowAtTheTenant_ReadsInAWorkspaceNotAtTheTenant()
+    public async Task ReadBelowAtTheTenant_ReadsInATeamNotAtTheTenant()
     {
         var org = await SeedOrganizationAsync();
-        var workspace = await CreateWorkspaceAsync(org);
-        await AddToWorkspaceAsync(org, workspace, org.MemberId);
+        var team = await CreateTeamAsync(org);
+        await AddToTeamAsync(org, team, org.MemberId);
         await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.SettingsReadBelow);
 
-        var inWorkspace = await SendInAsync(HttpMethod.Get, "/api/settings", org.MemberToken, workspace);
+        var inTeam = await SendInAsync(HttpMethod.Get, "/api/settings", org.MemberToken, team);
         var atTenant = await SendInAsync(HttpMethod.Get, "/api/settings", org.MemberToken, TenantScope(org));
-        var write = await PutAsync(org.MemberToken, workspace, _workspaceLevelId, workspace.ScopeId, "8");
+        var write = await PutAsync(org.MemberToken, team, _teamLevelId, team.ScopeId, "8");
 
-        inWorkspace.StatusCode.Should().Be(HttpStatusCode.OK, await inWorkspace.Content.ReadAsStringAsync());
+        inTeam.StatusCode.Should().Be(HttpStatusCode.OK, await inTeam.Content.ReadAsStringAsync());
         atTenant.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await ErrorCodeAsync(atTenant)).Should().Be("PERMISSION_REQUIRED");
         write.StatusCode.Should().Be(HttpStatusCode.Forbidden, "reading below is not changing");
@@ -191,24 +191,24 @@ public sealed class SettingsScopedAuthorizationTests : AdminApiTestBase, IAsyncL
         return response;
     }
 
-    private async Task<Scope> CreateWorkspaceAsync(Organization org, string name = "Case")
+    private async Task<Scope> CreateTeamAsync(Organization org, string name = "Case")
     {
-        var created = await SendAsync(HttpMethod.Post, "/api/workspaces", org.AdminToken, new { name = $"{name} {org.Suffix}" });
+        var created = await SendAsync(HttpMethod.Post, "/api/teams", org.AdminToken, new { name = $"{name} {org.Suffix}" });
         created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
         var id = (await DataAsync(created)).GetProperty("id").GetGuid();
-        if (_workspaceLevelId == Guid.Empty)
+        if (_teamLevelId == Guid.Empty)
         {
             using var scope = Fixture.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<GroundUpDbContext>();
-            _workspaceLevelId = await db.Set<ScopeLevel>().Where(l => l.Key == "workspace").Select(l => l.Id).SingleAsync();
+            _teamLevelId = await db.Set<ScopeLevel>().Where(l => l.Key == "team").Select(l => l.Id).SingleAsync();
         }
 
-        return new Scope($"workspace:{id}", id);
+        return new Scope($"team:{id}", id);
     }
 
-    private async Task AddToWorkspaceAsync(Organization org, Scope workspace, Guid userId)
+    private async Task AddToTeamAsync(Organization org, Scope team, Guid userId)
     {
-        var added = await SendInAsync(HttpMethod.Post, "/api/members", org.AdminToken, workspace, new { userId });
+        var added = await SendInAsync(HttpMethod.Post, "/api/members", org.AdminToken, team, new { userId });
         added.StatusCode.Should().Be(HttpStatusCode.Created, await added.Content.ReadAsStringAsync());
     }
 
@@ -233,10 +233,10 @@ public sealed class SettingsScopedAuthorizationTests : AdminApiTestBase, IAsyncL
         return roleId;
     }
 
-    private async Task GrantAtWorkspaceAsync(Organization org, Scope workspace, Guid userId, Guid roleId)
+    private async Task GrantAtTeamAsync(Organization org, Scope team, Guid userId, Guid roleId)
     {
         var granted = await SendAsync(HttpMethod.Post,
-            $"/api/members/{userId}/roles/{roleId}?level=workspace&scope={workspace.ScopeId}", org.AdminToken);
+            $"/api/members/{userId}/roles/{roleId}?level=team&scope={team.ScopeId}", org.AdminToken);
         granted.StatusCode.Should().Be(HttpStatusCode.Created, await granted.Content.ReadAsStringAsync());
     }
 }

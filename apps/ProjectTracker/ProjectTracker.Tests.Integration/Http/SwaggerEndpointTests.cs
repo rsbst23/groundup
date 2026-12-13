@@ -1,20 +1,20 @@
 using System.Net;
 using System.Text.Json;
 using FluentAssertions;
-using GroundUp.Tests.Integration.Fixtures;
+using ProjectTracker.Tests.Integration.Fixtures;
 
-namespace GroundUp.Tests.Integration.Filtering;
+namespace ProjectTracker.Tests.Integration.Http;
 
 /// <summary>
 /// Integration tests verifying that Swagger/OpenAPI endpoint loads without
 /// ambiguous HTTP method errors after the base class refactor.
 /// </summary>
-[Collection("SampleApi")]
+[Collection("Api")]
 public sealed class SwaggerEndpointTests
 {
-    private readonly SampleApiFactory _factory;
+    private readonly ProjectTrackerApiFactory _factory;
 
-    public SwaggerEndpointTests(SampleApiFactory factory)
+    public SwaggerEndpointTests(ProjectTrackerApiFactory factory)
     {
         _factory = factory;
     }

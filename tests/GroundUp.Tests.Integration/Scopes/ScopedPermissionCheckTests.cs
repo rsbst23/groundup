@@ -9,7 +9,7 @@ using GroundUp.Auth.Services;
 using GroundUp.Auth.Services.Configuration;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Scopes;
-using ProjectTracker.Api.Scopes;
+using GroundUp.Tests.Host.Teams;
 using GroundUp.Services.Scopes;
 using GroundUp.Tests.Integration.Auth.QueryCounts;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +21,7 @@ namespace GroundUp.Tests.Integration.Scopes;
 
 /// <summary>
 /// GU-105 task 7.6: the permission check at a scope against real Postgres, with the Tenant hierarchy
-/// (Top → Level1 → … → Leaf) and the sample's Workspace level (projects under Leaf; Workspace does not
+/// (Top → Level1 → … → Leaf) and the sample's Team level (projects under Leaf; Team does not
 /// inherit roles).
 /// </summary>
 [Collection("ScopeHierarchy")]
@@ -35,7 +35,7 @@ public sealed class ScopedPermissionCheckTests
     }
 
     [Fact]
-    public async Task ParentTenantAdmin_CountsInAChildTenant_NotInAWorkspace()
+    public async Task ParentTenantAdmin_CountsInAChildTenant_NotInATeam()
     {
         var user = await AddUserAsync();
         await AssignAsync(user, await BuiltInAdminAsync(ScopeLevelKeys.Tenant), await TenantAsync(_fixture.Top));
@@ -43,8 +43,8 @@ public sealed class ScopedPermissionCheckTests
 
         (await sut.HasPermissionAtScopeAsync(user, "anything", await TenantAsync(_fixture.Leaf))).Should().BeTrue(
             "Tenant inherits roles, so Top's Tenant Admin counts in Leaf");
-        (await sut.HasPermissionAtScopeAsync(user, "anything", await WorkspaceAsync())).Should().BeFalse(
-            "Workspace does not inherit roles: only roles assigned at the workspace count there");
+        (await sut.HasPermissionAtScopeAsync(user, "anything", await TeamAsync())).Should().BeFalse(
+            "Team does not inherit roles: only roles assigned at the team count there");
     }
 
     [Fact]
@@ -64,42 +64,42 @@ public sealed class ScopedPermissionCheckTests
     }
 
     [Fact]
-    public async Task WorkspaceAssignment_CountsInTheWorkspace_NotInItsTenant()
+    public async Task TeamAssignment_CountsInTheTeam_NotInItsTenant()
     {
         var user = await AddUserAsync();
         var key = NewKey();
-        var reviewer = await RoleWithPolicyAsync(_fixture.Top, WorkspaceScopeHierarchy.Key, key, PermissionEffect.Allow);
-        await AssignAsync(user, reviewer, await WorkspaceAsync());
+        var reviewer = await RoleWithPolicyAsync(_fixture.Top, TeamScopeHierarchy.Key, key, PermissionEffect.Allow);
+        await AssignAsync(user, reviewer, await TeamAsync());
         var (sut, _) = await CreateAsync();
 
-        (await sut.HasPermissionAtScopeAsync(user, key, await WorkspaceAsync())).Should().BeTrue();
+        (await sut.HasPermissionAtScopeAsync(user, key, await TeamAsync())).Should().BeTrue();
         (await sut.HasPermissionAtScopeAsync(user, key, await TenantAsync(_fixture.Leaf))).Should().BeFalse();
     }
 
     [Fact]
-    public async Task SystemAdmin_HoldsEverythingInAWorkspace()
+    public async Task SystemAdmin_HoldsEverythingInATeam()
     {
         var user = await AddUserAsync();
         await AssignAsync(user, await BuiltInAdminAsync(ScopeLevelKeys.System), await SystemAsync());
         var (sut, _) = await CreateAsync();
 
-        (await sut.HasPermissionAtScopeAsync(user, "anything", await WorkspaceAsync())).Should().BeTrue("D18");
+        (await sut.HasPermissionAtScopeAsync(user, "anything", await TeamAsync())).Should().BeTrue("D18");
     }
 
     [Fact]
-    public async Task CheckAtAWorkspace_FourQueriesCold_OneWarm()
+    public async Task CheckAtATeam_FourQueriesCold_OneWarm()
     {
         var user = await AddUserAsync();
         var key = NewKey();
-        var reviewer = await RoleWithPolicyAsync(_fixture.Top, WorkspaceScopeHierarchy.Key, key, PermissionEffect.Allow);
-        await AssignAsync(user, reviewer, await WorkspaceAsync());
+        var reviewer = await RoleWithPolicyAsync(_fixture.Top, TeamScopeHierarchy.Key, key, PermissionEffect.Allow);
+        await AssignAsync(user, reviewer, await TeamAsync());
         var (sut, counter) = await CreateAsync();
-        var workspace = await WorkspaceAsync();
+        var team = await TeamAsync();
 
-        (await sut.HasPermissionAtScopeAsync(user, key, workspace)).Should().BeTrue();
+        (await sut.HasPermissionAtScopeAsync(user, key, team)).Should().BeTrue();
         var cold = counter.Count;
         counter.Reset();
-        await sut.HasPermissionAtScopeAsync(user, key, workspace);
+        await sut.HasPermissionAtScopeAsync(user, key, team);
 
         // System Admin check, project read, recursive tenant query, grants (design §9, agreed in task 7)
         cold.Should().Be(4);
@@ -116,7 +116,7 @@ public sealed class ScopedPermissionCheckTests
         var cache = new MemoryCache(new MemoryCacheOptions());
         var chains = new ScopeChainService(
             _fixture.Levels,
-            [new SystemScopeHierarchy(), new TenantScopeHierarchy(auth), new WorkspaceScopeHierarchy(sample)],
+            [new SystemScopeHierarchy(), new TenantScopeHierarchy(auth), new TeamScopeHierarchy(sample)],
             cache,
             NullLogger<ScopeChainService>.Instance);
         var userRoles = new UserRoleRepository(auth, new NoTenant(), new AuthScopeLevels(_fixture.Levels));
@@ -133,7 +133,7 @@ public sealed class ScopedPermissionCheckTests
 
     private async Task<ScopeRef> TenantAsync(Guid tenantId) => new(await _fixture.LevelIdAsync(ScopeLevelKeys.Tenant), tenantId);
 
-    private async Task<ScopeRef> WorkspaceAsync() => new(await _fixture.LevelIdAsync(WorkspaceScopeHierarchy.Key), _fixture.Workspace);
+    private async Task<ScopeRef> TeamAsync() => new(await _fixture.LevelIdAsync(TeamScopeHierarchy.Key), _fixture.Team);
 
     private async Task<Guid> AddUserAsync()
     {

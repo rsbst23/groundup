@@ -3,7 +3,7 @@ using GroundUp.Auth.Data.Postgres.Scopes;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
 using GroundUp.Core.Scopes;
-using ProjectTracker.Api.Scopes;
+using GroundUp.Tests.Host.Teams;
 using GroundUp.Services.Scopes;
 using GroundUp.Tests.Integration.Auth.QueryCounts;
 using Microsoft.Extensions.Caching.Memory;
@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace GroundUp.Tests.Integration.Scopes;
 
 /// <summary>
-/// The Tenant and sample Workspace hierarchies on Postgres, and the chain through them, with query
+/// The Tenant and sample Team hierarchies on Postgres, and the chain through them, with query
 /// counts (GU-105 Requirement 2, design §3, §9). Counted, not timed.
 /// </summary>
 [Collection("ScopeHierarchy")]
@@ -111,19 +111,19 @@ public sealed class ScopeHierarchyTests
     {
         await using var context = _fixture.CreateAuthContext();
 
-        var page = await new TenantScopeHierarchy(context).GetChildrenAsync(WorkspaceScopeHierarchy.Key, _fixture.Workspace, new FilterParams());
+        var page = await new TenantScopeHierarchy(context).GetChildrenAsync(TeamScopeHierarchy.Key, _fixture.Team, new FilterParams());
 
         page.Items.Should().BeEmpty();
     }
 
-    // ── Workspace hierarchy (sample) ──────────────────────────────
+    // ── Team hierarchy (sample) ──────────────────────────────
 
     [Fact]
-    public async Task Workspace_ParentIsItsTenant()
+    public async Task Team_ParentIsItsTenant()
     {
         await using var context = _fixture.CreateSampleContext();
 
-        var node = (await new WorkspaceScopeHierarchy(context).GetAncestorsAsync(_fixture.Workspace)).Should().ContainSingle().Subject;
+        var node = (await new TeamScopeHierarchy(context).GetAncestorsAsync(_fixture.Team)).Should().ContainSingle().Subject;
 
         node.Name.Should().Be("Case 01042");
         node.ParentLevelKey.Should().Be(ScopeLevelKeys.Tenant);
@@ -131,13 +131,13 @@ public sealed class ScopeHierarchyTests
     }
 
     [Fact]
-    public async Task Workspace_ChildrenOfATenant_ArePagedAndSearchable()
+    public async Task Team_ChildrenOfATenant_ArePagedAndSearchable()
     {
         await using var context = _fixture.CreateSampleContext();
-        var sut = new WorkspaceScopeHierarchy(context);
+        var sut = new TeamScopeHierarchy(context);
 
         var page = await sut.GetChildrenAsync(ScopeLevelKeys.Tenant, _fixture.Leaf, new FilterParams { PageNumber = 3, PageSize = 100 });
-        page.TotalRecords.Should().Be(ScopeHierarchyFixture.WorkspaceCount);
+        page.TotalRecords.Should().Be(ScopeHierarchyFixture.TeamCount);
         page.Items.Select(i => i.Name).Should().Equal(Enumerable.Range(200, 100).Select(i => $"Case {i:D5}"));
 
         var search = await sut.GetChildrenAsync(ScopeLevelKeys.Tenant, _fixture.Leaf, new FilterParams { SearchTerm = "case 0104" });
@@ -150,7 +150,7 @@ public sealed class ScopeHierarchyTests
     // ── The chain through both ────────────────────────────────────
 
     [Fact]
-    public async Task Chain_FromAWorkspace_IsTwoQueriesColdAndNoneWarm()
+    public async Task Chain_FromATeam_IsTwoQueriesColdAndNoneWarm()
     {
         // Arrange
         var authCounter = new CountingCommandInterceptor();
@@ -158,7 +158,7 @@ public sealed class ScopeHierarchyTests
         await using var auth = _fixture.CreateAuthContext(authCounter);
         await using var sample = _fixture.CreateSampleContext(sampleCounter);
         var cache = new MemoryCache(new MemoryCacheOptions());
-        var scope = new ScopeRef(await _fixture.LevelIdAsync(WorkspaceScopeHierarchy.Key), _fixture.Workspace);
+        var scope = new ScopeRef(await _fixture.LevelIdAsync(TeamScopeHierarchy.Key), _fixture.Team);
 
         // Act
         var chain = await CreateService(auth, sample, cache).GetChainAsync(scope);
@@ -190,22 +190,22 @@ public sealed class ScopeHierarchyTests
     }
 
     [Fact]
-    public async Task Chain_WorkspaceOfAMissingTenant_IsNull()
+    public async Task Chain_TeamOfAMissingTenant_IsNull()
     {
         await using var auth = _fixture.CreateAuthContext();
         await using var sample = _fixture.CreateSampleContext();
 
         var chain = await CreateService(auth, sample, new MemoryCache(new MemoryCacheOptions()))
-            .GetChainAsync(new ScopeRef(await _fixture.LevelIdAsync(WorkspaceScopeHierarchy.Key), _fixture.OrphanWorkspace));
+            .GetChainAsync(new ScopeRef(await _fixture.LevelIdAsync(TeamScopeHierarchy.Key), _fixture.OrphanTeam));
 
         chain.Should().BeNull();
     }
 
     private ScopeChainService CreateService(
-        GroundUp.Auth.Data.Postgres.AuthDbContext auth, ProjectTracker.Api.Data.ProjectTrackerDbContext sample, IMemoryCache cache)
+        GroundUp.Auth.Data.Postgres.AuthDbContext auth, GroundUp.Tests.Host.Data.HostDbContext sample, IMemoryCache cache)
         => new(
             _fixture.Levels,
-            [new SystemScopeHierarchy(), new FlatTenantHierarchy(), new TenantScopeHierarchy(auth), new WorkspaceScopeHierarchy(sample)],
+            [new SystemScopeHierarchy(), new FlatTenantHierarchy(), new TenantScopeHierarchy(auth), new TeamScopeHierarchy(sample)],
             cache,
             NullLogger<ScopeChainService>.Instance);
 }

@@ -31,7 +31,7 @@ public sealed class LayerRulesTests
         ["GroundUp.Auth.Keycloak"] = Layer.IdentityProvider,
     };
 
-    private static readonly string[] NotProduction = ["GroundUp.Tests.Common"];
+    private static readonly string[] NotProduction = ["GroundUp.Tests.Common", "GroundUp.Auth.Tests.Common"];
 
     private enum Layer
     {

@@ -16,18 +16,18 @@ namespace GroundUp.Tests.Integration.Auth.Repositories;
 /// <summary>
 /// Its own Postgres for the GU-105 task 6 repository tests: the built-in Admins (owned at System) show
 /// up at every scope, so they cannot share a database with tests that expect empty lists. Levels:
-/// System, Tenant and Workspace (no nesting, not inheriting). Tests build their own tenants and
-/// workspaces with fresh ids.
+/// System, Tenant and Team (no nesting, not inheriting). Tests build their own tenants and
+/// teams with fresh ids.
 /// </summary>
 public sealed class ScopedRepositoriesFixture : IAsyncLifetime
 {
-    /// <summary>The Workspace level used by the tests.</summary>
-    public static readonly ScopeLevelDto Workspace = new(
-        new Guid("0195b000-0000-7000-8000-00000000a003"), "workspace", "Workspace", null, TestLevels.TenantId, false, false, 2);
+    /// <summary>The Team level used by the tests.</summary>
+    public static readonly ScopeLevelDto Team = new(
+        new Guid("0195b000-0000-7000-8000-00000000a003"), "team", "Team", null, TestLevels.TenantId, false, false, 2);
 
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder().WithImage("postgres:16-alpine").Build();
 
-    /// <summary>The level ids, from a registry with System, Tenant and Workspace.</summary>
+    /// <summary>The level ids, from a registry with System, Tenant and Team.</summary>
     public AuthScopeLevels Levels { get; } = new(CreateRegistry());
 
     /// <summary>The built-in SuperAdmin.</summary>
@@ -36,8 +36,8 @@ public sealed class ScopedRepositoriesFixture : IAsyncLifetime
     /// <summary>The built-in TenantAdmin.</summary>
     public Guid TenantAdminId { get; private set; }
 
-    /// <summary>The built-in Workspace Admin.</summary>
-    public Guid WorkspaceAdminId { get; private set; }
+    /// <summary>The built-in Team Admin.</summary>
+    public Guid TeamAdminId { get; private set; }
 
     /// <inheritdoc />
     public async Task InitializeAsync()
@@ -47,20 +47,20 @@ public sealed class ScopedRepositoriesFixture : IAsyncLifetime
         await context.Database.MigrateAsync();
 
         var (superAdmin, tenantAdmin) = TestLevels.BuiltInAdmins();
-        var workspaceAdmin = new Role
+        var teamAdmin = new Role
         {
-            Name = "Workspace Admin",
+            Name = "Team Admin",
             RoleType = RoleType.Application,
             OwnerLevelId = TestLevels.SystemId,
             OwnerScopeId = ScopeIds.System,
-            AssignableLevelId = Workspace.Id,
+            AssignableLevelId = Team.Id,
             IsBuiltIn = true
         };
-        context.Roles.AddRange(superAdmin, tenantAdmin, workspaceAdmin);
+        context.Roles.AddRange(superAdmin, tenantAdmin, teamAdmin);
         await context.SaveChangesAsync();
         SuperAdminId = superAdmin.Id;
         TenantAdminId = tenantAdmin.Id;
-        WorkspaceAdminId = workspaceAdmin.Id;
+        TeamAdminId = teamAdmin.Id;
     }
 
     /// <inheritdoc />
@@ -87,8 +87,8 @@ public sealed class ScopedRepositoriesFixture : IAsyncLifetime
     /// <summary>A tenant's scope.</summary>
     public static ScopeRef TenantScope(Guid tenantId) => new(TestLevels.TenantId, tenantId);
 
-    /// <summary>A workspace's scope.</summary>
-    public static ScopeRef WorkspaceScope(Guid workspaceId) => new(Workspace.Id, workspaceId);
+    /// <summary>A team's scope.</summary>
+    public static ScopeRef TeamScope(Guid teamId) => new(Team.Id, teamId);
 
     /// <summary>The System node.</summary>
     public static ScopeNode SystemNode() => new(new ScopeRef(TestLevels.SystemId, ScopeIds.System), ScopeLevelKeys.System, "System", null);
@@ -109,12 +109,12 @@ public sealed class ScopedRepositoriesFixture : IAsyncLifetime
         return new ScopeChain(nodes);
     }
 
-    /// <summary>A workspace's chain: the workspace, then its tenant chain.</summary>
-    public static ScopeChain WorkspaceChain(Guid workspaceId, string name, params (Guid Id, string Name)[] tenants)
+    /// <summary>A team's chain: the team, then its tenant chain.</summary>
+    public static ScopeChain TeamChain(Guid teamId, string name, params (Guid Id, string Name)[] tenants)
     {
         var tenantChain = TenantChain(tenants);
         return new ScopeChain([
-            new ScopeNode(WorkspaceScope(workspaceId), Workspace.Key, name, tenantChain.Scope.Scope),
+            new ScopeNode(TeamScope(teamId), Team.Key, name, tenantChain.Scope.Scope),
             .. tenantChain.Nodes
         ]);
     }
@@ -178,7 +178,7 @@ public sealed class ScopedRepositoriesFixture : IAsyncLifetime
     private static IScopeLevelRegistry CreateRegistry()
     {
         var registry = Substitute.For<IScopeLevelRegistry>();
-        IReadOnlyList<ScopeLevelDto> all = [TestLevels.System, TestLevels.Tenant, Workspace];
+        IReadOnlyList<ScopeLevelDto> all = [TestLevels.System, TestLevels.Tenant, Team];
         registry.GetAllAsync(Arg.Any<CancellationToken>()).Returns(all);
         foreach (var level in all)
         {

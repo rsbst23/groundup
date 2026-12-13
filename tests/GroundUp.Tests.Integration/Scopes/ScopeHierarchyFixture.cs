@@ -6,9 +6,8 @@ using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using GroundUp.Data.Postgres;
 using GroundUp.Repositories.Scopes;
-using ProjectTracker.Api.Data;
-using ProjectTracker.Api.Entities;
-using ProjectTracker.Api.Scopes;
+using GroundUp.Tests.Host.Data;
+using GroundUp.Tests.Host.Teams;
 using GroundUp.Services.Scopes;
 using GroundUp.Tests.Integration.Auth.QueryCounts;
 using Microsoft.EntityFrameworkCore;
@@ -22,14 +21,14 @@ namespace GroundUp.Tests.Integration.Scopes;
 /// <list type="bullet">
 ///   <item>tenants five deep: Top → Level1 → Level2 → Level3 → Leaf, plus <see cref="SiblingCount"/> siblings of Level1;</item>
 ///   <item>a soft-deleted tenant Gone under Top, with a child UnderGone;</item>
-///   <item><see cref="WorkspaceCount"/> workspaces under Leaf, and one workspace whose tenant does not exist;</item>
-///   <item>the System, Tenant and Workspace levels, synced.</item>
+///   <item><see cref="TeamCount"/> teams under Leaf, and one team whose tenant does not exist;</item>
+///   <item>the System, Tenant and Team levels, synced.</item>
 /// </list>
 /// </summary>
 public sealed class ScopeHierarchyFixture : IAsyncLifetime
 {
     public const int SiblingCount = 995;
-    public const int WorkspaceCount = 10_000;
+    public const int TeamCount = 10_000;
 
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder().WithImage("postgres:16-alpine").Build();
 
@@ -41,8 +40,8 @@ public sealed class ScopeHierarchyFixture : IAsyncLifetime
     public IReadOnlyList<Guid> LeafChain { get; private set; } = [];
     public Guid Gone { get; private set; }
     public Guid UnderGone { get; private set; }
-    public Guid Workspace { get; private set; }
-    public Guid OrphanWorkspace { get; private set; }
+    public Guid Team { get; private set; }
+    public Guid OrphanTeam { get; private set; }
 
     /// <summary>The registered levels, loaded from the table (shared by every service the tests build).</summary>
     public IScopeLevelRegistry Levels { get; private set; } = null!;
@@ -61,7 +60,7 @@ public sealed class ScopeHierarchyFixture : IAsyncLifetime
         {
             await sample.Database.MigrateAsync();
             var options = new ScopeLevelOptions();
-            options.ApplicationLevels.Add(new ScopeLevelDefinition(WorkspaceScopeHierarchy.Key, "Workspace", ScopeLevelKeys.Tenant, false, false, 0));
+            options.ApplicationLevels.Add(new ScopeLevelDefinition(TeamScopeHierarchy.Key, "Team", ScopeLevelKeys.Tenant, false, false, 0));
             await new ScopeLevelRepository(sample, new PostgresUniqueConstraintDetector()).SyncAsync(options.GetDefinitions());
         }
 
@@ -86,15 +85,15 @@ public sealed class ScopeHierarchyFixture : IAsyncLifetime
         return new AuthDbContext(builder.Options);
     }
 
-    public ProjectTrackerDbContext CreateSampleContext(CountingCommandInterceptor? counter = null)
+    public HostDbContext CreateSampleContext(CountingCommandInterceptor? counter = null)
     {
-        var builder = new DbContextOptionsBuilder<ProjectTrackerDbContext>().UseNpgsql(ConnectionString);
+        var builder = new DbContextOptionsBuilder<HostDbContext>().UseNpgsql(ConnectionString);
         if (counter is not null)
         {
             builder.AddInterceptors(counter);
         }
 
-        return new ProjectTrackerDbContext(builder.Options);
+        return new HostDbContext(builder.Options);
     }
 
     public async Task<Guid> LevelIdAsync(string key) => (await Levels.GetAsync(key))!.Id;
@@ -137,16 +136,16 @@ public sealed class ScopeHierarchyFixture : IAsyncLifetime
         UnderGone = underGone.Id;
 
         await using var sample = CreateSampleContext();
-        var workspaces = Enumerable.Range(0, WorkspaceCount)
-            .Select(i => new Workspace { Name = $"Case {i:D5}", TenantId = leaf.Id, CreatedAt = DateTime.UtcNow })
+        var teams = Enumerable.Range(0, TeamCount)
+            .Select(i => new Team { Name = $"Case {i:D5}", TenantId = leaf.Id, CreatedAt = DateTime.UtcNow })
             .ToList();
-        var orphan = new Workspace { Name = "Orphan", TenantId = Guid.NewGuid(), CreatedAt = DateTime.UtcNow };
-        sample.Workspaces.AddRange(workspaces);
-        sample.Workspaces.Add(orphan);
+        var orphan = new Team { Name = "Orphan", TenantId = Guid.NewGuid(), CreatedAt = DateTime.UtcNow };
+        sample.Teams.AddRange(teams);
+        sample.Teams.Add(orphan);
         await sample.SaveChangesAsync();
 
-        Workspace = workspaces[1042].Id;
-        OrphanWorkspace = orphan.Id;
+        Team = teams[1042].Id;
+        OrphanTeam = orphan.Id;
     }
 }
 

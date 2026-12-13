@@ -1,20 +1,23 @@
 using FluentAssertions;
 using GroundUp.Core.Entities.Settings;
-using ProjectTracker.Api.Dev;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using ProjectTracker.Api.Data;
+using ProjectTracker.Api.Dev;
+using ProjectTracker.Tests.Integration.Fixtures;
 
-namespace GroundUp.Tests.Integration.Scopes;
+namespace ProjectTracker.Tests.Integration.Settings;
 
-/// <summary>GU-91: the sample's demo settings, on Postgres: every kind, three levels, seeded once.</summary>
-[Collection("ScopeHierarchy")]
+/// <summary>GU-91: the demo settings, on Postgres: every kind, three levels, seeded once.</summary>
+[Collection("Api")]
 public sealed class DemoSettingsSeederTests
 {
-    private readonly ScopeHierarchyFixture _fixture;
+    private readonly ProjectTrackerApiFactory _factory;
 
-    public DemoSettingsSeederTests(ScopeHierarchyFixture fixture)
+    public DemoSettingsSeederTests(ProjectTrackerApiFactory factory)
     {
-        _fixture = fixture;
+        _factory = factory;
     }
 
     [Fact]
@@ -22,12 +25,13 @@ public sealed class DemoSettingsSeederTests
     {
         for (var run = 0; run < 2; run++)
         {
-            await using var context = _fixture.CreateSampleContext();
+            using var scope = _factory.Services.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<ProjectTrackerDbContext>();
             await new DemoSettingsSeeder(context, NullLogger<DemoSettingsSeeder>.Instance).SeedAsync();
         }
 
-        await using var read = _fixture.CreateSampleContext();
-        var demo = await read.Set<SettingDefinition>()
+        using var read = _factory.Services.CreateScope();
+        var demo = await read.ServiceProvider.GetRequiredService<ProjectTrackerDbContext>().Set<SettingDefinition>()
             .Include(d => d.AllowedLevels)
             .Include(d => d.Options)
             .Include(d => d.Group)

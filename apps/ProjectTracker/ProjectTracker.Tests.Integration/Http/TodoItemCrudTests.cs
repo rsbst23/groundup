@@ -17,7 +17,7 @@ public sealed class TodoItemCrudTests : IntegrationTestBase
 {
     private const string Endpoint = "/api/todoitems";
 
-    public TodoItemCrudTests(SampleApiFactory factory) : base(factory.CreateOrganizationClient())
+    public TodoItemCrudTests(ProjectTrackerApiFactory factory) : base(factory.CreateOrganizationClient())
     {
     }
 

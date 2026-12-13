@@ -38,10 +38,10 @@ public sealed class ScopedMembershipAndGrantRepositoryTests
 
         var parent = await memberships.AddAsync(new MembershipDto(Guid.Empty, user, TestLevels.TenantId, acme, null, "ext", MembershipStatus.Active));
         var child = await memberships.AddAsync(new MembershipDto(
-            Guid.Empty, user, Workspace.Id, ws, parent.Data!.Id, null, MembershipStatus.Pending));
+            Guid.Empty, user, Team.Id, ws, parent.Data!.Id, null, MembershipStatus.Pending));
 
         child.StatusCode.Should().Be(201);
-        var read = (await memberships.GetAsync(user, WorkspaceScope(ws))).Data!;
+        var read = (await memberships.GetAsync(user, TeamScope(ws))).Data!;
         read.ParentMembershipId.Should().Be(parent.Data.Id);
         read.Status.Should().Be(MembershipStatus.Pending);
         (await memberships.GetAsync(user, TenantScope(ws))).StatusCode.Should().Be(404, "the level is part of the scope");
@@ -56,7 +56,7 @@ public sealed class ScopedMembershipAndGrantRepositoryTests
         var memberships = _db.Memberships(context);
         var othersMembership = (await memberships.AddAsync(new MembershipDto(Guid.Empty, other, TestLevels.TenantId, acme, null, null, MembershipStatus.Active))).Data!;
 
-        (await memberships.AddAsync(new MembershipDto(Guid.Empty, user, Workspace.Id, Guid.NewGuid(), othersMembership.Id, null, MembershipStatus.Active)))
+        (await memberships.AddAsync(new MembershipDto(Guid.Empty, user, Team.Id, Guid.NewGuid(), othersMembership.Id, null, MembershipStatus.Active)))
             .StatusCode.Should().Be(400);
         await memberships.AddAsync(new MembershipDto(Guid.Empty, user, TestLevels.TenantId, acme, null, null, MembershipStatus.Active));
         (await memberships.AddAsync(new MembershipDto(Guid.Empty, user, TestLevels.TenantId, acme, null, null, MembershipStatus.Pending)))
@@ -67,17 +67,17 @@ public sealed class ScopedMembershipAndGrantRepositoryTests
     public async Task ListAtAsync_MembersOfTheScopeWithTheirRolesThere()
     {
         var (ws, otherWs) = (Guid.NewGuid(), Guid.NewGuid());
-        var role = RoleAt(WorkspaceScope(ws), "Clerk");
+        var role = RoleAt(TeamScope(ws), "Clerk");
         await _db.AddAsync(role);
         var (member, pending, departed) = (await _db.AddUserAsync(), await _db.AddUserAsync(), await _db.AddUserAsync());
         await _db.AddAsync(
-            MemberAt(member, WorkspaceScope(ws)), AssignmentAt(member, role.Id, WorkspaceScope(ws)),
-            MemberAt(member, WorkspaceScope(otherWs)), AssignmentAt(member, _db.WorkspaceAdminId, WorkspaceScope(otherWs)),
-            MemberAt(pending, WorkspaceScope(ws), MembershipStatus.Pending),
-            MemberAt(departed, WorkspaceScope(ws), MembershipStatus.Inactive));
+            MemberAt(member, TeamScope(ws)), AssignmentAt(member, role.Id, TeamScope(ws)),
+            MemberAt(member, TeamScope(otherWs)), AssignmentAt(member, _db.TeamAdminId, TeamScope(otherWs)),
+            MemberAt(pending, TeamScope(ws), MembershipStatus.Pending),
+            MemberAt(departed, TeamScope(ws), MembershipStatus.Inactive));
         await using var context = _db.CreateContext();
 
-        var page = (await _db.Memberships(context).ListAtAsync(WorkspaceScope(ws), new FilterParams { PageSize = 50 })).Data!;
+        var page = (await _db.Memberships(context).ListAtAsync(TeamScope(ws), new FilterParams { PageSize = 50 })).Data!;
 
         page.Items.Select(m => m.UserId).Should().BeEquivalentTo([member, pending]);
         page.Items.Single(m => m.UserId == member).Roles.Should().ContainSingle().Which.RoleName.Should().Be("Clerk");
@@ -106,7 +106,7 @@ public sealed class ScopedMembershipAndGrantRepositoryTests
         var child = MemberAt(user, TenantScope(Guid.NewGuid()), parentId: top.Id);
         var sibling = MemberAt(user, TenantScope(Guid.NewGuid()));
         await _db.AddAsync(child, sibling);
-        var grandchild = MemberAt(user, WorkspaceScope(Guid.NewGuid()), parentId: child.Id);
+        var grandchild = MemberAt(user, TeamScope(Guid.NewGuid()), parentId: child.Id);
         await _db.AddAsync(grandchild);
         await using var context = _db.CreateContext();
         var memberships = _db.Memberships(context);
@@ -142,7 +142,7 @@ public sealed class ScopedMembershipAndGrantRepositoryTests
     public async Task GetScopedGrantsAsync_ActiveMembershipAtTheSameScopeOnly_WithPoliciesAndBuiltIns()
     {
         var (acme, ws) = (Guid.NewGuid(), Guid.NewGuid());
-        var role = RoleAt(TenantScope(acme), "Case Reviewer", Workspace.Id);
+        var role = RoleAt(TenantScope(acme), "Case Reviewer", Team.Id);
         var policy = PolicyAt(TenantScope(acme), "Reads cases");
         var permission = new Permission { Key = $"cases.read.{Guid.NewGuid():N}", Name = "Read cases", Module = "cases" };
         await _db.AddAsync(role, policy, permission);
@@ -150,10 +150,10 @@ public sealed class ScopedMembershipAndGrantRepositoryTests
             new PolicyPermission { PolicyId = policy.Id, PermissionId = permission.Id, Effect = PermissionEffect.Allow });
         var (user, pendingUser) = (await _db.AddUserAsync(), await _db.AddUserAsync());
         await _db.AddAsync(
-            MemberAt(user, WorkspaceScope(ws)), AssignmentAt(user, role.Id, WorkspaceScope(ws)),
+            MemberAt(user, TeamScope(ws)), AssignmentAt(user, role.Id, TeamScope(ws)),
             MemberAt(user, TenantScope(acme)), AssignmentAt(user, _db.TenantAdminId, TenantScope(acme)),
             AssignmentAt(user, role.Id, TenantScope(Guid.NewGuid())),
-            MemberAt(pendingUser, WorkspaceScope(ws), MembershipStatus.Pending), AssignmentAt(pendingUser, role.Id, WorkspaceScope(ws)));
+            MemberAt(pendingUser, TeamScope(ws), MembershipStatus.Pending), AssignmentAt(pendingUser, role.Id, TeamScope(ws)));
         await using var context = _db.CreateContext();
         var userRoles = _db.UserRoles(context);
 
@@ -161,7 +161,7 @@ public sealed class ScopedMembershipAndGrantRepositoryTests
 
         grants.Should().BeEquivalentTo(new[]
         {
-            new ScopedGrantDto(Workspace.Id, ws, role.Id, "Case Reviewer", false, Workspace.Id, policy.Id, "Reads cases", permission.Key, PermissionEffect.Allow),
+            new ScopedGrantDto(Team.Id, ws, role.Id, "Case Reviewer", false, Team.Id, policy.Id, "Reads cases", permission.Key, PermissionEffect.Allow),
             new ScopedGrantDto(TestLevels.TenantId, acme, _db.TenantAdminId, GroundUp.Auth.Core.AuthRoleNames.TenantAdmin, true, TestLevels.TenantId, null, null, null, null)
         });
         (await userRoles.GetScopedGrantsAsync(pendingUser, [ws])).Data.Should().BeEmpty("a pending member's roles have no effect");
@@ -196,14 +196,14 @@ public sealed class ScopedMembershipAndGrantRepositoryTests
         var (ws, otherWs) = (Guid.NewGuid(), Guid.NewGuid());
         var (holder, pending, elsewhere) = (await _db.AddUserAsync(), await _db.AddUserAsync(), await _db.AddUserAsync());
         await _db.AddAsync(
-            MemberAt(holder, WorkspaceScope(ws)),
-            AssignmentAt(holder, _db.WorkspaceAdminId, WorkspaceScope(ws)),
-            AssignmentAt(holder, _db.WorkspaceAdminId, WorkspaceScope(ws), RoleAssignmentSource.Provisioning),
-            MemberAt(pending, WorkspaceScope(ws), MembershipStatus.Pending), AssignmentAt(pending, _db.WorkspaceAdminId, WorkspaceScope(ws)),
-            MemberAt(elsewhere, WorkspaceScope(otherWs)), AssignmentAt(elsewhere, _db.WorkspaceAdminId, WorkspaceScope(otherWs)));
+            MemberAt(holder, TeamScope(ws)),
+            AssignmentAt(holder, _db.TeamAdminId, TeamScope(ws)),
+            AssignmentAt(holder, _db.TeamAdminId, TeamScope(ws), RoleAssignmentSource.Provisioning),
+            MemberAt(pending, TeamScope(ws), MembershipStatus.Pending), AssignmentAt(pending, _db.TeamAdminId, TeamScope(ws)),
+            MemberAt(elsewhere, TeamScope(otherWs)), AssignmentAt(elsewhere, _db.TeamAdminId, TeamScope(otherWs)));
         await using var context = _db.CreateContext();
 
-        var holders = (await _db.UserRoles(context).GetHolderIdsAtAsync(_db.WorkspaceAdminId, WorkspaceScope(ws))).Data!;
+        var holders = (await _db.UserRoles(context).GetHolderIdsAtAsync(_db.TeamAdminId, TeamScope(ws))).Data!;
 
         holders.Should().Equal(holder);
     }
@@ -219,8 +219,8 @@ public sealed class ScopedMembershipAndGrantRepositoryTests
         var keptTenant = MemberAt(existing, TenantScope(acme));
         var pendingTenant = MemberAt(pending, TenantScope(acme), MembershipStatus.Pending);
         await _db.AddAsync(keptTenant, pendingTenant);
-        var pendingWorkspace = MemberAt(pending, WorkspaceScope(ws), MembershipStatus.Pending, pendingTenant.Id);
-        await _db.AddAsync(pendingWorkspace);
+        var pendingTeam = MemberAt(pending, TeamScope(ws), MembershipStatus.Pending, pendingTenant.Id);
+        await _db.AddAsync(pendingTeam);
 
         await using (var context = _db.CreateContext())
         {

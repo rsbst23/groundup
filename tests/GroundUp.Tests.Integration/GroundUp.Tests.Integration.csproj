@@ -42,6 +42,8 @@
     <ProjectReference Include="..\..\src\GroundUp.Repositories\GroundUp.Repositories.csproj" />
     <ProjectReference Include="..\..\src\GroundUp.Services\GroundUp.Services.csproj" />
     <ProjectReference Include="..\..\src\GroundUp.Tests.Common\GroundUp.Tests.Common.csproj" />
+    <ProjectReference Include="..\..\src\GroundUp.Auth.Tests.Common\GroundUp.Auth.Tests.Common.csproj" />
+    <ProjectReference Include="..\GroundUp.Tests.Host\GroundUp.Tests.Host.csproj" />
     <ProjectReference Include="..\..\apps\ProjectTracker\ProjectTracker.Api\ProjectTracker.Api.csproj" />
   </ItemGroup>
 

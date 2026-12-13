@@ -33,11 +33,11 @@ public sealed class RolesApiTests : AuthFlowTestBase
         var response = await SendAsync(HttpMethod.Get, "/api/roles?pageSize=2", org.AdminToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        // Editor, Tenant Admin, Viewer and the Workspace Admin built-in (assignable below the tenant, GU-105)
+        // Editor, Team Admin (the built-in assignable below the tenant, GU-105), Tenant Admin and Viewer
         response.Headers.GetValues("X-Total-Count").Single().Should().Be("4");
         response.Headers.GetValues("X-Total-Pages").Single().Should().Be("2");
         var items = (await DataAsync(response)).GetProperty("items").EnumerateArray().ToList();
-        items.Select(i => i.GetProperty("name").GetString()).Should().Equal("Editor", AuthRoleNames.TenantAdmin);
+        items.Select(i => i.GetProperty("name").GetString()).Should().Equal("Editor", "Team Admin");
         items[0].GetProperty("isDefault").GetBoolean().Should().BeTrue();
         items[1].GetProperty("isDefault").GetBoolean().Should().BeFalse();
         items[1].GetProperty("isSystem").GetBoolean().Should().BeTrue();
@@ -93,7 +93,7 @@ public sealed class RolesApiTests : AuthFlowTestBase
     }
 
     [Fact]
-    public async Task Create_WorkspaceType_Created()
+    public async Task Create_TeamType_Created()
     {
         var org = await SeedOrganizationAsync();
 

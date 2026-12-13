@@ -1,7 +1,7 @@
 using GroundUp.Api.Middleware;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Results;
-using ProjectTracker.Api.Data;
+using GroundUp.Tests.Host.Data;
 using GroundUp.Tests.Common.Fixtures;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -17,7 +17,7 @@ namespace GroundUp.Tests.Integration.Setup;
 /// a controllable <see cref="IBootstrapStateService"/> implementation so tests can toggle
 /// between setup mode and normal mode.
 /// </summary>
-public sealed class BootstrapModeApiFactory : GroundUpWebApplicationFactory<Program, ProjectTrackerDbContext>
+public sealed class BootstrapModeApiFactory : GroundUpWebApplicationFactory<GroundUp.Tests.Host.Program, HostDbContext>
 {
     /// <summary>
     /// Controls whether the bootstrap state reports setup as complete.

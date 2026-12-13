@@ -3,7 +3,7 @@ using GroundUp.Core.Dtos.Scopes;
 using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Models;
 using GroundUp.Data.Abstractions;
-using ProjectTracker.Api.Data;
+using GroundUp.Tests.Host.Data;
 using GroundUp.Services.Scopes;
 using Microsoft.EntityFrameworkCore;
 using GroundUp.Tests.Common.Fixtures;
@@ -19,7 +19,7 @@ namespace GroundUp.Tests.Integration.Settings;
 /// for testing cascading resolution. Disables settings caching so that each
 /// read goes to the database (avoids stale cache issues in tests).
 /// </summary>
-public sealed class SettingsApiFactory : GroundUpWebApplicationFactory<Program, ProjectTrackerDbContext>
+public sealed class SettingsApiFactory : GroundUpWebApplicationFactory<GroundUp.Tests.Host.Program, HostDbContext>
 {
     /// <summary>
     /// The scope chain that will be returned by the test scope chain provider.
@@ -48,7 +48,7 @@ public sealed class SettingsApiFactory : GroundUpWebApplicationFactory<Program, 
     {
         await SyncLevelsAsync();
         using var scope = Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ProjectTrackerDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<HostDbContext>();
         var level = await db.Set<ScopeLevel>().AsNoTracking().SingleAsync(l => l.Key == key);
         return new ScopeLevelDto(
             level.Id, level.Key, level.Name, level.Description, level.ParentLevelId,

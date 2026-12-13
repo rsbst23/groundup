@@ -21,11 +21,11 @@ public sealed class RolePolicyListsApiTests : AdminApiTestBase
 
     /// <summary>
     /// Roles: TenantAdmin (built-in), Alpha (Application, "first role", 1 policy, the default) and
-    /// Beta (Workspace, "zeta words", 2 policies). Policies: Reader (2 permissions, Alpha and Beta) and
+    /// Beta (Team, "zeta words", 2 policies). Policies: Reader (2 permissions, Alpha and Beta) and
     /// Writer (no permissions, Beta).
     /// </summary>
-    /// <summary>The sample's Workspace Admin built-in: assignable below the tenant, so listed there (GU-105).</summary>
-    private static readonly string WorkspaceAdmin = AuthRoleNames.AdminOf("Workspace");
+    /// <summary>The sample's Team Admin built-in: assignable below the tenant, so listed there (GU-105).</summary>
+    private static readonly string TeamAdmin = AuthRoleNames.AdminOf("Team");
 
     private sealed record Seeded(Organization Org, Guid AlphaId, Guid BetaId, Guid ReaderId, Guid WriterId);
 
@@ -82,7 +82,7 @@ public sealed class RolePolicyListsApiTests : AdminApiTestBase
 
         var items = await ItemsAsync(s.Org, "/api/roles");
 
-        items.Select(i => i.GetProperty("name").GetString()).Should().Equal("Alpha", "Beta", AuthRoleNames.TenantAdmin, WorkspaceAdmin);
+        items.Select(i => i.GetProperty("name").GetString()).Should().Equal("Alpha", "Beta", TeamAdmin, AuthRoleNames.TenantAdmin);
         items.Select(i => i.GetProperty("isDefault").GetBoolean()).Should().Equal(true, false, false, false);
         items.Select(i => i.GetProperty("policyCount").GetInt32()).Should().Equal(1, 2, 0, 0);
     }
@@ -92,11 +92,11 @@ public sealed class RolePolicyListsApiTests : AdminApiTestBase
     {
         var s = await SeedAsync();
 
-        (await RoleNamesAsync(s.Org, "sortBy=name%20desc")).Should().Equal(WorkspaceAdmin, AuthRoleNames.TenantAdmin, "Beta", "Alpha");
-        // System (0), Application (1), Workspace (2)
-        (await RoleNamesAsync(s.Org, "sortBy=roleType")).Should().Equal(AuthRoleNames.TenantAdmin, WorkspaceAdmin, "Alpha", "Beta");
-        (await RoleNamesAsync(s.Org, "sortBy=policyCount%20desc")).Should().Equal("Beta", "Alpha", AuthRoleNames.TenantAdmin, WorkspaceAdmin);
-        (await RoleNamesAsync(s.Org, "sortBy=PolicyCount")).Should().Equal(AuthRoleNames.TenantAdmin, WorkspaceAdmin, "Alpha", "Beta");
+        (await RoleNamesAsync(s.Org, "sortBy=name%20desc")).Should().Equal(AuthRoleNames.TenantAdmin, TeamAdmin, "Beta", "Alpha");
+        // System (0), Application (1), Team (2)
+        (await RoleNamesAsync(s.Org, "sortBy=roleType")).Should().Equal(AuthRoleNames.TenantAdmin, TeamAdmin, "Alpha", "Beta");
+        (await RoleNamesAsync(s.Org, "sortBy=policyCount%20desc")).Should().Equal("Beta", "Alpha", AuthRoleNames.TenantAdmin, TeamAdmin);
+        (await RoleNamesAsync(s.Org, "sortBy=PolicyCount")).Should().Equal(AuthRoleNames.TenantAdmin, TeamAdmin, "Alpha", "Beta");
     }
 
     [Fact]
@@ -106,8 +106,8 @@ public sealed class RolePolicyListsApiTests : AdminApiTestBase
 
         (await RoleNamesAsync(s.Org, "filters[roleType]=Custom")).Should().Equal("Beta");
         // The built-in TenantAdmin is an Application role, as organization provisioning created it before GU-105
-        (await RoleNamesAsync(s.Org, "filters[roleType]=1")).Should().Equal("Alpha", AuthRoleNames.TenantAdmin, WorkspaceAdmin);
-        (await RoleNamesAsync(s.Org, "filters[isSystem]=true")).Should().Equal(AuthRoleNames.TenantAdmin, WorkspaceAdmin);
+        (await RoleNamesAsync(s.Org, "filters[roleType]=1")).Should().Equal("Alpha", TeamAdmin, AuthRoleNames.TenantAdmin);
+        (await RoleNamesAsync(s.Org, "filters[isSystem]=true")).Should().Equal(TeamAdmin, AuthRoleNames.TenantAdmin);
         (await RoleNamesAsync(s.Org, "filters[isSystem]=false")).Should().Equal("Alpha", "Beta");
     }
 
@@ -126,7 +126,7 @@ public sealed class RolePolicyListsApiTests : AdminApiTestBase
         var s = await SeedAsync();
 
         (await RoleNamesAsync(s.Org, "sortBy=TenantId%20desc&filters[Name]=Beta&containsFilters[Description]=zzz"))
-            .Should().Equal("Alpha", "Beta", AuthRoleNames.TenantAdmin, WorkspaceAdmin);
+            .Should().Equal("Alpha", "Beta", TeamAdmin, AuthRoleNames.TenantAdmin);
 
         var pages = new List<string>();
         for (var page = 1; page <= 4; page++)
@@ -134,7 +134,7 @@ public sealed class RolePolicyListsApiTests : AdminApiTestBase
             pages.AddRange(await RoleNamesAsync(s.Org, $"sortBy=roleType&pageSize=1&pageNumber={page}"));
         }
 
-        pages.Should().Equal(AuthRoleNames.TenantAdmin, WorkspaceAdmin, "Alpha", "Beta");
+        pages.Should().Equal(AuthRoleNames.TenantAdmin, TeamAdmin, "Alpha", "Beta");
     }
 
     [Fact]

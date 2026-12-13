@@ -12,7 +12,7 @@ namespace GroundUp.Tests.Integration.Auth;
 /// <summary>
 /// GU-105 task 10a through the sample app: members added at a scope below the top level, roles created
 /// for the level below and granted there with <c>?level=&amp;scope=</c>, permissions explained at a
-/// workspace, and the System members API.
+/// team, and the System members API.
 /// </summary>
 [Collection("AuthFlow")]
 public sealed class ScopedMembersApiTests : AdminApiTestBase
@@ -57,25 +57,25 @@ public sealed class ScopedMembersApiTests : AdminApiTestBase
     // ── Roles for the level below, granted there ─────────────────
 
     [Fact]
-    public async Task WorkspaceRole_CreatedAtTheTenant_GrantedInAWorkspaceFromTheTenant()
+    public async Task TeamRole_CreatedAtTheTenant_GrantedInATeamFromTheTenant()
     {
         var org = await SeedOrganizationAsync();
         var created = await SendAsync(HttpMethod.Post, "/api/roles", org.AdminToken,
-            new { name = $"Case Reviewer {org.Suffix}", assignableLevelKey = "workspace" });
+            new { name = $"Case Reviewer {org.Suffix}", assignableLevelKey = "team" });
         created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
         var role = await DataAsync(created);
-        role.GetProperty("assignableLevelKey").GetString().Should().Be("workspace");
+        role.GetProperty("assignableLevelKey").GetString().Should().Be("team");
         var roleId = role.GetProperty("id").GetGuid();
 
-        // The admin creates a workspace (and becomes its Admin), then adds the member there
-        var workspace = await SendAsync(HttpMethod.Post, "/api/workspaces", org.AdminToken, new { name = $"Case {org.Suffix}" });
-        var workspaceId = (await DataAsync(workspace)).GetProperty("id").GetGuid();
-        var inWorkspace = TokenAt(org.AdminId, org.TenantId, workspaceId);
-        (await SendAsync(HttpMethod.Post, "/api/members", inWorkspace, new { userId = org.MemberId }))
+        // The admin creates a team (and becomes its Admin), then adds the member there
+        var team = await SendAsync(HttpMethod.Post, "/api/teams", org.AdminToken, new { name = $"Case {org.Suffix}" });
+        var teamId = (await DataAsync(team)).GetProperty("id").GetGuid();
+        var inTeam = TokenAt(org.AdminId, org.TenantId, teamId);
+        (await SendAsync(HttpMethod.Post, "/api/members", inTeam, new { userId = org.MemberId }))
             .StatusCode.Should().Be(HttpStatusCode.Created);
 
-        // Granted from the tenant session, at the workspace
-        var at = $"?level=workspace&scope={workspaceId}";
+        // Granted from the tenant session, at the team
+        var at = $"?level=team&scope={teamId}";
         var granted = await SendAsync(HttpMethod.Post, $"/api/members/{org.MemberId}/roles/{roleId}{at}", org.AdminToken);
         var atTenant = await SendAsync(HttpMethod.Post, $"/api/members/{org.MemberId}/roles/{roleId}", org.AdminToken);
         var explained = await SendAsync(HttpMethod.Get, $"/api/members/{org.MemberId}/permissions{at}", org.AdminToken);
@@ -85,7 +85,7 @@ public sealed class ScopedMembersApiTests : AdminApiTestBase
         (await ErrorCodeAsync(atTenant)).Should().Be(AuthErrorCodes.RoleNotAssignableHere);
         explained.StatusCode.Should().Be(HttpStatusCode.OK, await explained.Content.ReadAsStringAsync());
         await using var context = Fixture.CreateAuthDbContext();
-        (await context.UserRoles.AnyAsync(ur => ur.UserId == org.MemberId && ur.RoleId == roleId && ur.ScopeId == workspaceId))
+        (await context.UserRoles.AnyAsync(ur => ur.UserId == org.MemberId && ur.RoleId == roleId && ur.ScopeId == teamId))
             .Should().BeTrue();
 
         (await SendAsync(HttpMethod.Delete, $"/api/members/{org.MemberId}/roles/{roleId}{at}", org.AdminToken))
@@ -93,16 +93,16 @@ public sealed class ScopedMembersApiTests : AdminApiTestBase
     }
 
     [Fact]
-    public async Task RoleAt_AnotherOrganizationsWorkspace_NotFound()
+    public async Task RoleAt_AnotherOrganizationsTeam_NotFound()
     {
         var org = await SeedOrganizationAsync();
         var other = await SeedOrganizationAsync();
-        var workspace = await SendAsync(HttpMethod.Post, "/api/workspaces", other.AdminToken, new { name = $"Theirs {other.Suffix}" });
-        var workspaceId = (await DataAsync(workspace)).GetProperty("id").GetGuid();
+        var team = await SendAsync(HttpMethod.Post, "/api/teams", other.AdminToken, new { name = $"Theirs {other.Suffix}" });
+        var teamId = (await DataAsync(team)).GetProperty("id").GetGuid();
         var roleId = await SeedRoleAsync(org.TenantId, "Anything");
 
         var response = await SendAsync(
-            HttpMethod.Post, $"/api/members/{org.MemberId}/roles/{roleId}?level=workspace&scope={workspaceId}", org.AdminToken);
+            HttpMethod.Post, $"/api/members/{org.MemberId}/roles/{roleId}?level=team&scope={teamId}", org.AdminToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
@@ -148,8 +148,8 @@ public sealed class ScopedMembersApiTests : AdminApiTestBase
         return org;
     }
 
-    private string TokenAt(Guid userId, Guid tenantId, Guid workspaceId)
-        => Fixture.GenerateTestToken(userId, tenantId, additionalClaims: [new Claim("scp", $"workspace:{workspaceId}")]);
+    private string TokenAt(Guid userId, Guid tenantId, Guid teamId)
+        => Fixture.GenerateTestToken(userId, tenantId, additionalClaims: [new Claim("scp", $"team:{teamId}")]);
 
     /// <summary>A System Admin (System membership and the built-in role at System) with a tenantless token.</summary>
     private async Task<(Guid UserId, string Token)> SeedSystemAdminAsync()

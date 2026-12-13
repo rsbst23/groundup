@@ -14,7 +14,7 @@ using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Enums;
 using GroundUp.Core.Results;
 using GroundUp.Core.Scopes;
-using ProjectTracker.Api.Data;
+using GroundUp.Tests.Host.Data;
 using GroundUp.Services.Security;
 using GroundUp.Services.Setup;
 using GroundUp.Services.Setup.Keycloak;
@@ -214,7 +214,7 @@ public sealed class FirstAdminIdempotencyIntegrationTests : IAsyncLifetime
     private async Task EnsureSystemLevelExistsAsync()
     {
         using var scope = _factory.Services.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<ProjectTrackerDbContext>();
+        var dbContext = scope.ServiceProvider.GetRequiredService<HostDbContext>();
 
         var exists = await dbContext.Set<ScopeLevel>()
             .AnyAsync(l => l.Key == ScopeLevelKeys.System);
@@ -285,7 +285,7 @@ public sealed class FirstAdminIdempotencyIntegrationTests : IAsyncLifetime
             IsEncrypted: true));
 
         // Get the system level ID to persist values
-        var dbContext = scope.ServiceProvider.GetRequiredService<ProjectTrackerDbContext>();
+        var dbContext = scope.ServiceProvider.GetRequiredService<HostDbContext>();
         var systemLevel = await dbContext.Set<ScopeLevel>()
             .FirstAsync(l => l.Key == ScopeLevelKeys.System);
 
@@ -310,7 +310,7 @@ public sealed class FirstAdminIdempotencyIntegrationTests : IAsyncLifetime
 /// Uses a stateful fake <see cref="IIdentityBootstrapService"/> that tracks
 /// provisioned users to support idempotency and conflict detection testing.
 /// </summary>
-public sealed class FirstAdminIdempotencyApiFactory : GroundUpWebApplicationFactory<Program, ProjectTrackerDbContext>
+public sealed class FirstAdminIdempotencyApiFactory : GroundUpWebApplicationFactory<GroundUp.Tests.Host.Program, HostDbContext>
 {
     /// <summary>
     /// The bootstrap admin token used for authenticating setup requests in tests.

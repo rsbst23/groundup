@@ -22,7 +22,7 @@ namespace GroundUp.Tests.Integration.Scopes;
 /// <summary>
 /// GU-105 D3 against real Postgres, at the service level (agreed with Rob in task 10): every level
 /// below System is optional. Three setups: no Tenant level (System and an app's own level), tenants
-/// only, and several levels (tenants with workspaces, also covered by <see cref="ScopedPermissionCheckTests"/>).
+/// only, and several levels (tenants with teams, also covered by <see cref="ScopedPermissionCheckTests"/>).
 /// In each, chains resolve, roles granted at a scope count there and only there, and an inheriting
 /// level counts the roles above it.
 /// </summary>
@@ -33,7 +33,7 @@ public sealed class LevelSetupsTests : AuthIntegrationTestBase
     private static readonly ScopeLevelDto System = new(Guid.NewGuid(), ScopeLevelKeys.System, "System", null, null, false, false, 0);
     private static readonly ScopeLevelDto Region = new(Guid.NewGuid(), "region", "Region", null, System.Id, false, false, 1);
     private static readonly ScopeLevelDto Tenant = TestLevels.Tenant;
-    private static readonly ScopeLevelDto Workspace = new(Guid.NewGuid(), "workspace", "Workspace", null, TestLevels.TenantId, false, false, 2);
+    private static readonly ScopeLevelDto Team = new(Guid.NewGuid(), "team", "Team", null, TestLevels.TenantId, false, false, 2);
 
     public LevelSetupsTests(AuthPostgresFixture fixture) : base(fixture) { }
 
@@ -74,27 +74,27 @@ public sealed class LevelSetupsTests : AuthIntegrationTestBase
     }
 
     [Fact]
-    public async Task SeveralLevels_ATenantRole_DoesNotCountInAWorkspace_AWorkspaceGrantDoes()
+    public async Task SeveralLevels_ATenantRole_DoesNotCountInATeam_ATeamGrantDoes()
     {
-        var registry = new Registry([TestLevels.System, Tenant, Workspace]);
+        var registry = new Registry([TestLevels.System, Tenant, Team]);
         var tenantId = await SeedTenantAsync("D3 Org", $"d3o-{Guid.NewGuid():N}");
-        var workspaces = new FakeHierarchy("workspace", Tenant.Key, tenantId);
-        var caseId = workspaces.Add("Case 1");
+        var teams = new FakeHierarchy("team", Tenant.Key, tenantId);
+        var caseId = teams.Add("Case 1");
         var key = $"gu105.d3.{Guid.NewGuid():N}";
         var user = await SeedUserAsync($"ext-{Guid.NewGuid():N}", $"d3-{Guid.NewGuid():N}@test.com");
         var tenantRole = await RoleWithKeyAsync(Tenant.Id, tenantId, Tenant.Id, key);
         await AssignAsync(user, tenantRole, new ScopeRef(Tenant.Id, tenantId));
         await using var context = Fixture.CreateContext();
-        var (permissions, _) = await CreateAsync(context, registry, workspaces);
-        var workspace = new ScopeRef(Workspace.Id, caseId);
+        var (permissions, _) = await CreateAsync(context, registry, teams);
+        var team = new ScopeRef(Team.Id, caseId);
 
-        (await permissions.HasPermissionAtScopeAsync(user, key, workspace)).Should().BeFalse("Workspace does not inherit roles");
+        (await permissions.HasPermissionAtScopeAsync(user, key, team)).Should().BeFalse("Team does not inherit roles");
 
-        var workspaceRole = await RoleWithKeyAsync(Tenant.Id, tenantId, Workspace.Id, key);
-        await AssignAsync(user, workspaceRole, workspace);
+        var teamRole = await RoleWithKeyAsync(Tenant.Id, tenantId, Team.Id, key);
+        await AssignAsync(user, teamRole, team);
         await using var fresh = Fixture.CreateContext();
-        var (again, _) = await CreateAsync(fresh, registry, workspaces);
-        (await again.HasPermissionAtScopeAsync(user, key, workspace)).Should().BeTrue();
+        var (again, _) = await CreateAsync(fresh, registry, teams);
+        (await again.HasPermissionAtScopeAsync(user, key, team)).Should().BeTrue();
     }
 
     // ── Helpers ───────────────────────────────────────────────────

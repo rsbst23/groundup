@@ -38,7 +38,7 @@ public sealed class ScopedRoleAndPolicyRepositoryTests
         var page = (await _db.Roles(context).ListAtAsync(chain, All)).Data!;
 
         page.Items.Select(r => r.Name).Should().BeEquivalentTo(
-            ["Acme Viewer", "West Editor", AuthRoleNames.TenantAdmin, "Workspace Admin"]);
+            ["Acme Viewer", "West Editor", AuthRoleNames.TenantAdmin, "Team Admin"]);
         var own = page.Items.Single(r => r.Name == "West Editor");
         own.IsInherited.Should().BeFalse();
         own.OwnerLevelKey.Should().Be(ScopeLevelKeys.Tenant);
@@ -55,20 +55,20 @@ public sealed class ScopedRoleAndPolicyRepositoryTests
     }
 
     [Fact]
-    public async Task ListAtAsync_Workspace_RolesAssignableThere_NotTenantRoles()
+    public async Task ListAtAsync_Team_RolesAssignableThere_NotTenantRoles()
     {
         var (acme, ws) = (Guid.NewGuid(), Guid.NewGuid());
         await _db.AddAsync(
             RoleAt(TenantScope(acme), "Acme Member"),
-            RoleAt(TenantScope(acme), "Case Reviewer", ScopedRepositoriesFixture.Workspace.Id),
-            RoleAt(WorkspaceScope(ws), "Case Clerk"));
+            RoleAt(TenantScope(acme), "Case Reviewer", ScopedRepositoriesFixture.Team.Id),
+            RoleAt(TeamScope(ws), "Case Clerk"));
         await using var context = _db.CreateContext();
 
-        var page = (await _db.Roles(context).ListAtAsync(WorkspaceChain(ws, "Case 1", (acme, "Acme")), All)).Data!;
+        var page = (await _db.Roles(context).ListAtAsync(TeamChain(ws, "Case 1", (acme, "Acme")), All)).Data!;
 
-        page.Items.Select(r => r.Name).Should().BeEquivalentTo(["Case Reviewer", "Case Clerk", "Workspace Admin"]);
+        page.Items.Select(r => r.Name).Should().BeEquivalentTo(["Case Reviewer", "Case Clerk", "Team Admin"]);
         page.Items.Single(r => r.Name == "Case Reviewer").Should().Match<GroundUp.Auth.Core.Dtos.ScopedRoleDto>(r =>
-            r.IsInherited && r.OwnerLevelKey == ScopeLevelKeys.Tenant && r.AssignableLevelKey == "workspace");
+            r.IsInherited && r.OwnerLevelKey == ScopeLevelKeys.Tenant && r.AssignableLevelKey == "team");
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public sealed class ScopedRoleAndPolicyRepositoryTests
         var acme = Guid.NewGuid();
         await _db.AddAsync(
             RoleAt(TenantScope(acme), "Acme Member"),
-            RoleAt(TenantScope(acme), "Case Reviewer", ScopedRepositoriesFixture.Workspace.Id));
+            RoleAt(TenantScope(acme), "Case Reviewer", ScopedRepositoriesFixture.Team.Id));
         var chain = TenantChain((acme, "Acme"));
         await using var context = _db.CreateContext();
         var roles = _db.Roles(context);
@@ -86,8 +86,8 @@ public sealed class ScopedRoleAndPolicyRepositoryTests
             => (await roles.ListAtAsync(chain, new FilterParams { PageSize = 100, Filters = new() { [filter] = value } })).Data!.Items.Select(r => r.Name);
 
         (await NamesAsync("ownerLevel", "tenant")).Should().BeEquivalentTo(["Acme Member", "Case Reviewer"]);
-        (await NamesAsync("ownerLevel", "system")).Should().BeEquivalentTo([AuthRoleNames.TenantAdmin, "Workspace Admin"]);
-        (await NamesAsync("assignableLevel", "workspace")).Should().BeEquivalentTo(["Case Reviewer", "Workspace Admin"]);
+        (await NamesAsync("ownerLevel", "system")).Should().BeEquivalentTo([AuthRoleNames.TenantAdmin, "Team Admin"]);
+        (await NamesAsync("assignableLevel", "team")).Should().BeEquivalentTo(["Case Reviewer", "Team Admin"]);
         (await NamesAsync("assignableLevel", "nonsense")).Should().BeEmpty();
     }
 
@@ -128,10 +128,10 @@ public sealed class ScopedRoleAndPolicyRepositoryTests
     public async Task GetUsageAsync_CountsHoldersAtEveryScope()
     {
         var (acme, ws) = (Guid.NewGuid(), Guid.NewGuid());
-        var role = RoleAt(TenantScope(acme), "Case Reviewer", ScopedRepositoriesFixture.Workspace.Id);
+        var role = RoleAt(TenantScope(acme), "Case Reviewer", ScopedRepositoriesFixture.Team.Id);
         await _db.AddAsync(role);
         var user = await _db.AddUserAsync();
-        await _db.AddAsync(AssignmentAt(user, role.Id, WorkspaceScope(ws)));
+        await _db.AddAsync(AssignmentAt(user, role.Id, TeamScope(ws)));
         await using var context = _db.CreateContext();
         var roles = new GroundUp.Auth.Repositories.RoleRepository(context, new FixedTenant(acme), _db.Levels);
 
