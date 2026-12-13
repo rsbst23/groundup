@@ -14,8 +14,6 @@ public sealed class SettingsAuthorizationWiringTests
     // ── Attributes ────────────────────────────────────────────────
 
     [Theory]
-    [InlineData(typeof(ISettingsService), "GetAllForScopeAsync")]
-    [InlineData(typeof(ISettingsService), "GetGroupAsync")]
     [InlineData(typeof(ISettingsAdminService), "GetAllGroupsAsync")]
     [InlineData(typeof(ISettingsAdminService), "GetAllDefinitionsAsync")]
     [InlineData(typeof(ISettingsAdminService), "GetDefinitionByIdAsync")]
@@ -42,22 +40,19 @@ public sealed class SettingsAuthorizationWiringTests
         Assert.NotNull(m.GetCustomAttribute<RequiresSystemAdminAttribute>());
     }
 
+    // GU-91: the settings service checks its reads itself (ISettingsAuthorizer.CanReadAsync), because a
+    // "read below" right held above the request's scope counts, which an attribute cannot express
     [Fact]
-    public void HttpSingleRead_RequiresSettingsRead()
-    {
-        var m = typeof(ISettingsService).GetMethod(nameof(ISettingsService.GetTypedValueAsync))!;
-        var attribute = m.GetCustomAttribute<RequiresPermissionAttribute>();
-
-        Assert.NotNull(attribute);
-        Assert.Equal(new[] { "settings.read" }, attribute!.Permissions);
-    }
-
-    [Fact]
-    public void InternalReadsAndEnsure_HaveNoAttributes()
+    public void SettingsServiceAndInternalReads_HaveNoAttributes()
     {
         var open = new (Type Service, string Method)[]
         {
             (typeof(ISettingsService), "GetAsync"),
+            (typeof(ISettingsService), "GetAllForScopeAsync"),
+            (typeof(ISettingsService), "GetGroupAsync"),
+            (typeof(ISettingsService), "GetTypedValueAsync"),
+            (typeof(ISettingsService), "SetAsync"),
+            (typeof(ISettingsService), "DeleteValueAsync"),
             (typeof(ISettingsService), "EnsureDefinitionAsync"),
             (typeof(ISettingsAdminService), "GetAllLevelsAsync"),
         };
@@ -104,13 +99,10 @@ public sealed class SettingsAuthorizationWiringTests
     }
 
     [Fact]
-    public async Task Validator_SettingsServiceNotWrapped_ThrowsNamingTheRegistration()
+    public async Task Validator_SettingsServiceNotWrapped_Starts()
     {
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => Start(BuildProvider(wrapSettings: false, wrapAdmin: true)));
-
-        Assert.Contains("ISettingsService", ex.Message);
-        Assert.Contains("AddAuthorized", ex.Message);
+        // It has no attributes to enforce (GU-91): its checks are in the service
+        await Start(BuildProvider(wrapSettings: false, wrapAdmin: true));
     }
 
     [Fact]

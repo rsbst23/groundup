@@ -1,4 +1,5 @@
 using GroundUp.Auth.Core;
+using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Services;
 using GroundUp.Auth.Services.Settings;
 using GroundUp.Core.Abstractions;
@@ -12,47 +13,61 @@ using NSubstitute.ExceptionExtensions;
 
 namespace GroundUp.Tests.Unit.Auth.Services;
 
+/// <summary>
+/// <see cref="SettingsAuthorizer"/> (GU-91 design §2): the setup exception, read and manage rights at
+/// a scope or "below" rights above it, a Deny at the scope beating a right above, read-only above the
+/// request's scope, and who sees every child in the settings tree. The chain is System › Acme › Case A.
+/// </summary>
 public sealed class SettingsAuthorizerTests
 {
     private const string AllowlistedKey = "auth.keycloak.public-base-url";
     private const string SessionKey = "auth.session.token-lifetime-minutes";
 
-    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly ITenantContext _tenantContext = Substitute.For<ITenantContext>();
-    private readonly IPermissionService _permissions = Substitute.For<IPermissionService>();
-    private readonly IBootstrapStateService _bootstrap = Substitute.For<IBootstrapStateService>();
-    private readonly ISettingScopeOwnerResolver _resolver = Substitute.For<ISettingScopeOwnerResolver>();
+    private static readonly Guid SystemLevelId = Guid.NewGuid();
+    private static readonly Guid TenantLevelId = Guid.NewGuid();
+    private static readonly Guid WorkspaceLevelId = Guid.NewGuid();
+    private static readonly ScopeRef System = new(SystemLevelId, ScopeIds.System);
+    private static readonly ScopeRef Tenant = new(TenantLevelId, Guid.NewGuid());
+    private static readonly ScopeRef Workspace = new(WorkspaceLevelId, Guid.NewGuid());
 
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IPermissionService _permissions = Substitute.For<IPermissionService>();
+    private readonly IScopeChainService _chains = Substitute.For<IScopeChainService>();
+    private readonly ICurrentScope _currentScope = Substitute.For<ICurrentScope>();
+    private readonly IBootstrapStateService _bootstrap = Substitute.For<IBootstrapStateService>();
     private readonly Guid _userId = Guid.NewGuid();
-    private readonly Guid _tenantId = Guid.NewGuid();
-    private readonly Guid _levelId = Guid.NewGuid();
 
     public SettingsAuthorizerTests()
     {
         _currentUser.UserId.Returns(_userId);
-        _tenantContext.TenantId.Returns(_tenantId);
         _bootstrap.IsCompleteAsync(Arg.Any<CancellationToken>()).Returns(true);
+        // Nothing granted unless a test says so (the enum's default is Allowed)
+        _permissions.GetDecisionAtScopeAsync(default, default!, default).ReturnsForAnyArgs(EffectiveDecision.NotGranted);
+
+        var systemNode = new ScopeNode(System, ScopeLevelKeys.System, "System", null);
+        var tenantNode = new ScopeNode(Tenant, ScopeLevelKeys.Tenant, "Acme", System);
+        var workspaceNode = new ScopeNode(Workspace, "workspace", "Case A", Tenant);
+        _chains.GetChainAsync(System, Arg.Any<CancellationToken>()).Returns(new ScopeChain([systemNode]));
+        _chains.GetChainAsync(Tenant, Arg.Any<CancellationToken>()).Returns(new ScopeChain([tenantNode, systemNode]));
+        _chains.GetChainAsync(Workspace, Arg.Any<CancellationToken>()).Returns(new ScopeChain([workspaceNode, tenantNode, systemNode]));
+        InScope(Workspace);
     }
 
-    private SettingsAuthorizer Create(bool withBootstrap = true, bool withResolver = false)
-        => new(_currentUser, _tenantContext, _permissions, NullLogger<SettingsAuthorizer>.Instance,
-            withBootstrap ? _bootstrap : null,
-            withResolver ? _resolver : null);
+    private SettingsAuthorizer Create(bool withBootstrap = true)
+        => new(_currentUser, _permissions, _chains, _currentScope, NullLogger<SettingsAuthorizer>.Instance,
+            withBootstrap ? _bootstrap : null);
 
-    private void MakeSuperAdmin()
-        => _permissions.IsSystemAdminAsync(_userId, Arg.Any<CancellationToken>()).Returns(true);
-
-    // A Tenant-level value is checked at the tenant itself, not at the session's scope (which may be a
-    // workspace below it); a level below Tenant at the current scope until GU-91
-    private void GrantManageTenant()
-    {
-        _permissions.HasPermissionAtScopeAsync(
-                _userId, PermissionKeysAuth.SettingsManage, new ScopeRef(_levelId, _tenantId), Arg.Any<CancellationToken>())
-            .Returns(true);
-        _permissions.HasPermissionAsync(_userId, PermissionKeysAuth.SettingsManage, Arg.Any<CancellationToken>()).Returns(true);
-    }
+    private void InScope(ScopeRef? scope) => _currentScope.GetAsync(Arg.Any<CancellationToken>()).Returns(scope);
 
     private void SignedOut() => _currentUser.UserId.Returns(Guid.Empty);
+
+    private void MakeSystemAdmin() => _permissions.IsSystemAdminAsync(_userId, Arg.Any<CancellationToken>()).Returns(true);
+
+    private void Decide(string key, ScopeRef scope, EffectiveDecision decision)
+        => _permissions.GetDecisionAtScopeAsync(_userId, key, scope, Arg.Any<CancellationToken>()).Returns(decision);
+
+    private Task<SettingsAuthorizationResult> WriteAsync(ScopeRef scope, string levelKey = "workspace")
+        => Create().AuthorizeWriteAsync(SessionKey, scope.LevelId, levelKey, scope.ScopeId);
 
     // ── Setup exception ───────────────────────────────────────────
 
@@ -62,7 +77,7 @@ public sealed class SettingsAuthorizerTests
         SignedOut();
         _bootstrap.IsCompleteAsync(Arg.Any<CancellationToken>()).Returns(false);
 
-        var result = await Create().AuthorizeWriteAsync(AllowlistedKey, _levelId, ScopeLevelKeys.System, ScopeIds.System);
+        var result = await Create().AuthorizeWriteAsync(AllowlistedKey, SystemLevelId, ScopeLevelKeys.System, ScopeIds.System);
 
         Assert.Equal(SettingsAuthorizationResult.Allowed, result);
     }
@@ -72,7 +87,7 @@ public sealed class SettingsAuthorizerTests
     {
         SignedOut();
 
-        var result = await Create().AuthorizeWriteAsync(AllowlistedKey, _levelId, ScopeLevelKeys.System, ScopeIds.System);
+        var result = await Create().AuthorizeWriteAsync(AllowlistedKey, SystemLevelId, ScopeLevelKeys.System, ScopeIds.System);
 
         Assert.Equal(SettingsAuthorizationResult.Unauthenticated, result);
     }
@@ -83,7 +98,7 @@ public sealed class SettingsAuthorizerTests
         SignedOut();
         _bootstrap.IsCompleteAsync(Arg.Any<CancellationToken>()).Returns(false);
 
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, ScopeLevelKeys.System, ScopeIds.System);
+        var result = await Create().AuthorizeWriteAsync(SessionKey, SystemLevelId, ScopeLevelKeys.System, ScopeIds.System);
 
         Assert.Equal(SettingsAuthorizationResult.Unauthenticated, result);
     }
@@ -94,18 +109,18 @@ public sealed class SettingsAuthorizerTests
         SignedOut();
         _bootstrap.IsCompleteAsync(Arg.Any<CancellationToken>()).Returns(false);
 
-        var result = await Create().AuthorizeWriteAsync(AllowlistedKey, _levelId, ScopeLevelKeys.Tenant, _tenantId);
+        var result = await Create().AuthorizeWriteAsync(AllowlistedKey, TenantLevelId, ScopeLevelKeys.Tenant, Tenant.ScopeId);
 
         Assert.Equal(SettingsAuthorizationResult.Unauthenticated, result);
     }
 
     [Fact]
-    public async Task Write_SetupIncompleteAllowlistedKeyWithScope_NotAllowed()
+    public async Task Write_SetupIncompleteAllowlistedKeyWithOtherScope_NotAllowed()
     {
         SignedOut();
         _bootstrap.IsCompleteAsync(Arg.Any<CancellationToken>()).Returns(false);
 
-        var result = await Create().AuthorizeWriteAsync(AllowlistedKey, _levelId, ScopeLevelKeys.System, Guid.NewGuid());
+        var result = await Create().AuthorizeWriteAsync(AllowlistedKey, SystemLevelId, ScopeLevelKeys.System, Guid.NewGuid());
 
         Assert.Equal(SettingsAuthorizationResult.Unauthenticated, result);
     }
@@ -116,7 +131,7 @@ public sealed class SettingsAuthorizerTests
         SignedOut();
         _bootstrap.IsCompleteAsync(Arg.Any<CancellationToken>()).Returns(false);
 
-        var result = await Create().AuthorizeDeleteAsync(AllowlistedKey, _levelId, ScopeLevelKeys.System, ScopeIds.System);
+        var result = await Create().AuthorizeDeleteAsync(AllowlistedKey, SystemLevelId, ScopeLevelKeys.System, ScopeIds.System);
 
         Assert.Equal(SettingsAuthorizationResult.Unauthenticated, result);
     }
@@ -127,7 +142,7 @@ public sealed class SettingsAuthorizerTests
         SignedOut();
         _bootstrap.IsCompleteAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("db down"));
 
-        var result = await Create().AuthorizeWriteAsync(AllowlistedKey, _levelId, ScopeLevelKeys.System, ScopeIds.System);
+        var result = await Create().AuthorizeWriteAsync(AllowlistedKey, SystemLevelId, ScopeLevelKeys.System, ScopeIds.System);
 
         Assert.Equal(SettingsAuthorizationResult.Unauthenticated, result);
     }
@@ -137,7 +152,8 @@ public sealed class SettingsAuthorizerTests
     {
         SignedOut();
 
-        var result = await Create(withBootstrap: false).AuthorizeWriteAsync(AllowlistedKey, _levelId, ScopeLevelKeys.System, ScopeIds.System);
+        var result = await Create(withBootstrap: false)
+            .AuthorizeWriteAsync(AllowlistedKey, SystemLevelId, ScopeLevelKeys.System, ScopeIds.System);
 
         Assert.Equal(SettingsAuthorizationResult.Unauthenticated, result);
     }
@@ -147,208 +163,248 @@ public sealed class SettingsAuthorizerTests
     {
         SignedOut();
 
-        await Create().AuthorizeWriteAsync(SessionKey, _levelId, ScopeLevelKeys.System, ScopeIds.System);
+        await Create().AuthorizeWriteAsync(SessionKey, SystemLevelId, ScopeLevelKeys.System, ScopeIds.System);
 
         await _bootstrap.DidNotReceive().IsCompleteAsync(Arg.Any<CancellationToken>());
     }
 
-    // ── Authentication and SuperAdmin ─────────────────────────────
+    // ── Writes ────────────────────────────────────────────────────
 
     [Fact]
     public async Task Write_NoUser_Unauthenticated()
     {
         SignedOut();
 
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, ScopeLevelKeys.Tenant, _tenantId);
+        Assert.Equal(SettingsAuthorizationResult.Unauthenticated, await WriteAsync(Workspace));
+    }
 
-        Assert.Equal(SettingsAuthorizationResult.Unauthenticated, result);
+    [Fact]
+    public async Task Write_SystemAdminAtTheRequestScope_Allowed()
+    {
+        MakeSystemAdmin();
+
+        Assert.Equal(SettingsAuthorizationResult.Allowed, await WriteAsync(Workspace));
+    }
+
+    [Fact]
+    public async Task Write_SystemAdminAboveTheRequestScope_Forbidden()
+    {
+        MakeSystemAdmin();
+
+        Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Tenant, ScopeLevelKeys.Tenant));
+    }
+
+    [Fact]
+    public async Task Write_SystemAdminInASystemRequest_AllowedBelow()
+    {
+        MakeSystemAdmin();
+        InScope(System);
+
+        Assert.Equal(SettingsAuthorizationResult.Allowed, await WriteAsync(Workspace));
+    }
+
+    [Fact]
+    public async Task Write_ManageAtTheScope_Allowed()
+    {
+        Decide(PermissionKeysAuth.SettingsManage, Workspace, EffectiveDecision.Allowed);
+
+        Assert.Equal(SettingsAuthorizationResult.Allowed, await WriteAsync(Workspace));
+    }
+
+    [Fact]
+    public async Task Write_ManageAtTheParentWithoutBelow_Forbidden()
+    {
+        Decide(PermissionKeysAuth.SettingsManage, Tenant, EffectiveDecision.Allowed);
+
+        Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Workspace));
+    }
+
+    [Fact]
+    public async Task Write_ManageBelowAtTheParent_Allowed()
+    {
+        Decide(PermissionKeysAuth.SettingsManageBelow, Tenant, EffectiveDecision.Allowed);
+
+        Assert.Equal(SettingsAuthorizationResult.Allowed, await WriteAsync(Workspace));
+    }
+
+    [Fact]
+    public async Task Write_ManageBelowAtTheGrandparent_Allowed()
+    {
+        InScope(System);
+        Decide(PermissionKeysAuth.SettingsManageBelow, System, EffectiveDecision.Allowed);
+
+        Assert.Equal(SettingsAuthorizationResult.Allowed, await WriteAsync(Workspace));
+    }
+
+    [Fact]
+    public async Task Write_ManageBelowAtTheScopeItself_DoesNotCount()
+    {
+        Decide(PermissionKeysAuth.SettingsManageBelow, Workspace, EffectiveDecision.Allowed);
+
+        Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Workspace));
+    }
+
+    [Fact]
+    public async Task Write_DenyAtTheScope_BeatsManageBelowAbove()
+    {
+        Decide(PermissionKeysAuth.SettingsManage, Workspace, EffectiveDecision.Denied);
+        Decide(PermissionKeysAuth.SettingsManageBelow, Tenant, EffectiveDecision.Allowed);
+
+        Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Workspace));
+    }
+
+    [Fact]
+    public async Task Write_ManageBelowDeniedAtTheParent_RefusedEvenIfAllowedHigher()
+    {
+        InScope(System);
+        Decide(PermissionKeysAuth.SettingsManageBelow, Tenant, EffectiveDecision.Denied);
+        Decide(PermissionKeysAuth.SettingsManageBelow, System, EffectiveDecision.Allowed);
+
+        Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Workspace));
+    }
+
+    [Fact]
+    public async Task Write_AboveTheRequestScopeWithPermission_Forbidden()
+    {
+        Decide(PermissionKeysAuth.SettingsManage, Tenant, EffectiveDecision.Allowed);
+
+        Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Tenant, ScopeLevelKeys.Tenant));
+    }
+
+    [Fact]
+    public async Task Write_NoRequestScope_Forbidden()
+    {
+        InScope(null);
+        Decide(PermissionKeysAuth.SettingsManage, Workspace, EffectiveDecision.Allowed);
+
+        Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Workspace));
+    }
+
+    [Fact]
+    public async Task Write_UnknownScope_Forbidden()
+    {
+        var unknown = new ScopeRef(WorkspaceLevelId, Guid.NewGuid());
+        MakeSystemAdmin();
+
+        Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(unknown));
+    }
+
+    [Fact]
+    public async Task Delete_ManageAtTheScope_Allowed()
+    {
+        Decide(PermissionKeysAuth.SettingsManage, Workspace, EffectiveDecision.Allowed);
+
+        var result = await Create().AuthorizeDeleteAsync(SessionKey, WorkspaceLevelId, "workspace", Workspace.ScopeId);
+
+        Assert.Equal(SettingsAuthorizationResult.Allowed, result);
+    }
+
+    [Fact]
+    public async Task CanManage_SameRulesWithoutLogging()
+    {
+        Decide(PermissionKeysAuth.SettingsManageBelow, Tenant, EffectiveDecision.Allowed);
+
+        Assert.True(await Create().CanManageAsync(Workspace));
+        Assert.False(await Create().CanManageAsync(Tenant));
+    }
+
+    // ── Reads ─────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(PermissionKeysAuth.SettingsRead)]
+    [InlineData(PermissionKeysAuth.SettingsManage)]
+    public async Task CanRead_ReadOrManageAtTheScope_True(string key)
+    {
+        Decide(key, Workspace, EffectiveDecision.Allowed);
+
+        Assert.True(await Create().CanReadAsync(Workspace));
     }
 
     [Theory]
-    [InlineData(ScopeLevelKeys.System, false)]
-    [InlineData(ScopeLevelKeys.Tenant, true)]
-    [InlineData("group", true)]
-    public async Task Write_SuperAdmin_AllowedAtAnyLevelAndTenant(string levelKey, bool withScope)
+    [InlineData(PermissionKeysAuth.SettingsReadBelow)]
+    [InlineData(PermissionKeysAuth.SettingsManageBelow)]
+    public async Task CanRead_ReadOrManageBelowAbove_True(string key)
     {
-        MakeSuperAdmin();
-        var scope = withScope ? Guid.NewGuid() : ScopeIds.System; // a tenant that is not the current one
+        Decide(key, Tenant, EffectiveDecision.Allowed);
 
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, levelKey, scope);
-
-        Assert.Equal(SettingsAuthorizationResult.Allowed, result);
+        Assert.True(await Create().CanReadAsync(Workspace));
     }
 
     [Fact]
-    public async Task Delete_SuperAdmin_Allowed()
+    public async Task CanRead_ReadDeniedAtTheScope_BeatsReadBelowAbove()
     {
-        MakeSuperAdmin();
+        Decide(PermissionKeysAuth.SettingsRead, Workspace, EffectiveDecision.Denied);
+        Decide(PermissionKeysAuth.SettingsManage, Workspace, EffectiveDecision.Allowed);
+        Decide(PermissionKeysAuth.SettingsReadBelow, Tenant, EffectiveDecision.Allowed);
 
-        var result = await Create().AuthorizeDeleteAsync(SessionKey, _levelId, ScopeLevelKeys.System, ScopeIds.System);
-
-        Assert.Equal(SettingsAuthorizationResult.Allowed, result);
-    }
-
-    // ── System level ──────────────────────────────────────────────
-
-    [Fact]
-    public async Task Write_SystemLevelWithManageTenantPermission_Forbidden()
-    {
-        GrantManageTenant();
-
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, ScopeLevelKeys.System, ScopeIds.System);
-
-        Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
+        Assert.False(await Create().CanReadAsync(Workspace));
     }
 
     [Fact]
-    public async Task Write_UnknownLevelWithoutResolver_Forbidden()
+    public async Task CanRead_AboveTheRequestScope_Allowed()
     {
-        GrantManageTenant();
+        Decide(PermissionKeysAuth.SettingsRead, Tenant, EffectiveDecision.Allowed);
 
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, "region", Guid.NewGuid());
-
-        Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
-    }
-
-    // ── Tenant level ──────────────────────────────────────────────
-
-    [Fact]
-    public async Task Write_OwnTenantWithPermission_Allowed()
-    {
-        GrantManageTenant();
-
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, ScopeLevelKeys.Tenant, _tenantId);
-
-        Assert.Equal(SettingsAuthorizationResult.Allowed, result);
+        Assert.True(await Create().CanReadAsync(Tenant));
     }
 
     [Fact]
-    public async Task Write_LevelKeyIsMatchedExactly_UpperCaseIsNotTheTenantLevel()
+    public async Task CanRead_NothingGranted_False()
     {
-        // Level keys are lower case (validated at registration); the authorizer compares them exactly
-        GrantManageTenant();
-
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, "TENANT", _tenantId);
-
-        Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
+        Assert.False(await Create().CanReadAsync(Workspace));
     }
 
     [Fact]
-    public async Task Write_OwnTenantWithoutPermission_Forbidden()
+    public async Task CanRead_SignedOut_False()
     {
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, ScopeLevelKeys.Tenant, _tenantId);
+        SignedOut();
 
-        Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
+        Assert.False(await Create().CanReadAsync(Workspace));
+    }
+
+    // ── Children in the settings tree ─────────────────────────────
+
+    [Theory]
+    [InlineData(PermissionKeysAuth.SettingsReadBelow)]
+    [InlineData(PermissionKeysAuth.SettingsManageBelow)]
+    [InlineData(PermissionKeysAuth.ScopesManageBelow)]
+    public async Task SeesAllChildren_BelowRightAtTheParent_True(string key)
+    {
+        Decide(key, Tenant, EffectiveDecision.Allowed);
+
+        Assert.True(await Create().SeesAllChildrenAsync(Tenant));
     }
 
     [Fact]
-    public async Task Write_OtherTenantWithPermission_Forbidden()
+    public async Task SeesAllChildren_BelowRightAboveTheParent_True()
     {
-        GrantManageTenant();
+        Decide(PermissionKeysAuth.SettingsReadBelow, System, EffectiveDecision.Allowed);
 
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, ScopeLevelKeys.Tenant, Guid.NewGuid());
-
-        Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
+        Assert.True(await Create().SeesAllChildrenAsync(Tenant));
     }
 
     [Fact]
-    public async Task Write_TenantLevelWithEmptyScope_Forbidden()
+    public async Task SeesAllChildren_SystemAdmin_True()
     {
-        GrantManageTenant();
+        MakeSystemAdmin();
 
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, ScopeLevelKeys.Tenant, Guid.Empty);
-
-        Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
+        Assert.True(await Create().SeesAllChildrenAsync(Tenant));
     }
 
     [Fact]
-    public async Task Write_NoCurrentTenantAndEmptyScope_Forbidden()
+    public async Task SeesAllChildren_ReadAtTheParentOnly_False()
     {
-        _tenantContext.TenantId.Returns(Guid.Empty);
-        GrantManageTenant();
+        Decide(PermissionKeysAuth.SettingsRead, Tenant, EffectiveDecision.Allowed);
 
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, ScopeLevelKeys.Tenant, Guid.Empty);
-
-        Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
+        Assert.False(await Create().SeesAllChildrenAsync(Tenant));
     }
 
     [Fact]
-    public async Task Delete_OwnTenantWithPermission_Allowed()
+    public async Task SeesAllChildren_SignedOut_False()
     {
-        GrantManageTenant();
+        SignedOut();
 
-        var result = await Create().AuthorizeDeleteAsync(SessionKey, _levelId, ScopeLevelKeys.Tenant, _tenantId);
-
-        Assert.Equal(SettingsAuthorizationResult.Allowed, result);
-    }
-
-    [Fact]
-    public async Task Delete_OtherTenant_Forbidden()
-    {
-        GrantManageTenant();
-
-        var result = await Create().AuthorizeDeleteAsync(SessionKey, _levelId, ScopeLevelKeys.Tenant, Guid.NewGuid());
-
-        Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
-    }
-
-    // ── Levels below Tenant ───────────────────────────────────────
-
-    [Fact]
-    public async Task Write_BelowTenantResolverReturnsCurrentTenant_Allowed()
-    {
-        GrantManageTenant();
-        var groupId = Guid.NewGuid();
-        _resolver.GetOwningTenantIdAsync(_levelId, "group", groupId, Arg.Any<CancellationToken>()).Returns(_tenantId);
-
-        var result = await Create(withResolver: true).AuthorizeWriteAsync(SessionKey, _levelId, "group", groupId);
-
-        Assert.Equal(SettingsAuthorizationResult.Allowed, result);
-    }
-
-    [Fact]
-    public async Task Write_BelowTenantResolverReturnsOtherTenant_Forbidden()
-    {
-        GrantManageTenant();
-        var groupId = Guid.NewGuid();
-        _resolver.GetOwningTenantIdAsync(_levelId, "group", groupId, Arg.Any<CancellationToken>()).Returns(Guid.NewGuid());
-
-        var result = await Create(withResolver: true).AuthorizeWriteAsync(SessionKey, _levelId, "group", groupId);
-
-        Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
-    }
-
-    [Fact]
-    public async Task Write_BelowTenantResolverReturnsNull_Forbidden()
-    {
-        GrantManageTenant();
-        var groupId = Guid.NewGuid();
-        _resolver.GetOwningTenantIdAsync(_levelId, "group", groupId, Arg.Any<CancellationToken>()).Returns((Guid?)null);
-
-        var result = await Create(withResolver: true).AuthorizeWriteAsync(SessionKey, _levelId, "group", groupId);
-
-        Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
-    }
-
-    [Fact]
-    public async Task Write_BelowTenantNoResolver_Forbidden()
-    {
-        GrantManageTenant();
-
-        var result = await Create().AuthorizeWriteAsync(SessionKey, _levelId, "group", Guid.NewGuid());
-
-        Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
-    }
-
-    [Fact]
-    public async Task Write_BelowTenantResolverOwnerButNoPermission_Forbidden()
-    {
-        var groupId = Guid.NewGuid();
-        _resolver.GetOwningTenantIdAsync(_levelId, "group", groupId, Arg.Any<CancellationToken>()).Returns(_tenantId);
-
-        var result = await Create(withResolver: true).AuthorizeWriteAsync(SessionKey, _levelId, "group", groupId);
-
-        Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
+        Assert.False(await Create().SeesAllChildrenAsync(Tenant));
     }
 
     // ── Registration ──────────────────────────────────────────────

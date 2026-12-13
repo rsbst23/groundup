@@ -183,27 +183,30 @@ Settings are cached in memory. A change made through `ISettingsService` clears t
 - The session is counted from the identity provider's `auth_time` (when the user really authenticated), so a silent single sign-on does not restart it. Every login request carries `max_age` with the absolute lifetime, so Keycloak asks for credentials when its own session is older. When a session has reached the limit the API returns `401` with `errorCode: REAUTH_REQUIRED`; the client then starts `POST /auth/login?forceLogin=true`.
 - No token expires later than the user's last sign-in plus the absolute lifetime.
 - `GET /auth/me` returns `issuedAt`, `expiresAt` and `authTime` (UTC) from the current token, so a browser client can show the session's times without reading the HttpOnly cookie.
-- Only a System Admin can change the System values. A Tenant Admin (or a user with `settings.manage`) can change their own current tenant's values. See **Settings authorization** below.
+- Only a System Admin can change the System values. A Tenant Admin (or a user with `settings.manage` there) can change their tenant's values, from that tenant. See **Settings authorization** below.
 
-**Settings authorization (GU-77).** Enforced in the settings services, so it applies to the API and to SDK callers alike.
+**Settings authorization (GU-77, GU-91).** Enforced in the settings services, so it applies to the API and to SDK callers alike. For a value at scope S (`SettingsAuthorizer`, in the auth module):
+
+1. A write or delete needs S to be the request's scope (GU-112) or below it: scopes above are read-only for everyone, System Admins included; to change one, open it (its own tab).
+2. A System Admin is allowed.
+3. At S: `settings.manage` for changes, `settings.read` or `settings.manage` for reads, counting the roles S inherits (a child tenant). A **Deny** there refuses, whatever is held above.
+4. Above S, nearest first: `settings.manage-below` for changes, `settings.read-below` or `settings.manage-below` for reads, allowed at an ancestor allows; denied there refuses. A "below" key does not count at the scope it is held at. The built-in Admins hold every key, so an organization's Tenant Admin manages its workspaces' settings.
 
 | Operation | Rule | Mechanism |
 |---|---|---|
-| Write or delete a value at the System level (or any level above Tenant) | System Admin | `ISettingsAuthorizer`, called inside `SettingsService` |
-| Write or delete a value at the Tenant level | System Admin, or `settings.manage` in that tenant while it is the current tenant (Tenant Admin holds every key) | `ISettingsAuthorizer` |
-| Write or delete a value at a level below Tenant (Group, Case, User) | System Admin, or the Tenant rule for the tenant an `ISettingScopeOwnerResolver` reports; with no resolver, System Admin only (GU-91 moves these rules onto the scope check) | `ISettingsAuthorizer` |
+| Write or delete a value | The rule above; while setup is incomplete, the wizard's keys at System need no user | `ISettingsAuthorizer.AuthorizeWriteAsync` / `AuthorizeDeleteAsync`, called inside `SettingsService` |
+| List settings, read one effective value over HTTP (`GET /api/settings`, `GET /api/settings/{key}`) | The read rule at the request's scope; secrets masked | `ISettingsAuthorizer.CanReadAsync`, inside `SettingsService`; refused with `403 PERMISSION_REQUIRED` naming `settings.read` |
 | Create, update, delete groups, definitions | System Admin | `[RequiresSystemAdmin]` on `ISettingsAdminService` |
-| List settings, groups, definitions | `settings.read` | `[RequiresPermission]` on the interfaces |
-| Read one effective value over HTTP (`GetTypedValueAsync`, `GET /api/settings/{key}`) | `settings.read`; secrets masked | `[RequiresPermission]` on `ISettingsService` |
+| List groups and definitions | `settings.read` | `[RequiresPermission]` on `ISettingsAdminService` |
 | Read one effective value in code (`GetAsync<T>`), list levels, ensure a definition | open (login, seeders and the app read these with no user); `GetAsync<T>` returns the real value, secrets included | none |
 
-- **Why two mechanisms.** The value rules depend on the call's arguments (level and scope), which an attribute cannot see. The static rules use the framework's usual attributes and the `AddAuthorized` proxy.
-- **Registration.** Applications register both services with `AddAuthorized<ISettingsService, SettingsService>()` and `AddAuthorized<ISettingsAdminService, SettingsAdminService>()`. With the auth module registered, the app refuses to start if either is missing. Without the auth module, settings are not restricted (there are no users to check).
+- **Why in the service.** The rules depend on the scope and on rights held above it, which an attribute checked at the request's scope cannot express. `IPermissionService.GetDecisionAtScopeAsync` tells a Deny apart from nothing granted, so a Deny at S beats a "below" right above.
+- **Registration.** Applications register the admin service with `AddAuthorized<ISettingsAdminService, SettingsAdminService>()`; with the auth module registered, the app refuses to start without it. `ISettingsService` needs no proxy. Without the auth module, settings are not restricted (`AllowAllSettingsAuthorizer`).
+- **Cost.** A cached permission decision per chain scope and key; chains are a handful of scopes.
 - **First-run setup.** While setup is incomplete, the wizard's keys (`SettingsSetupAllowlist`) can be written at the System level with no user. After setup completes this no longer applies.
 - **Secrets** are masked in every API read for every user. There is no way to read a secret value through the API. Only in-process code reads the real value, through `GetAsync<T>`, which no endpoint exposes.
-- **Errors.** No user: 401. Not allowed: 403. A caller without rights also gets 403 for an unknown key, so the API does not reveal which keys exist.
-- Object-level security (for example, groups that see only some documents) is a separate, future design in the Security module. `ISettingsAuthorizer` and `ISettingScopeOwnerResolver` are the extension points it can plug into for lower settings levels.
-
+- **Errors.** No user: 401 for writes. Not allowed: 403. A caller without read rights also gets 403 for an unknown key, so the API does not reveal which keys exist.
+- Object-level security (for example, groups that see only some documents) is a separate, future design in the Security module. `ISettingsAuthorizer` is the extension point it can plug into.
 **Revoking access when a membership ends (GU-71).** This is the one place that states the guarantee.
 
 - When a user leaves a tenant, every GroundUp token they hold for that tenant and issued before the leave is rejected: the request is treated as unauthenticated (401 on protected endpoints) and the token cannot be refreshed. Tokens for the user's other tenants keep working. A token issued after the user rejoins works.

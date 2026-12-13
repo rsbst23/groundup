@@ -1,3 +1,4 @@
+using GroundUp.Auth.Core.Enums;
 using GroundUp.Core.Scopes;
 
 namespace GroundUp.Auth.Services;
@@ -48,6 +49,19 @@ public interface IPermissionService
     /// <param name="scope">The scope the permission is needed at.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task<bool> HasPermissionAtScopeAsync(Guid userId, string permissionKey, ScopeRef scope, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The decision for a permission at <paramref name="scope"/> (GU-91): <see cref="EffectiveDecision.Allowed"/>
+    /// when held, <see cref="EffectiveDecision.Denied"/> when an explicit Deny refuses it, else
+    /// <see cref="EffectiveDecision.NotGranted"/>. Lets a caller tell a Deny apart from nothing granted,
+    /// for example so a Deny at a scope beats a right held above it. A System Admin is always allowed;
+    /// an unknown scope is not granted. Same cached data as <see cref="HasPermissionAtScopeAsync"/>.
+    /// </summary>
+    /// <param name="userId">The user identifier.</param>
+    /// <param name="permissionKey">The permission key.</param>
+    /// <param name="scope">The scope the permission is needed at.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<EffectiveDecision> GetDecisionAtScopeAsync(Guid userId, string permissionKey, ScopeRef scope, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// The user's effective permissions at <paramref name="scope"/>, read fresh (not cached), with the

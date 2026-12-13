@@ -37,6 +37,7 @@ namespace GroundUp.Tests.Integration.Auth;
 public sealed class SettingsAuthorizationIntegrationTests : AuthFlowTestBase, IAsyncLifetime
 {
     private const string Key = SessionSettingKeys.TokenLifetimeMinutes;
+    private const string ScopeHeader = GroundUp.Auth.Api.Middleware.RequestScopeResolutionMiddleware.HeaderName;
 
     private readonly List<Guid> _writtenValueIds = new();
     private Guid _systemLevelId;
@@ -132,26 +133,41 @@ public sealed class SettingsAuthorizationIntegrationTests : AuthFlowTestBase, IA
     }
 
     [Fact]
-    public async Task PutValue_SuperAdminSystemLevel_Succeeds()
+    public async Task PutValue_SuperAdminSystemLevelFromSystem_Succeeds()
     {
         var token = await SeedSuperAdminAsync();
 
         // The default value, so other tests in the collection are not affected even before cleanup
-        var response = await Client.SendAsync(Put(token, _systemLevelId, scopeId: null, SessionSettingKeys.TokenLifetimeDefault.ToString()));
+        var request = Put(token, _systemLevelId, scopeId: null, SessionSettingKeys.TokenLifetimeDefault.ToString());
+        request.Headers.Add(ScopeHeader, $"system:{ScopeIds.System}");
+        var response = await Client.SendAsync(request);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         _writtenValueIds.Add(await ReadValueIdAsync(response));
     }
 
     [Fact]
-    public async Task PutValue_SuperAdminAnyTenant_Succeeds()
+    public async Task PutValue_SuperAdminSystemLevelFromATenant_Returns403ReadOnlyAbove()
+    {
+        // GU-91: a scope above the request's scope is read-only for everyone; open it to change it
+        var token = await SeedSuperAdminAsync();
+
+        var response = await Client.SendAsync(Put(token, _systemLevelId, scopeId: null, "10"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task PutValue_SuperAdminAnyTenantFromThatTenant_Succeeds()
     {
         var token = await SeedSuperAdminAsync();
         var tenantId = await SeedTenantAsync("SA any", Slug("any"));
 
-        var response = await Client.SendAsync(Put(token, _tenantLevelId, tenantId, "10"));
+        var request = Put(token, _tenantLevelId, tenantId, "10");
+        request.Headers.Add(ScopeHeader, $"tenant:{tenantId}");
+        var response = await Client.SendAsync(request);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         _writtenValueIds.Add(await ReadValueIdAsync(response));
     }
 
@@ -182,7 +198,7 @@ public sealed class SettingsAuthorizationIntegrationTests : AuthFlowTestBase, IA
         (await CountValuesAsync(otherTenantId)).Should().Be(1);
     }
 
-    // ── Listing reads (settings.read through the proxy) ───────────
+    // ── Listing reads (settings.read, checked by the settings service, GU-91) ──
 
     [Fact]
     public async Task GetAll_TenantAdmin_SucceedsThroughAdminBypass()
@@ -331,10 +347,10 @@ public sealed class SettingsAuthorizationIntegrationTests : AuthFlowTestBase, IA
     }
 
     [Fact]
-    public async Task SampleApp_SettingsServicesAreWrappedAndStartupCheckPasses()
+    public async Task SampleApp_AdminServiceIsWrappedAndStartupCheckPasses()
     {
+        // The settings service checks its own reads and writes (GU-91); the admin service uses attributes
         using var scope = Fixture.Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<ISettingsService>().Should().BeAssignableTo<DispatchProxy>();
         scope.ServiceProvider.GetRequiredService<ISettingsAdminService>().Should().BeAssignableTo<DispatchProxy>();
 
         var validator = new SettingsAuthorizationStartupValidator(

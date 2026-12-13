@@ -23,6 +23,9 @@ internal sealed class SettingsTestGrantAllPermissions : IPermissionService
     public Task<bool> HasPermissionAtScopeAsync(Guid userId, string permissionKey, GroundUp.Core.Scopes.ScopeRef scope, CancellationToken cancellationToken = default)
         => Task.FromResult(true);
 
+    public Task<GroundUp.Auth.Core.Enums.EffectiveDecision> GetDecisionAtScopeAsync(Guid userId, string permissionKey, GroundUp.Core.Scopes.ScopeRef scope, CancellationToken cancellationToken = default)
+        => Task.FromResult(GroundUp.Auth.Core.Enums.EffectiveDecision.Allowed);
+
     public Task<EffectivePermissionsReport> GetEffectivePermissionsAsync(Guid userId, GroundUp.Core.Scopes.ScopeRef scope, CancellationToken cancellationToken = default)
         => Task.FromResult(new EffectivePermissionsReport(true, null, [], EffectivePermissions.None));
 

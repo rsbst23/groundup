@@ -99,5 +99,14 @@ public sealed class SettingsAuthorizationDefaultsTests
         public Task<SettingsAuthorizationResult> AuthorizeDeleteAsync(
             string key, Guid levelId, string? levelKey, Guid scopeId, CancellationToken cancellationToken = default)
             => Task.FromResult(SettingsAuthorizationResult.Forbidden);
+
+        public Task<bool> CanReadAsync(GroundUp.Core.Scopes.ScopeRef scope, CancellationToken cancellationToken = default)
+            => Task.FromResult(false);
+
+        public Task<bool> CanManageAsync(GroundUp.Core.Scopes.ScopeRef scope, CancellationToken cancellationToken = default)
+            => Task.FromResult(false);
+
+        public Task<bool> SeesAllChildrenAsync(GroundUp.Core.Scopes.ScopeRef parent, CancellationToken cancellationToken = default)
+            => Task.FromResult(false);
     }
 }

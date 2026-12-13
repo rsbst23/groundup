@@ -1,4 +1,3 @@
-using GroundUp.Core.Attributes;
 using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
@@ -10,6 +9,13 @@ namespace GroundUp.Core.Abstractions;
 /// setting overrides, retrieving all settings for a scope, and deleting overrides.
 /// The caller provides a scope chain (ordered from most specific to least specific)
 /// and the service resolves the effective value using cascade resolution.
+/// <para>
+/// The list reads and <see cref="GetTypedValueAsync"/> are for callers acting for a user: they ask
+/// <see cref="ISettingsAuthorizer.CanReadAsync"/> for the chain's most specific scope and refuse with
+/// 403 PERMISSION_REQUIRED (GU-91; a "read below" right held above counts, which an attribute checked
+/// at the request's scope could not express). <c>GetAsync&lt;T&gt;</c> is for application code reading its
+/// own configuration and is not checked. Writes and deletes ask <see cref="ISettingsAuthorizer"/> too.
+/// </para>
 /// </summary>
 public interface ISettingsService
 {
@@ -68,7 +74,6 @@ public interface ISettingsService
     /// An <see cref="OperationResult{T}"/> containing a list of
     /// <see cref="ResolvedSettingDto"/> ordered by display order.
     /// </returns>
-    [RequiresPermission("settings.read")]
     Task<OperationResult<IReadOnlyList<ResolvedSettingDto>>> GetAllForScopeAsync(
         IReadOnlyList<SettingScopeEntry> scopeChain,
         CancellationToken cancellationToken = default);
@@ -86,7 +91,6 @@ public interface ISettingsService
     /// An <see cref="OperationResult{T}"/> containing a list of
     /// <see cref="ResolvedSettingDto"/> for the group, ordered by display order.
     /// </returns>
-    [RequiresPermission("settings.read")]
     Task<OperationResult<IReadOnlyList<ResolvedSettingDto>>> GetGroupAsync(
         string groupKey,
         IReadOnlyList<SettingScopeEntry> scopeChain,
@@ -132,7 +136,6 @@ public interface ISettingsService
     /// An <see cref="OperationResult{T}"/> containing a list of
     /// <see cref="ResolvedSettingDto"/> ordered by display order.
     /// </returns>
-    [RequiresPermission("settings.read")]
     Task<OperationResult<IReadOnlyList<ResolvedSettingDto>>> GetAllForScopeAsync(
         CancellationToken cancellationToken = default);
 
@@ -147,7 +150,6 @@ public interface ISettingsService
     /// An <see cref="OperationResult{T}"/> containing a list of
     /// <see cref="ResolvedSettingDto"/> for the group, ordered by display order.
     /// </returns>
-    [RequiresPermission("settings.read")]
     Task<OperationResult<IReadOnlyList<ResolvedSettingDto>>> GetGroupAsync(
         string groupKey,
         CancellationToken cancellationToken = default);
@@ -165,12 +167,11 @@ public interface ISettingsService
     /// setting's value is masked (<c>***REDACTED***</c>), as in the list reads.
     /// </returns>
     /// <remarks>
-    /// This is the read behind <c>GET /api/settings/{key}</c>, so it needs <c>settings.read</c> like the
+    /// This is the read behind <c>GET /api/settings/{key}</c>, so it is checked like the
     /// list reads. Internal code that runs without a user (login, the session policy, seeders, the
     /// setup wizard) reads through <see cref="GetAsync{T}(string, CancellationToken)"/>, which stays open
     /// and returns the real value.
     /// </remarks>
-    [RequiresPermission("settings.read")]
     Task<OperationResult<object?>> GetTypedValueAsync(
         string key,
         CancellationToken cancellationToken = default);

@@ -938,7 +938,7 @@ Build the resource-level ACL system.
 - Query filter integration
 - Events published on access changes
 - Group grants: a group of users sees one subset of documents, another group a different subset (raised during GU-77). Needs its own design discussion before the spec.
-- Settings below the Tenant level (Group, Case, User) can then be authorized by grants: GU-77 left `ISettingScopeOwnerResolver` and `ISettingsAuthorizer` (both in `GroundUp.Core`) as the extension points. Settings code does not need to change.
+- Settings below the Tenant level (Group, Case, User) can then be authorized by grants: GU-77 left `ISettingsAuthorizer` (in `GroundUp.Core`) as the extension point; GU-91 authorizes every level over the scope chain (`settings.manage`, `settings.manage-below`) and removed `ISettingScopeOwnerResolver`.
 
 ### Manual Verification
 1. Create a secured entity (e.g., Document)

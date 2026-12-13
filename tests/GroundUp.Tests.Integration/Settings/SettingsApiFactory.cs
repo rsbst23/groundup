@@ -68,6 +68,10 @@ public sealed class SettingsApiFactory : GroundUpWebApplicationFactory<Program, 
         services.AddScoped<ICurrentUser, SettingsTestIdentity>();
         services.RemoveAll<GroundUp.Auth.Services.IPermissionService>();
         services.AddScoped<GroundUp.Auth.Services.IPermissionService, SettingsTestGrantAllPermissions>();
+        // The scopes in these tests are made-up ids (no tenant rows), so the scope-chain rules of the
+        // settings authorizer (GU-91) cannot apply; SettingsAuthorizationIntegrationTests cover them
+        services.RemoveAll<ISettingsAuthorizer>();
+        services.AddScoped<ISettingsAuthorizer, GroundUp.Services.Settings.AllowAllSettingsAuthorizer>();
 
         // Disable caching for integration tests to avoid stale cache issues
         // (the event-based invalidation requires scoped handler resolution which
