@@ -222,6 +222,52 @@ public sealed class SettingsRepository : ISettingsRepository
     }
 
     /// <inheritdoc />
+    public async Task<PaginatedData<SettingDefinitionDto>> GetDefinitionsPageAsync(
+        FilterParams filter, bool visibleOnly, CancellationToken cancellationToken = default)
+    {
+        var query = Definitions.AsNoTracking();
+        if (visibleOnly)
+        {
+            query = query.Where(d => d.IsVisible);
+        }
+
+        // The page's ids first (filters, sort, count and paging in SQL), then those definitions with details
+        var page = await query.ToPagedListAsync(filter, d => d.Id, DefinitionListOptions, cancellationToken);
+        var byId = (await DefinitionsWithDetails.Where(d => page.Items.Contains(d.Id)).ToListAsync(cancellationToken))
+            .ToDictionary(d => d.Id);
+        return new PaginatedData<SettingDefinitionDto>
+        {
+            Items = page.Items.Where(byId.ContainsKey).Select(id => SettingDefinitionMapper.ToDto(byId[id])).ToList(),
+            PageNumber = page.PageNumber,
+            PageSize = page.PageSize,
+            TotalRecords = page.TotalRecords
+        };
+    }
+
+    /// <summary>The definitions list's fields (GU-91 design §6).</summary>
+    internal static ListQueryOptions<SettingDefinition> DefinitionListOptions { get; } = new()
+    {
+        Fields = new ListFieldMap<SettingDefinition>()
+            .Sort("key", d => d.Key)
+            .Sort("name", d => d.DisplayName)
+            .SortAndFilter("group", d => d.Group != null ? d.Group.Key : null)
+            .SortAndFilter("dataType", d => d.DataType)
+            .Sort("displayOrder", d => d.DisplayOrder)
+            .Search(d => d.Key, d => d.DisplayName),
+        DefaultOrder = q => q.OrderBy(d => d.DisplayOrder).ThenBy(d => d.Key),
+        TieBreaker = d => d.Id
+    };
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> GetScopeIdsWithValuesAsync(
+        Guid definitionId, Guid levelId, CancellationToken cancellationToken = default)
+        => await Values
+            .AsNoTracking()
+            .Where(v => v.SettingDefinitionId == definitionId && v.LevelId == levelId && v.Value != null)
+            .Select(v => v.ScopeId)
+            .ToListAsync(cancellationToken);
+
+    /// <inheritdoc />
     public async Task<SettingValueDto?> DeleteValueAsync(
         Guid definitionId, Guid levelId, Guid scopeId, CancellationToken cancellationToken = default)
     {

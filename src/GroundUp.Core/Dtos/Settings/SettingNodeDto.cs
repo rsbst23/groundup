@@ -1,0 +1,35 @@
+namespace GroundUp.Core.Dtos.Settings;
+
+/// <summary>
+/// One scope of a setting's tree (GU-91): the value set there, the effective value and where it comes
+/// from, and what the caller may do there.
+/// </summary>
+/// <param name="LevelId">The level id (for a write).</param>
+/// <param name="LevelKey">The level key, for example "workspace".</param>
+/// <param name="ScopeId">The scope id.</param>
+/// <param name="Name">The scope's name.</param>
+/// <param name="HasValue">Whether a value is set at this scope.</param>
+/// <param name="Value">The value set here; null when none, when secret, or when the caller may not read here.</param>
+/// <param name="ValueId">The stored value's id (for a delete); null when none.</param>
+/// <param name="EffectiveValue">The value that applies here (masked when secret; null when the caller may not read here).</param>
+/// <param name="SourceLevelKey">Where the effective value comes from; null for the definition default.</param>
+/// <param name="SourceScopeId">Where the effective value comes from; null for the definition default.</param>
+/// <param name="CanRead">Whether the caller may read settings here.</param>
+/// <param name="CanEdit">Whether the caller may change the value here.</param>
+/// <param name="LevelAllowed">Whether the setting can be set at this level at all.</param>
+/// <param name="CanHaveChildren">Whether scopes can sit under this one (the client finds an empty branch when it opens it).</param>
+public sealed record SettingNodeDto(
+    Guid LevelId,
+    string LevelKey,
+    Guid ScopeId,
+    string Name,
+    bool HasValue,
+    string? Value,
+    Guid? ValueId,
+    string? EffectiveValue,
+    string? SourceLevelKey,
+    Guid? SourceScopeId,
+    bool CanRead,
+    bool CanEdit,
+    bool LevelAllowed,
+    bool CanHaveChildren);

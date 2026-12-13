@@ -3,6 +3,7 @@ using GroundUp.Core.Dtos.Scopes;
 using GroundUp.Core.Dtos.Settings;
 using GroundUp.Core.Entities.Scopes;
 using GroundUp.Core.Entities.Settings;
+using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using GroundUp.Data.Abstractions;
 using GroundUp.Repositories.Mappers;
@@ -57,6 +58,43 @@ public sealed class SettingsAdminRepository : ISettingsAdminRepository
         var groups = await Groups.AsNoTracking().OrderBy(g => g.DisplayOrder).ToListAsync(cancellationToken);
         return groups.Select(SettingGroupMapper.ToDto).ToList();
     }
+
+    /// <inheritdoc />
+    public Task<PaginatedData<SettingGroupDto>> GetGroupsPageAsync(FilterParams filter, CancellationToken cancellationToken = default)
+        => Groups.AsNoTracking().ToPagedListAsync(
+            filter,
+            g => new SettingGroupDto(g.Id, g.Key, g.DisplayName, g.Description, g.Icon, g.DisplayOrder),
+            GroupListOptions,
+            cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<PaginatedData<SettingDefinitionDto>> GetDefinitionsPageAsync(FilterParams filter, CancellationToken cancellationToken = default)
+    {
+        // The page's ids in SQL, then those definitions with their levels and options
+        var page = await Definitions.AsNoTracking()
+            .ToPagedListAsync(filter, d => d.Id, SettingsRepository.DefinitionListOptions, cancellationToken);
+        var byId = (await DefinitionsWithDetails().Where(d => page.Items.Contains(d.Id)).ToListAsync(cancellationToken))
+            .ToDictionary(d => d.Id);
+        return new PaginatedData<SettingDefinitionDto>
+        {
+            Items = page.Items.Where(byId.ContainsKey).Select(id => SettingDefinitionMapper.ToDto(byId[id])).ToList(),
+            PageNumber = page.PageNumber,
+            PageSize = page.PageSize,
+            TotalRecords = page.TotalRecords
+        };
+    }
+
+    /// <summary>The groups list's fields (GU-91 design §6).</summary>
+    private static ListQueryOptions<SettingGroup> GroupListOptions { get; } = new()
+    {
+        Fields = new ListFieldMap<SettingGroup>()
+            .Sort("key", g => g.Key)
+            .Sort("name", g => g.DisplayName)
+            .Sort("displayOrder", g => g.DisplayOrder)
+            .Search(g => g.Key, g => g.DisplayName),
+        DefaultOrder = q => q.OrderBy(g => g.DisplayOrder).ThenBy(g => g.Key),
+        TieBreaker = g => g.Id
+    };
 
     /// <inheritdoc />
     public Task<bool> GroupKeyExistsAsync(string key, CancellationToken cancellationToken = default)

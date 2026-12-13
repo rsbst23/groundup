@@ -22,11 +22,11 @@ Requirements: [requirements.md](requirements.md). Design: [design.md](design.md)
 
 ## PR 91b-2: Endpoints and paged lists
 
-- [ ] 3. The chain and children endpoints, paged lists
-  - [ ] 3.1 `SettingNodeDto`, `SettingChainDto`; `GET /api/settings/{key}/values` (§4.2)
-  - [ ] 3.2 `ISettingsScopeBrowser` (default and auth implementations); `GET /api/settings/{key}/values/children` with `overridesOnly` (§4.3)
-  - [ ] 3.3 Paged `GET /api/settings`, definitions and groups (§6, `ListFieldMap`s); `ResolvedSettingDto.SourceLevelKey` and `SourceName`
-  - [ ] 3.4 Integration tests (chain masking and unreadable entries, children with `settings.read-below` and members only, `overridesOnly`, `404` outside the subtree, two scopes with one token, paged lists); query counts for a list page and a children page with about 10,000 workspaces; the API guide's Part 11 and 14.4; all suites; commit; PR info
+- [x] 3. The chain and children endpoints, paged lists
+  - [x] 3.1 `SettingNodeDto`, `SettingChainDto`; `GET /api/settings/{key}/values` (§4.2)
+  - [x] 3.2 `ISettingsScopeBrowser` (default and auth implementations); `GET /api/settings/{key}/values/children` with `overridesOnly` (§4.3)
+  - [x] 3.3 Paged `GET /api/settings`, definitions and groups (§6, `ListFieldMap`s); `ResolvedSettingDto.SourceLevelKey` and `SourceName`
+  - [x] 3.4 Integration tests (chain masking and unreadable entries, children with `settings.read-below` and members only, `overridesOnly`, `404` outside the subtree, two scopes with one token, paged lists); query counts for a list page and a children page with about 10,000 workspaces; the API guide's Part 11 and 14.4; all suites; commit; PR info
   - _Requirements: 3, 4.7, 7_
 
 ## PR 91c: Settings pages

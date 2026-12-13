@@ -9,8 +9,11 @@ using GroundUp.Events;
 using GroundUp.Repositories.Settings;
 using GroundUp.Sample.Scopes;
 using GroundUp.Services.Settings;
+using GroundUp.Auth.Data.Postgres.Scopes;
+using GroundUp.Services.Scopes;
 using GroundUp.Tests.Integration.Auth.QueryCounts;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 
@@ -74,6 +77,58 @@ public sealed class SettingsQueryCountTests : IAsyncLifetime
 
         deep.Count.Should().Be(shallow.Count);
         deep.Result.Data!.Single(r => r.Definition.Key == Key).EffectiveValue.Should().Be("3");
+    }
+
+    [Fact]
+    public async Task TreeChildren_PageOfTenThousandWorkspaces_SameQueriesOnEveryPage()
+    {
+        var first = await CountTreeAsync(t => t.GetChildrenAsync(
+            Key, ScopeLevelKeys.Tenant, _fixture.Leaf, WorkspaceScopeHierarchy.Key, new FilterParams { PageNumber = 1, PageSize = 50 }, false));
+        var later = await CountTreeAsync(t => t.GetChildrenAsync(
+            Key, ScopeLevelKeys.Tenant, _fixture.Leaf, WorkspaceScopeHierarchy.Key, new FilterParams { PageNumber = 50, PageSize = 100 }, false));
+
+        first.Result.Success.Should().BeTrue(first.Result.Message);
+        first.Result.Data!.TotalRecords.Should().Be(ScopeHierarchyFixture.WorkspaceCount);
+        first.Result.Data.Items.Should().HaveCount(50);
+        first.Result.Data.Items[0].EffectiveValue.Should().Be("3", "inherited from the top tenant");
+        later.Result.Data!.Items.Should().HaveCount(100);
+        later.Count.Should().Be(first.Count, "the page size and number do not change the number of queries");
+    }
+
+    [Fact]
+    public async Task TreeChain_DepthSeven_FixedQueries()
+    {
+        var workspace = await _fixture.LevelIdAsync(WorkspaceScopeHierarchy.Key);
+
+        var chain = await CountTreeAsync(t => t.GetChainAsync(Key), new ScopeRef(workspace, _fixture.Workspace));
+
+        chain.Result.Data!.Chain.Should().HaveCount(7);
+        chain.Count.Should().BeLessThanOrEqualTo(8, "the definition, the chain's two hierarchy reads, the levels and one values query");
+    }
+
+    /// <summary>The tree service over Postgres, with the request in the top tenant (or <paramref name="requestScope"/>).</summary>
+    private async Task<(int Count, T Result)> CountTreeAsync<T>(Func<SettingsTreeService, Task<T>> read, ScopeRef? requestScope = null)
+    {
+        var counter = new CountingCommandInterceptor();
+        await using var sample = _fixture.CreateSampleContext(counter);
+        await using var auth = _fixture.CreateAuthContext(counter);
+        IScopeHierarchy[] hierarchies =
+        [
+            new SystemScopeHierarchy(), new TenantScopeHierarchy(auth), new WorkspaceScopeHierarchy(sample)
+        ];
+        var chains = new ScopeChainService(_fixture.Levels, hierarchies, new MemoryCache(new MemoryCacheOptions()), NullLogger<ScopeChainService>.Instance);
+        var request = requestScope ?? new ScopeRef(await _fixture.LevelIdAsync(ScopeLevelKeys.Tenant), _fixture.Top);
+        var tree = new SettingsTreeService(
+            new SettingsRepository(sample, new PostgresUniqueConstraintDetector()),
+            new AllowAllSettingsAuthorizer(),
+            new FixedCurrentScope(request),
+            chains,
+            _fixture.Levels,
+            hierarchies,
+            new NoMemberChildrenBrowser());
+        counter.Reset();
+        var result = await read(tree);
+        return (counter.Count, result);
     }
 
     private async Task<(int Count, T Result)> CountAsync<T>(Func<SettingsService, Task<T>> read)

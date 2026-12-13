@@ -120,6 +120,15 @@ public interface ISettingsService
     Task<OperationResult> DeleteValuesForScopeAsync(Scopes.ScopeRef scope, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// A page of the visible settings resolved for the current scope chain (GU-91, <c>GET /api/settings</c>).
+    /// Sort: <c>key</c>, <c>name</c>, <c>group</c>, <c>displayOrder</c> (default); filter: <c>group</c>
+    /// (group key); search: key and name. Checked like the other reads; secrets masked.
+    /// </summary>
+    /// <param name="filter">Paging, sorting, filters and search.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<OperationResult<PaginatedData<ResolvedSettingDto>>> ListAsync(FilterParams filter, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Resolves a single setting to a typed value using the scope chain
     /// from <see cref="IScopeChainProvider"/>. Convenience overload that
     /// avoids the caller needing to build a scope chain manually.

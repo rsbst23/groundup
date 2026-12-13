@@ -1,6 +1,7 @@
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Dtos.Scopes;
 using GroundUp.Core.Dtos.Settings;
+using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using GroundUp.Data.Abstractions;
 
@@ -45,6 +46,16 @@ public sealed class SettingsAdminService : ISettingsAdminService
         var groups = await _repository.GetAllGroupsAsync(cancellationToken);
         return OperationResult<IReadOnlyList<SettingGroupDto>>.Ok(groups);
     }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<PaginatedData<SettingGroupDto>>> ListGroupsAsync(
+        FilterParams filter, CancellationToken cancellationToken = default)
+        => OperationResult<PaginatedData<SettingGroupDto>>.Ok(await _repository.GetGroupsPageAsync(filter, cancellationToken));
+
+    /// <inheritdoc />
+    public async Task<OperationResult<PaginatedData<SettingDefinitionDto>>> ListDefinitionsAsync(
+        FilterParams filter, CancellationToken cancellationToken = default)
+        => OperationResult<PaginatedData<SettingDefinitionDto>>.Ok(await _repository.GetDefinitionsPageAsync(filter, cancellationToken));
 
     /// <inheritdoc />
     public async Task<OperationResult<SettingGroupDto>> CreateGroupAsync(

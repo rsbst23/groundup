@@ -315,6 +315,28 @@ public sealed class SettingsService : ISettingsService
     }
 
     /// <inheritdoc />
+    public async Task<OperationResult<PaginatedData<ResolvedSettingDto>>> ListAsync(FilterParams filter, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        var scopeChain = await _scopeChainProvider.GetScopeChainAsync(cancellationToken);
+        if (await RefuseReadAsync<PaginatedData<ResolvedSettingDto>>(scopeChain, cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
+        // A page of definitions in SQL, then that page's values in one query (GU-91 design §6)
+        var page = await _repository.GetDefinitionsPageAsync(filter, visibleOnly: true, cancellationToken);
+        var items = await ResolveDefinitionsAsync(page.Items, scopeChain, cancellationToken);
+        return OperationResult<PaginatedData<ResolvedSettingDto>>.Ok(new PaginatedData<ResolvedSettingDto>
+        {
+            Items = items,
+            PageNumber = page.PageNumber,
+            PageSize = page.PageSize,
+            TotalRecords = page.TotalRecords
+        });
+    }
+
+    /// <inheritdoc />
     public async Task<OperationResult> DeleteValuesForScopeAsync(ScopeRef scope, CancellationToken cancellationToken = default)
     {
         var keys = await _repository.DeleteValuesForScopeAsync(scope.LevelId, scope.ScopeId, cancellationToken);
@@ -662,7 +684,7 @@ public sealed class SettingsService : ISettingsService
     }
 
     /// <summary>
-    /// Resolves all settings from the database (bypassing cache).
+    /// Resolves all visible settings from the database (bypassing cache).
     /// </summary>
     private async Task<OperationResult<IReadOnlyList<ResolvedSettingDto>>> ResolveAllFromDatabaseAsync(
         IReadOnlyList<SettingScopeEntry> scopeChain,
@@ -670,69 +692,12 @@ public sealed class SettingsService : ISettingsService
     {
         // Lists leave out hidden definitions (GU-91); a read by key still finds them
         var definitions = (await _repository.GetAllDefinitionsAsync(cancellationToken)).Where(d => d.IsVisible).ToList();
-
-        var definitionIds = definitions.Select(d => d.Id).ToList();
-
-        var allValues = await _repository.GetValuesAsync(definitionIds, scopeChain, cancellationToken);
-
-        var results = new List<ResolvedSettingDto>(definitions.Count);
-
-        foreach (var definition in definitions)
-        {
-            var resolved = ResolveEffectiveValue(definition, allValues, scopeChain);
-            var effectiveValue = resolved.Value;
-
-            // Req 3.4: short-circuit null/empty/whitespace before calling Decrypt
-            if (definition.IsEncrypted && !string.IsNullOrWhiteSpace(effectiveValue))
-            {
-                if (_encryptionProvider is null)
-                {
-                    // Skip this setting — cannot decrypt without provider
-                    effectiveValue = null;
-                }
-                else
-                {
-                    effectiveValue = _encryptionProvider.Decrypt(effectiveValue);
-                }
-            }
-
-            // Req 4.2–4.8: single-pass secret reference resolution on read path
-            if (effectiveValue is not null && effectiveValue.StartsWith("secretref://", StringComparison.Ordinal))
-            {
-                if (_secretResolver is not null)
-                {
-                    var resolvedSecret = await _secretResolver.ResolveAsync(effectiveValue, cancellationToken);
-                    if (resolvedSecret is not null)
-                    {
-                        effectiveValue = resolvedSecret;
-                    }
-                    else
-                    {
-                        effectiveValue = null;
-                    }
-                }
-                // No resolver registered → literal pass-through (Req 4.3)
-            }
-
-            if (definition.IsSecret && effectiveValue is not null)
-            {
-                effectiveValue = SecretMask;
-            }
-
-            results.Add(new ResolvedSettingDto(
-                definition,
-                effectiveValue,
-                resolved.SourceLevelId,
-                resolved.SourceScopeId,
-                resolved.IsInherited));
-        }
-
-        var ordered = results.OrderBy(r => r.Definition.DisplayOrder).ToList();
-        return OperationResult<IReadOnlyList<ResolvedSettingDto>>.Ok(ordered);
+        var results = await ResolveDefinitionsAsync(definitions, scopeChain, cancellationToken);
+        return OperationResult<IReadOnlyList<ResolvedSettingDto>>.Ok(results.OrderBy(r => r.Definition.DisplayOrder).ToList());
     }
 
     /// <summary>
-    /// Resolves all settings in a group from the database (bypassing cache).
+    /// Resolves all visible settings in a group from the database (bypassing cache).
     /// </summary>
     private async Task<OperationResult<IReadOnlyList<ResolvedSettingDto>>> ResolveGroupFromDatabaseAsync(
         string groupKey,
@@ -748,48 +713,42 @@ public sealed class SettingsService : ISettingsService
         }
 
         var definitions = (await _repository.GetDefinitionsByGroupAsync(group.Id, cancellationToken)).Where(d => d.IsVisible).ToList();
+        var results = await ResolveDefinitionsAsync(definitions, scopeChain, cancellationToken);
+        return OperationResult<IReadOnlyList<ResolvedSettingDto>>.Ok(results.OrderBy(r => r.Definition.DisplayOrder).ToList());
+    }
 
+    /// <summary>
+    /// The effective values of <paramref name="definitions"/> for the chain: one values query for all of
+    /// them (GU-91), decrypted, secret references resolved, secrets masked, and where each comes from
+    /// (the source scope's level key and name, from the chain; no extra query).
+    /// </summary>
+    private async Task<List<ResolvedSettingDto>> ResolveDefinitionsAsync(
+        IReadOnlyList<SettingDefinitionDto> definitions,
+        IReadOnlyList<SettingScopeEntry> scopeChain,
+        CancellationToken cancellationToken)
+    {
         var definitionIds = definitions.Select(d => d.Id).ToList();
-
         var allValues = await _repository.GetValuesAsync(definitionIds, scopeChain, cancellationToken);
+        var names = await ChainNamesAsync(scopeChain, cancellationToken);
 
         var results = new List<ResolvedSettingDto>(definitions.Count);
-
         foreach (var definition in definitions)
         {
             var resolved = ResolveEffectiveValue(definition, allValues, scopeChain);
             var effectiveValue = resolved.Value;
 
-            // Req 3.4: short-circuit null/empty/whitespace before calling Decrypt
-            if (definition.IsEncrypted && !string.IsNullOrWhiteSpace(effectiveValue))
+            // Req 3.4: short-circuit null/empty/whitespace before calling Decrypt; a stored value only
+            // (the definition default is stored plain)
+            if (resolved.SourceLevelId is not null && definition.IsEncrypted && !string.IsNullOrWhiteSpace(effectiveValue))
             {
-                if (_encryptionProvider is null)
-                {
-                    // Skip this setting — cannot decrypt without provider
-                    effectiveValue = null;
-                }
-                else
-                {
-                    effectiveValue = _encryptionProvider.Decrypt(effectiveValue);
-                }
+                // Without a provider the value cannot be read
+                effectiveValue = _encryptionProvider?.Decrypt(effectiveValue);
             }
 
             // Req 4.2–4.8: single-pass secret reference resolution on read path
-            if (effectiveValue is not null && effectiveValue.StartsWith("secretref://", StringComparison.Ordinal))
+            if (effectiveValue is not null && effectiveValue.StartsWith("secretref://", StringComparison.Ordinal) && _secretResolver is not null)
             {
-                if (_secretResolver is not null)
-                {
-                    var resolvedSecret = await _secretResolver.ResolveAsync(effectiveValue, cancellationToken);
-                    if (resolvedSecret is not null)
-                    {
-                        effectiveValue = resolvedSecret;
-                    }
-                    else
-                    {
-                        effectiveValue = null;
-                    }
-                }
-                // No resolver registered → literal pass-through (Req 4.3)
+                effectiveValue = await _secretResolver.ResolveAsync(effectiveValue, cancellationToken);
             }
 
             if (definition.IsSecret && effectiveValue is not null)
@@ -797,18 +756,41 @@ public sealed class SettingsService : ISettingsService
                 effectiveValue = SecretMask;
             }
 
+            var source = resolved.SourceLevelId is { } levelId && resolved.SourceScopeId is { } scopeId
+                && names.TryGetValue(new SettingScopeEntry(levelId, scopeId), out var name)
+                ? name
+                : default;
             results.Add(new ResolvedSettingDto(
                 definition,
                 effectiveValue,
                 resolved.SourceLevelId,
                 resolved.SourceScopeId,
-                resolved.IsInherited));
+                resolved.IsInherited,
+                source.LevelKey,
+                source.Name));
         }
 
-        var ordered = results.OrderBy(r => r.Definition.DisplayOrder).ToList();
-        return OperationResult<IReadOnlyList<ResolvedSettingDto>>.Ok(ordered);
+        return results;
     }
 
+    /// <summary>The chain's scopes by (level, scope): their level key and name; empty without chain support.</summary>
+    private async Task<Dictionary<SettingScopeEntry, (string? LevelKey, string? Name)>> ChainNamesAsync(
+        IReadOnlyList<SettingScopeEntry> scopeChain, CancellationToken cancellationToken)
+    {
+        var names = new Dictionary<SettingScopeEntry, (string? LevelKey, string? Name)>();
+        if (_chains is null || scopeChain.Count == 0
+            || await _chains.GetChainAsync(new ScopeRef(scopeChain[0].LevelId, scopeChain[0].ScopeId), cancellationToken) is not { } chain)
+        {
+            return names;
+        }
+
+        foreach (var node in chain.Nodes)
+        {
+            names[new SettingScopeEntry(node.Scope.LevelId, node.Scope.ScopeId)] = (node.LevelKey, node.Name);
+        }
+
+        return names;
+    }
     /// <summary>
     /// Computes a deterministic hash from the scope chain entries for use in cache keys.
     /// Uses <see cref="HashCode.Combine"/> on ordered (LevelId, ScopeId) pairs.

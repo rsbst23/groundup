@@ -1,6 +1,7 @@
 using GroundUp.Api.Controllers;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Dtos.Settings;
+using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using Microsoft.AspNetCore.Mvc;
 
@@ -26,15 +27,21 @@ public sealed class SettingGroupsController : BaseController
     }
 
     /// <summary>
-    /// Gets all setting groups ordered by display order.
+    /// A page of setting groups (GU-91). Sort: key, name, displayOrder (default); search: key and name.
     /// </summary>
+    /// <param name="filterParams">Paging, sorting and search.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A list of all setting groups.</returns>
+    /// <returns>A page of setting groups, with the paging headers.</returns>
     [HttpGet]
-    public async Task<ActionResult<OperationResult<IReadOnlyList<SettingGroupDto>>>> GetAll(
-        CancellationToken cancellationToken = default)
+    public async Task<ActionResult<OperationResult<PaginatedData<SettingGroupDto>>>> GetAll(
+        [FromQuery] FilterParams filterParams, CancellationToken cancellationToken = default)
     {
-        var result = await _adminService.GetAllGroupsAsync(cancellationToken);
+        var result = await _adminService.ListGroupsAsync(filterParams, cancellationToken);
+        if (result.Success && result.Data is not null)
+        {
+            AddPaginationHeaders(result.Data);
+        }
+
         return ToActionResult(result);
     }
 

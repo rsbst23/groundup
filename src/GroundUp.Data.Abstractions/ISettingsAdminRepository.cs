@@ -1,5 +1,6 @@
 using GroundUp.Core.Dtos.Scopes;
 using GroundUp.Core.Dtos.Settings;
+using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 
 namespace GroundUp.Data.Abstractions;
@@ -24,6 +25,11 @@ public interface ISettingsAdminRepository
     /// <summary>Returns all groups ordered by display order.</summary>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task<IReadOnlyList<SettingGroupDto>> GetAllGroupsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>A page of groups (GU-91). Sort: key, name, displayOrder (default); search: key and name.</summary>
+    /// <param name="filter">Paging, sorting and search.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<PaginatedData<SettingGroupDto>> GetGroupsPageAsync(FilterParams filter, CancellationToken cancellationToken = default);
 
     /// <summary>True when a group with this exact key exists.</summary>
     /// <param name="key">The group key.</param>
@@ -56,6 +62,14 @@ public interface ISettingsAdminRepository
     /// <summary>Returns all definitions with allowed levels and options, ordered by display order.</summary>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task<IReadOnlyList<SettingDefinitionDto>> GetAllDefinitionsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// A page of definitions with their levels and options (GU-91). Sort: key, name, group, dataType,
+    /// displayOrder (default); filter: group (its key), dataType; search: key and name.
+    /// </summary>
+    /// <param name="filter">Paging, sorting, filters and search.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<PaginatedData<SettingDefinitionDto>> GetDefinitionsPageAsync(FilterParams filter, CancellationToken cancellationToken = default);
 
     /// <summary>Returns the definition with this id (with allowed levels and options), or null.</summary>
     /// <param name="id">The definition id.</param>

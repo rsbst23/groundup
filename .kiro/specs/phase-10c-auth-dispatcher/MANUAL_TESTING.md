@@ -473,27 +473,27 @@ Before the tenantless-session work this was a `403 ACCESS_DENIED`. Now the user 
 
 The timeouts are runtime settings, changed through the settings API with no restart: `auth.session.token-lifetime-minutes` (2 to 120, default 15; also the inactivity timeout) and `auth.session.absolute-lifetime-minutes` (10 to 1440, default 480). Each can be set at the System level and, shorter only, per tenant. `appsettings` values are only a fallback when settings cannot be read.
 
-**Who may change settings (GU-77):**
+**Who may change settings (GU-77, GU-91):** a value is changed from its own scope or one above it, never from below (the request's scope: the token's default, or `X-GroundUp-Scope`, GU-112).
 
 | Change | Allowed for | Others get |
 |---|---|---|
-| A System value | SuperAdmin (Sam) | **403** |
-| A tenant's value | SuperAdmin, or a TenantAdmin (or a user with `settings.manage.tenant`) **of that tenant**, while it is their current tenant | **403** |
-| Levels, groups, definitions (create, update, delete) | SuperAdmin | **403** |
-| List settings, groups, definitions (`GET /api/settings`, `GET /api/settings/groups`, `GET /api/settings/definitions`) | `settings.read` (SuperAdmin and TenantAdmin have it) | **403** |
-| One effective value (`GET /api/settings/{key}`) | `settings.read` (SuperAdmin and TenantAdmin have it) | **403** (also with no sign-in) |
+| A System value | System Admin (Sam), from System | **403** |
+| A tenant's value | System Admin, or a Tenant Admin (or a user with `settings.manage`) **of that tenant**, or someone with `settings.manage-below` above it; from that tenant (or above) | **403** |
+| Groups, definitions (create, update, delete) | System Admin | **403** |
+| List settings, groups, definitions (`GET /api/settings`, `GET /api/settings/groups`, `GET /api/settings/definitions`; paged, with `searchTerm`, `sortBy`, `pageNumber`, `pageSize`) | `settings.read` at the request's scope (or `settings.read-below` above it) | **403** |
+| One effective value (`GET /api/settings/{key}`), the chain (`GET /api/settings/{key}/values`), the children below (`GET /api/settings/{key}/values/children?parentLevel=&parentScopeId=&level=`) | the same read rule | **403** (also with no sign-in) |
 | The levels (`GET /api/settings/levels`) | anyone (the app itself reads these during login) | — |
 
 With no sign-in, a change returns **401**. Secret values are always masked (`***REDACTED***`), for every user.
 
 1. **Find the level ids.** `GET /api/settings/levels` → note the `id` of `System` and of `Tenant`.
 2. **Alice cannot change the System value.** Log out fully, log in as Alice (Recipe 1), then `POST /auth/set-tenant` to `My Test Org` (as in 4.4). `PUT /api/settings/auth.session.token-lifetime-minutes` with `{ "value": "2", "levelId": "<System id>" }`. Expected: **403**.
-3. **Sam shortens the token lifetime.** Log out fully, log in as Sam (Recipe 1). Same `PUT` as in step 2. Expected: **200**; note `data.id` for step 7. Log out fully and log in as Alice again, scoped to `My Test Org`. Then `POST /auth/refresh`: the new `AuthToken` expires in 2 minutes (DevTools → Application → Cookies, **Expires**).
+3. **Sam shortens the token lifetime.** Log out fully, log in as Sam (Recipe 1); his session is at System. Same `PUT` as in step 2. Expected: **200**; note `data.id` for step 7. Log out fully and log in as Alice again, scoped to `My Test Org`. Then `POST /auth/refresh`: the new `AuthToken` expires in 2 minutes (DevTools → Application → Cookies, **Expires**).
 4. **Refresh.** Refresh only happens in a window: the token must be **more than half its lifetime old but not yet expired**, so **between 1 and 2 minutes** after it was issued. Wait about 70 seconds, then `GET /auth/me`. Expected: **200** and a **new** `AuthToken` cookie in the response headers (Network → Response Headers → `Set-Cookie`).
 
    If you wait **past 2 minutes** the token has expired and cannot be refreshed: `GET /auth/me` returns **401** and you log in again (Recipe 1). That is correct; you missed the window.
 5. **A tenant can only shorten.** Still as Alice in `My Test Org`, using its id from `GET /auth/me/tenants`: `PUT /api/settings/auth.session.token-lifetime-minutes` with `{ "value": "5", "levelId": "<Tenant id>", "scopeId": "<My Test Org id>" }`. Expected: **400**, the tenant value cannot be longer than the System value (2). With `"value": "2"` it is accepted (**200**; note `data.id`).
-6. **Only the current tenant, and the bounds.** Same `PUT` with `"value": "2"` and the `scopeId` of `Second Org` (Alice is its TenantAdmin too, but it is not her current tenant). Expected: **403**. With `My Test Org` again: `"value": "1"` → **400** (minimum 2), and `PUT /api/settings/auth.session.absolute-lifetime-minutes` with `{ "value": "1", "levelId": "<Tenant id>", "scopeId": "<My Test Org id>" }` → **400** (minimum 10).
+6. **Only from that tenant, and the bounds.** Same `PUT` with `"value": "2"` and the `scopeId` of `Second Org` (Alice is its Tenant Admin too, but the request is in `My Test Org`). Expected: **403**. Add the header `X-GroundUp-Scope: tenant:<Second Org id>` and it is accepted (**200**; delete it again in step 7). With `My Test Org` again: `"value": "1"` → **400** (minimum 2), and `PUT /api/settings/auth.session.absolute-lifetime-minutes` with `{ "value": "1", "levelId": "<Tenant id>", "scopeId": "<My Test Org id>" }` → **400** (minimum 10).
 7. **Put it back.** As Alice: `DELETE /api/settings/values/<id>` for the tenant value. Then as Sam: the same for the System value (as Alice it returns **403**). The defaults apply again on the next token.
 
 ---
@@ -672,7 +672,7 @@ Checks that the session is counted from when the user really typed their passwor
 ### 14.4 `max_age` makes an old session ask for the password
 Uses the shortest allowed absolute lifetime (10 minutes), so it takes about 11 minutes.
 
-1. Log in as Sam (System values need a SuperAdmin; see Part 11) and set the System values through the settings API (Part 11 shows how to get the System level id): `PUT /api/settings/auth.session.token-lifetime-minutes` with `{ "value": "2", "levelId": "<System id>" }`, then `PUT /api/settings/auth.session.absolute-lifetime-minutes` with `{ "value": "10", "levelId": "<System id>" }`. Note each response's `data.id`. No restart is needed.
+1. Log in as Sam (System values need a System Admin, from System; see Part 11) and set the System values through the settings API (Part 11 shows how to get the System level id): `PUT /api/settings/auth.session.token-lifetime-minutes` with `{ "value": "2", "levelId": "<System id>" }`, then `PUT /api/settings/auth.session.absolute-lifetime-minutes` with `{ "value": "10", "levelId": "<System id>" }`. Note each response's `data.id`. No restart is needed.
 2. Log out fully, then log in as Alice with the password (`POST /auth/login?forceLogin=true`, Recipe 1 step 2). `POST /auth/login` now returns `max_age=600`.
 3. Wait 11 minutes. Run Recipe 1 (`POST /auth/login`, no `forceLogin`).
 4. **Expected:** Keycloak shows the **login form**, even though its own SSO session (30 minutes idle, 8 hours maximum) is still alive, because the last sign-in is older than `max_age`. After you sign in, `auth_time` is now.

@@ -46,6 +46,10 @@ public static class SettingsServiceCollectionExtensions
         // Settings authorization: allow-all default, replaced by the auth module when it is registered
         services.TryAddScoped<ISettingsAuthorizer, AllowAllSettingsAuthorizer>();
 
+        // GU-91: a setting over the scope tree; the member-children browser is replaced by the auth module
+        services.AddScoped<ISettingsTreeService, SettingsTreeService>();
+        services.TryAddScoped<ISettingsScopeBrowser, NoMemberChildrenBrowser>();
+
         // Phase 6C: admin service
         services.AddScoped<ISettingsAdminService, SettingsAdminService>();
 

@@ -1,6 +1,7 @@
 using GroundUp.Api.Controllers;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Dtos.Settings;
+using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using Microsoft.AspNetCore.Mvc;
 
@@ -26,15 +27,22 @@ public sealed class SettingDefinitionsController : BaseController
     }
 
     /// <summary>
-    /// Gets all setting definitions with their associated options.
+    /// A page of setting definitions with their levels and options (GU-91). Sort: key, name, group,
+    /// dataType, displayOrder (default); filter: group, dataType; search: key and name.
     /// </summary>
+    /// <param name="filterParams">Paging, sorting, filters and search.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A list of all setting definitions.</returns>
+    /// <returns>A page of setting definitions, with the paging headers.</returns>
     [HttpGet]
-    public async Task<ActionResult<OperationResult<IReadOnlyList<SettingDefinitionDto>>>> GetAll(
-        CancellationToken cancellationToken = default)
+    public async Task<ActionResult<OperationResult<PaginatedData<SettingDefinitionDto>>>> GetAll(
+        [FromQuery] FilterParams filterParams, CancellationToken cancellationToken = default)
     {
-        var result = await _adminService.GetAllDefinitionsAsync(cancellationToken);
+        var result = await _adminService.ListDefinitionsAsync(filterParams, cancellationToken);
+        if (result.Success && result.Data is not null)
+        {
+            AddPaginationHeaders(result.Data);
+        }
+
         return ToActionResult(result);
     }
 

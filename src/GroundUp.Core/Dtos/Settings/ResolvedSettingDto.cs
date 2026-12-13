@@ -23,9 +23,13 @@ namespace GroundUp.Core.Dtos.Settings;
 /// or from the definition default. False if the value is directly set at the most
 /// specific scope entry (first entry in the scope chain).
 /// </param>
+/// <param name="SourceLevelKey">The source level's key (GU-91); null for the definition default.</param>
+/// <param name="SourceName">The source scope's name (GU-91); null for the definition default.</param>
 public record ResolvedSettingDto(
     SettingDefinitionDto Definition,
     string? EffectiveValue,
     Guid? SourceLevelId,
     Guid? SourceScopeId,
-    bool IsInherited);
+    bool IsInherited,
+    string? SourceLevelKey = null,
+    string? SourceName = null);
