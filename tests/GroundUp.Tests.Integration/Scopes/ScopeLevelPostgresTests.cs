@@ -4,7 +4,7 @@ using GroundUp.Core.Entities.Settings;
 using GroundUp.Core.Scopes;
 using GroundUp.Data.Postgres;
 using GroundUp.Repositories.Scopes;
-using GroundUp.Sample.Data;
+using ProjectTracker.Api.Data;
 using GroundUp.Services.Scopes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -205,11 +205,11 @@ public sealed class ScopeLevelPostgresTests : IAsyncLifetime
             .SyncAsync(new ScopeLevelOptions().GetDefinitions());
     }
 
-    private SampleDbContext CreateContext()
+    private ProjectTrackerDbContext CreateContext()
     {
-        var options = new DbContextOptionsBuilder<SampleDbContext>()
+        var options = new DbContextOptionsBuilder<ProjectTrackerDbContext>()
             .UseNpgsql(_postgres.GetConnectionString())
             .Options;
-        return new SampleDbContext(options);
+        return new ProjectTrackerDbContext(options);
     }
 }

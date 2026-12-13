@@ -1,0 +1,39 @@
+# End-to-end tests (Playwright)
+
+A real browser (Chromium) clicks through the sample web app against the running dev stack. Each spec scripts a part of [TESTING.md](../TESTING.md); the manual stays the readable version of the same steps.
+
+| Spec | TESTING.md |
+|---|---|
+| `scoped-access.spec.ts` | Part 7: Scoped access (GU-105) |
+| `scope-per-tab.spec.ts` | Part 8: Each tab in its own scope (GU-112) |
+| `settings.spec.ts` | Part 9: Settings (GU-91) |
+
+## Running them
+
+1. The dev stack, set up once after a reset (see TESTING.md, Before You Start):
+   ```powershell
+   .\scripts\dev-reset.ps1 -Force     # only for a fresh environment
+   # start the API (F5, or: dotnet run --project apps/ProjectTracker/ProjectTracker.Api --urls http://localhost:5000)
+   .\scripts\dev-setup.ps1            # then restart the API
+   ```
+2. The web app's dev server, in `apps/ProjectTracker/ProjectTracker.Web`: `npm run dev` (http://localhost:5173).
+3. The browser, once per machine: `npx playwright install chromium`.
+4. The tests, in `apps/ProjectTracker/ProjectTracker.Web`:
+   ```powershell
+   npm run e2e            # all specs, headless
+   npx playwright test --headed --debug   # watch and step through
+   npm run e2e:report     # the last run's report, with screenshots and traces of failures
+   ```
+
+The tests start no servers. Every run creates new people and organizations named with the run's id (`e2e-alice-251208153012@example.com`, `E2E Org 251208153012`), so runs need no reset in between and do not collide; a reset clears them.
+
+## No email is sent
+
+The dev `.env` may point Keycloak at a real SMTP server (for example Gmail), and Keycloak verifies email addresses on sign-up. So the tests never register through Keycloak's form: they create each account through Keycloak's admin API with the email already verified (`support/keycloakAdmin.ts`, the master login `admin` / `admin`), then sign in. Invitations go to the sample API's development mailbox (`/api/dev/invitation-emails`), not to SMTP.
+
+## Writing a spec
+
+- One `test.describe.serial` per TESTING.md part: the steps share people and run in order.
+- `support/app.ts` has the helpers: a browser per person (`openBrowser`; a second tab is `person.context.newPage()`, signed in too), sign-up with an organization, sign-in, the scope picker (by tree or by search), a workspace, a role, an invitation accepted, the navigation.
+- Find elements by role and accessible name (`getByRole`, `getByLabel`), as a person would; avoid CSS classes except for MUI parts with no role (a chip's delete icon).
+- Settings: `E2E_BASE_URL`, `E2E_KEYCLOAK_URL`, `E2E_KEYCLOAK_REALM`, `E2E_KEYCLOAK_ADMIN`, `E2E_KEYCLOAK_ADMIN_PASSWORD`.

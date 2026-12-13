@@ -6,9 +6,9 @@ using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using GroundUp.Data.Postgres;
 using GroundUp.Repositories.Scopes;
-using GroundUp.Sample.Data;
-using GroundUp.Sample.Entities;
-using GroundUp.Sample.Scopes;
+using ProjectTracker.Api.Data;
+using ProjectTracker.Api.Entities;
+using ProjectTracker.Api.Scopes;
 using GroundUp.Services.Scopes;
 using GroundUp.Tests.Integration.Auth.QueryCounts;
 using Microsoft.EntityFrameworkCore;
@@ -86,15 +86,15 @@ public sealed class ScopeHierarchyFixture : IAsyncLifetime
         return new AuthDbContext(builder.Options);
     }
 
-    public SampleDbContext CreateSampleContext(CountingCommandInterceptor? counter = null)
+    public ProjectTrackerDbContext CreateSampleContext(CountingCommandInterceptor? counter = null)
     {
-        var builder = new DbContextOptionsBuilder<SampleDbContext>().UseNpgsql(ConnectionString);
+        var builder = new DbContextOptionsBuilder<ProjectTrackerDbContext>().UseNpgsql(ConnectionString);
         if (counter is not null)
         {
             builder.AddInterceptors(counter);
         }
 
-        return new SampleDbContext(builder.Options);
+        return new ProjectTrackerDbContext(builder.Options);
     }
 
     public async Task<Guid> LevelIdAsync(string key) => (await Levels.GetAsync(key))!.Id;

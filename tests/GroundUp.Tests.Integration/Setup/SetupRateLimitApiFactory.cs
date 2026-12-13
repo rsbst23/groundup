@@ -4,7 +4,7 @@ using System.Threading.RateLimiting;
 using GroundUp.Api.Authentication;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Results;
-using GroundUp.Sample.Data;
+using ProjectTracker.Api.Data;
 using GroundUp.Tests.Common.Fixtures;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
@@ -23,7 +23,7 @@ namespace GroundUp.Tests.Integration.Setup;
 /// Uses X-Test-RemoteIp header to simulate remote IP addresses since WebApplicationFactory
 /// does not set HttpContext.Connection.RemoteIpAddress.
 /// </summary>
-public sealed class SetupRateLimitApiFactory : GroundUpWebApplicationFactory<Program, SampleDbContext>
+public sealed class SetupRateLimitApiFactory : GroundUpWebApplicationFactory<Program, ProjectTrackerDbContext>
 {
     /// <summary>Controls whether the bootstrap state reports setup as complete.</summary>
     public static volatile bool IsSetupComplete = false;

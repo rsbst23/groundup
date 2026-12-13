@@ -46,10 +46,10 @@ try {
     if (-not $ready) { throw 'Postgres did not become ready within 90 seconds.' }
 
     Write-Host '=== Applying migrations ===' -ForegroundColor Cyan
-    dotnet ef database update --project samples/GroundUp.Sample --startup-project samples/GroundUp.Sample --context SampleDbContext
-    if ($LASTEXITCODE -ne 0) { throw 'The SampleDbContext migrations failed.' }
+    dotnet ef database update --project apps/ProjectTracker/ProjectTracker.Api --startup-project apps/ProjectTracker/ProjectTracker.Api --context ProjectTrackerDbContext
+    if ($LASTEXITCODE -ne 0) { throw 'The ProjectTrackerDbContext migrations failed.' }
     # Until GU-104 migrates the auth context at startup
-    dotnet ef database update --project src/GroundUp.Auth.Data.Postgres --startup-project samples/GroundUp.Sample --context AuthDbContext
+    dotnet ef database update --project src/GroundUp.Auth.Data.Postgres --startup-project apps/ProjectTracker/ProjectTracker.Api --context AuthDbContext
     if ($LASTEXITCODE -ne 0) { throw 'The AuthDbContext migrations failed.' }
 
     Write-Host ''

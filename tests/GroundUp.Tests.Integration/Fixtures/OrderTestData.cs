@@ -1,5 +1,5 @@
-using GroundUp.Sample.Data;
-using GroundUp.Sample.Entities;
+using ProjectTracker.Api.Data;
+using ProjectTracker.Api.Entities;
 
 namespace GroundUp.Tests.Integration.Fixtures;
 
@@ -15,7 +15,7 @@ public static class OrderTestData
     /// <summary>The organization the customers and orders belong to (they are tenant-scoped, GU-92).</summary>
     public static readonly Guid TenantId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
 
-    public static void SeedTestOrders(SampleDbContext context)
+    public static void SeedTestOrders(ProjectTrackerDbContext context)
     {
         var alice = new Customer
         {

@@ -13,11 +13,11 @@ Requirements: [requirements.md](requirements.md). Design: [design.md](design.md)
 
 ## PR 115b: Project Tracker's place and names
 
-- [ ] 2. The move to `apps/ProjectTracker`
-  - [ ] 2.1 `git mv` to `apps/ProjectTracker/ProjectTracker.Api`, `.Web`, `.Tests.Integration`; commit (renames only)
-  - [ ] 2.2 Namespaces `ProjectTracker.*`, `ProjectTrackerDbContext`, `AddProjectTrackerDevTools`, project and assembly names, the solution, the web package name, the titles (design §3)
-  - [ ] 2.3 References: CLAUDE.md, ARCHITECTURE.md, BUILD_PHASES.md, the steering file, READMEs, `.vscode`, `.gitignore`, `scripts/`, `.env.example`, TESTING.md, the e2e README, the framework test projects' references
-  - [ ] 2.4 All suites, e2e included, from the new paths; commit; PR info
+- [x] 2. The move to `apps/ProjectTracker`
+  - [x] 2.1 `git mv` to `apps/ProjectTracker/ProjectTracker.Api`, `.Web`, `.Tests.Integration`; commit (renames only)
+  - [x] 2.2 Namespaces `ProjectTracker.*`, `ProjectTrackerDbContext`, `AddProjectTrackerDevTools`, project and assembly names, the solution, the web package name, the titles (design §3)
+  - [x] 2.3 References: CLAUDE.md, ARCHITECTURE.md, BUILD_PHASES.md, the steering file, READMEs, `.vscode`, `.gitignore`, `scripts/`, `.env.example`, TESTING.md, the e2e README, the framework test projects' references
+  - [x] 2.4 All suites, e2e included, from the new paths; commit; PR info
   - _Requirements: 2_
 
 ## PR 115c: The framework's test host

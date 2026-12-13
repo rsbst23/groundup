@@ -44,11 +44,11 @@ pgdata/
 *.env
 *.env.local
 
-## Node (samples/GroundUp.Sample.Web)
+## Node (apps/ProjectTracker/ProjectTracker.Web)
 node_modules/
 dist/
-# Playwright results, traces and the HTML report (samples/GroundUp.Sample.Web/e2e)
-samples/GroundUp.Sample.Web/e2e/.results/
-samples/GroundUp.Sample.Web/e2e/.report/
+# Playwright results, traces and the HTML report (apps/ProjectTracker/ProjectTracker.Web/e2e)
+apps/ProjectTracker/ProjectTracker.Web/e2e/.results/
+apps/ProjectTracker/ProjectTracker.Web/e2e/.report/
 .env
 *.local

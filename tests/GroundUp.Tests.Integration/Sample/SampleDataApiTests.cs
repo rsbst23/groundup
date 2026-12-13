@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using FluentAssertions;
-using GroundUp.Sample.Data;
+using ProjectTracker.Api.Data;
 using GroundUp.Tests.Integration.Auth;
 using Microsoft.EntityFrameworkCore;
 
@@ -227,6 +227,6 @@ public sealed class SampleDataApiTests : AdminApiTestBase
         return (await DataAsync(response)).GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetGuid()).ToList();
     }
 
-    private SampleDbContext CreateSampleContext()
-        => new(new DbContextOptionsBuilder<SampleDbContext>().UseNpgsql(Fixture.ConnectionString).Options);
+    private ProjectTrackerDbContext CreateSampleContext()
+        => new(new DbContextOptionsBuilder<ProjectTrackerDbContext>().UseNpgsql(Fixture.ConnectionString).Options);
 }

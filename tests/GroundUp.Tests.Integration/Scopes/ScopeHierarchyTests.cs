@@ -3,7 +3,7 @@ using GroundUp.Auth.Data.Postgres.Scopes;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
 using GroundUp.Core.Scopes;
-using GroundUp.Sample.Scopes;
+using ProjectTracker.Api.Scopes;
 using GroundUp.Services.Scopes;
 using GroundUp.Tests.Integration.Auth.QueryCounts;
 using Microsoft.Extensions.Caching.Memory;
@@ -202,7 +202,7 @@ public sealed class ScopeHierarchyTests
     }
 
     private ScopeChainService CreateService(
-        GroundUp.Auth.Data.Postgres.AuthDbContext auth, GroundUp.Sample.Data.SampleDbContext sample, IMemoryCache cache)
+        GroundUp.Auth.Data.Postgres.AuthDbContext auth, ProjectTracker.Api.Data.ProjectTrackerDbContext sample, IMemoryCache cache)
         => new(
             _fixture.Levels,
             [new SystemScopeHierarchy(), new FlatTenantHierarchy(), new TenantScopeHierarchy(auth), new WorkspaceScopeHierarchy(sample)],

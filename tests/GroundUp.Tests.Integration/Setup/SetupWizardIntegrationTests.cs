@@ -4,7 +4,7 @@ using System.Net.Http.Json;
 using FluentAssertions;
 using GroundUp.Core.Dtos.Setup;
 using GroundUp.Core.Entities.Settings;
-using GroundUp.Sample.Data;
+using ProjectTracker.Api.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -221,7 +221,7 @@ public sealed class SetupWizardIntegrationTests : IAsyncLifetime
 
         // Assert — verify CreatedBy in the database
         using var scope = _factory.Services.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<SampleDbContext>();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ProjectTrackerDbContext>();
 
         var settingValues = await dbContext.Set<SettingValue>()
             .AsNoTracking()
@@ -252,7 +252,7 @@ public sealed class SetupWizardIntegrationTests : IAsyncLifetime
 
         // Assert — verify CreatedBy in the database
         using var scope = _factory.Services.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<SampleDbContext>();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ProjectTrackerDbContext>();
 
         var settingValues = await dbContext.Set<SettingValue>()
             .AsNoTracking()

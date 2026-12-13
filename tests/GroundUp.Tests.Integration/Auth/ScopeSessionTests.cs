@@ -4,8 +4,8 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
 using FluentAssertions;
-using GroundUp.Sample.Data;
-using GroundUp.Sample.Entities;
+using ProjectTracker.Api.Data;
+using ProjectTracker.Api.Entities;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Core.Abstractions;
 using Microsoft.EntityFrameworkCore;
@@ -275,8 +275,8 @@ public sealed class ScopeSessionTests : AuthFlowTestBase
 
     private async Task<Guid> SeedWorkspaceAsync(Guid tenantId, string name)
     {
-        var options = new DbContextOptionsBuilder<SampleDbContext>().UseNpgsql(Fixture.ConnectionString).Options;
-        await using var context = new SampleDbContext(options);
+        var options = new DbContextOptionsBuilder<ProjectTrackerDbContext>().UseNpgsql(Fixture.ConnectionString).Options;
+        await using var context = new ProjectTrackerDbContext(options);
         var workspace = new Workspace { Name = name, TenantId = tenantId, CreatedAt = DateTime.UtcNow };
         context.Workspaces.Add(workspace);
         await context.SaveChangesAsync();

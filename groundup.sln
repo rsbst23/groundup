@@ -19,9 +19,9 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GroundUp.Services", "src\Gr
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GroundUp.Api", "src\GroundUp.Api\GroundUp.Api.csproj", "{1976CB29-9288-479B-A787-D60DBC2317D6}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "samples", "samples", "{5D20AA90-6969-D8BD-9DCD-8634F4692FDA}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "apps", "apps", "{5D20AA90-6969-D8BD-9DCD-8634F4692FDA}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GroundUp.Sample", "samples\GroundUp.Sample\GroundUp.Sample.csproj", "{997104D4-C888-49AC-B51B-DE6501F92B39}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ProjectTracker.Api", "apps\ProjectTracker\ProjectTracker.Api\ProjectTracker.Api.csproj", "{997104D4-C888-49AC-B51B-DE6501F92B39}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
 EndProject
@@ -31,7 +31,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GroundUp.Tests.Integration"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GroundUp.Tests.Common", "src\GroundUp.Tests.Common\GroundUp.Tests.Common.csproj", "{BDADC170-62E4-43A1-B1EC-2D514E7BBAED}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GroundUp.Sample.Tests.Integration", "samples\GroundUp.Sample.Tests.Integration\GroundUp.Sample.Tests.Integration.csproj", "{8952302D-F19B-40A8-ABF2-6D4D837F5C34}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ProjectTracker.Tests.Integration", "apps\ProjectTracker\ProjectTracker.Tests.Integration\ProjectTracker.Tests.Integration.csproj", "{8952302D-F19B-40A8-ABF2-6D4D837F5C34}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GroundUp.Auth.Core", "src\GroundUp.Auth.Core\GroundUp.Auth.Core.csproj", "{4237F3DD-15D9-449B-BA63-74238ECE64D9}"
 EndProject

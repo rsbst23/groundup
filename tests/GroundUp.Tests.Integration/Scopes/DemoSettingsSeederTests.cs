@@ -1,6 +1,6 @@
 using FluentAssertions;
 using GroundUp.Core.Entities.Settings;
-using GroundUp.Sample.Dev;
+using ProjectTracker.Api.Dev;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 

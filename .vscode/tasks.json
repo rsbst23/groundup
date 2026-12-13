@@ -7,7 +7,7 @@
             "type": "process",
             "args": [
                 "build",
-                "${workspaceFolder}/samples/GroundUp.Sample/GroundUp.Sample.csproj",
+                "${workspaceFolder}/apps/ProjectTracker/ProjectTracker.Api/ProjectTracker.Api.csproj",
                 "/property:GenerateFullPaths=true",
                 "/consoleloggerparameters:NoSummary;ForceNoAlign"
             ],
@@ -19,7 +19,7 @@
             "type": "shell",
             "command": "npm install --no-audit --no-fund",
             "options": {
-                "cwd": "${workspaceFolder}/samples/GroundUp.Sample.Web"
+                "cwd": "${workspaceFolder}/apps/ProjectTracker/ProjectTracker.Web"
             },
             "problemMatcher": []
         },
@@ -29,7 +29,7 @@
             "type": "process",
             "args": [
                 "publish",
-                "${workspaceFolder}/samples/GroundUp.Sample/GroundUp.Sample.csproj",
+                "${workspaceFolder}/apps/ProjectTracker/ProjectTracker.Api/ProjectTracker.Api.csproj",
                 "/property:GenerateFullPaths=true",
                 "/consoleloggerparameters:NoSummary;ForceNoAlign"
             ],
@@ -43,7 +43,7 @@
                 "watch",
                 "run",
                 "--project",
-                "${workspaceFolder}/samples/GroundUp.Sample/GroundUp.Sample.csproj"
+                "${workspaceFolder}/apps/ProjectTracker/ProjectTracker.Api/ProjectTracker.Api.csproj"
             ],
             "problemMatcher": "$msCompile"
         }

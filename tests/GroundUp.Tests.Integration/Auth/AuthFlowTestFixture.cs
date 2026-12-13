@@ -10,7 +10,7 @@ using GroundUp.Core.Results;
 using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using GroundUp.Data.Postgres.Interceptors;
-using GroundUp.Sample.Data;
+using ProjectTracker.Api.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -111,10 +111,10 @@ public class AuthFlowTestFixture : WebApplicationFactory<Program>, IAsyncLifetim
             await authCtx.Database.MigrateAsync();
         }
 
-        var sampleOptions = new DbContextOptionsBuilder<SampleDbContext>()
+        var sampleOptions = new DbContextOptionsBuilder<ProjectTrackerDbContext>()
             .UseNpgsql(_container.GetConnectionString())
             .Options;
-        await using (var sampleCtx = new SampleDbContext(sampleOptions))
+        await using (var sampleCtx = new ProjectTrackerDbContext(sampleOptions))
         {
             await sampleCtx.Database.MigrateAsync();
         }
@@ -186,10 +186,10 @@ public class AuthFlowTestFixture : WebApplicationFactory<Program>, IAsyncLifetim
             services.RemoveAll<Microsoft.Extensions.Hosting.IHostedService>();
 
             // Replace DbContext registrations with Testcontainers Postgres
-            services.RemoveAll<DbContextOptions<SampleDbContext>>();
+            services.RemoveAll<DbContextOptions<ProjectTrackerDbContext>>();
             services.RemoveAll<DbContextOptions<AuthDbContext>>();
 
-            services.AddDbContext<SampleDbContext>((sp, options) =>
+            services.AddDbContext<ProjectTrackerDbContext>((sp, options) =>
             {
                 options.UseNpgsql(_container.GetConnectionString());
                 options.AddInterceptors(
@@ -404,11 +404,11 @@ public class AuthFlowTestFixture : WebApplicationFactory<Program>, IAsyncLifetim
         string displayName,
         string description)
     {
-        var options = new DbContextOptionsBuilder<SampleDbContext>()
+        var options = new DbContextOptionsBuilder<ProjectTrackerDbContext>()
             .UseNpgsql(connectionString)
             .Options;
 
-        await using var dbContext = new SampleDbContext(options);
+        await using var dbContext = new ProjectTrackerDbContext(options);
 
         // The System and Tenant levels, with the ids the tests use (GU-105)
         await GroundUp.Tests.Integration.Scopes.TestLevels.EnsureAsync(dbContext);

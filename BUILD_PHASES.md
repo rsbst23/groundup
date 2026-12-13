@@ -125,7 +125,7 @@ Ask Claude Code to create:
 - `src/GroundUp.Api.Data.Postgres/GroundUp.Api.Data.Postgres.csproj` — class library, references Api.Core, Api.Data.Abstractions, Api.Repositories (EF Core + Npgsql packages)
 - `src/GroundUp.Api.Services/GroundUp.Api.Services.csproj` — class library, references Api.Core, Api.Data.Abstractions, Events (FluentValidation package)
 - `src/GroundUp.Api/GroundUp.Api.csproj` — class library (NOT web project), references Api.Core, Api.Services
-- `samples/GroundUp.Sample/GroundUp.Sample.csproj` — web project (ASP.NET Core), references ALL of the above
+- `apps/ProjectTracker/ProjectTracker.Api/ProjectTracker.Api.csproj` — web project (ASP.NET Core), references ALL of the above
 - `tests/GroundUp.Api.Tests.Unit/GroundUp.Api.Tests.Unit.csproj` — xUnit test project
 - `tests/GroundUp.Api.Tests.Integration/GroundUp.Api.Tests.Integration.csproj` — xUnit test project
 
@@ -297,7 +297,7 @@ Build BaseRepository with full CRUD, filtering, sorting, paging, and soft delete
 **Start the stack:**
 ```powershell
 docker compose up -d postgres
-cd samples/GroundUp.Sample
+cd apps/ProjectTracker/ProjectTracker.Api
 dotnet run
 ```
 
@@ -818,7 +818,7 @@ Verification: invitation acceptance creates the membership with the correct role
 
 The auth flows are browser journeys that Swagger cannot follow, and the manual testing guide had grown to need SQL and copied tokens. Before the enterprise flows, build a small browser app to call every endpoint and run every workflow, and add the two missing admin APIs it needs. It is a test tool, not a product: plain forms and tables.
 
-- **Sample web app** (`samples/GroundUp.Sample.Web`): React, Vite and TypeScript, with MUI, TanStack Query and TanStack Router. It may become the template other GroundUp apps copy. It has its own testing manual (`samples/GroundUp.Sample.Web/TESTING.md`); the API guide stays as the Swagger reference. The Vite dev server proxies `/api`, `/auth`, `/setup` and `/health` to the sample API, so cookies, SameSite and CSRF behave as in a real client. Development only; never packed. It calls only public HTTP endpoints; anything it cannot do through the API is a finding.
+- **Sample web app** (`apps/ProjectTracker/ProjectTracker.Web`): React, Vite and TypeScript, with MUI, TanStack Query and TanStack Router. It may become the template other GroundUp apps copy. It has its own testing manual (`apps/ProjectTracker/ProjectTracker.Web/TESTING.md`); the API guide stays as the Swagger reference. The Vite dev server proxies `/api`, `/auth`, `/setup` and `/health` to the sample API, so cookies, SameSite and CSRF behave as in a real client. Development only; never packed. It calls only public HTTP endpoints; anything it cannot do through the API is a finding.
 - **Post-sign-in redirect** (GU-87): the callback can redirect to an allowlisted return URL with a non-secret outcome, instead of leaving the browser on JSON. Needed by any browser client.
 - **Roles API** (GU-95) and **policies and permissions API** (GU-96): tenant roles, policies, and the permissions they grant, with built-in role protection, an escalation guard and permission cache eviction. GU-95 also moved the default role for new members from the `auth.application.default-role` setting to `Tenant.DefaultRoleId`.
 - **Console pages**, in order: scaffold and API client (GU-86), redirect (GU-87), setup wizard (GU-88), sign-in, session and tenants (GU-89), roles API (GU-95), policies and permissions API (GU-96), members, invitations and join links (GU-90), roles pages (GU-97), settings (GU-91), sample data (GU-92), diagnostics (GU-93), then the manual testing guide rewritten around the console (GU-94).
@@ -842,10 +842,10 @@ Verification: a parent tenant's Admin counts in a child tenant but not in a work
 
 #### Phase 10t2 — Scope per request (GU-112)
 Each browser tab works in its own scope, in one organization or across organizations. The token becomes the identity with `tid` and `scp` as defaults; each request names its scope in `X-GroundUp-Scope`, checked on every request (entry rule, revocation and session length for that organization) by one resolution point. The web app carries the scope in a path prefix (`/s/{levelKey}:{scopeId}/...`). Enterprise organizations stay separate sign-ins. Spec: `.kiro/specs/phase-10t-scope-per-request`. Comes before GU-91 (settings pages).
-Verification: one person, two tabs, two workspaces of one organization and of two organizations, each acting in its own; a scope the person cannot enter is 404; losing access applies on the next request. Scripted: `samples/GroundUp.Sample.Web/e2e/scope-per-tab.spec.ts` (TESTING.md Part 8) for the tabs, `RequestScopeApiTests` for the API (404s, removal on the next request, revocation and enterprise organizations, subdomains).
+Verification: one person, two tabs, two workspaces of one organization and of two organizations, each acting in its own; a scope the person cannot enter is 404; losing access applies on the next request. Scripted: `apps/ProjectTracker/ProjectTracker.Web/e2e/scope-per-tab.spec.ts` (TESTING.md Part 8) for the tabs, `RequestScopeApiTests` for the API (404s, removal on the next request, revocation and enterprise organizations, subdomains).
 #### Phase 10t3 — Settings pages (GU-91)
 Settings are authorized over the scope chain (`settings.manage` and `settings.read` at a scope, `settings.manage-below` and `settings.read-below` for the scopes under it; read-only above, System Admins included). The web app lists the settings with the value that applies in the tab's scope, and a setting's page shows it above (read-only, with links), here (editable) and below (one paged, searchable list per level, Only show overrides), with an editor per data type. Then the admin pages (definitions, groups, levels). Spec: `.kiro/specs/phase-10t-web-settings`.
-Verification: a value at an organization applies to its workspaces until one overrides it; two tabs show each scope's value; `settings.read-below` shows the values below without Set; a value the caller may not read shows only set or not set; a System Admin defines a setting and an organization sees it, others cannot open Settings admin. Scripted: `samples/GroundUp.Sample.Web/e2e/settings.spec.ts` (TESTING.md Part 9).
+Verification: a value at an organization applies to its workspaces until one overrides it; two tabs show each scope's value; `settings.read-below` shows the values below without Set; a value the caller may not read shows only set or not set; a System Admin defines a setting and an organization sees it, others cannot open Settings admin. Scripted: `apps/ProjectTracker/ProjectTracker.Web/e2e/settings.spec.ts` (TESTING.md Part 9).
 #### Phase 10t4 — Field errors (GU-92, done in PRs #96 and #97)
 `OperationResult` carries `FieldErrors` (field, message, code), filled by every GroundUp validation (`ToFailure`), with `FieldFailure` for business rules and `AsFailure` to pass a failure on; the web app shows each error under its field. The sample's demo data became tenant-scoped with validators. GU-92 then moved into Project Tracker (below).
 #### Phase 10p — Project Tracker (GU-114)
