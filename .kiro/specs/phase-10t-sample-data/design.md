@@ -51,6 +51,7 @@ public static class ValidationResultExtensions
 
 - `BaseService.ValidateAsync` returns `validationResult.ToFailure<TDto>()`.
 - The twelve services that validate themselves (`AuthFlowStateService`, the invitation and join-link services and flow handlers, `LoginFlowHandler`, `NewOrganizationFlowHandler`, `OrganizationProvisioningService`, `PolicyService`, `RoleService`, `SimpleSignupFlowHandler`, `SettingsService`) replace their `BadRequest(..., Errors.Select(...))` with `ToFailure`.
+- Some copies leave `Errors` out on purpose or by accident (`Fail(x.Message, x.StatusCode, x.ErrorCode)`); with `AsFailure` they carry them. Each such place is checked in the commit: the errors are the same user-facing messages the inner call already returns elsewhere, so passing them on is the intended behaviour; a place where they must not travel keeps its explicit `Fail`.
 - Every hand-written copy of a failure into another result type (`Fail(x.Message, x.StatusCode, x.ErrorCode, x.Errors)`, 98 places in 16 files, plus `BadRequest(x.Message, x.Errors)` in `OrderService`) becomes `x.AsFailure<T>()`, so no layer drops field errors. A mechanical change, one commit.
 - `ExceptionHandlingMiddleware` is unchanged: exceptions do not carry field errors (no `ValidationException` is added).
 
@@ -64,7 +65,8 @@ public static class ValidationResultExtensions
 - `OrderRepository` reads and writes through its own methods (detail with the customer, create from `CreateOrderDto`, update from `UpdateOrderDto`). It derives from `BaseTenantRepository` for the list and delete, and its own methods filter by `TenantId` and set it on create (with the same "no organization: 403 `TENANT_REQUIRED`" rule; the check is a protected helper of `BaseTenantRepository` reused here).
 - **Order's customer**: `OrderService.CreateAsync` asks `CustomerRepository.GetByIdAsync(dto.CustomerId)` (tenant-filtered); a 404 becomes `FieldFailure("customerId", "The customer is not in this organization.", "CustomerNotFound")`. `UpdateOrderDto` has no customer, so only create checks.
 - **Migration** `TenantScopedSampleData` (sample's own migrations): deletes Orders, Customers and TodoItems (in that order), adds `TenantId uuid not null` and an index on `(TenantId)` to each. No foreign key to the auth tables (modules do not reference each other's tables; Workspace does the same).
-- **Configurations**: `TenantId` required in the three `IEntityTypeConfiguration`s.
+- **Model**: `TenantId` required and indexed for the three entities in `SampleDbContext.OnModelCreating`, where the sample configures its entities today (as `Workspace`); moving them to `IEntityTypeConfiguration` classes is not part of this story.
+- **Deleting a customer with orders**: the foreign key is `Restrict` and nothing catches the failure today. A `CustomerService.DeleteAsync` override asks `OrderRepository` whether the customer has orders (one `Any` query, tenant-filtered) and answers 409 `CONFLICT` "The customer has orders; delete them first." before deleting.
 - **Soft delete** is unchanged (the interceptor and the global filter); with the tenant filter, a list is "this organization, not deleted".
 
 ## 4. Sample validators (92a)
@@ -73,13 +75,13 @@ In `GroundUp.Sample` (`Validators/`), registered with `AddValidatorsFromAssembly
 
 | Validator | Rules |
 |---|---|
-| `CustomerDtoValidator` | Name required, max 200; Email required, valid email, max 320; Phone max 50 |
-| `TodoItemDtoValidator` | Title required, max 200; Description max 2000 |
+| `CustomerDtoValidator` | Name required, max 200; Email required, valid email, max 200; Phone max 50 |
+| `TodoItemDtoValidator` | Title required, max 200; Description max 1000 |
 | `CreateOrderDtoValidator` | CustomerId not empty; Total ≥ 0; ItemCount ≥ 0; DiscountPercent 0 to 100; ShippingWeight ≥ 0 when given; TrackingNumber max 100; ShipDate not before OrderDate when given; Priority a defined value |
-| `UpdateOrderDtoValidator` | the same for its fields; Status a defined value |
+| `UpdateOrderDtoValidator` | the same for its fields; Status one of `OrderStatuses.All` (Pending, Processing, Shipped, Delivered, Cancelled; a new static class, as `Status` is a string column) |
 | `WorkspaceDtoValidator` | Name required, max 200; Description max 1000 |
 
-The maxima follow the existing column lengths where the configurations set them; one test per rule with its field and code.
+The maxima are the column lengths in `SampleDbContext`; one test per rule with its field and code.
 
 ## 5. Filters over HTTP (92a check)
 
@@ -127,7 +129,7 @@ interface ResourceSpec {
 }
 ```
 
-The types match the API's DTOs: Orders' list (`OrderListDto`, with `customerName`), detail (`OrderDetailDto`, with the customer and audit fields), create and update DTOs.
+Enums travel as numbers (no `JsonStringEnumConverter`): `priority` options are `0` Low to `3` Critical, and a multi-value filter sends the numbers (the API's `Enum.Parse` takes them). `status` is a string with the five values of `OrderStatuses`. The types match the API's DTOs: Orders' list (`OrderListDto`, with `customerName`), detail (`OrderDetailDto`, with the customer and audit fields), create and update DTOs.
 
 ### 6.3 Address state
 
@@ -154,7 +156,7 @@ Under a `['data', resource]` key: list (with `keepPreviousData`), detail, and th
 ## 7. Tests
 
 - **Unit (92a)**: `ToFieldErrors` (paths, nested and indexed, object-level rule, `WithErrorCode`), `ToFailure` messages, `AsFailure` between all result types and on success (throws), `BaseService` validation; every sample validator rule (field and code).
-- **Integration (92a)**: a 400 with `fieldErrors` over HTTP from a sample endpoint and from an auth endpoint (create role with an empty name); tenant isolation for customers, orders and todo items (A creates, B lists, gets, updates, deletes: none or 404); an order with B's customer: 400 on `customerId`; System: 403 `TENANT_REQUIRED`; TodoItem soft delete (row kept, hidden); `PageSize=200` gives `X-Page-Size: 100`; each filter kind over HTTP (section 5). The existing TodoItem CRUD, filter, paging and sorting tests move to a signed-in organization (the test token of `TenantIsolationTests`).
+- **Integration (92a)**: a 400 with `fieldErrors` over HTTP from a sample endpoint and from an auth endpoint (create role with an empty name); tenant isolation for customers, orders and todo items (A creates, B lists, gets, updates, deletes: none or 404); an order with B's customer: 400 on `customerId`; System: 403 `TENANT_REQUIRED`; TodoItem soft delete (row kept, hidden); `PageSize=200` gives `X-Page-Size: 100`; each filter kind over HTTP (section 5). The existing TodoItem CRUD, filter, paging and sorting tests, and `CorrelationIdTests` (which call `/api/todoitems`), move to a signed-in organization (the test token of `TenantIsolationTests`). A customer with orders cannot be deleted (409).
 - **Web (92b, 92c)**: `toQuery` per filter kind, the search schema, `fieldErrorsFor`, the cap message, `ApiError.fieldErrors`.
 - **Playwright (92c)**, TESTING.md Part 10: Alice creates two customers and an order, sees a field error (an invalid email) under the field, filters (contains, range, several priorities), sorts and pages; opens the address in a second tab and sees the same view; asks 200 per page and sees the cap; deletes a todo item; Bob, in his own organization, sees none of Alice's data; a System tab says to open an organization.
 
@@ -177,3 +179,16 @@ ARCHITECTURE.md: field errors (shape, `ToFailure`, `FieldFailure`, `AsFailure`, 
 - **All 98 failure copies converted** to `AsFailure`, not only the validation paths, so a field error cannot be dropped by a layer that was not expected to see one. Mechanical, in its own commit.
 - **Codes are FluentValidation's names** (`NotEmptyValidator`, `EmailValidator`, ...), passed through. Mapping them to shorter names (`NotEmpty`) would be a GroundUp convention to keep up with FluentValidation; passing them through costs nothing and a validator can always set its own with `WithErrorCode`.
 - **No `ValidationException`**: unchanged (agreed).
+
+## 11. Gap analysis (before tasks)
+
+| # | Gap | Resolution |
+|---|---|---|
+| G1 | Deleting a customer with orders fails on the `Restrict` foreign key with nothing catching it | `CustomerService.DeleteAsync` checks first: 409 `CONFLICT` (section 3) |
+| G2 | `Order.Status` is a free string | `OrderStatuses` with five values; the update validator and the web's options use it (sections 4, 6.2) |
+| G3 | Validator maxima did not match the columns (Email 200, Description 1000) | Corrected (section 4) |
+| G4 | Enums are numbers in JSON | The web's options and multi-value filters use the numbers (section 6.2) |
+| G5 | `CorrelationIdTests` call `/api/todoitems` without an organization | Moved to a signed-in organization (section 7) |
+| G6 | Some failure copies left `Errors` out | Checked one by one in the `AsFailure` commit (section 2.3) |
+| G7 | The sample configures entities in `SampleDbContext`, not configuration classes | `TenantId` goes there; no refactor (section 3) |
+| G8 | Settings value checks (type, range, `ISettingWriteValidator`) return messages without a field | Unchanged in this story: the settings editor shows them in its row; a `value` field error can come later |
