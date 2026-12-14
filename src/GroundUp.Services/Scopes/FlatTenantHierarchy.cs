@@ -25,7 +25,8 @@ public sealed class FlatTenantHierarchy : IScopeHierarchy
 
     /// <inheritdoc />
     public Task<PaginatedData<ScopeNodeInfo>> GetChildrenAsync(
-        string parentLevelKey, Guid parentScopeId, FilterParams filter, CancellationToken cancellationToken = default)
+        string parentLevelKey, Guid parentScopeId, FilterParams filter, IReadOnlyCollection<Guid>? onlyScopeIds = null,
+        CancellationToken cancellationToken = default)
         => Task.FromResult(ScopeNodePages.Empty(filter));
 
     /// <inheritdoc />

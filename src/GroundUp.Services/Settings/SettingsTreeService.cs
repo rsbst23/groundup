@@ -167,7 +167,7 @@ public sealed class SettingsTreeService : ISettingsTreeService
         var seesAll = await _authorizer.SeesAllChildrenAsync(parent, cancellationToken);
         if (seesAll && !overridesOnly)
         {
-            return await hierarchy.GetChildrenAsync(parentLevel.Key, parent.ScopeId, filter, cancellationToken);
+            return await hierarchy.GetChildrenAsync(parentLevel.Key, parent.ScopeId, filter, cancellationToken: cancellationToken);
         }
 
         IEnumerable<ScopeNodeInfo> candidates = seesAll

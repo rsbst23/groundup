@@ -23,6 +23,15 @@ public interface IScopeImplicitRoleRepository
     /// <returns>The saved row; 409 <c>CONFLICT</c> when another change of the same scope was saved at the same time.</returns>
     Task<OperationResult<ScopeImplicitRoleDto>> SetAsync(ScopeImplicitRoleDto row, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The scopes of <paramref name="levelId"/> directly under <paramref name="parentScopeId"/> that have an
+    /// implicit role (ids only, one query), for the children a member of the parent may open.
+    /// </summary>
+    /// <param name="parentScopeId">The parent scope.</param>
+    /// <param name="levelId">The children's level.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<IReadOnlyList<Guid>> GetScopeIdsUnderAsync(Guid parentScopeId, Guid levelId, CancellationToken cancellationToken = default);
+
     /// <summary>Removes the scope's implicit role; nothing happens when it has none.</summary>
     /// <param name="scope">The scope.</param>
     /// <param name="cancellationToken">Cancellation token.</param>

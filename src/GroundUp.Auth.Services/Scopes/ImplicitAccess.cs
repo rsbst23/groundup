@@ -10,13 +10,14 @@ namespace GroundUp.Auth.Services.Scopes;
 /// works this out inside its grants query; this class answers the same question for the grant and
 /// removal paths, which need a yes or no.
 /// </summary>
-internal sealed class ImplicitAccess
+public sealed class ImplicitAccess
 {
     private readonly IScopeImplicitRoleRepository _implicitRoles;
     private readonly IMembershipRepository _memberships;
     private readonly IUserRoleRepository _userRoles;
     private readonly IScopeLevelRegistry _levels;
 
+    /// <summary>Initializes a new instance of the <see cref="ImplicitAccess"/> class.</summary>
     public ImplicitAccess(
         IScopeImplicitRoleRepository implicitRoles,
         IMembershipRepository memberships,

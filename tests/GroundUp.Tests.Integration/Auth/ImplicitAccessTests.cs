@@ -89,6 +89,56 @@ public sealed class ImplicitAccessTests : TeamAccessTestBase
         (await CanAsync(acme.Bob, Read, delta)).Should().BeFalse();
     }
 
+    // ── Listing the teams (GU-116 task 3) ─────────────────────────
+
+    [Fact]
+    public async Task WorkedExample_EachPersonsTeamList()
+    {
+        var acme = await SeedAcmeAsync();
+
+        (await TeamNamesAsync(acme, acme.Org.AdminToken)).Should().Equal(Name(acme, "Alpha"), Name(acme, "Beta"), Name(acme, "Gamma"));
+        (await TeamNamesAsync(acme, acme.BobToken)).Should().Equal(Name(acme, "Alpha"), Name(acme, "Beta"), Name(acme, "Gamma"));
+        (await TeamNamesAsync(acme, acme.CatToken)).Should().Equal(Name(acme, "Beta"), Name(acme, "Gamma"));
+    }
+
+    [Fact]
+    public async Task TeamList_SearchedAndPaged()
+    {
+        var acme = await SeedAcmeAsync();
+
+        var searched = await SendAsync(
+            HttpMethod.Get, $"/api/scopes/tenant/{acme.Org.TenantId}/children?level=team&searchTerm=gam", acme.CatToken);
+        var paged = await SendAsync(
+            HttpMethod.Get, $"/api/scopes/tenant/{acme.Org.TenantId}/children?level=team&pageSize=1&pageNumber=2", acme.CatToken);
+
+        (await DataAsync(searched)).GetProperty("items").EnumerateArray().Select(i => i.GetProperty("name").GetString())
+            .Should().Equal(Name(acme, "Gamma"));
+        var page = await DataAsync(paged);
+        page.GetProperty("totalRecords").GetInt32().Should().Be(2);
+        page.GetProperty("items").EnumerateArray().Single().GetProperty("name").GetString().Should().Be(Name(acme, "Gamma"));
+    }
+
+    [Fact]
+    public async Task MakingBetaPrivate_ItLeavesBobsListButStaysInCats()
+    {
+        var acme = await SeedAcmeAsync();
+
+        await SetImplicitRoleAsync(acme.Org, acme.Beta, null);
+
+        (await TeamNamesAsync(acme, acme.BobToken)).Should().Equal(Name(acme, "Alpha"), Name(acme, "Gamma"));
+        (await TeamNamesAsync(acme, acme.CatToken)).Should().Equal(new[] { Name(acme, "Beta"), Name(acme, "Gamma") }, "Cat is a member of Beta");
+    }
+
+    [Fact]
+    public async Task Search_FindsTheTeamsEachPersonMayOpen()
+    {
+        var acme = await SeedAcmeAsync();
+
+        (await SearchAsync(acme.CatToken, Name(acme, "Alpha"))).Should().BeEmpty();
+        (await SearchAsync(acme.CatToken, Name(acme, "Gamma"))).Should().Contain(acme.Gamma);
+        (await SearchAsync(acme.BobToken, Name(acme, "Alpha"))).Should().Contain(acme.Alpha);
+    }
+
     // ── Changes apply on the next check ───────────────────────────
 
     [Fact]
@@ -273,6 +323,24 @@ public sealed class ImplicitAccessTests : TeamAccessTestBase
 
         var other = await SeedOrganizationAsync();
         return new Acme(org, alpha, beta, gamma, viewer, editor, org.MemberId, org.MemberToken, cat, catToken, other.MemberId, other.MemberToken);
+    }
+
+    private static string Name(Acme acme, string team) => $"{team} {acme.Org.Suffix}";
+
+    /// <summary>The names in the caller's list of Acme's teams, as the scope picker loads it.</summary>
+    private async Task<List<string?>> TeamNamesAsync(Acme acme, string token)
+    {
+        var response = await SendAsync(HttpMethod.Get, $"/api/scopes/tenant/{acme.Org.TenantId}/children?level=team", token);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        return (await DataAsync(response)).GetProperty("items").EnumerateArray().Select(i => i.GetProperty("name").GetString()).ToList();
+    }
+
+    /// <summary>The scope ids in the picker's search results for <paramref name="term"/>.</summary>
+    private async Task<List<Guid>> SearchAsync(string token, string term)
+    {
+        var response = await SendAsync(HttpMethod.Get, $"/api/scopes/tree/search?q={Uri.EscapeDataString(term)}", token);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        return (await DataAsync(response)).EnumerateArray().Select(n => n.GetProperty("scopeId").GetGuid()).ToList();
     }
 
     private async Task SetImplicitRoleAtAsync(Organization org, string levelKey, Guid scopeId, Guid roleId)

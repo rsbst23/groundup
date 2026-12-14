@@ -179,7 +179,8 @@ public sealed class LevelSetupsTests : AuthIntegrationTestBase
                 .ToList());
 
         public Task<PaginatedData<ScopeNodeInfo>> GetChildrenAsync(
-            string parentLevel, Guid parentScope, FilterParams filter, CancellationToken cancellationToken = default)
+            string parentLevel, Guid parentScope, FilterParams filter, IReadOnlyCollection<Guid>? onlyScopeIds = null,
+            CancellationToken cancellationToken = default)
             => Task.FromResult(ScopeNodePages.From(
                 parentLevel == parentLevelKey && parentScope == parentScopeId
                     ? _names.Select(n => new ScopeNodeInfo(n.Key, n.Value, parentLevelKey, parentScopeId)).ToList()

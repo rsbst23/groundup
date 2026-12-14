@@ -35,14 +35,20 @@ public interface IScopeHierarchy
     /// <summary>
     /// A page of this level's scopes whose parent is the given scope, ordered by name;
     /// <see cref="FilterParams.SearchTerm"/> matches the name. An empty page when this level has no
-    /// scopes under that parent.
+    /// scopes under that parent. With <paramref name="onlyScopeIds">, only those children (the ones a
+    /// user may open, GU-116), still paged, searched and counted in the hierarchy's own store.
     /// </summary>
     /// <param name="parentLevelKey">The parent's level key.</param>
     /// <param name="parentScopeId">The parent's id.</param>
     /// <param name="filter">Paging and search.</param>
+    /// <param name="onlyScopeIds">When given, the children to keep; null for every child.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task<PaginatedData<ScopeNodeInfo>> GetChildrenAsync(
-        string parentLevelKey, Guid parentScopeId, FilterParams filter, CancellationToken cancellationToken = default);
+        string parentLevelKey,
+        Guid parentScopeId,
+        FilterParams filter,
+        IReadOnlyCollection<Guid>? onlyScopeIds = null,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// This level's scopes whose name contains <paramref name="term"/> (case-insensitive), ordered by

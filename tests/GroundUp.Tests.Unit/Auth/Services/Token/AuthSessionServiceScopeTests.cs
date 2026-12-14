@@ -299,7 +299,7 @@ public sealed class AuthSessionServiceScopeTests
                 _userId, GroundUp.Auth.Core.PermissionKeysAuth.ScopesManageBelow, new ScopeRef(Tenant.Id, _tenantId), Arg.Any<CancellationToken>())
             .Returns(true);
         var filter = new FilterParams { PageNumber = 1, PageSize = 10, SearchTerm = "case" };
-        _teams.GetChildrenAsync("tenant", _tenantId, filter, Arg.Any<CancellationToken>())
+        _teams.GetChildrenAsync("tenant", _tenantId, filter, null, Arg.Any<CancellationToken>())
             .Returns(ScopeNodePages.From([new ScopeNodeInfo(_teamId, "Case 1", "tenant", _tenantId)], 1, filter));
 
         var result = await _sut.ListSwitchableScopesAsync(_userId, "team", _tenantId, filter);
@@ -319,11 +319,15 @@ public sealed class AuthSessionServiceScopeTests
                 Membership(new ScopeRef(Team.Id, otherId), MembershipStatus.Inactive)
             ]));
 
-        var result = await _sut.ListSwitchableScopesAsync(_userId, "team", _tenantId, new FilterParams { PageSize = 10 });
+        var filter = new FilterParams { PageSize = 10 };
+        // The Active membership's scope only; the hierarchy keeps the parent's children among them
+        _teams.GetChildrenAsync("tenant", _tenantId, filter, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { _teamId })), Arg.Any<CancellationToken>())
+            .Returns(ScopeNodePages.From([new ScopeNodeInfo(_teamId, "Case 1", "tenant", _tenantId)], 1, filter));
+
+        var result = await _sut.ListSwitchableScopesAsync(_userId, "team", _tenantId, filter);
 
         result.Data!.Items.Should().Equal(new ScopeItemDto("team", _teamId, "Case 1"));
         result.Data.TotalRecords.Should().Be(1);
-        await _teams.DidNotReceiveWithAnyArgs().GetChildrenAsync(default!, default, default!, default);
     }
 
     [Theory]
@@ -353,7 +357,7 @@ public sealed class AuthSessionServiceScopeTests
         var result = await _sut.ListSwitchableScopesAsync(_userId, "team", _tenantId, new FilterParams());
 
         result.StatusCode.Should().Be(403);
-        await _teams.DidNotReceiveWithAnyArgs().GetChildrenAsync(default!, default, default!, default);
+        await _teams.DidNotReceiveWithAnyArgs().GetChildrenAsync(default!, default, default!, default, default);
     }
 
     // --- DescribeScopeAsync ---

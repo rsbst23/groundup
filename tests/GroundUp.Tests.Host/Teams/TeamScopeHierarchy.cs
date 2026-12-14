@@ -59,7 +59,8 @@ public sealed class TeamScopeHierarchy : IScopeHierarchy
 
     /// <inheritdoc />
     public async Task<PaginatedData<ScopeNodeInfo>> GetChildrenAsync(
-        string parentLevelKey, Guid parentScopeId, FilterParams filter, CancellationToken cancellationToken = default)
+        string parentLevelKey, Guid parentScopeId, FilterParams filter, IReadOnlyCollection<Guid>? onlyScopeIds = null,
+        CancellationToken cancellationToken = default)
     {
         if (parentLevelKey != ScopeLevelKeys.Tenant)
         {
@@ -67,6 +68,10 @@ public sealed class TeamScopeHierarchy : IScopeHierarchy
         }
 
         var query = _context.Teams.AsNoTracking().Where(p => p.TenantId == parentScopeId);
+        if (onlyScopeIds is not null)
+        {
+            query = query.Where(p => onlyScopeIds.Contains(p.Id));
+        }
         if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
         {
             var term = filter.SearchTerm.Trim().ToLower();
