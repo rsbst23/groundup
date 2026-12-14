@@ -81,7 +81,12 @@ public sealed class ScopeCleanupRepository : IScopeCleanupRepository
             await _context.Set<Membership>().Where(m => m.Id == id).ExecuteDeleteAsync(cancellationToken);
         }
 
-        // 4. The scope's own roles and policies (their policy links and permissions go with them). A
+        // 4. The implicit roles of the scope and of its children (their parent is going)
+        await _context.Set<ScopeImplicitRole>()
+            .Where(i => i.ScopeId == scopeId || i.ParentScopeId == scopeId)
+            .ExecuteDeleteAsync(cancellationToken);
+
+        // 5. The scope's own roles and policies (their policy links and permissions go with them). A
         //    tenant being deleted may still name one of its roles as its default role
         await _context.Set<Tenant>()
             .IgnoreQueryFilters()
@@ -127,6 +132,12 @@ public sealed class ScopeCleanupRepository : IScopeCleanupRepository
                     .AnyAsync(t => t.Id != scopeId && t.DefaultRoleId != null && roleIds.Contains(t.DefaultRoleId.Value), cancellationToken))
             {
                 uses.Add("Another organization's default role is a role of this scope.");
+            }
+
+            if (await _context.Set<ScopeImplicitRole>()
+                    .AnyAsync(i => roleIds.Contains(i.RoleId) && i.ScopeId != scopeId && i.ParentScopeId != scopeId, cancellationToken))
+            {
+                uses.Add("A role of this scope is the members' role of another scope.");
             }
         }
 

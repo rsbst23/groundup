@@ -17,13 +17,15 @@ namespace GroundUp.Auth.Api.Controllers;
 public sealed class ScopesController : BaseController
 {
     private readonly IScopeDirectoryService _directory;
+    private readonly IScopeAccessService _access;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ScopesController"/>.
     /// </summary>
-    public ScopesController(IScopeDirectoryService directory)
+    public ScopesController(IScopeDirectoryService directory, IScopeAccessService access)
     {
         _directory = directory;
+        _access = access;
     }
 
     /// <summary>The registered levels (key, name, parent, inherit and nesting flags), in display order.</summary>
@@ -73,4 +75,23 @@ public sealed class ScopesController : BaseController
 
         return ToActionResult(result);
     }
+
+    /// <summary>
+    /// The scope's implicit role (GU-116): the role every member of the parent scope holds here, or
+    /// null for none. Anyone who may enter the scope may read it; 404 <c>SCOPE_NOT_FOUND</c> otherwise.
+    /// </summary>
+    [HttpGet("{levelKey}/{scopeId:guid}/implicit-role")]
+    public async Task<ActionResult<OperationResult<ImplicitRoleDto?>>> GetImplicitRole(
+        string levelKey, Guid scopeId, CancellationToken cancellationToken = default)
+        => ToActionResult(await _access.GetImplicitRoleAsync(levelKey, scopeId, cancellationToken));
+
+    /// <summary>
+    /// Sets the scope's implicit role, or clears it with `{ "roleId": null }` (GU-116). Needs the right to
+    /// grant the role at the scope; 400 <c>SCOPE_HAS_NO_PARENT</c>, <c>ROLE_IS_BUILT_IN</c> or
+    /// <c>ROLE_NOT_ASSIGNABLE_HERE</c>; 403 without the right.
+    /// </summary>
+    [HttpPut("{levelKey}/{scopeId:guid}/implicit-role")]
+    public async Task<ActionResult<OperationResult<ImplicitRoleDto?>>> SetImplicitRole(
+        string levelKey, Guid scopeId, [FromBody] SetImplicitRoleDto request, CancellationToken cancellationToken = default)
+        => ToActionResult(await _access.SetImplicitRoleAsync(levelKey, scopeId, request?.RoleId, cancellationToken));
 }

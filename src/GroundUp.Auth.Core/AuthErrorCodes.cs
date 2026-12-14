@@ -97,6 +97,12 @@ public static class AuthErrorCodes
     public const string RoleNotAssignableHere = "ROLE_NOT_ASSIGNABLE_HERE";
 
     /// <summary>
+    /// The scope cannot have an implicit role: it is System, or its parent is System (a top-level
+    /// organization), so it has no parent whose members could hold the role (400, GU-116).
+    /// </summary>
+    public const string ScopeHasNoParent = "SCOPE_HAS_NO_PARENT";
+
+    /// <summary>
     /// The request's <c>X-GroundUp-Scope</c> header is not <c>{levelKey}:{scopeId}</c> (400, GU-112).
     /// </summary>
     public const string InvalidScope = "INVALID_SCOPE";
