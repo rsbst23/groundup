@@ -530,6 +530,51 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
                     b.ToTable("AuthRolePolicies", (string)null);
                 });
 
+            modelBuilder.Entity("GroundUp.Auth.Core.Entities.ScopeImplicitRole", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("LevelId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ParentLevelId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ParentScopeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoleId");
+
+                    b.HasIndex("LevelId", "ScopeId")
+                        .IsUnique();
+
+                    b.HasIndex("ParentScopeId", "LevelId");
+
+                    b.ToTable("AuthScopeImplicitRoles", (string)null);
+                });
+
             modelBuilder.Entity("GroundUp.Auth.Core.Entities.Tenant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -863,6 +908,17 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
                         .IsRequired();
 
                     b.Navigation("Policy");
+
+                    b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("GroundUp.Auth.Core.Entities.ScopeImplicitRole", b =>
+                {
+                    b.HasOne("GroundUp.Auth.Core.Entities.Role", "Role")
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("Role");
                 });

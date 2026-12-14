@@ -7,8 +7,9 @@ namespace GroundUp.Auth.Core.Dtos;
 /// <param name="PendingInvitations">Invitations for the role that are Pending or Expired (not yet revoked or accepted).</param>
 /// <param name="ActiveJoinLinks">Join links for the role that are Active.</param>
 /// <param name="IsTenantDefault">Whether the role is the tenant's default role.</param>
-public sealed record RoleUsageDto(int Holders, int PendingInvitations, int ActiveJoinLinks, bool IsTenantDefault)
+/// <param name="ImplicitScopes">Scopes where the role is the parent members' implicit role (GU-116).</param>
+public sealed record RoleUsageDto(int Holders, int PendingInvitations, int ActiveJoinLinks, bool IsTenantDefault, int ImplicitScopes = 0)
 {
     /// <summary>True when nothing uses the role.</summary>
-    public bool IsUnused => Holders == 0 && PendingInvitations == 0 && ActiveJoinLinks == 0 && !IsTenantDefault;
+    public bool IsUnused => Holders == 0 && PendingInvitations == 0 && ActiveJoinLinks == 0 && !IsTenantDefault && ImplicitScopes == 0;
 }

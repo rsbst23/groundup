@@ -180,6 +180,8 @@ public static class AuthServiceCollectionExtensions
         services.AddScoped<GroundUp.Auth.Services.Scopes.IScopeLifecycleService>(sp => sp.GetRequiredService<GroundUp.Auth.Services.Scopes.ScopeLifecycleService>());
         // The levels and the scopes under a scope, for pickers (GU-105 task 10)
         services.AddScoped<GroundUp.Auth.Services.Scopes.IScopeDirectoryService, GroundUp.Auth.Services.Scopes.ScopeDirectoryService>();
+        // A scope's implicit role: the parent's members hold a role there (GU-116)
+        services.AddScoped<GroundUp.Auth.Services.Scopes.IScopeAccessService, GroundUp.Auth.Services.Scopes.ScopeAccessService>();
         services.AddScoped<IOrganizationProvisioningService, OrganizationProvisioningService>();
         // Role assignment (GU-68): one class behind the public, rule-checked IUserRoleService and the
         // internal system path IRoleGrantWriter. Applications add rules as IRoleAssignmentRule.

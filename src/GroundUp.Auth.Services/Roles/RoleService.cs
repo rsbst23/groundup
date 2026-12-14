@@ -720,6 +720,11 @@ internal sealed class RoleService : IRoleService
             reasons.Add("It is the organization's default role for new members.");
         }
 
+        if (usage.ImplicitScopes > 0)
+        {
+            reasons.Add($"It is the members' role of {Count(usage.ImplicitScopes, "scope", "scopes")}.");
+        }
+
         return reasons;
     }
 

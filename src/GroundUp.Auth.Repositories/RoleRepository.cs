@@ -484,7 +484,9 @@ public sealed class RoleRepository : TenantScopedRepository<Role, RoleDto>, IRol
             .IgnoreQueryFilters()
             .AnyAsync(t => t.DefaultRoleId == roleId, cancellationToken);
 
-        return OperationResult<RoleUsageDto>.Ok(new RoleUsageDto(holders, pendingInvitations, activeJoinLinks, isDefault));
+        var implicitScopes = await Context.Set<ScopeImplicitRole>()
+            .CountAsync(i => i.RoleId == roleId, cancellationToken);
+        return OperationResult<RoleUsageDto>.Ok(new RoleUsageDto(holders, pendingInvitations, activeJoinLinks, isDefault, implicitScopes));
     }
 
     /// <inheritdoc />

@@ -11,9 +11,10 @@ public interface IScopeCleanupRepository
 {
     /// <summary>
     /// Deletes the memberships at the scope and every membership below them, with their role
-    /// assignments, then the roles and policies the scope owns. Refused, with nothing deleted, while a
-    /// role it owns is assigned at another scope or offered by an invitation, a join link or another
-    /// tenant's default role, or a policy it owns is attached to a role owned elsewhere.
+    /// assignments, the implicit roles of the scope and of its children (GU-116), then the roles and
+    /// policies the scope owns. Refused, with nothing deleted, while a role it owns is assigned at another
+    /// scope, offered by an invitation, a join link or another tenant's default role, or is the implicit
+    /// role of another scope, or a policy it owns is attached to a role owned elsewhere.
     /// </summary>
     /// <param name="scopeId">The scope.</param>
     /// <param name="cancellationToken">Cancellation token.</param>

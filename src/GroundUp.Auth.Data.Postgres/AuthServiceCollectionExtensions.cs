@@ -111,6 +111,12 @@ public static class AuthServiceCollectionExtensions
             new ScopeCleanupRepository(
                 sp.GetRequiredService<AuthDbContext>(),
                 sp.GetRequiredService<IMembershipTreeQuery>()));
+
+        // The members of a parent scope holding a role at a scope (GU-116)
+        services.AddScoped<IScopeImplicitRoleRepository>(sp =>
+            new ScopeImplicitRoleRepository(
+                sp.GetRequiredService<AuthDbContext>(),
+                sp.GetRequiredService<IUniqueConstraintDetector>()));
         // The Tenant level's scope hierarchy (GU-105); takes precedence over the settings module's stand-in
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IScopeHierarchy, TenantScopeHierarchy>(sp =>
             new TenantScopeHierarchy(sp.GetRequiredService<AuthDbContext>())));
