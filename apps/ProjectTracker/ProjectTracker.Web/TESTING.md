@@ -31,6 +31,7 @@ Parts 1 and 2 need a user who already exists (any user from the API guide); Part
 | 5 | Members, invitations and join links (the API guide's Parts 15 and 16) | Bob, in My Test Org |
 | 7 | Scoped access: child organizations, workspaces, roles given below, System members (GU-105; scripted in e2e/) | Sam, at System |
 | 8 | Each tab in its own scope: two workspaces and two organizations side by side, the default scope (GU-112; scripted in e2e/) | Sam, at System |
+| 10 | Implicit access: private and open workspaces, who sees what and why (GU-116; partly scripted in e2e/) | Alice, in My Test Org |
 
 ### Words used
 
@@ -520,13 +521,104 @@ Every page that works in a scope has the scope in its address: `/s/{levelKey}:{s
 6. As Sam, **Delete** Favorite (the dialog says its values at every scope go too), then **Groups** › **Delete** Colors (its settings would stay, in no group). **Expected:** both gone.
 
 ---
+## Part 10: Implicit Access (GU-116)
+
+**Scripted:** `e2e/implicit-access.spec.ts` runs a short version (a private, a read-only and an editable workspace for an organization member). Do this part by hand to see each rule at work. Start from the end of Part 9: Alice, Tenant Admin of My Test Org; Bob and Carol, members of My Test Org (Part 5). If Bob was removed from Case B in 8.4, that does not matter here.
+
+**You end:** Alice, in My Test Org; Bob is no longer a member of My Test Org.
+
+### 10.0 What this part is about
+
+Until now, there was one way into a workspace: be added to it. Every member of a workspace is listed on its **Members** page and has the roles given to them there. This is an **explicit** membership.
+
+Jira has a second way, and Project Tracker will need it for projects (GU-113). A Jira project has an **access level**:
+
+| Jira access level | Who can open the project | Here |
+|---|---|---|
+| **Private** | Only the people added to the project, and the site's admins | No access |
+| **Limited** | Everyone on the site, as viewers | Members of the organization have a viewer role |
+| **Open** | Everyone on the site, as members who can change things | Members of the organization have an editor role |
+
+GroundUp provides this as the **implicit role** of a scope: "every member of the scope above has role R here". It is set on a workspace's (or a child organization's) **Access** page. Nobody is added to the workspace for it, and nobody appears on its **Members** page because of it.
+
+Five rules, each shown by a step below:
+
+1. **Members of the scope above get the role.** A member of My Test Org (an Active membership there, or a role that counts there) holds the workspace's implicit role. Someone outside My Test Org gets nothing (10.5).
+2. **Explicit roles add to it, and a Deny still wins.** Someone added to the workspace with another role has both. If one of their roles denies a permission, they do not have it, whatever the implicit role allows (10.4).
+3. **The Members page lists explicit members only** (10.3).
+4. **Changes apply on the next page.** Making a workspace private, or changing its role, takes effect on the next request; nobody signs in again (10.8).
+5. **Removing someone from the workspace does not shut them out** while they are a member of My Test Org and the workspace has an implicit role. Jira works the same way: you cannot keep one site member out of a Limited project (10.7).
+
+Admins above see every workspace, private ones included: Alice is Tenant Admin of My Test Org, so she can open and manage all of them.
+
+### 10.1 Roles for the workspaces (Alice)
+1. As Alice, in My Test Org, **Policies** › **New policy** `Workspace readers` with `settings.read`, **Save**. **New policy** `Workspace editors` with `settings.read` and `settings.manage`, **Save**. **New policy** `No settings`: add `settings.read`, then click **Deny** on its row (a red **Deny** chip), **Save**.
+2. **Roles** › **New role** `Viewer`, **People in each workspace under My Test Org**, **Create**, **Attach policy** › Workspace readers. The same for `Editor` (Workspace editors) and `Settings blocked` (No settings).
+   **Why:** the Access page offers only roles given in workspaces. The settings permissions make the difference visible: a Viewer can read a workspace's settings, an Editor can change them.
+
+### 10.2 Three workspaces with three kinds of access (Alice)
+1. **CHANGE** › **New workspace** `Alpha`. Then `Beta` and `Gamma` the same way (go back to My Test Org first).
+2. In **Alpha**: the navigation now has **Access** (it is shown in workspaces and child organizations, not in My Test Org itself). Open it. **Expected:** "Access to Alpha", the note "Private: only the people on Alpha's Members page, and the Admins of My Test Org and above, can open Alpha", and the choice **Members of My Test Org: No access (private)**. Leave it.
+3. In **Beta**, **Access** › choose **Viewer**, **Save**. **Expected:** "Every member of My Test Org has the Viewer role in Beta, without being listed on Members."
+4. In **Gamma**, **Access** › choose **Editor**, **Save**. **Expected:** the same note with Editor.
+5. In **Alpha**, **Members** › **Add members** › Bob, role **Editor**. In **Beta**, **Members** › **Add members** › Carol, role **Settings blocked**.
+   **Why:** Alpha is private, so Bob gets in only because he is added. Carol is added to Beta to show that a Deny wins (rule 2).
+
+| Workspace | Members of My Test Org get | People added |
+|---|---|---|
+| Alpha | nothing (private) | Bob, Editor |
+| Beta | Viewer | Carol, Settings blocked |
+| Gamma | Editor | nobody |
+
+### 10.3 What Bob sees (Bob)
+1. As Bob, **CHANGE**. **Expected:** under My Test Org, Alpha, Beta and Gamma. Search `Gamma`: it is found.
+2. Open **Alpha** › **Settings** › **Count**. **Expected:** under **Here: Alpha** a field he can change. **Rule:** his explicit Editor role.
+3. Open **Beta** › **Settings** › **Count**. **Expected:** the value with "you cannot change it here", no field. **Rule 1:** he is not a member of Beta, but as a member of My Test Org he has Beta's Viewer role.
+4. Open **Gamma** › **Settings** › **Count**. **Expected:** a field he can change. **Rule 1**, with Gamma's Editor role.
+5. As Alice, Beta › **Members**. **Expected:** Carol (and Alice, its creator), not Bob. **Rule 3:** the Members page lists explicit members; Bob gets in through the implicit role.
+
+### 10.4 What Carol sees (Carol)
+1. As Carol, **CHANGE**. **Expected:** Beta and Gamma under My Test Org, not Alpha. Search `Alpha`: nothing. **Why:** Alpha is private and she was not added to it.
+2. Open **Beta** › **Settings**. **Expected:** she cannot read them ("Permission needed"). **Rule 2:** as a member of My Test Org she has Viewer, which allows `settings.read`, but her Settings blocked role denies it, and a Deny wins.
+3. Open **Gamma** › **Settings** › **Count**. **Expected:** a field she can change.
+
+### 10.5 Someone outside the organization
+Sign in as anyone who is not a member of My Test Org (for example a person who signed up with their own organization in Part 3). **CHANGE** and search `Gamma`. **Expected:** nothing. Opening Gamma's address shows "You can't open this". **Rule 1:** the implicit role reaches only the members of the scope above.
+
+### 10.6 Why someone has a permission (Alice)
+1. In **Gamma**, **Members** › **Add members** › Carol, role **Editor**. **Expected:** Carol is now listed in Gamma.
+2. Click Carol › **View effective permissions**, search `settings.read`. **Expected:** two sources: "Allowed by policy Workspace editors (role Editor, Gamma)" from her explicit role, and "Allowed by policy Workspace editors (role Editor as a member of My Test Org, Gamma)" from the implicit one.
+   **Why:** the explanation says where each grant comes from, so you can see why someone can open a workspace they were never added to.
+
+### 10.7 Removing someone who still has access (Alice)
+In **Gamma**, **Members** › Carol › **Remove from Gamma**, confirm. **Expected:** Carol leaves the list, and the page says "{Carol's name} is no longer a member of Gamma, but can still open it as a member of My Test Org (see Access)." As Carol, Gamma › **Settings** › **Count** still has a field. **Rule 5.**
+
+### 10.8 Making Beta private (Alice, then Bob and Carol)
+1. As Alice, Beta › **Access** › **No access (private)**, **Save**. **Expected:** the note says Private.
+2. As Bob, reload. **CHANGE**. **Expected:** Beta is gone; opening its address shows "You can't open this". **Rule 4:** no sign-in needed; his next request is refused.
+3. As Carol, **CHANGE**. **Expected:** Beta is still there: she was added to it. Her Settings blocked role still applies there.
+
+### 10.9 Removing Bob from the organization (Alice)
+1. As Alice, in **My Test Org**, **Members** › Bob › **Remove from My Test Org**, confirm.
+2. As Bob, reload. **Expected:** Gamma is gone (he was there only as a member of My Test Org), and so is Alpha (his membership there hung under his membership of My Test Org and ended with it).
+
+### What each person could do (10.2 to 10.5)
+
+| | Alpha (private) | Beta (members are Viewers) | Gamma (members are Editors) |
+|---|---|---|---|
+| **Alice** (Tenant Admin) | opens, changes | opens, changes | opens, changes |
+| **Bob** (member; Editor in Alpha) | changes (his own role) | reads, cannot change | changes |
+| **Carol** (member; Settings blocked in Beta) | cannot see it | opens, cannot read settings (the Deny wins) | changes |
+| **Someone outside My Test Org** | nothing | nothing | nothing |
+
+---
 ## Parts to Come
 
 | Part | Story | Page |
 |---|---|---|
 | 4 | GU-88 | Setup wizard (placeholder above) |
-| 10 | GU-92 | Sample data |
-| 11 | GU-93 | Diagnostics |
+| 11 | GU-92 | Sample data |
+| 12 | GU-93 | Diagnostics |
 
 ---
 

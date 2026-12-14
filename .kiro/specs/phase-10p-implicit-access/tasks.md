@@ -43,10 +43,10 @@ Requirements: `requirements.md`. Design: `design.md`. One task group at a time; 
   - [x] 4.4 E2E `implicit-access.spec.ts`
   - [x] 4.5 All suites, e2e included; commit
   - _Requirements: 6.1, 6.2, 6.4_
-- [ ] 5. The manual testing guide and docs
-  - [ ] 5.1 TESTING.md, a new part written as a walkthrough for someone new to these ideas: a short "what this is" (explicit members, the implicit role, Private, Limited, Open in Jira's words), then the worked example step by step in the app. Each step says what to do, what you should see, and why (which rule it shows). It covers: setting up Acme, three workspaces and four people; checking each person's view; the Deny; granting Cat a role; making Beta private; removing Bob. It ends with a table of what each person sees, to compare with the app.
-  - [ ] 5.2 ARCHITECTURE.md's Scoped Access section: implicit roles (who holds them, the check, listings, removal, the limits)
-  - [ ] 5.3 All suites; commit; PR info
+- [x] 5. The manual testing guide and docs
+  - [x] 5.1 TESTING.md, a new part written as a walkthrough for someone new to these ideas: a short "what this is" (explicit members, the implicit role, Private, Limited, Open in Jira's words), then the worked example step by step in the app. Each step says what to do, what you should see, and why (which rule it shows). It covers: setting up Acme, three workspaces and four people; checking each person's view; the Deny; granting Cat a role; making Beta private; removing Bob. It ends with a table of what each person sees, to compare with the app.
+  - [x] 5.2 ARCHITECTURE.md's Scoped Access section: implicit roles (who holds them, the check, listings, removal, the limits)
+  - [x] 5.3 All suites; commit; PR info
   - _Requirements: 6.3, 7.3, 7.4_
 
 ## After GU-116
