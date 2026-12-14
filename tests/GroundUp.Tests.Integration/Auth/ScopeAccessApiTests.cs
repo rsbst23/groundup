@@ -2,11 +2,8 @@ using System.Net;
 using System.Text.Json;
 using FluentAssertions;
 using GroundUp.Auth.Core;
-using GroundUp.Auth.Core.Entities;
-using GroundUp.Core.Abstractions;
 using GroundUp.Tests.Integration.Scopes;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace GroundUp.Tests.Integration.Auth;
 
@@ -16,7 +13,7 @@ namespace GroundUp.Tests.Integration.Auth;
 /// deleting the role or the team.
 /// </summary>
 [Collection("AuthFlow")]
-public sealed class ScopeAccessApiTests : AdminApiTestBase
+public sealed class ScopeAccessApiTests : TeamAccessTestBase
 {
     public ScopeAccessApiTests(AuthFlowTestFixture fixture) : base(fixture)
     {
@@ -292,90 +289,5 @@ public sealed class ScopeAccessApiTests : AdminApiTestBase
         await using var auth = Fixture.CreateAuthDbContext();
         (await auth.ScopeImplicitRoles.AnyAsync(r => r.ScopeId == teamId)).Should().BeFalse();
         (await auth.Roles.AnyAsync(r => r.Id == viewerId)).Should().BeTrue("the role belongs to the organization");
-    }
-
-    // ── Helpers ───────────────────────────────────────────────────
-
-    private static string ImplicitRoleUrl(Guid teamId) => $"/api/scopes/team/{teamId}/implicit-role";
-
-    /// <summary>A team created by the organization's Tenant Admin (who becomes its member and Team Admin).</summary>
-    private async Task<Guid> CreateTeamAsync(Organization org)
-    {
-        var response = await SendAsync(HttpMethod.Post, "/api/teams", org.AdminToken, new { name = $"Team {Guid.NewGuid():N}" });
-        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
-        return (await DataAsync(response)).GetProperty("id").GetGuid();
-    }
-
-    /// <summary>A role owned by the organization, assignable at teams, with a policy holding <paramref name="keys"/>.</summary>
-    private async Task<Guid> SeedTeamRoleAsync(Organization org, string name, params string[] keys)
-    {
-        var teamLevelId = await TeamLevelIdAsync();
-        var permissionIds = new List<Guid>();
-        foreach (var key in keys)
-        {
-            permissionIds.Add(await EnsurePermissionAsync(key));
-        }
-
-        await using var context = Fixture.CreateAuthDbContext();
-        var role = new Role
-        {
-            Name = name,
-            RoleType = GroundUp.Auth.Core.Enums.RoleType.Custom,
-            OwnerLevelId = TestLevels.TenantId,
-            OwnerScopeId = org.TenantId,
-            AssignableLevelId = teamLevelId
-        };
-        var policy = new Policy { Name = $"{name} {Guid.NewGuid():N}", OwnerLevelId = TestLevels.TenantId, OwnerScopeId = org.TenantId };
-        context.Roles.Add(role);
-        context.Policies.Add(policy);
-        foreach (var permissionId in permissionIds)
-        {
-            context.PolicyPermissions.Add(new PolicyPermission { Policy = policy, PermissionId = permissionId });
-        }
-
-        context.RolePolicies.Add(new RolePolicy { Role = role, Policy = policy });
-        await context.SaveChangesAsync();
-        return role.Id;
-    }
-
-    /// <summary>An Active membership at the team, under the user's membership at the tenant.</summary>
-    private async Task SeedTeamMembershipAsync(Guid userId, Guid tenantId, Guid teamId)
-    {
-        var teamLevelId = await TeamLevelIdAsync();
-        await using var context = Fixture.CreateAuthDbContext();
-        var parent = await context.Memberships.SingleAsync(m => m.UserId == userId && m.ScopeId == tenantId);
-        context.Memberships.Add(new Membership { UserId = userId, LevelId = teamLevelId, ScopeId = teamId, ParentMembershipId = parent.Id });
-        await context.SaveChangesAsync();
-    }
-
-    private async Task SeedTeamAssignmentAsync(Guid userId, Guid roleId, Guid teamId)
-    {
-        var teamLevelId = await TeamLevelIdAsync();
-        await using var context = Fixture.CreateAuthDbContext();
-        context.UserRoles.Add(new UserRole { UserId = userId, RoleId = roleId, LevelId = teamLevelId, ScopeId = teamId });
-        await context.SaveChangesAsync();
-    }
-
-    /// <summary>An organization under <paramref name="org"/>; its Tenant Admin counts there (Tenant inherits roles).</summary>
-    private async Task<Guid> SeedChildOrganizationAsync(Organization org)
-    {
-        await using var context = Fixture.CreateAuthDbContext();
-        var child = new Tenant
-        {
-            Name = $"Child {Guid.NewGuid():N}",
-            Slug = $"child-{Guid.NewGuid():N}",
-            ParentTenantId = org.TenantId,
-            OnboardingMode = GroundUp.Auth.Core.Enums.OnboardingMode.InviteOnly,
-            IsActive = true
-        };
-        context.Tenants.Add(child);
-        await context.SaveChangesAsync();
-        return child.Id;
-    }
-
-    private async Task<Guid> TeamLevelIdAsync()
-    {
-        using var scope = Fixture.Services.CreateScope();
-        return (await scope.ServiceProvider.GetRequiredService<IScopeLevelRegistry>().GetAsync("team"))!.Id;
     }
 }

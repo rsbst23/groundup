@@ -3,6 +3,7 @@ using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services.Membership;
+using GroundUp.Auth.Services.Scopes;
 using GroundUp.Core;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
@@ -22,7 +23,9 @@ namespace GroundUp.Auth.Services.Roles;
 /// GU-105: the rule-checked path works at the current scope and needs the person to have an Active
 /// membership there (409 <c>NOT_A_MEMBER</c>). The system path (invitations, join links, the default
 /// role, provisioning) also accepts a Pending membership: an invitation's role is given when the
-/// invitation is sent and counts once it is accepted. Neither path creates or reactivates a membership.
+/// invitation is sent and counts once it is accepted. GU-116: on the rule-checked path, a person who
+/// holds the scope's implicit role but has no Active membership there gets one (created, or an ended
+/// one reactivated) in the grant's transaction; otherwise neither path creates or reactivates a membership.
 /// </para>
 /// </summary>
 internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
@@ -38,6 +41,8 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
     private readonly ScopeAccessRevoker _accessRevoker;
     private readonly ILogger<UserRoleService> _logger;
     private readonly IUnitOfWork? _unitOfWork;
+    private readonly ImplicitAccess? _implicitAccess;
+    private readonly IScopeChainService? _chains;
 
     public UserRoleService(
         ICurrentUser currentUser,
@@ -50,9 +55,13 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
         LastAdminGuard lastAdminGuard,
         ScopeAccessRevoker accessRevoker,
         ILogger<UserRoleService> logger,
-        IUnitOfWork? unitOfWork = null)
+        IUnitOfWork? unitOfWork = null,
+        ImplicitAccess? implicitAccess = null,
+        IScopeChainService? chains = null)
     {
         _unitOfWork = unitOfWork;
+        _implicitAccess = implicitAccess;
+        _chains = chains;
         _currentUser = currentUser;
         _currentScope = currentScope;
         _levels = levels;
@@ -95,7 +104,7 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
             return Fail<UserRoleDto>(check);
         }
 
-        var grant = await GrantInternalAsync(userId, role, scope, RoleAssignmentSource.Manual, allowPending: false, cancellationToken);
+        var grant = await GrantInternalAsync(userId, role, scope, RoleAssignmentSource.Manual, allowPending: false, cancellationToken, joinThroughImplicitRole: true);
         if (!grant.Success)
         {
             return Fail<UserRoleDto, RoleGrantResult>(grant);
@@ -344,18 +353,19 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
     /// system path; otherwise 409 <c>NOT_A_MEMBER</c>). No rules, no events.
     /// </summary>
     private async Task<OperationResult<RoleGrantResult>> GrantInternalAsync(
-        Guid userId, RoleDto role, ScopeRef scope, RoleAssignmentSource source, bool allowPending, CancellationToken cancellationToken)
+        Guid userId, RoleDto role, ScopeRef scope, RoleAssignmentSource source, bool allowPending, CancellationToken cancellationToken,
+        bool joinThroughImplicitRole = false)
     {
         if (_unitOfWork is null)
         {
-            return await GrantCheckedAsync(userId, role, scope, source, allowPending, lockMembership: false, cancellationToken);
+            return await GrantCheckedAsync(userId, role, scope, source, allowPending, lockMembership: false, joinThroughImplicitRole, cancellationToken);
         }
 
         // G11: the membership row is locked while it is checked and the assignment inserted, so a
         // cascade ending the membership cannot slip in between and leave the assignment behind
         OperationResult<RoleGrantResult>? granted = null;
         var transaction = await _unitOfWork.ExecuteInTransactionAsync(
-            async ct => granted = await GrantCheckedAsync(userId, role, scope, source, allowPending, lockMembership: true, ct),
+            async ct => granted = await GrantCheckedAsync(userId, role, scope, source, allowPending, lockMembership: true, joinThroughImplicitRole, ct),
             cancellationToken);
         return transaction.Success && granted is not null
             ? granted
@@ -364,7 +374,7 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
 
     private async Task<OperationResult<RoleGrantResult>> GrantCheckedAsync(
         Guid userId, RoleDto role, ScopeRef scope, RoleAssignmentSource source, bool allowPending, bool lockMembership,
-        CancellationToken cancellationToken)
+        bool joinThroughImplicitRole, CancellationToken cancellationToken)
     {
         var membership = await _membershipRepository.GetAsync(userId, scope, cancellationToken);
         if (lockMembership && membership is { Success: true, Data: not null })
@@ -376,6 +386,11 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
         var isMember = membership is { Success: true, Data: not null }
             && (membership.Data.Status == MembershipStatus.Active
                 || (allowPending && membership.Data.Status == MembershipStatus.Pending));
+        if (!isMember && joinThroughImplicitRole && membership is not { Success: true, Data.Status: MembershipStatus.Pending })
+        {
+            isMember = await JoinThroughImplicitRoleAsync(userId, scope, membership is { Success: true, Data: { } ended } ? ended : null, cancellationToken);
+        }
+
         if (!isMember)
         {
             return OperationResult<RoleGrantResult>.Fail(
@@ -400,6 +415,60 @@ internal sealed class UserRoleService : IUserRoleService, IRoleGrantWriter
         return existing is not null
             ? OperationResult<RoleGrantResult>.Ok(new RoleGrantResult(existing, Created: false))
             : added.AsFailure<RoleGrantResult>();
+    }
+
+    /// <summary>
+    /// GU-116 design §5: when the person holds the scope's implicit role, gives them an Active membership
+    /// there under their nearest Active membership above (locked, as a member add does): the ended one
+    /// is reactivated, else a new one is added. Runs in the grant's transaction.
+    /// </summary>
+    /// <returns>Whether they are now an Active member.</returns>
+    private async Task<bool> JoinThroughImplicitRoleAsync(Guid userId, ScopeRef scope, MembershipDto? ended, CancellationToken cancellationToken)
+    {
+        if (_implicitAccess is null || _chains is null
+            || await _chains.GetChainAsync(scope, cancellationToken) is not { } chain
+            || !await _implicitAccess.HoldsAsync(userId, chain, cancellationToken))
+        {
+            return false;
+        }
+
+        MembershipDto? parent = null;
+        foreach (var node in chain.Nodes.Skip(1))
+        {
+            var above = await _membershipRepository.GetAsync(userId, node.Scope, cancellationToken);
+            if (above is { Success: true, Data.IsActive: true })
+            {
+                parent = above.Data;
+                break;
+            }
+        }
+
+        if (parent is null)
+        {
+            return false;
+        }
+
+        await _membershipRepository.LockAsync([parent.Id], cancellationToken);
+        if (ended is not null)
+        {
+            if (ended.ParentMembershipId != parent.Id
+                && !(await _membershipRepository.SetParentAsync(ended.Id, parent.Id, cancellationToken)).Success)
+            {
+                return false;
+            }
+
+            return (await _membershipRepository.SetStatusAsync(ended.Id, MembershipStatus.Active, cancellationToken)).Success;
+        }
+
+        var added = await _membershipRepository.AddAsync(
+            new MembershipDto(Guid.Empty, userId, scope.LevelId, scope.ScopeId, parent.Id, null, MembershipStatus.Active), cancellationToken);
+        if (added.Success)
+        {
+            _logger.LogInformation(
+                "User {UserId} became a member of scope {ScopeId} through its implicit role", userId, scope.ScopeId);
+        }
+
+        return added.Success;
     }
 
     private async Task<UserRoleDto?> FindAssignmentAsync(

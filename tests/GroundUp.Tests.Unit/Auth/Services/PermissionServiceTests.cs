@@ -36,7 +36,7 @@ public sealed class PermissionServiceTests
         Assert.Contains("settings.read", result);
         Assert.Contains("settings.write", result);
         await _kit.UserRoles.Received(1).GetScopedGrantsAsync(
-            _userId, Arg.Is<IReadOnlyCollection<Guid>>(t => t.SequenceEqual(new[] { _tenantId, ScopeIds.System })), Arg.Any<CancellationToken>());
+            _userId, Arg.Is<IReadOnlyCollection<Guid>>(t => t.SequenceEqual(new[] { _tenantId, ScopeIds.System })), Arg.Any<IReadOnlyCollection<GroundUp.Auth.Core.Dtos.ImplicitGrantCandidate>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class PermissionServiceTests
         var result = await _sut.GetUserPermissionsAsync(_userId);
 
         Assert.Contains("settings.read", result);
-        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetScopedGrantsAsync(default, default!, default);
+        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetScopedGrantsAsync(default, default!, default!, default);
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public sealed class PermissionServiceTests
         _kit.GivenCurrentScope(null);
 
         Assert.Empty(await _sut.GetUserPermissionsAsync(_userId));
-        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetScopedGrantsAsync(default, default!, default);
+        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetScopedGrantsAsync(default, default!, default!, default);
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public sealed class PermissionServiceTests
         _kit.GivenGrants(_userId, Deny(_tenantId, "docs.write"));
 
         Assert.True(await _sut.HasPermissionAsync(_userId, "docs.write"));
-        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetScopedGrantsAsync(default, default!, default);
+        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetScopedGrantsAsync(default, default!, default!, default);
     }
 
     [Fact]
@@ -223,7 +223,7 @@ public sealed class PermissionServiceTests
     [Fact]
     public async Task GetUserPermissionsAsync_GrantsReadFails_ReturnsEmptyAndDoesNotCache()
     {
-        _kit.UserRoles.GetScopedGrantsAsync(_userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _kit.UserRoles.GetScopedGrantsAsync(_userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<IReadOnlyCollection<GroundUp.Auth.Core.Dtos.ImplicitGrantCandidate>>(), Arg.Any<CancellationToken>())
             .Returns(
                 OperationResult<List<ScopedGrantDto>>.Fail("DB error", 500),
                 OperationResult<List<ScopedGrantDto>>.Ok([Allow(_tenantId, "docs.read")]));

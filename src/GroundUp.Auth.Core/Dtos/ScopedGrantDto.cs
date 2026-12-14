@@ -17,6 +17,10 @@ namespace GroundUp.Auth.Core.Dtos;
 /// <param name="PolicyName">The policy's name, if any.</param>
 /// <param name="PermissionKey">The permission key, if any.</param>
 /// <param name="Effect">Allow or Deny, if any.</param>
+/// <param name="ImplicitFromScopeId">
+/// For a grant through the scope's implicit role (GU-116), the parent scope whose members hold it; null
+/// for an explicit assignment.
+/// </param>
 public sealed record ScopedGrantDto(
     Guid LevelId,
     Guid ScopeId,
@@ -27,4 +31,5 @@ public sealed record ScopedGrantDto(
     Guid? PolicyId,
     string? PolicyName,
     string? PermissionKey,
-    PermissionEffect? Effect);
+    PermissionEffect? Effect,
+    Guid? ImplicitFromScopeId = null);

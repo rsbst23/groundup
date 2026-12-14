@@ -147,6 +147,24 @@ public interface IUserRoleRepository : IBaseRepository<UserRoleDto>
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// As <see cref="GetScopedGrantsAsync(Guid, IReadOnlyCollection{Guid}, CancellationToken)"/>, plus the
+    /// grants of the candidates' implicit roles (GU-116 design §3): for each candidate scope with an
+    /// implicit role, its role's rows when the user qualifies at the candidate's parent (an Active
+    /// membership there, or an explicit assignment at one of its counted scopes). Implicit roles do not
+    /// qualify anyone. Still one query. Implicit rows carry <see cref="ScopedGrantDto.ImplicitFromScopeId"/>.
+    /// SYSTEM BYPASS.
+    /// </summary>
+    /// <param name="userId">The user.</param>
+    /// <param name="scopeIds">The counted scopes.</param>
+    /// <param name="implicitCandidates">The counted scopes that have a parent below System, with the parent's counted scopes.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<OperationResult<List<ScopedGrantDto>>> GetScopedGrantsAsync(
+        Guid userId,
+        IReadOnlyCollection<Guid> scopeIds,
+        IReadOnlyCollection<ImplicitGrantCandidate> implicitCandidates,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// True when the user holds the System level's built-in Admin at the System scope through an
     /// Active System membership (GU-105).
     /// One query. SYSTEM BYPASS.

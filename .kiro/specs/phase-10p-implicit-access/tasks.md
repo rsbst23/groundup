@@ -16,13 +16,13 @@ Requirements: `requirements.md`. Design: `design.md`. One task group at a time; 
 
 ## PR 116b: The permission check
 
-- [ ] 2. Implicit grants in the check, and grants to implicit-only people
-  - [ ] 2.1 `ImplicitCandidate` and the candidate builder in `PermissionService` (each counted scope with a parent, and the parent's counted scopes) (§3)
-  - [ ] 2.2 `GetScopedGrantsAsync` as one `UNION ALL` query: the explicit part unchanged, the implicit part with the qualification predicates; `ScopedGrantDto.ImplicitFromScopeId`
-  - [ ] 2.3 The effective permissions report and `GET /api/members/{userId}/permissions`: `source` and `implicitFrom`
-  - [ ] 2.4 `UserRoleService`: a grant to an implicit-only person creates their membership, or reactivates an ended one, in the grant's transaction; removal reports `keepsImplicitRole` (§5)
-  - [ ] 2.5 Tests: `ImplicitAccessTests` with the worked example as teams (every row and bullet, the Deny, no chaining, next-request changes, removing Bob from the organization, a role with no policies still lets people enter); grant and removal tests; `PermissionQueryCountTests` for a team with an implicit role (cold, warm) with the existing numbers unchanged; unit tests of the evaluator and the candidate builder
-  - [ ] 2.6 All suites; commit; PR info
+- [x] 2. Implicit grants in the check, and grants to implicit-only people
+  - [x] 2.1 `ImplicitCandidate` and the candidate builder in `PermissionService` (each counted scope with a parent, and the parent's counted scopes) (§3)
+  - [x] 2.2 `GetScopedGrantsAsync` as one `UNION ALL` query: the explicit part unchanged, the implicit part with the qualification predicates; `ScopedGrantDto.ImplicitFromScopeId`
+  - [x] 2.3 The effective permissions report and `GET /api/members/{userId}/permissions`: `source` and `implicitFrom`
+  - [x] 2.4 `UserRoleService`: a grant to an implicit-only person creates their membership, or reactivates an ended one, in the grant's transaction; removal reports `keepsImplicitRole` (§5)
+  - [x] 2.5 Tests: `ImplicitAccessTests` with the worked example as teams (every row and bullet, the Deny, no chaining, next-request changes, removing Bob from the organization, a role with no policies still lets people enter); grant and removal tests; `PermissionQueryCountTests` for a team with an implicit role (cold, warm) with the existing numbers unchanged; unit tests of the evaluator and the candidate builder
+  - [x] 2.6 All suites; commit; PR info
   - _Requirements: 2, 3, 5_
 
 ## PR 116c: Listing the scopes a person can open

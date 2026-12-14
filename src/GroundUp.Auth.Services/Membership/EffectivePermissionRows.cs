@@ -152,5 +152,7 @@ internal static class EffectivePermissionRows
             withPolicy ? g.PolicyId : null,
             withPolicy ? g.PolicyName : null,
             withPolicy ? g.Effect : null,
-            applies);
+            applies,
+            g.ImplicitFromScopeId,
+            g.ImplicitFromScopeId is { } parent ? scopeNames.GetValueOrDefault(parent) : null);
 }

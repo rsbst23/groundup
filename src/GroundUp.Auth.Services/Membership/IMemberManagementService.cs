@@ -95,11 +95,12 @@ public interface IMemberManagementService
     /// System Admin, and the last active Tenant Admin of a top-level tenant, cannot be removed.
     /// </summary>
     /// <returns>
-    /// Success; 403 without the right or when a role the member holds may not be removed by the
+    /// Success, saying whether the person keeps the scope's implicit role as a member of its parent
+    /// (GU-116); 403 without the right or when a role the member holds may not be removed by the
     /// caller; 404 when the user is not an Active or Pending member; 409 <c>LAST_ADMIN</c> or
     /// <c>LAST_SUPERADMIN</c>.
     /// </returns>
-    Task<OperationResult> RemoveMemberAsync(Guid userId, CancellationToken cancellationToken = default);
+    Task<OperationResult<MemberRemovalDto>> RemoveMemberAsync(Guid userId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// One Active or Pending member of the current scope, as a row of the members list (GU-103).

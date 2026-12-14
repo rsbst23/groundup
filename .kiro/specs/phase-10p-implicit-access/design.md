@@ -80,7 +80,9 @@ Task<OperationResult<List<ScopedGrantDto>>> GetScopedGrantsAsync(
 
 **Entry:** `ScopeEntryRule` already lets in anyone with a grant counted at S, so the implicit grants are enough. One case needs a closer look: R with no policies, or policies with no keys. That gives no rows with a key, but the role row itself still appears (left joins), so `Grants.Count > 0` stays true. A test covers it.
 
-**Report:** `GetEffectivePermissionsAsync` passes `ImplicitFromScopeId` through. `GET /api/members/{userId}/permissions` adds `source` (`"explicit"` or `"implicit"`) and, for implicit, `implicitFrom { levelKey, scopeId, name }` to each grant (the name comes from the chain).
+**Report:** `GetEffectivePermissionsAsync` passes `ImplicitFromScopeId` through. `GET /api/members/{userId}/permissions` adds `implicitFromScopeId` and `implicitFromName` to each source (both null for an explicit grant; the name comes from the chain).
+
+**One read path:** `PermissionService` always calls the overload with candidates (an empty list when the chain has none). The overload without candidates stays for the grant rules and the last-admin guard, which only look at explicit roles.
 
 ## 4. Listing scopes
 
