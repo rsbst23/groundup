@@ -22,6 +22,7 @@ internal sealed class ScopeDirectoryService : IScopeDirectoryService
     private readonly ICurrentScope _currentScope;
     private readonly ScopeRightFinder _rightFinder;
     private readonly ScopeEntryRule _entryRule;
+    private readonly OpenableChildren _children;
 
     public ScopeDirectoryService(
         ICurrentUser currentUser,
@@ -30,7 +31,8 @@ internal sealed class ScopeDirectoryService : IScopeDirectoryService
         IEnumerable<IScopeHierarchy> hierarchies,
         IMembershipRepository memberships,
         IPermissionService permissions,
-        ICurrentScope currentScope)
+        ICurrentScope currentScope,
+        OpenableChildren? openableChildren = null)
     {
         _currentUser = currentUser;
         _levels = levels;
@@ -41,6 +43,7 @@ internal sealed class ScopeDirectoryService : IScopeDirectoryService
         _currentScope = currentScope;
         _rightFinder = new ScopeRightFinder(permissions);
         _entryRule = new ScopeEntryRule(permissions, memberships);
+        _children = openableChildren ?? new OpenableChildren(memberships, null, null);
     }
 
     /// <inheritdoc />
@@ -91,10 +94,10 @@ internal sealed class ScopeDirectoryService : IScopeDirectoryService
             return OperationResult<PaginatedData<ScopeItemDto>>.BadRequest($"The {level.Key} level's scopes cannot be listed.");
         }
 
-        // Every child for someone who may manage below the parent; else the ones they are a member of
+        // Every child for someone who may manage below the parent; else the ones they may open (GU-116)
         if (await _rightFinder.FindAsync(userId, PermissionKeysAuth.ScopesManageBelow, parentChain, cancellationToken) is not null)
         {
-            var page = await hierarchy.GetChildrenAsync(parentLevel.Key, parentScopeId, filter, cancellationToken);
+            var page = await hierarchy.GetChildrenAsync(parentLevel.Key, parentScopeId, filter, cancellationToken: cancellationToken);
             return OperationResult<PaginatedData<ScopeItemDto>>.Ok(new PaginatedData<ScopeItemDto>
             {
                 Items = page.Items.Select(n => new ScopeItemDto(level.Key, n.ScopeId, n.Name)).ToList(),
@@ -104,7 +107,7 @@ internal sealed class ScopeDirectoryService : IScopeDirectoryService
             });
         }
 
-        return OperationResult<PaginatedData<ScopeItemDto>>.Ok(await MemberChildrenAsync(userId, level, parentScopeId, filter, cancellationToken));
+        return OperationResult<PaginatedData<ScopeItemDto>>.Ok(await _children.ListAsync(userId, level, parentChain, hierarchy, filter, cancellationToken));
     }
 
     /// <inheritdoc />
@@ -254,37 +257,4 @@ internal sealed class ScopeDirectoryService : IScopeDirectoryService
         };
     }
 
-    /// <summary>
-    /// The children of <paramref name="parentScopeId"/> at <paramref name="level"/> where the user has an
-    /// Active membership, by name, paged and searched in memory (a user has few).
-    /// </summary>
-    private async Task<PaginatedData<ScopeItemDto>> MemberChildrenAsync(
-        Guid userId, ScopeLevelDto level, Guid parentScopeId, FilterParams filter, CancellationToken cancellationToken)
-    {
-        var memberships = await _memberships.GetForUserAsync(userId, level.Id, cancellationToken);
-        var items = new List<ScopeItemDto>();
-        foreach (var membership in (memberships.Data ?? []).Where(m => m.IsActive))
-        {
-            var chain = await _chains.GetChainAsync(new ScopeRef(level.Id, membership.ScopeId), cancellationToken);
-            if (chain is { Nodes.Count: > 1 } && chain.Nodes[1].Scope.ScopeId == parentScopeId)
-            {
-                items.Add(new ScopeItemDto(level.Key, membership.ScopeId, chain.Scope.Name));
-            }
-        }
-
-        var search = filter.SearchTerm?.Trim();
-        var matching = items
-            .Where(i => string.IsNullOrEmpty(search) || i.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        var pageSize = Math.Clamp(filter.PageSize, 1, 100);
-        var pageNumber = Math.Max(filter.PageNumber, 1);
-        return new PaginatedData<ScopeItemDto>
-        {
-            Items = matching.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToList(),
-            PageNumber = pageNumber,
-            PageSize = pageSize,
-            TotalRecords = matching.Count
-        };
-    }
 }

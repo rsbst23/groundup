@@ -27,11 +27,11 @@ Requirements: `requirements.md`. Design: `design.md`. One task group at a time; 
 
 ## PR 116c: Listing the scopes a person can open
 
-- [ ] 3. Children list paged in the database
-  - [ ] 3.1 `IScopeHierarchy.GetChildrenAsync(…, onlyScopeIds)`; Tenant, FlatTenant, System, the host's `TeamScopeHierarchy` and Project Tracker's `WorkspaceScopeHierarchy` follow (§4)
-  - [ ] 3.2 `ScopeDirectoryService.ListChildrenAsync`: member children plus implicit children when the person qualifies at the parent, one page from the hierarchy
-  - [ ] 3.3 Tests: the children list and the search for each person of the worked example; `ScopeListingQueryCountTests` with 10,000 teams (some private, some with a role) in a fixed number of queries, searched and paged; the tree shows them when the parent is expanded
-  - [ ] 3.4 All suites; commit; PR info
+- [x] 3. Children list paged in the database
+  - [x] 3.1 `IScopeHierarchy.GetChildrenAsync(…, onlyScopeIds)`; Tenant, FlatTenant, System, the host's `TeamScopeHierarchy` and Project Tracker's `WorkspaceScopeHierarchy` follow (§4)
+  - [x] 3.2 `ScopeDirectoryService.ListChildrenAsync`: member children plus implicit children when the person qualifies at the parent, one page from the hierarchy
+  - [x] 3.3 Tests: the children list and the search for each person of the worked example; `ScopeListingQueryCountTests` with 10,000 teams (some private, some with a role) in a fixed number of queries, searched and paged; the tree shows them when the parent is expanded
+  - [x] 3.4 All suites; commit; PR info
   - _Requirements: 4_
 
 ## PR 116d: Project Tracker and the manual guide

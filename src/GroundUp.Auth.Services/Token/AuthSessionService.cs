@@ -30,6 +30,7 @@ public sealed class AuthSessionService : IAuthSessionService
     private readonly IReadOnlyDictionary<string, IScopeHierarchy> _hierarchies;
     private readonly IMembershipRepository _memberships;
     private readonly IPermissionService _permissions;
+    private readonly GroundUp.Auth.Services.Scopes.OpenableChildren _children;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AuthSessionService"/> class.
@@ -54,10 +55,12 @@ public sealed class AuthSessionService : IAuthSessionService
         IScopeChainService chains,
         IEnumerable<IScopeHierarchy> hierarchies,
         IMembershipRepository memberships,
-        IPermissionService permissions)
+        IPermissionService permissions,
+        GroundUp.Auth.Services.Scopes.OpenableChildren? openableChildren = null)
     {
         _memberships = memberships;
         _permissions = permissions;
+        _children = openableChildren ?? new GroundUp.Auth.Services.Scopes.OpenableChildren(memberships, null, null);
         _userTenantRepository = userTenantRepository;
         _tenantRepository = tenantRepository;
         _tokenService = tokenService;
@@ -367,14 +370,14 @@ public sealed class AuthSessionService : IAuthSessionService
         }
 
         // Design §6: every child for someone who may manage below the parent (a System Admin, an Admin
-        // at or above it, auth.scopes.manage-below); otherwise the children the user is a member of
+        // at or above it, auth.scopes.manage-below); otherwise the children the user may open (GU-116)
         if (!await CanManageBelowAsync(userId, parentChain, cancellationToken))
         {
             return OperationResult<PaginatedData<ScopeItemDto>>.Ok(
-                await MemberChildrenAsync(userId, level, parentScopeId, filter, cancellationToken));
+                await _children.ListAsync(userId, level, parentChain, hierarchy, filter, cancellationToken));
         }
 
-        var page = await hierarchy.GetChildrenAsync(parentLevel.Key, parentScopeId, filter, cancellationToken);
+        var page = await hierarchy.GetChildrenAsync(parentLevel.Key, parentScopeId, filter, cancellationToken: cancellationToken);
         return OperationResult<PaginatedData<ScopeItemDto>>.Ok(new PaginatedData<ScopeItemDto>
         {
             Items = page.Items.Select(n => new ScopeItemDto(level.Key, n.ScopeId, n.Name)).ToList(),
@@ -461,39 +464,6 @@ public sealed class AuthSessionService : IAuthSessionService
     private Task<bool> CanManageBelowAsync(Guid userId, ScopeChain chain, CancellationToken cancellationToken)
         => new ScopeEntryRule(_permissions, _memberships).CanManageBelowAsync(userId, chain, cancellationToken);
 
-    /// <summary>
-    /// The children of <paramref name="parentScopeId"/> at <paramref name="level"/> where the user has an
-    /// Active membership, by name, paged and searched in memory (a user has few).
-    /// </summary>
-    private async Task<PaginatedData<ScopeItemDto>> MemberChildrenAsync(
-        Guid userId, ScopeLevelDto level, Guid parentScopeId, FilterParams filter, CancellationToken cancellationToken)
-    {
-        var memberships = await _memberships.GetForUserAsync(userId, level.Id, cancellationToken);
-        var items = new List<ScopeItemDto>();
-        foreach (var membership in (memberships.Data ?? []).Where(m => m.IsActive))
-        {
-            var chain = await _chains.GetChainAsync(new ScopeRef(level.Id, membership.ScopeId), cancellationToken);
-            if (chain is { Nodes.Count: > 1 } && chain.Nodes[1].Scope.ScopeId == parentScopeId)
-            {
-                items.Add(new ScopeItemDto(level.Key, membership.ScopeId, chain.Scope.Name));
-            }
-        }
-
-        var search = filter.SearchTerm?.Trim();
-        var matching = items
-            .Where(i => string.IsNullOrEmpty(search) || i.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        var pageSize = Math.Clamp(filter.PageSize, 1, 100);
-        var pageNumber = Math.Max(filter.PageNumber, 1);
-        return new PaginatedData<ScopeItemDto>
-        {
-            Items = matching.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToList(),
-            PageNumber = pageNumber,
-            PageSize = pageSize,
-            TotalRecords = matching.Count
-        };
-    }
 
     private static bool HasReachedAbsoluteLifetime(DateTimeOffset authTime, SessionPolicy policy)
         => DateTimeOffset.UtcNow - authTime >= policy.AbsoluteLifetime;

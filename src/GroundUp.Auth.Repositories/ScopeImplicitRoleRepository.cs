@@ -72,6 +72,13 @@ public sealed class ScopeImplicitRoleRepository : IScopeImplicitRoleRepository
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> GetScopeIdsUnderAsync(Guid parentScopeId, Guid levelId, CancellationToken cancellationToken = default)
+        => await Rows.AsNoTracking()
+            .Where(r => r.ParentScopeId == parentScopeId && r.LevelId == levelId)
+            .Select(r => r.ScopeId)
+            .ToListAsync(cancellationToken);
+
+    /// <inheritdoc />
     public async Task ClearAsync(ScopeRef scope, CancellationToken cancellationToken = default)
     {
         var levelId = scope.LevelId;

@@ -88,7 +88,8 @@ public sealed class TenantScopeHierarchy : IScopeHierarchy
 
     /// <inheritdoc />
     public async Task<PaginatedData<ScopeNodeInfo>> GetChildrenAsync(
-        string parentLevelKey, Guid parentScopeId, FilterParams filter, CancellationToken cancellationToken = default)
+        string parentLevelKey, Guid parentScopeId, FilterParams filter, IReadOnlyCollection<Guid>? onlyScopeIds = null,
+        CancellationToken cancellationToken = default)
     {
         var query = _context.Tenants.AsNoTracking().Where(t => t.Id != AuthRoleNames.SystemTenantId);
         if (parentLevelKey == ScopeLevelKeys.System && parentScopeId == ScopeIds.System)
@@ -102,6 +103,11 @@ public sealed class TenantScopeHierarchy : IScopeHierarchy
         else
         {
             return ScopeNodePages.Empty(filter);
+        }
+
+        if (onlyScopeIds is not null)
+        {
+            query = query.Where(t => onlyScopeIds.Contains(t.Id));
         }
 
         if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
