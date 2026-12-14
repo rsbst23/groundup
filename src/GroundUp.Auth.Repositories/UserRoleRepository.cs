@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Core.Entities;
 using GroundUp.Auth.Core.Enums;
@@ -263,12 +264,27 @@ public sealed class UserRoleRepository : TenantScopedRepository<UserRole, UserRo
     /// role and policy owners are not checked: the grant rules allow only roles owned at the
     /// assignment's scope or above (GU-105 tasks 7 and 9).
     /// </remarks>
-    public async Task<OperationResult<List<ScopedGrantDto>>> GetScopedGrantsAsync(
+    public Task<OperationResult<List<ScopedGrantDto>>> GetScopedGrantsAsync(
         Guid userId,
         IReadOnlyCollection<Guid> scopeIds,
         CancellationToken cancellationToken = default)
+        => GetScopedGrantsAsync(userId, scopeIds, [], cancellationToken);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// SYSTEM BYPASS: the explicit rows and the implicit rows (GU-116) as one <c>UNION ALL</c>, each
+    /// joined to the role's policies and permissions in the same way. An implicit row is kept when its
+    /// scope is a candidate, its parent is the candidate's parent and the user qualifies there; the
+    /// predicates are OR-ed per candidate (a chain has a few).
+    /// </remarks>
+    public async Task<OperationResult<List<ScopedGrantDto>>> GetScopedGrantsAsync(
+        Guid userId,
+        IReadOnlyCollection<Guid> scopeIds,
+        IReadOnlyCollection<ImplicitGrantCandidate> implicitCandidates,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(scopeIds);
+        ArgumentNullException.ThrowIfNull(implicitCandidates);
         var ids = scopeIds.Distinct().ToList();
         if (ids.Count == 0)
         {
@@ -283,37 +299,123 @@ public sealed class UserRoleRepository : TenantScopedRepository<UserRole, UserRo
             from link in Context.Set<PolicyPermission>()
             join permission in Context.Set<Permission>() on link.PermissionId equals permission.Id
             select new { link.PolicyId, permission.Key, link.Effect };
+        var held = ScopedQueries.HeldThroughActiveMembership(Context.Set<UserRole>().AsNoTracking(), Context.Set<Membership>());
+        var deletedTenants = Context.Set<Tenant>().IgnoreQueryFilters().Where(t => t.IsDeleted);
 
-        var rows = await (
-                from ur in ScopedQueries.HeldThroughActiveMembership(Context.Set<UserRole>().AsNoTracking(), Context.Set<Membership>())
-                where ur.UserId == userId && ids.Contains(ur.ScopeId)
-                    // A deleted tenant stays in its children's chains, but its assignments no longer count
-                    && !Context.Set<Tenant>().IgnoreQueryFilters().Any(t => t.Id == ur.ScopeId && t.IsDeleted)
-                join role in Context.Set<Role>() on ur.RoleId equals role.Id
+        var explicitRows =
+            from ur in held
+            where ur.UserId == userId && ids.Contains(ur.ScopeId)
+                // A deleted tenant stays in its children's chains, but its assignments no longer count
+                && !deletedTenants.Any(t => t.Id == ur.ScopeId)
+            join role in Context.Set<Role>() on ur.RoleId equals role.Id
+            join rp in rolePolicies on role.Id equals rp.RoleId into rps
+            from rp in rps.DefaultIfEmpty()
+            join pp in policyPermissions on rp.PolicyId equals pp.PolicyId into pps
+            from pp in pps.DefaultIfEmpty()
+            select new GrantRow
+            {
+                LevelId = ur.LevelId,
+                ScopeId = ur.ScopeId,
+                RoleId = role.Id,
+                RoleName = role.Name,
+                IsBuiltIn = role.IsBuiltIn,
+                AssignableLevelId = role.AssignableLevelId,
+                PolicyId = (Guid?)rp.PolicyId,
+                PolicyName = rp.Name,
+                Key = pp.Key,
+                Effect = (PermissionEffect?)pp.Effect,
+                ImplicitFromScopeId = null
+            };
+
+        var query = explicitRows;
+        if (QualifiedImplicitRoles(userId, implicitCandidates, held) is { } qualified)
+        {
+            var implicitRows =
+                from im in Context.Set<ScopeImplicitRole>().AsNoTracking().Where(qualified)
+                where !deletedTenants.Any(t => t.Id == im.ScopeId || t.Id == im.ParentScopeId)
+                join role in Context.Set<Role>() on im.RoleId equals role.Id
                 join rp in rolePolicies on role.Id equals rp.RoleId into rps
                 from rp in rps.DefaultIfEmpty()
                 join pp in policyPermissions on rp.PolicyId equals pp.PolicyId into pps
                 from pp in pps.DefaultIfEmpty()
-                select new
+                select new GrantRow
                 {
-                    ur.LevelId,
-                    ur.ScopeId,
+                    LevelId = im.LevelId,
+                    ScopeId = im.ScopeId,
                     RoleId = role.Id,
                     RoleName = role.Name,
-                    role.IsBuiltIn,
-                    role.AssignableLevelId,
+                    IsBuiltIn = role.IsBuiltIn,
+                    AssignableLevelId = role.AssignableLevelId,
                     PolicyId = (Guid?)rp.PolicyId,
                     PolicyName = rp.Name,
                     Key = pp.Key,
-                    Effect = (PermissionEffect?)pp.Effect
-                })
-            .Distinct()
-            .ToListAsync(cancellationToken);
+                    Effect = (PermissionEffect?)pp.Effect,
+                    ImplicitFromScopeId = (Guid?)im.ParentScopeId
+                };
+            query = query.Concat(implicitRows);
+        }
 
+        var rows = await query.Distinct().ToListAsync(cancellationToken);
         return OperationResult<List<ScopedGrantDto>>.Ok(rows
             .Select(r => new ScopedGrantDto(
-                r.LevelId, r.ScopeId, r.RoleId, r.RoleName, r.IsBuiltIn, r.AssignableLevelId, r.PolicyId, r.PolicyName, r.Key, r.Effect))
+                r.LevelId, r.ScopeId, r.RoleId, r.RoleName, r.IsBuiltIn, r.AssignableLevelId, r.PolicyId, r.PolicyName, r.Key, r.Effect,
+                r.ImplicitFromScopeId))
             .ToList());
+    }
+
+    /// <summary>
+    /// The implicit roles the user holds among the candidates, as one predicate: per candidate, the row
+    /// at the candidate's scope under the candidate's parent, where the user has an Active membership at
+    /// the parent or an assignment held at one of the parent's counted scopes. Null without candidates.
+    /// </summary>
+    private Expression<Func<ScopeImplicitRole, bool>>? QualifiedImplicitRoles(
+        Guid userId, IReadOnlyCollection<ImplicitGrantCandidate> candidates, IQueryable<UserRole> held)
+    {
+        var memberships = Context.Set<Membership>();
+        Expression<Func<ScopeImplicitRole, bool>>? predicate = null;
+        foreach (var candidate in candidates)
+        {
+            var scopeId = candidate.ScopeId;
+            var parentId = candidate.ParentScopeId;
+            var parentCounted = candidate.ParentCountedScopeIds.Distinct().ToList();
+            Expression<Func<ScopeImplicitRole, bool>> one = im =>
+                im.ScopeId == scopeId
+                && im.ParentScopeId == parentId
+                && (memberships.Any(m => m.UserId == userId && m.ScopeId == parentId && m.Status == MembershipStatus.Active)
+                    || held.Any(ur => ur.UserId == userId && parentCounted.Contains(ur.ScopeId)));
+            predicate = predicate is null ? one : OrElse(predicate, one);
+        }
+
+        return predicate;
+    }
+
+    private static Expression<Func<T, bool>> OrElse<T>(Expression<Func<T, bool>> left, Expression<Func<T, bool>> right)
+    {
+        var parameter = left.Parameters[0];
+        var rightBody = new ParameterReplacer(right.Parameters[0], parameter).Visit(right.Body);
+        return Expression.Lambda<Func<T, bool>>(Expression.OrElse(left.Body, rightBody), parameter);
+    }
+
+    /// <summary>Replaces one lambda parameter with another, so two predicates share it.</summary>
+    private sealed class ParameterReplacer(ParameterExpression from, ParameterExpression to) : ExpressionVisitor
+    {
+        protected override Expression VisitParameter(ParameterExpression node) => node == from ? to : base.VisitParameter(node);
+    }
+
+    /// <summary>One grant row of the union; a named type so both parts have the same shape.</summary>
+    private sealed class GrantRow
+    {
+        public Guid LevelId { get; init; }
+        public Guid ScopeId { get; init; }
+        public Guid RoleId { get; init; }
+        public string RoleName { get; init; } = string.Empty;
+        public bool IsBuiltIn { get; init; }
+        public Guid AssignableLevelId { get; init; }
+        public Guid? PolicyId { get; init; }
+        public string? PolicyName { get; init; }
+        public string? Key { get; init; }
+        public PermissionEffect? Effect { get; init; }
+        public Guid? ImplicitFromScopeId { get; init; }
     }
 
     /// <inheritdoc />

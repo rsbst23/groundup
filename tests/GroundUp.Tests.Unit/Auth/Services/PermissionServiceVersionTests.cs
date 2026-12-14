@@ -84,7 +84,7 @@ public sealed class PermissionServiceVersionTests
         // A change saved while the first load runs: the version is read before loading, so the set
         // stored by that load must not be trusted afterwards
         var grants = OperationResult<List<ScopedGrantDto>>.Ok([Allow(TenantId, "docs.read")]);
-        _kit.UserRoles.GetScopedGrantsAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _kit.UserRoles.GetScopedGrantsAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<IReadOnlyCollection<GroundUp.Auth.Core.Dtos.ImplicitGrantCandidate>>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
                 _kit.Versions.Bump(TenantId);
@@ -198,5 +198,5 @@ public sealed class PermissionServiceVersionTests
     }
 
     private Task ReceivedGrantReads(int count)
-        => _kit.UserRoles.Received(count).GetScopedGrantsAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+        => _kit.UserRoles.Received(count).GetScopedGrantsAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<IReadOnlyCollection<GroundUp.Auth.Core.Dtos.ImplicitGrantCandidate>>(), Arg.Any<CancellationToken>());
 }

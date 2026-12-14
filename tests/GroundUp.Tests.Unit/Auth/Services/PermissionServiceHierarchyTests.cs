@@ -112,7 +112,7 @@ public sealed class PermissionServiceHierarchyTests
         (await Check(CaseTenant)).Should().BeTrue();
         (await _sut.HasPermissionAtScopeAsync(UserId, Key, Team(Case1042))).Should().BeTrue("D18: every scope, every level");
         await _kit.Chains.DidNotReceiveWithAnyArgs().GetChainAsync(default, default);
-        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetScopedGrantsAsync(default, default!, default);
+        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetScopedGrantsAsync(default, default!, default!, default);
     }
 
     [Fact]
@@ -142,6 +142,7 @@ public sealed class PermissionServiceHierarchyTests
         await _kit.UserRoles.Received(1).GetScopedGrantsAsync(
             UserId,
             Arg.Is<IReadOnlyCollection<Guid>>(t => t.SequenceEqual(new[] { CaseTenant, AcmeWest, Acme, ScopeIds.System })),
+            Arg.Any<IReadOnlyCollection<GroundUp.Auth.Core.Dtos.ImplicitGrantCandidate>>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -153,6 +154,7 @@ public sealed class PermissionServiceHierarchyTests
         await _kit.UserRoles.Received(1).GetScopedGrantsAsync(
             UserId,
             Arg.Is<IReadOnlyCollection<Guid>>(t => t.SequenceEqual(new[] { Case1042 })),
+            Arg.Any<IReadOnlyCollection<GroundUp.Auth.Core.Dtos.ImplicitGrantCandidate>>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -201,7 +203,7 @@ public sealed class PermissionServiceHierarchyTests
         _kit.Versions.Bump(Guid.NewGuid());
         await Check(CaseTenant);
 
-        await _kit.UserRoles.Received(1).GetScopedGrantsAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+        await _kit.UserRoles.Received(1).GetScopedGrantsAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<IReadOnlyCollection<GroundUp.Auth.Core.Dtos.ImplicitGrantCandidate>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -218,7 +220,7 @@ public sealed class PermissionServiceHierarchyTests
         first.Permissions.AllowAll.Should().BeTrue();
         first.Permissions.Denied.Should().BeEquivalentTo(Key);
         first.Permissions.Grants.Should().HaveCount(2);
-        await _kit.UserRoles.Received(2).GetScopedGrantsAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+        await _kit.UserRoles.Received(2).GetScopedGrantsAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<IReadOnlyCollection<GroundUp.Auth.Core.Dtos.ImplicitGrantCandidate>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -230,7 +232,7 @@ public sealed class PermissionServiceHierarchyTests
 
         report.IsSystemAdmin.Should().BeTrue();
         report.Chain!.Nodes.Select(n => n.Scope.ScopeId).Should().Equal(AcmeWest, Acme, ScopeIds.System);
-        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetScopedGrantsAsync(default, default!, default);
+        await _kit.UserRoles.DidNotReceiveWithAnyArgs().GetScopedGrantsAsync(default, default!, default!, default);
     }
 
     [Fact]

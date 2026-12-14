@@ -125,7 +125,7 @@ public sealed class PermissionServiceTenantAdminTests
         await _sut.HasPermissionAsync(_userId, "c.d");
         await _sut.HasAnyPermissionAsync(_userId, ["e.f"]);
 
-        await _kit.UserRoles.Received(1).GetScopedGrantsAsync(_userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+        await _kit.UserRoles.Received(1).GetScopedGrantsAsync(_userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<IReadOnlyCollection<GroundUp.Auth.Core.Dtos.ImplicitGrantCandidate>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

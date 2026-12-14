@@ -130,6 +130,24 @@ public sealed class PermissionQueryCountTests
         counter.Count.Should().Be(1);
     }
 
+    // ── Implicit roles (GU-116) ───────────────────────────────────
+
+    [Fact]
+    public async Task AtScope_HeldThroughTheParentsImplicitRole_SameColdAndWarmCounts()
+    {
+        // A new organization under Leaf whose implicit role is held by Leaf's members: the grants query
+        // carries the implicit part, so a check costs what it costs without one
+        var (userId, scopeId, key) = await SeedImplicitRoleUnderLeafAsync();
+        var (sut, counter, _) = Create(currentTenant: _fixture.Top);
+
+        (await sut.HasPermissionAtScopeAsync(userId, key, Tenant(scopeId))).Should().BeTrue();
+        counter.Count.Should().Be(Cold);
+
+        counter.Reset();
+        (await sut.HasPermissionAtScopeAsync(userId, key, Tenant(scopeId))).Should().BeTrue();
+        counter.Count.Should().Be(SystemAdminCheck);
+    }
+
     // ── Explanation ───────────────────────────────────────────────
 
     [Fact]
@@ -152,6 +170,44 @@ public sealed class PermissionQueryCountTests
     }
 
     private static ScopeRef Tenant(Guid tenantId) => TestPermissionServices.Scope(tenantId);
+
+    /// <summary>
+    /// A new organization under Leaf with an implicit role (a policy allowing a new key) and a user who
+    /// is a member of Leaf only.
+    /// </summary>
+    private async Task<(Guid UserId, Guid ScopeId, string Key)> SeedImplicitRoleUnderLeafAsync()
+    {
+        var suffix = Guid.NewGuid().ToString("N");
+        var key = $"qc.implicit.{suffix[..8]}";
+        await using var context = _fixture.CreateContext();
+        var child = new GroundUp.Auth.Core.Entities.Tenant
+        {
+            Name = $"Implicit {suffix}",
+            Slug = $"implicit-{suffix}",
+            ParentTenantId = _fixture.Leaf,
+            OnboardingMode = GroundUp.Auth.Core.Enums.OnboardingMode.InviteOnly,
+            IsActive = true
+        };
+        var user = new GroundUp.Auth.Core.Entities.User { Email = $"implicit-{suffix}@example.com", DisplayName = "Implicit", IsActive = true };
+        var role = GroundUp.Tests.Integration.Scopes.TestLevels.Role(_fixture.Leaf, $"Implicit {suffix}");
+        var policy = GroundUp.Tests.Integration.Scopes.TestLevels.Policy(_fixture.Leaf, $"Implicit {suffix}");
+        var permission = new GroundUp.Auth.Core.Entities.Permission { Key = key, Name = key, Module = "qc" };
+        context.AddRange(child, user, role, policy, permission);
+        context.Add(new GroundUp.Auth.Core.Entities.PolicyPermission { Policy = policy, Permission = permission });
+        context.Add(new GroundUp.Auth.Core.Entities.RolePolicy { Role = role, Policy = policy });
+        context.Add(GroundUp.Tests.Integration.Scopes.TestLevels.Membership(user.Id, _fixture.Leaf));
+        await context.SaveChangesAsync();
+        context.Add(new GroundUp.Auth.Core.Entities.ScopeImplicitRole
+        {
+            LevelId = GroundUp.Tests.Integration.Scopes.TestLevels.TenantId,
+            ScopeId = child.Id,
+            ParentLevelId = GroundUp.Tests.Integration.Scopes.TestLevels.TenantId,
+            ParentScopeId = _fixture.Leaf,
+            RoleId = role.Id
+        });
+        await context.SaveChangesAsync();
+        return (user.Id, child.Id, key);
+    }
 
     private async Task EnsureCatalogueSizeAsync(int size)
     {

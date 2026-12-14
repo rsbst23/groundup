@@ -41,6 +41,7 @@ internal sealed class MemberManagementService : IMemberManagementService
     private readonly ILogger<MemberManagementService> _logger;
     private readonly IPermissionRepository? _permissionRepository;
     private readonly IUserRoleService? _userRoleService;
+    private readonly GroundUp.Auth.Services.Scopes.ImplicitAccess? _implicitAccess;
 
     /// <summary>
     /// Initializes a new instance of <see cref="MemberManagementService"/>. The permission repository
@@ -66,7 +67,8 @@ internal sealed class MemberManagementService : IMemberManagementService
         IPermissionService permissionService,
         ILogger<MemberManagementService> logger,
         IPermissionRepository? permissionRepository = null,
-        IUserRoleService? userRoleService = null)
+        IUserRoleService? userRoleService = null,
+        GroundUp.Auth.Services.Scopes.ImplicitAccess? implicitAccess = null)
     {
         _currentUser = currentUser;
         _currentScope = currentScope;
@@ -88,6 +90,7 @@ internal sealed class MemberManagementService : IMemberManagementService
         _logger = logger;
         _permissionRepository = permissionRepository;
         _userRoleService = userRoleService;
+        _implicitAccess = implicitAccess;
     }
 
     /// <inheritdoc />
@@ -270,20 +273,28 @@ internal sealed class MemberManagementService : IMemberManagementService
     }
 
     /// <inheritdoc />
-    public async Task<OperationResult> RemoveMemberAsync(Guid userId, CancellationToken cancellationToken = default)
+    public async Task<OperationResult<MemberRemovalDto>> RemoveMemberAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         var chain = await CurrentChainAsync(cancellationToken);
         if (chain is null)
         {
-            return OperationResult.NotFound("Scope not found.");
+            return OperationResult<MemberRemovalDto>.NotFound("Scope not found.");
         }
 
         if (await _rightFinder.FindAsync(_currentUser.UserId, PermissionKeysAuth.MembersManage, chain, cancellationToken) is null)
         {
-            return OperationResult.Forbidden("You do not have permission to remove members here.");
+            return OperationResult<MemberRemovalDto>.Forbidden("You do not have permission to remove members here.");
         }
 
-        return await RemoveAtAsync(userId, chain, cancellationToken);
+        var removed = await RemoveAtAsync(userId, chain, cancellationToken);
+        if (!removed.Success)
+        {
+            return removed.AsFailure<MemberRemovalDto>();
+        }
+
+        // GU-116: removal ends the explicit membership; the implicit role stays while they qualify above
+        var keeps = _implicitAccess is not null && await _implicitAccess.HoldsAsync(userId, chain, cancellationToken);
+        return OperationResult<MemberRemovalDto>.Ok(new MemberRemovalDto(keeps));
     }
 
     /// <inheritdoc />

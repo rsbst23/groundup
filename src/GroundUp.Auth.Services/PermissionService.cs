@@ -4,6 +4,7 @@ using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services.Configuration;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Dtos.Scopes;
+using GroundUp.Core.Results;
 using GroundUp.Core.Scopes;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
@@ -165,13 +166,14 @@ public sealed class PermissionService : IPermissionService
             return new EffectivePermissionsReport(isSystemAdmin, null, [], EffectivePermissions.None);
         }
 
-        var counted = CountedScopes.Of(chain, await LevelsByIdAsync(cancellationToken));
+        var levels = await LevelsByIdAsync(cancellationToken);
+        var counted = CountedScopes.Of(chain, levels);
         if (isSystemAdmin)
         {
             return new EffectivePermissionsReport(true, chain, counted, EffectivePermissions.None);
         }
 
-        var grants = await _userRoleRepository.GetScopedGrantsAsync(userId, counted.Select(s => s.ScopeId).ToList(), cancellationToken);
+        var grants = await ReadGrantsAsync(userId, chain, counted, levels, cancellationToken);
         var permissions = grants is { Success: true, Data: not null }
             ? PermissionEvaluator.Evaluate(grants.Data)
             : EffectivePermissions.None;
@@ -227,8 +229,8 @@ public sealed class PermissionService : IPermissionService
             return cached.Permissions;
         }
 
-        var counted = CountedScopes.Of(chain, await LevelsByIdAsync(cancellationToken));
-        var grants = await _userRoleRepository.GetScopedGrantsAsync(userId, counted.Select(s => s.ScopeId).ToList(), cancellationToken);
+        var levels = await LevelsByIdAsync(cancellationToken);
+        var grants = await ReadGrantsAsync(userId, chain, CountedScopes.Of(chain, levels), levels, cancellationToken);
         if (grants is not { Success: true, Data: not null })
         {
             // Not cached: a failed read must not stick for the TTL
@@ -247,6 +249,14 @@ public sealed class PermissionService : IPermissionService
 
         return permissions;
     }
+
+    /// <summary>
+    /// The grants at the counted scopes with the implicit roles of the candidates (GU-116), in one query.
+    /// </summary>
+    private Task<OperationResult<List<ScopedGrantDto>>> ReadGrantsAsync(
+        Guid userId, ScopeChain chain, IReadOnlyList<ScopeRef> counted, IReadOnlyDictionary<Guid, ScopeLevelDto> levels, CancellationToken cancellationToken)
+        => _userRoleRepository.GetScopedGrantsAsync(
+            userId, counted.Select(s => s.ScopeId).ToList(), ImplicitGrantCandidates.Of(chain, levels), cancellationToken);
 
     private async Task<IReadOnlyDictionary<Guid, ScopeLevelDto>> LevelsByIdAsync(CancellationToken cancellationToken)
         => (await _levels.GetAllAsync(cancellationToken)).ToDictionary(l => l.Id);

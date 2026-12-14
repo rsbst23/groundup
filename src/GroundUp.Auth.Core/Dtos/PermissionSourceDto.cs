@@ -17,6 +17,11 @@ namespace GroundUp.Auth.Core.Dtos;
 /// False for a Deny that does not count because the user is Tenant Admin in its tenant (shown so the
 /// outcome can be understood).
 /// </param>
+/// <param name="ImplicitFromScopeId">
+/// For a role held through the scope's implicit role (GU-116), the parent scope whose members hold it;
+/// null for a role the user was given.
+/// </param>
+/// <param name="ImplicitFromName">The parent scope's name, for an implicit role.</param>
 public sealed record PermissionSourceDto(
     Guid TenantId,
     string TenantName,
@@ -25,4 +30,6 @@ public sealed record PermissionSourceDto(
     Guid? PolicyId,
     string? PolicyName,
     PermissionEffect? Effect,
-    bool Applies);
+    bool Applies,
+    Guid? ImplicitFromScopeId = null,
+    string? ImplicitFromName = null);
