@@ -19,7 +19,9 @@ export default defineConfig({
   reporter: [['list'], ['html', { outputFolder: 'e2e/.report', open: 'never' }]],
   use: {
     baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:5173',
-    trace: 'retain-on-failure',
+    // Off: tracing records every context's actions even when it keeps only failures, and the cost
+    // builds up over a run until the last parts time out. To debug, run with --trace retain-on-failure
+    trace: 'off',
     screenshot: 'only-on-failure',
     video: 'off',
     // A missing element fails the step quickly instead of waiting out the whole test

@@ -57,7 +57,9 @@ export function sourceText(source: PermissionSourceDto): string {
     return `${source.roleName ?? 'Admin'} of ${source.tenantName}`;
   }
   const verb = source.effect === PermissionEffect.Deny ? 'Denied' : 'Allowed';
-  const text = `${verb} by policy ${source.policyName} (role ${source.roleName}, ${source.tenantName})`;
+  // GU-116: a role held as a member of the scope above, through this scope's implicit role
+  const role = source.implicitFromName ? `${source.roleName} as a member of ${source.implicitFromName}` : source.roleName;
+  const text = `${verb} by policy ${source.policyName} (role ${role}, ${source.tenantName})`;
   return source.applies ? text : `${text}, not counted: an Admin there`;
 }
 

@@ -7,6 +7,7 @@ import type {
   AddMemberOutcomeDto,
   EffectivePermissionDto,
   EntityRefDto,
+  MemberRemovalDto,
   MembershipDto,
   TenantMemberDto,
   UserRoleDto,
@@ -39,8 +40,10 @@ export async function listMembers(state: ListState, signal?: AbortSignal): Promi
  * DELETE /api/members/{userId}: removes the member and all their roles; their sessions for the
  * tenant end. Needs auth.members.manage and the right to remove each role they hold.
  */
-export async function removeMember(userId: string): Promise<void> {
-  await apiFetch<unknown>(`/api/members/${segment(userId)}`, { method: 'DELETE' });
+export async function removeMember(userId: string): Promise<MemberRemovalDto> {
+  const result = await apiFetch<MemberRemovalDto | null>(`/api/members/${segment(userId)}`, { method: 'DELETE' });
+  // GU-116: true when the person keeps access through the scope's implicit role
+  return { keepsImplicitRole: result.data?.keepsImplicitRole ?? false };
 }
 
 /**

@@ -81,6 +81,20 @@ describe('why a permission has its outcome', () => {
     );
   });
 
+  it('names the scope above for a role held through the implicit role (GU-116)', () => {
+    expect(
+      sourceText(
+        source({
+          effect: PermissionEffect.Allow,
+          policyName: 'Viewers',
+          roleName: 'Viewer',
+          tenantName: 'Beta',
+          implicitFromScopeId: 'acme',
+          implicitFromName: 'Acme',
+        }),
+      ),
+    ).toBe('Allowed by policy Viewers (role Viewer as a member of Acme, Beta)');
+  });
   it('marks a Deny that does not count, and names the Admin role', () => {
     expect(sourceText(source({ applies: false }))).toBe('Denied by policy No settings (role Auditor, Acme West), not counted: an Admin there');
     expect(sourceText(source({ policyId: null, policyName: null, effect: null, roleName: 'Tenant Admin', tenantName: 'Acme' }))).toBe(

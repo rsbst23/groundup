@@ -18,6 +18,7 @@ import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as JoinTokenRouteImport } from './routes/join.$token'
 import { Route as SScopeRouteImport } from './routes/s.$scope'
 import { Route as SScopeIndexRouteImport } from './routes/s.$scope/index'
+import { Route as SScopeAccessRouteImport } from './routes/s.$scope/access'
 import { Route as SScopeDataRouteImport } from './routes/s.$scope/data'
 import { Route as SScopeInvitationsRouteImport } from './routes/s.$scope/invitations'
 import { Route as SScopeJoinLinksRouteImport } from './routes/s.$scope/join-links'
@@ -75,6 +76,11 @@ const SScopeRoute = SScopeRouteImport.update({
 const SScopeIndexRoute = SScopeIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => SScopeRoute,
+} as any)
+const SScopeAccessRoute = SScopeAccessRouteImport.update({
+  id: '/access',
+  path: '/access',
   getParentRoute: () => SScopeRoute,
 } as any)
 const SScopeDataRoute = SScopeDataRouteImport.update({
@@ -153,6 +159,7 @@ export interface FileRoutesByFullPath {
   '/invite/$token': typeof InviteTokenRoute
   '/join/$token': typeof JoinTokenRoute
   '/s/$scope': typeof SScopeRouteWithChildren
+  '/s/$scope/access': typeof SScopeAccessRoute
   '/s/$scope/data': typeof SScopeDataRoute
   '/s/$scope/invitations': typeof SScopeInvitationsRoute
   '/s/$scope/join-links': typeof SScopeJoinLinksRoute
@@ -176,6 +183,7 @@ export interface FileRoutesByTo {
   '/wizard': typeof WizardRoute
   '/invite/$token': typeof InviteTokenRoute
   '/join/$token': typeof JoinTokenRoute
+  '/s/$scope/access': typeof SScopeAccessRoute
   '/s/$scope/data': typeof SScopeDataRoute
   '/s/$scope/invitations': typeof SScopeInvitationsRoute
   '/s/$scope/join-links': typeof SScopeJoinLinksRoute
@@ -201,6 +209,7 @@ export interface FileRoutesById {
   '/invite/$token': typeof InviteTokenRoute
   '/join/$token': typeof JoinTokenRoute
   '/s/$scope': typeof SScopeRouteWithChildren
+  '/s/$scope/access': typeof SScopeAccessRoute
   '/s/$scope/data': typeof SScopeDataRoute
   '/s/$scope/invitations': typeof SScopeInvitationsRoute
   '/s/$scope/join-links': typeof SScopeJoinLinksRoute
@@ -227,6 +236,7 @@ export interface FileRouteTypes {
     | '/invite/$token'
     | '/join/$token'
     | '/s/$scope'
+    | '/s/$scope/access'
     | '/s/$scope/data'
     | '/s/$scope/invitations'
     | '/s/$scope/join-links'
@@ -250,6 +260,7 @@ export interface FileRouteTypes {
     | '/wizard'
     | '/invite/$token'
     | '/join/$token'
+    | '/s/$scope/access'
     | '/s/$scope/data'
     | '/s/$scope/invitations'
     | '/s/$scope/join-links'
@@ -274,6 +285,7 @@ export interface FileRouteTypes {
     | '/invite/$token'
     | '/join/$token'
     | '/s/$scope'
+    | '/s/$scope/access'
     | '/s/$scope/data'
     | '/s/$scope/invitations'
     | '/s/$scope/join-links'
@@ -364,6 +376,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/s/$scope/'
       preLoaderRoute: typeof SScopeIndexRouteImport
+      parentRoute: typeof SScopeRoute
+    }
+    '/s/$scope/access': {
+      id: '/s/$scope/access'
+      path: '/access'
+      fullPath: '/s/$scope/access'
+      preLoaderRoute: typeof SScopeAccessRouteImport
       parentRoute: typeof SScopeRoute
     }
     '/s/$scope/data': {
@@ -461,6 +480,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface SScopeRouteChildren {
+  SScopeAccessRoute: typeof SScopeAccessRoute
   SScopeDataRoute: typeof SScopeDataRoute
   SScopeInvitationsRoute: typeof SScopeInvitationsRoute
   SScopeJoinLinksRoute: typeof SScopeJoinLinksRoute
@@ -478,6 +498,7 @@ interface SScopeRouteChildren {
 }
 
 const SScopeRouteChildren: SScopeRouteChildren = {
+  SScopeAccessRoute: SScopeAccessRoute,
   SScopeDataRoute: SScopeDataRoute,
   SScopeInvitationsRoute: SScopeInvitationsRoute,
   SScopeJoinLinksRoute: SScopeJoinLinksRoute,

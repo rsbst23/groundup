@@ -159,6 +159,33 @@ export interface PermissionSourceDto {
   effect: PermissionEffect | null;
   /** False for a Deny that does not count because the member is Tenant Admin in its tenant. */
   applies: boolean;
+  /**
+   * For a role held through the scope's implicit role (GU-116), the parent scope whose members hold it;
+   * null for a role the member was given. Missing from older servers.
+   */
+  implicitFromScopeId?: string | null;
+  /** The parent scope's name, for an implicit role. */
+  implicitFromName?: string | null;
+}
+
+/**
+ * GET and PUT /api/scopes/{levelKey}/{scopeId}/implicit-role (GU-116): the role every member of the
+ * parent scope holds here, without being a member. Null for none.
+ */
+export interface ImplicitRoleDto {
+  roleId: string;
+  roleName: string;
+  ownerLevelKey: string;
+  ownerScopeId: string;
+  ownerName: string;
+  parentLevelKey: string;
+  parentScopeId: string;
+  parentName: string;
+}
+
+/** DELETE /api/members/{userId} (GU-116): whether the person keeps the scope's implicit role as a member of its parent. */
+export interface MemberRemovalDto {
+  keepsImplicitRole: boolean;
 }
 
 /** One row of GET /api/members/{userId}/permissions. `effect` is an EffectiveDecision, `reason` an EffectiveReason (labels.ts). */
