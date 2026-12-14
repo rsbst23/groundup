@@ -3,6 +3,7 @@ import ListItemButton, { type ListItemButtonOwnProps } from '@mui/material/ListI
 import ListItemText from '@mui/material/ListItemText';
 import { createLink, useLocation } from '@tanstack/react-router';
 import { forwardRef, type AnchorHTMLAttributes } from 'react';
+import { implicitRoleParent } from '../features/scopeAccess/scopeAccessQuery';
 import { useTabScope } from '../features/scopes/useTabScope';
 import { useSession } from '../features/session/sessionQuery';
 
@@ -25,6 +26,8 @@ const scopedAreas = [
 ] as const;
 
 const systemMembers = { to: '/s/$scope/system-members', label: 'System members' } as const;
+// Who can open the scope (GU-116); only for scopes whose parent is below System
+const access = { to: '/s/$scope/access', label: 'Access' } as const;
 const settingsAdmin = { to: '/s/$scope/settings/admin', label: 'Settings admin' } as const;
 
 const unscopedAreas = [
@@ -41,10 +44,11 @@ export function NavMenu() {
   // Settings covers a setting's page but not Settings admin, which has its own item
   const onSettingsAdmin = useLocation({ select: (l) => l.pathname.endsWith('/settings/admin') });
   // System members and Settings admin are for System Admins only; the API refuses everyone else anyway
-  const settingsAt = scopedAreas.findIndex((a) => a.label === 'Settings') + 1;
+  const withAccess = implicitRoleParent(me?.scope) ? [...scopedAreas.slice(0, 2), access, ...scopedAreas.slice(2)] : [...scopedAreas];
+  const settingsAt = withAccess.findIndex((a) => a.label === 'Settings') + 1;
   const scoped = me?.isSystemAdmin
-    ? [...scopedAreas.slice(0, 2), systemMembers, ...scopedAreas.slice(2, settingsAt), settingsAdmin, ...scopedAreas.slice(settingsAt)]
-    : scopedAreas;
+    ? [...withAccess.slice(0, 2), systemMembers, ...withAccess.slice(2, settingsAt), settingsAdmin, ...withAccess.slice(settingsAt)]
+    : withAccess;
   return (
     <List component="nav" dense>
       {scoped.map((area) =>

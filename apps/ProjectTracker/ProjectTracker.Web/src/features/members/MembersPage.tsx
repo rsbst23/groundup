@@ -18,6 +18,7 @@ import { RequireTenant } from '../access/RequireTenant';
 import { toListSearch } from '../list/listSearch';
 import { ListTable, type ListColumn, type StatusOption } from '../list/ListTable';
 import { useListView, usePageBack } from '../list/useListView';
+import { removedNotice } from '../scopeAccess/scopeAccessQuery';
 import { scopeKey } from '../scopes/scopeTree';
 import { useScopeLevels } from '../scopes/useScopeLevels';
 import { useSession } from '../session/sessionQuery';
@@ -129,6 +130,7 @@ function MembersTable() {
   const [addKey, setAddKey] = useState(0);
   const [removing, setRemoving] = useState<TenantMemberDto | null>(null);
   const [actionError, setActionError] = useState<ActionError | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const members = useQuery(membersQueryOptions(tenantId, view.state));
   usePageBack(members.data, members.isPlaceholderData, view);
   const canAssign = can(me, PermissionKeys.RolesAssign);
@@ -223,6 +225,11 @@ function MembersTable() {
             <ErrorPanel error={actionError.error} title={actionError.title} />
           </Stack>
         )}
+        {notice && (
+          <Alert severity="info" sx={{ my: 2 }} onClose={() => setNotice(null)}>
+            {notice}
+          </Alert>
+        )}
         {members.isError ? (
           <ErrorPanel error={members.error} title="Could not load the members" />
         ) : (
@@ -293,9 +300,13 @@ function MembersTable() {
         onClose={() => setRemoving(null)}
         onConfirm={(member) => {
           setActionError(null);
+          setNotice(null);
           actions.removeMember.mutate(member, {
             onError: failed(`Could not remove ${memberName(member)}`),
-            onSuccess: () => setSelectedId(null),
+            onSuccess: (result) => {
+              setSelectedId(null);
+              setNotice(removedNotice(memberName(member), scope, result.keepsImplicitRole));
+            },
             onSettled: () => setRemoving(null),
           });
         }}

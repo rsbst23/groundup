@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
+  createPolicy,
   createRole,
   createWorkspace,
   escape,
@@ -222,24 +223,4 @@ test.describe.serial('Part 9: settings', () => {
 /** A scope's row on a setting's page, by its name and level. */
 function scopeRow(page: Page, name: string, levelKey: string): Locator {
   return page.getByRole('group', { name: `${name} (${levelKey})`, exact: true });
-}
-
-/** Creates a policy on the Policies page with the given permissions, allowed, and saves it. */
-async function createPolicy(page: Page, name: string, keys: string[]): Promise<void> {
-  await page.getByRole('button', { name: 'New policy' }).click();
-  const dialog = page.getByRole('dialog', { name: 'New policy' });
-  await dialog.getByLabel('Name').fill(name);
-  await dialog.getByRole('button', { name: 'Create and choose permissions' }).click();
-  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-  for (const key of keys) {
-    await page.getByLabel('Search name, key or description').fill(key);
-    const row = page.getByRole('row').filter({ has: page.getByRole('cell', { name: key, exact: true }) });
-    await row.getByRole('button', { name: 'Add ›' }).click();
-    // The permission is on both sides now; the left side says it is in the policy
-    await expect(row.filter({ hasText: 'In policy' })).toHaveCount(1);
-  }
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  const bar = page.getByRole('alert').filter({ hasText: 'allowed' });
-  await expect(bar).toContainText(`${keys.length} allowed · 0 denied`);
-  await expect(bar).not.toContainText('unsaved');
 }

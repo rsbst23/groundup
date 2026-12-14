@@ -36,12 +36,12 @@ Requirements: `requirements.md`. Design: `design.md`. One task group at a time; 
 
 ## PR 116d: Project Tracker and the manual guide
 
-- [ ] 4. The Access page, the permissions source, e2e
-  - [ ] 4.1 `api/scopeAccess.ts` (zod schemas, query keys; a change invalidates the session, tree and children queries)
-  - [ ] 4.2 The Access page (`s.$scope/access.tsx`) and its navigation item for scopes whose parent is not System; read-only without `auth.roles.assign`; web unit tests
-  - [ ] 4.3 The member's permissions page shows "from Members of {parent}"; the members page's message when a removed person keeps the implicit role
-  - [ ] 4.4 E2E `implicit-access.spec.ts`
-  - [ ] 4.5 All suites, e2e included; commit
+- [x] 4. The Access page, the permissions source, e2e
+  - [x] 4.1 `api/scopeAccess.ts` (zod schemas, query keys; a change invalidates the session, tree and children queries)
+  - [x] 4.2 The Access page (`s.$scope/access.tsx`) and its navigation item for scopes whose parent is not System; read-only without `auth.roles.assign`; web unit tests
+  - [x] 4.3 The member's permissions page shows "from Members of {parent}"; the members page's message when a removed person keeps the implicit role
+  - [x] 4.4 E2E `implicit-access.spec.ts`
+  - [x] 4.5 All suites, e2e included; commit
   - _Requirements: 6.1, 6.2, 6.4_
 - [ ] 5. The manual testing guide and docs
   - [ ] 5.1 TESTING.md, a new part written as a walkthrough for someone new to these ideas: a short "what this is" (explicit members, the implicit role, Private, Limited, Open in Jira's words), then the worked example step by step in the app. Each step says what to do, what you should see, and why (which rule it shows). It covers: setting up Acme, three workspaces and four people; checking each person's view; the Deny; granting Cat a role; making Beta private; removing Bob. It ends with a table of what each person sees, to compare with the app.

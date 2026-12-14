@@ -22,7 +22,8 @@ A real browser (Chromium) clicks through the sample web app against the running 
    ```powershell
    npm run e2e            # all specs, headless
    npx playwright test --headed --debug   # watch and step through
-   npm run e2e:report     # the last run's report, with screenshots and traces of failures
+   npm run e2e:report     # the last run's report, with screenshots of failures
+   npm run e2e -- --trace retain-on-failure   # also record traces (slower: a long run can time out)
    ```
 
 The tests start no servers. Every run creates new people and organizations named with the run's id (`e2e-alice-251208153012@example.com`, `E2E Org 251208153012`), so runs need no reset in between and do not collide; a reset clears them.
