@@ -103,7 +103,7 @@ internal sealed class ScopeDirectoryService : IScopeDirectoryService
                 : await hierarchy.GetChildrenAsync(parentLevel.Key, parentScopeId, filter, onlyScopeIds, cancellationToken);
             return OperationResult<PaginatedData<ScopeItemDto>>.Ok(new PaginatedData<ScopeItemDto>
             {
-                Items = page.Items.Select(n => new ScopeItemDto(level.Key, n.ScopeId, n.Name)).ToList(),
+                Items = page.Items.Select(n => new ScopeItemDto(level.Key, n.ScopeId, n.Name, n.Key)).ToList(),
                 PageNumber = page.PageNumber,
                 PageSize = page.PageSize,
                 TotalRecords = page.TotalRecords
@@ -221,7 +221,7 @@ internal sealed class ScopeDirectoryService : IScopeDirectoryService
                 var parentLevel = node.Parent is { } parent ? await directory._levels.GetAsync(parent.LevelId, cancellationToken) : null;
                 var canEnter = await directory._entryRule.CanEnterAsync(userId, new ScopeChain(chain.Nodes.Skip(i).ToList()), cancellationToken);
                 _nodes[node.Scope] = (
-                    new ScopeTreeNodeDto(node.LevelKey, node.Scope.ScopeId, node.Name, parentLevel?.Key, node.Parent?.ScopeId, canEnter),
+                    new ScopeTreeNodeDto(node.LevelKey, node.Scope.ScopeId, node.Name, parentLevel?.Key, node.Parent?.ScopeId, canEnter, node.Key),
                     chain.Nodes.Count - 1 - i);
             }
         }

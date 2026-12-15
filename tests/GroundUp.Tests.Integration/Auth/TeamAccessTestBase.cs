@@ -27,9 +27,9 @@ public abstract class TeamAccessTestBase : AdminApiTestBase
     protected static string ImplicitRoleUrl(Guid teamId) => $"/api/scopes/team/{teamId}/implicit-role";
 
     /// <summary>A team created by the organization's Tenant Admin (who becomes its member and Team Admin).</summary>
-    protected async Task<Guid> CreateTeamAsync(Organization org, string? name = null)
+    protected async Task<Guid> CreateTeamAsync(Organization org, string? name = null, string? key = null)
     {
-        var response = await SendAsync(HttpMethod.Post, "/api/teams", org.AdminToken, new { name = name ?? $"Team {Guid.NewGuid():N}" });
+        var response = await SendAsync(HttpMethod.Post, "/api/teams", org.AdminToken, new { name = name ?? $"Team {Guid.NewGuid():N}", key });
         response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
         return (await DataAsync(response)).GetProperty("id").GetGuid();
     }

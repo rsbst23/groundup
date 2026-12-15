@@ -12,9 +12,11 @@ namespace GroundUp.Auth.Core.Dtos;
 /// The role the user holds here as a member of the parent scope (GU-116), with the parent; null when
 /// the scope has no implicit role or the user does not qualify for it.
 /// </param>
+/// <param name="Key">The current scope's key at its level (GU-117); null for System and levels without keys.</param>
 public record SessionScopeDto(
     string LevelKey,
     Guid ScopeId,
     string Name,
     IReadOnlyList<ScopeItemDto> Chain,
-    ImplicitRoleDto? ImplicitRole = null);
+    ImplicitRoleDto? ImplicitRole = null,
+    string? Key = null);

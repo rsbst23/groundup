@@ -18,6 +18,7 @@ namespace GroundUp.Core.Dtos.Settings;
 /// <param name="CanEdit">Whether the caller may change the value here.</param>
 /// <param name="LevelAllowed">Whether the setting can be set at this level at all.</param>
 /// <param name="CanHaveChildren">Whether scopes can sit under this one (the client finds an empty branch when it opens it).</param>
+/// <param name="Key">The scope's key at its level, for links to it (GU-117); null for System and levels without keys.</param>
 public sealed record SettingNodeDto(
     Guid LevelId,
     string LevelKey,
@@ -32,4 +33,5 @@ public sealed record SettingNodeDto(
     bool CanRead,
     bool CanEdit,
     bool LevelAllowed,
-    bool CanHaveChildren);
+    bool CanHaveChildren,
+    string? Key = null);

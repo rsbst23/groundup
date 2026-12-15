@@ -46,16 +46,16 @@ public sealed class TenantScopeHierarchy : IScopeHierarchy
         var rows = await _context.Database
             .SqlQuery<AncestorRow>($"""
                 WITH RECURSIVE chain AS (
-                    SELECT "Id", "Name", "ParentTenantId", "IsDeleted", 0 AS "Depth"
+                    SELECT "Id", "Name", "Slug", "ParentTenantId", "IsDeleted", 0 AS "Depth"
                     FROM "AuthTenants"
                     WHERE "Id" = {scopeId}
                     UNION ALL
-                    SELECT t."Id", t."Name", t."ParentTenantId", t."IsDeleted", c."Depth" + 1
+                    SELECT t."Id", t."Name", t."Slug", t."ParentTenantId", t."IsDeleted", c."Depth" + 1
                     FROM "AuthTenants" t
                     JOIN chain c ON t."Id" = c."ParentTenantId"
                     WHERE c."Depth" < {lastDepth}
                 )
-                SELECT "Id", "Name", "ParentTenantId", "IsDeleted", "Depth" FROM chain
+                SELECT "Id", "Name", "Slug", "ParentTenantId", "IsDeleted", "Depth" FROM chain
                 """)
             .ToListAsync(cancellationToken);
 
@@ -65,7 +65,7 @@ public sealed class TenantScopeHierarchy : IScopeHierarchy
             return [];
         }
 
-        return ordered.Select(r => ToInfo(r.Id, r.Name, r.ParentTenantId)).ToList();
+        return ordered.Select(r => ToInfo(r.Id, r.Name, r.Slug, r.ParentTenantId)).ToList();
     }
 
     /// <inheritdoc />
@@ -80,10 +80,10 @@ public sealed class TenantScopeHierarchy : IScopeHierarchy
         var tenants = await _context.Tenants
             .AsNoTracking()
             .Where(t => ids.Contains(t.Id))
-            .Select(t => new { t.Id, t.Name, t.ParentTenantId })
+            .Select(t => new { t.Id, t.Name, t.Slug, t.ParentTenantId })
             .ToListAsync(cancellationToken);
 
-        return tenants.Select(t => ToInfo(t.Id, t.Name, t.ParentTenantId)).ToList();
+        return tenants.Select(t => ToInfo(t.Id, t.Name, t.Slug, t.ParentTenantId)).ToList();
     }
 
     /// <inheritdoc />
@@ -122,10 +122,10 @@ public sealed class TenantScopeHierarchy : IScopeHierarchy
             .ThenBy(t => t.Id)
             .Skip((filter.PageNumber - 1) * filter.PageSize)
             .Take(filter.PageSize)
-            .Select(t => new { t.Id, t.Name, t.ParentTenantId })
+            .Select(t => new { t.Id, t.Name, t.Slug, t.ParentTenantId })
             .ToListAsync(cancellationToken);
 
-        return ScopeNodePages.From(page.Select(t => ToInfo(t.Id, t.Name, t.ParentTenantId)).ToList(), total, filter);
+        return ScopeNodePages.From(page.Select(t => ToInfo(t.Id, t.Name, t.Slug, t.ParentTenantId)).ToList(), total, filter);
     }
 
     /// <inheritdoc />
@@ -142,15 +142,36 @@ public sealed class TenantScopeHierarchy : IScopeHierarchy
             .OrderBy(t => t.Name)
             .ThenBy(t => t.Id)
             .Take(limit)
-            .Select(t => new { t.Id, t.Name, t.ParentTenantId })
+            .Select(t => new { t.Id, t.Name, t.Slug, t.ParentTenantId })
             .ToListAsync(cancellationToken);
-        return tenants.Select(t => ToInfo(t.Id, t.Name, t.ParentTenantId)).ToList();
+        return tenants.Select(t => ToInfo(t.Id, t.Name, t.Slug, t.ParentTenantId)).ToList();
     }
 
-    private static ScopeNodeInfo ToInfo(Guid id, string name, Guid? parentTenantId)
+    /// <inheritdoc />
+    /// <remarks>
+    /// Slugs are unique across every organization and stored in lower case, so the parent is not used
+    /// and the lookup uses the slug's unique index. Inactive and soft-deleted organizations are not found.
+    /// </remarks>
+    public async Task<ScopeNodeInfo?> FindByKeyAsync(string parentLevelKey, Guid parentScopeId, string key, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return null;
+        }
+
+        var slug = key.Trim().ToLowerInvariant();
+        var tenant = await _context.Tenants
+            .AsNoTracking()
+            .Where(t => t.Slug == slug && t.IsActive && t.Id != AuthRoleNames.SystemTenantId)
+            .Select(t => new { t.Id, t.Name, t.Slug, t.ParentTenantId })
+            .FirstOrDefaultAsync(cancellationToken);
+        return tenant is null ? null : ToInfo(tenant.Id, tenant.Name, tenant.Slug, tenant.ParentTenantId);
+    }
+
+    private static ScopeNodeInfo ToInfo(Guid id, string name, string slug, Guid? parentTenantId)
         => parentTenantId is { } parent && parent != AuthRoleNames.SystemTenantId
-            ? new ScopeNodeInfo(id, name, ScopeLevelKeys.Tenant, parent)
-            : new ScopeNodeInfo(id, name, ScopeLevelKeys.System, ScopeIds.System);
+            ? new ScopeNodeInfo(id, name, ScopeLevelKeys.Tenant, parent, slug)
+            : new ScopeNodeInfo(id, name, ScopeLevelKeys.System, ScopeIds.System, slug);
 
     private static string EscapeLike(string value)
         => value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
@@ -161,6 +182,8 @@ public sealed class TenantScopeHierarchy : IScopeHierarchy
         public Guid Id { get; set; }
 
         public string Name { get; set; } = string.Empty;
+
+        public string Slug { get; set; } = string.Empty;
 
         public Guid? ParentTenantId { get; set; }
 

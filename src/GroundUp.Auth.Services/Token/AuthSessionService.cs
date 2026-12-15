@@ -385,7 +385,7 @@ public sealed class AuthSessionService : IAuthSessionService
         var page = await hierarchy.GetChildrenAsync(parentLevel.Key, parentScopeId, filter, cancellationToken: cancellationToken);
         return OperationResult<PaginatedData<ScopeItemDto>>.Ok(new PaginatedData<ScopeItemDto>
         {
-            Items = page.Items.Select(n => new ScopeItemDto(level.Key, n.ScopeId, n.Name)).ToList(),
+            Items = page.Items.Select(n => new ScopeItemDto(level.Key, n.ScopeId, n.Name, n.Key)).ToList(),
             PageNumber = page.PageNumber,
             PageSize = page.PageSize,
             TotalRecords = page.TotalRecords
@@ -426,8 +426,9 @@ public sealed class AuthSessionService : IAuthSessionService
             current.LevelKey,
             current.Scope.ScopeId,
             current.Name,
-            chain.Nodes.Skip(1).Select(n => new ScopeItemDto(n.LevelKey, n.Scope.ScopeId, n.Name)).ToList(),
-            implicitRole);
+            chain.Nodes.Skip(1).Select(n => new ScopeItemDto(n.LevelKey, n.Scope.ScopeId, n.Name, n.Key)).ToList(),
+            implicitRole,
+            current.Key);
     }
 
     /// <summary>

@@ -118,6 +118,20 @@ public sealed class SettingsTreeApiTests : AdminApiTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task ChainAndChildren_CarryEachScopesKey()
+    {
+        var org = await SeedOrganizationAsync();
+        var team = await CreateTeamAsync(org, "Keyed", "KEYED");
+
+        var chain = (await DataOf(await GetInAsync($"/api/settings/{_key}/values", org.AdminToken, team.Header)))
+            .GetProperty("chain").EnumerateArray().ToList();
+        var children = await ChildrenAsync(org.AdminToken, org, overridesOnly: false);
+
+        chain.Select(n => n.GetProperty("key").GetString()).Should().Equal(null, $"admin-org-{org.Suffix}", "KEYED");
+        children.Single().GetProperty("key").GetString().Should().Be("KEYED");
+    }
+
+    [Fact]
     public async Task Children_ReadBelow_SeesTeamsItIsNotIn_ReadOnly()
     {
         var org = await SeedOrganizationAsync();
@@ -224,9 +238,9 @@ public sealed class SettingsTreeApiTests : AdminApiTestBase, IAsyncLifetime
         return Client.SendAsync(request);
     }
 
-    private async Task<Scope> CreateTeamAsync(Organization org, string name)
+    private async Task<Scope> CreateTeamAsync(Organization org, string name, string? key = null)
     {
-        var created = await SendAsync(HttpMethod.Post, "/api/teams", org.AdminToken, new { name = $"{name} {org.Suffix}" });
+        var created = await SendAsync(HttpMethod.Post, "/api/teams", org.AdminToken, new { name = $"{name} {org.Suffix}", key });
         created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
         var id = (await DataAsync(created)).GetProperty("id").GetGuid();
         if (_teamLevelId == Guid.Empty)

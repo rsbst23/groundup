@@ -82,7 +82,7 @@ public sealed class SettingsTreeService : ISettingsTreeService
             var canRead = isRequestScope || await _authorizer.CanReadAsync(node.Scope, cancellationToken);
             // Only the request's scope can be changed here: everything above it is read-only (§2.4)
             var canEdit = isRequestScope && Editable(definition, node.Scope) && await _authorizer.CanManageAsync(node.Scope, cancellationToken);
-            nodes.Add(await NodeAsync(definition, node.Scope, node.LevelKey, node.Name, own, effective, canRead, canEdit, levels, cancellationToken));
+            nodes.Add(await NodeAsync(definition, node.Scope, node.LevelKey, node.Name, node.Key, own, effective, canRead, canEdit, levels, cancellationToken));
         }
 
         return OperationResult<SettingChainDto>.Ok(new SettingChainDto(definition, nodes));
@@ -144,7 +144,7 @@ public sealed class SettingsTreeService : ISettingsTreeService
             var effective = Next(parentEffective, own, new ScopeNode(scope, childLevel.Key, child.Name, parent));
             var canRead = await _authorizer.CanReadAsync(scope, cancellationToken);
             var canEdit = Editable(definition, scope) && await _authorizer.CanManageAsync(scope, cancellationToken);
-            items.Add(await NodeAsync(definition, scope, childLevel.Key, child.Name, own, effective, canRead, canEdit, levels, cancellationToken));
+            items.Add(await NodeAsync(definition, scope, childLevel.Key, child.Name, child.Key, own, effective, canRead, canEdit, levels, cancellationToken));
         }
 
         return OperationResult<PaginatedData<SettingNodeDto>>.Ok(new PaginatedData<SettingNodeDto>
@@ -203,7 +203,7 @@ public sealed class SettingsTreeService : ISettingsTreeService
         => child.ParentLevelId == parent.Id || (child.Id == parent.Id && child.AllowsNesting);
 
     private async Task<SettingNodeDto> NodeAsync(
-        SettingDefinitionDto definition, ScopeRef scope, string levelKey, string name, SettingValueDto? own, Effective effective,
+        SettingDefinitionDto definition, ScopeRef scope, string levelKey, string name, string? key, SettingValueDto? own, Effective effective,
         bool canRead, bool canEdit, IReadOnlyList<ScopeLevelDto> levels, CancellationToken cancellationToken)
     {
         var level = levels.FirstOrDefault(l => l.Id == scope.LevelId);
@@ -222,7 +222,8 @@ public sealed class SettingsTreeService : ISettingsTreeService
             canRead,
             canEdit,
             LevelAllowed: definition.AllowedLevelIds.Contains(scope.LevelId),
-            canHaveChildren);
+            canHaveChildren,
+            key);
     }
 
     /// <summary>A stored effective value is read like any value; the definition default is stored plain.</summary>

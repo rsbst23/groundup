@@ -4,13 +4,13 @@ Requirements: `requirements.md`. Design: `design.md` (section numbers below, § 
 
 ## PR 117a: Framework (keys, resolve, slugs, host check)
 
-- [ ] 1. Keys on scope records
-  - [ ] 1.1 `ScopeNodeInfo.Key` and `ScopeNode` key; `IScopeHierarchy.FindByKeyAsync` with the default implementation (§2)
-  - [ ] 1.2 Tenant hierarchy: the slug as `Key` in every read; `FindByKeyAsync` by `lower(Slug)`, skipping inactive and soft-deleted organizations (G2)
-  - [ ] 1.3 `ScopeItemDto`, `ScopeTreeNodeDto` and `SettingNodeDto` carry `Key`; every builder copies it (children, tree, search, `/auth/me`'s scope and chain, settings tree)
-  - [ ] 1.4 Test host `Team.Key` (unique per tenant), the fixture's keys, `TeamScopeHierarchy` keys and `FindByKeyAsync`; the test host's migration regenerated
-  - [ ] 1.5 Tests: `FindByKeyAsync` on Tenant and Team (any case, missing, inactive, deleted, another parent); keys in the children, tree, search, `/auth/me` and settings tree responses
-  - [ ] 1.6 All suites; commit
+- [x] 1. Keys on scope records
+  - [x] 1.1 `ScopeNodeInfo.Key` and `ScopeNode` key; `IScopeHierarchy.FindByKeyAsync` with the default implementation (§2)
+  - [x] 1.2 Tenant hierarchy: the slug as `Key` in every read; `FindByKeyAsync` by `lower(Slug)`, skipping inactive and soft-deleted organizations (G2)
+  - [x] 1.3 `ScopeItemDto`, `ScopeTreeNodeDto` and `SettingNodeDto` carry `Key`; every builder copies it (children, tree, search, `/auth/me`'s scope and chain, settings tree)
+  - [x] 1.4 Test host `Team.Key` (unique per tenant), the fixture's keys, `TeamScopeHierarchy` keys and `FindByKeyAsync`; a `TeamKey` migration for the test host
+  - [x] 1.5 Tests: `FindByKeyAsync` on Tenant and Team (any case, missing, inactive, deleted, another parent); keys in the children, tree, search, `/auth/me` and settings tree responses
+  - [x] 1.6 All suites; commit
   - _Requirements: 1_
 
 - [ ] 2. The resolve API

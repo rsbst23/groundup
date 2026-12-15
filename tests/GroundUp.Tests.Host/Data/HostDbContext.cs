@@ -35,7 +35,9 @@ public sealed class HostDbContext : GroundUpDbContext
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
             entity.Property(e => e.Description).HasMaxLength(1000);
+            entity.Property(e => e.Key).HasMaxLength(10);
             entity.HasIndex(e => e.TenantId);
+            entity.HasIndex(e => new { e.TenantId, e.Key }).IsUnique().HasFilter("\"Key\" IS NOT NULL");
         });
     }
 }

@@ -146,7 +146,7 @@ public sealed class ScopeChainService : IScopeChainService
                     parent = new ScopeRef(parentLevel.Id, parentScopeId);
                 }
 
-                nodes.Add(new ScopeNode(new ScopeRef(level.Id, info.ScopeId), level.Key, info.Name, parent));
+                nodes.Add(new ScopeNode(new ScopeRef(level.Id, info.ScopeId), level.Key, info.Name, parent, info.Key));
                 if (nodes.Count > IScopeChainService.MaxDepth)
                 {
                     _logger.LogWarning(
