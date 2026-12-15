@@ -60,14 +60,15 @@ Requirements: `requirements.md`. Design: `design.md` (section numbers below, § 
 
 ## PR 117c: The shell
 
-- [ ] 7. Top bar, menus, sidebar
-  - [ ] 7.1 `TopBar`, `ProfileMenu` (Switch organization, Session, Sign out; Sign in signed out) (§8)
-  - [ ] 7.2 `GearMenu`: Organization (from the organization's session), System, Developer; disabled items with the permission
-  - [ ] 7.3 `Sidebar`: For you, Recent, Starred, Projects (first 20, search, View all); the placeholders
-  - [ ] 7.4 `ProjectHeader` with **Project settings**; `/$org/projects` with `NewProjectForm` (the key suggestion); System › Organizations
-  - [ ] 7.5 The `/system` pages' **Sign in as a System Admin** on an organization's host
-  - [ ] 7.6 Tests: unit (the gear's items by permission and host, Switch organization's links, the key suggestion form)
-  - [ ] 7.7 All suites; commit; PR info
+- [x] 7. Top bar, menus, sidebar
+  - [x] 7.1 `TopBar`, `ProfileMenu` (Switch organization, Session, Sign out; Sign in signed out) (§8)
+  - [x] 7.2 `GearMenu`: Organization (from the organization's session), System, Developer; disabled items with the permission
+  - [x] 7.3 `Sidebar`: For you, Recent, Starred, Projects (first 20, search, View all); the placeholders
+  - [x] 7.4 `ProjectHeader` with **Project settings**; `/$org/projects` with `NewProjectForm` (the key suggestion); System › Organizations
+  - [x] 7.5 The `/system` pages' **Sign in as a System Admin** on an organization's host
+  - [x] 7.6 Tests: unit (the gear's items by permission and host, Switch organization's links, the key suggestion form)
+  - [x] 7.7 All suites; commit; PR info
+  - The new shell is used on the new addresses (`/$org/…`, `/system/…`); the `/s/…` pages keep the old layout until task 8 moves them. Gear and Project settings items point at the new admin addresses, which task 8 mounts.
   - _Requirements: 6, 8_
 
 ## PR 117d-1: The pages at their new addresses

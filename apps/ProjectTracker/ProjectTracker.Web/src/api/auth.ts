@@ -46,9 +46,11 @@ export async function getMyTenants(signal?: AbortSignal): Promise<MyTenantDto[]>
  * POST /auth/login. `returnUrl` is where the callback sends the browser afterwards (GU-87);
  * `forceLogin` makes Keycloak ask for the password even with a live session.
  */
-export async function login(options: { returnUrl: string; forceLogin?: boolean }): Promise<SignInStartDto> {
+export async function login(options: { returnUrl: string; forceLogin?: boolean; system?: boolean }): Promise<SignInStartDto> {
   const path = withQuery('/auth/login', {
     forceLogin: options.forceLogin ? 'true' : undefined,
+    // GU-117: a System Admin's sign-in through the shared realm, whatever the host
+    system: options.system ? 'true' : undefined,
     returnUrl: options.returnUrl,
   });
   return (await apiFetch<SignInStartDto>(path, { method: 'POST' })).data;

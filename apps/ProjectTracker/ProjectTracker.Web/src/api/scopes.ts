@@ -56,7 +56,10 @@ export async function listScopeChildren(
   page = 1,
   pageSize = 100,
   signal?: AbortSignal,
+  search?: string,
 ): Promise<PaginatedData<ScopeItemDto>> {
   const base = pagedPath(`/api/scopes/${segment(parent.levelKey)}/${segment(parent.scopeId)}/children`, page, pageSize);
-  return (await apiFetch<PaginatedData<ScopeItemDto>>(`${base}&level=${encodeURIComponent(childLevelKey)}`, { signal })).data;
+  // GU-117: a project is found by its name or its key
+  const term = search?.trim() ? `&SearchTerm=${encodeURIComponent(search.trim())}` : '';
+  return (await apiFetch<PaginatedData<ScopeItemDto>>(`${base}&level=${encodeURIComponent(childLevelKey)}${term}`, { signal })).data;
 }
