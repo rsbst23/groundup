@@ -236,5 +236,9 @@ public static class AuthServiceCollectionExtensions
 
         // Cleanup sweeper (hosted service)
         services.AddHostedService<AuthFlowStateCleanupSweeper>();
+
+        // GU-117: slugs no organization may have, and a warning for existing ones
+        services.AddSingleton(sp => new ReservedSlugs(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AuthOptions>>()));
+        services.AddHostedService<ReservedSlugStartupCheck>();
     }
 }

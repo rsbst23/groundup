@@ -68,6 +68,17 @@ public interface ITenantRepository : IBaseRepository<TenantDto>
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The organizations whose slug is one of <paramref name="slugs"/> (lower case), in one query,
+    /// bypassing the tenant filter and excluding soft-deleted ones (GU-117: the startup check for
+    /// reserved slugs).
+    /// </summary>
+    /// <param name="slugs">The slugs to look for, in lower case.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<OperationResult<List<TenantDto>>> GetBySlugsBypassFilterAsync(
+        IReadOnlyCollection<string> slugs,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// The tenant's default role id (GU-95), or null for none. System-level read: the caller names the
     /// tenant (the default-role grant runs before a tenant is selected).
     /// </summary>

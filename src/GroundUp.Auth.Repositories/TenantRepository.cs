@@ -148,6 +148,25 @@ public sealed class TenantRepository : BaseRepository<Tenant, TenantDto>, ITenan
         return OperationResult<List<TenantDto>>.Ok(dtos);
     }
 
+    /// <inheritdoc />
+    public async Task<OperationResult<List<TenantDto>>> GetBySlugsBypassFilterAsync(
+        IReadOnlyCollection<string> slugs,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(slugs);
+        if (slugs.Count == 0)
+        {
+            return OperationResult<List<TenantDto>>.Ok([]);
+        }
+
+        var entities = await Context.Set<Tenant>()
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(t => !t.IsDeleted && slugs.Contains(t.Slug))
+            .ToListAsync(cancellationToken);
+        return OperationResult<List<TenantDto>>.Ok(entities.Select(MapToDto).ToList());
+    }
+
     /// <summary>
     /// Builds a visibility queryShaper that restricts results to the current tenant
     /// and its direct children only.

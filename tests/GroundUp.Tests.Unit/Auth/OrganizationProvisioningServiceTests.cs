@@ -33,6 +33,7 @@ public sealed class OrganizationProvisioningServiceTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly OrganizationProvisioningService _sut;
+    private readonly ScopeLifecycleService _lifecycle;
 
     private const string TestOrgName = "Acme Corp";
     private const string TestExternalUserId = "keycloak-sub-12345";
@@ -44,25 +45,29 @@ public sealed class OrganizationProvisioningServiceTests
     public OrganizationProvisioningServiceTests()
     {
         // The real scope lifecycle (GU-105) over substitutes: the creator's membership, then the Tenant Admin
-        var lifecycle = new ScopeLifecycleService(
+        _lifecycle = new ScopeLifecycleService(
             ScopeStubs.Chains(), _memberships, _roleRepository, _userRepository, Substitute.For<IPermissionService>(),
             _roleGrantWriter, Substitute.For<IScopeCleanupRepository>(), _unitOfWork,
             new ScopeAccessRevoker(Substitute.For<GroundUp.Auth.Core.Abstractions.ITokenRevocationStore>(), new MemoryCache(new MemoryCacheOptions()), NullLogger<ScopeAccessRevoker>.Instance),
             new PermissionCacheVersions(), NullLogger<ScopeLifecycleService>.Instance);
-        _sut = new OrganizationProvisioningService(
+        _sut = Create(reserved: null);
+
+        SetupSuccessfulRepositories();
+        SetupUnitOfWorkThatRunsDelegate();
+    }
+
+    private OrganizationProvisioningService Create(ReservedSlugs? reserved)
+        => new(
             _tenantRepository,
-            lifecycle,
+            _lifecycle,
             ScopeStubs.Registry(),
             _roleGrantWriter,
             _unitOfWork,
             _logger,
             _currentUser,
             _userRepository,
-            new CreateOrganizationRequestDtoValidator());
-
-        SetupSuccessfulRepositories();
-        SetupUnitOfWorkThatRunsDelegate();
-    }
+            new CreateOrganizationRequestDtoValidator(),
+            reserved);
 
     #region Happy path
 
@@ -193,6 +198,30 @@ public sealed class OrganizationProvisioningServiceTests
         // Assert
         result.Success.Should().BeTrue();
         result.Data!.Slug.Should().Be(expectedSlug);
+    }
+
+    #endregion
+
+    #region Reserved slugs (GU-117)
+
+    [Fact]
+    public async Task ProvisionAsync_ABuiltInReservedSlug_TheNextOne()
+    {
+        var result = await _sut.ProvisionAsync(CreateRequest("Admin"));
+
+        result.Success.Should().BeTrue();
+        result.Data!.Slug.Should().Be("admin-2");
+    }
+
+    [Fact]
+    public async Task ProvisionAsync_ASlugTheApplicationReserved_TheNextOne()
+    {
+        var sut = Create(new ReservedSlugs(["Projects"]));
+
+        var result = await sut.ProvisionAsync(CreateRequest("Projects"));
+
+        result.Success.Should().BeTrue();
+        result.Data!.Slug.Should().Be("projects-2");
     }
 
     #endregion

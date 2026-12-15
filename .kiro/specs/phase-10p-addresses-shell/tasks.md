@@ -20,12 +20,12 @@ Requirements: `requirements.md`. Design: `design.md` (section numbers below, § 
   - [x] 2.4 All suites; commit; PR info if 117a passes about 15 files (then 3 and 4 are their own PR)
   - _Requirements: 2_
 
-- [ ] 3. Reserved slugs
-  - [ ] 3.1 `AuthReservedSlugs.BuiltIn`, `AuthOptions.ReservedSlugs`, `ReservedSlugs` (§4)
-  - [ ] 3.2 `OrganizationProvisioningService` skips a reserved slug as a taken one
-  - [ ] 3.3 `ReservedSlugStartupCheck` (one query, a warning per organization)
-  - [ ] 3.4 Tests: unit (`ReservedSlugs`, the union, case); integration (an organization named `Admin` gets `admin-2`, a word added by options is skipped, the startup warning)
-  - [ ] 3.5 All suites; commit
+- [x] 3. Reserved slugs
+  - [x] 3.1 `AuthReservedSlugs.BuiltIn`, `AuthOptions.ReservedSlugs`, `ReservedSlugs` (§4)
+  - [x] 3.2 `OrganizationProvisioningService` skips a reserved slug as a taken one
+  - [x] 3.3 `ReservedSlugStartupCheck` (one query, a warning per organization)
+  - [x] 3.4 Tests: unit (`ReservedSlugs`, the union, case); integration (an organization named `Admin` gets `admin-2`, a word added by options is skipped, the startup warning)
+  - [x] 3.5 All suites; commit
   - _Requirements: 3_
 
 - [ ] 4. The host check and System sign-in

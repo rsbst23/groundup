@@ -135,4 +135,12 @@ public sealed class AuthOptions
     /// </para>
     /// </summary>
     public List<string> HostTokenCheckExemptPathPrefixes { get; set; } = [];
+
+    /// <summary>
+    /// Slugs no organization may have, added to <see cref="GroundUp.Auth.Core.AuthReservedSlugs.BuiltIn"/>
+    /// (GU-117): the application's own top-level address words, for example <c>projects</c> or
+    /// <c>session</c>, so that <c>/{slug}/…</c> never collides with one of its pages. Compared without
+    /// regard to case. Creating an organization skips a reserved slug as it skips a taken one.
+    /// </summary>
+    public List<string> ReservedSlugs { get; set; } = [];
 }
