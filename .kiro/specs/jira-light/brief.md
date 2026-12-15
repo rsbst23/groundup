@@ -91,7 +91,8 @@ Below a project there is no further scope: nobody gets a role on one work item. 
 
 1. **Framework cleanup** (GU-115, G1): `RoleType.Custom`; neutral wording; the framework's integration tests on their own host with neutral test levels; squash the migrations (one initial migration per DbContext, the migration-only tests removed); reset.
 2. **Implicit access per scope** (GU-116, G3): the design for "members of the parent get this role here", in the permission check and the scope listing; query counts.
-3. **Addresses and the app shell** (GU-117, G2, section 4): slug and key addresses, their resolution, the top bar, sidebar, gear and profile menus; the console's pages moved into the structure.
-4. **Projects** (GU-113, reshaped): the level, its key, create (from the sidebar's Projects and the gear's Projects), the project's actions menu and settings, access level, roles Administrator, Member, Viewer.
-5. **Issues** (GU-92, reshaped): the entity and keys, the list with column filters, the side panel, the global Create, For you.
-6. Later, one story each: Recent and Starred, a board, statuses and workflow, comments, attachments, notifications, filters, import, webhooks, an MCP server.
+3. **Addresses and the app shell** (GU-117, G2, section 4): slug and key addresses, their resolution, the top bar, sidebar, gear and profile menus; the console's pages moved into the structure. The Workspace level gets its key here, so the addresses work before projects exist.
+4. **Permission keys** (GU-118, GU-110): one key per operation in every module, and related permissions suggested in the policy editor, before projects and issues add their keys.
+5. **Projects** (GU-113, reshaped): the level, its key, create (from the sidebar's Projects and the gear's Projects), the project's actions menu and settings, access level, roles Administrator, Member, Viewer.
+6. **Issues** (GU-92, reshaped): the entity and keys, the list with column filters, the side panel, the global Create, For you.
+7. Later, one story each: Recent and Starred, a board, statuses and workflow, comments, attachments, notifications, filters, import, webhooks, an MCP server.
