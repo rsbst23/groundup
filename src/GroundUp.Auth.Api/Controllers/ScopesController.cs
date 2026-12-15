@@ -67,7 +67,7 @@ public sealed class ScopesController : BaseController
         [FromQuery] string? level = null,
         CancellationToken cancellationToken = default)
     {
-        var result = await _directory.ListChildrenAsync(levelKey, scopeId, level, filterParams, cancellationToken);
+        var result = await _directory.ListChildrenAsync(levelKey, scopeId, level, filterParams, cancellationToken: cancellationToken);
         if (result.Success && result.Data is not null)
         {
             AddPaginationHeaders(result.Data);

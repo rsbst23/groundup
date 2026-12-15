@@ -28,9 +28,12 @@ namespace GroundUp.Tests.Integration.Scopes;
 public sealed class SettingsQueryCountTests : IAsyncLifetime
 {
     private const string Key = "test.query-count";
+    private const string OverridesKey = "test.query-count-overrides";
+    private static readonly string[] OverriddenTeams = ["Case 05000", "Case 07000", "Case 09999"];
     private readonly ScopeHierarchyFixture _fixture;
     private IReadOnlyList<SettingScopeEntry> _deep = [];
     private IReadOnlyList<SettingScopeEntry> _shallow = [];
+    private List<Guid> _overriddenTeamIds = [];
 
     public SettingsQueryCountTests(ScopeHierarchyFixture fixture)
     {
@@ -54,6 +57,20 @@ public sealed class SettingsQueryCountTests : IAsyncLifetime
         // Values at System and at the top tenant, so both chains resolve from the database
         (await service.SetAsync(Key, "2", system, null)).Success.Should().BeTrue();
         (await service.SetAsync(Key, "3", tenant, _fixture.Top)).Success.Should().BeTrue();
+
+        // A key with values on three of Leaf's teams and on a team under another parent
+        ensured = await service.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
+            OverridesKey, SettingDataType.Int, "1", "Overrides", null, null, "test.query-count", "Query count",
+            [ScopeLevelKeys.System, ScopeLevelKeys.Tenant, TeamScopeHierarchy.Key]));
+        ensured.Success.Should().BeTrue(ensured.Message);
+        _overriddenTeamIds = context.Set<GroundUp.Tests.Host.Teams.Team>()
+            .Where(t => t.TenantId == _fixture.Leaf && OverriddenTeams.Contains(t.Name))
+            .Select(t => t.Id)
+            .ToList();
+        foreach (var id in _overriddenTeamIds.Append(_fixture.OrphanTeam))
+        {
+            (await service.SetAsync(OverridesKey, "5", team, id)).Success.Should().BeTrue();
+        }
     }
 
     public Task DisposeAsync() => Task.CompletedTask;
@@ -96,6 +113,52 @@ public sealed class SettingsQueryCountTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TreeChildren_OverridesOnly_LeafsTeamsWithAValue_OneQueryMoreThanAPage()
+    {
+        var all = await CountTreeAsync(t => t.GetChildrenAsync(
+            OverridesKey, ScopeLevelKeys.Tenant, _fixture.Leaf, TeamScopeHierarchy.Key, new FilterParams { PageSize = 50 }, false));
+        var overrides = await CountTreeAsync(t => t.GetChildrenAsync(
+            OverridesKey, ScopeLevelKeys.Tenant, _fixture.Leaf, TeamScopeHierarchy.Key, new FilterParams { PageSize = 50 }, true));
+
+        overrides.Result.Success.Should().BeTrue(overrides.Result.Message);
+        overrides.Result.Data!.TotalRecords.Should().Be(3, "the orphan team's value is under another parent");
+        overrides.Result.Data.Items.Select(i => i.Name).Should().Equal(OverriddenTeams);
+        overrides.Count.Should().Be(all.Count + 1, "the ids with a value, then the same page query, limited to them");
+    }
+
+    [Fact]
+    public async Task TreeChildren_CannotSeeEveryChild_OnePageFromTheBrowser_LimitedToTheOverrides()
+    {
+        var authorizer = Substitute.For<ISettingsAuthorizer>();
+        authorizer.CanReadAsync(Arg.Any<ScopeRef>(), Arg.Any<CancellationToken>()).Returns(true);
+        var browser = Substitute.For<ISettingsScopeBrowser>();
+        var filter = new FilterParams { PageNumber = 2, PageSize = 1, SearchTerm = "Case" };
+        browser.ListMemberChildrenAsync(default, default!, default!, default!, default, default).ReturnsForAnyArgs(new PaginatedData<ScopeNodeInfo>
+        {
+            Items = [new ScopeNodeInfo(_overriddenTeamIds[1], "Case 07000", ScopeLevelKeys.Tenant, _fixture.Leaf)],
+            PageNumber = 2,
+            PageSize = 1,
+            TotalRecords = 2
+        });
+
+        var result = await CountTreeAsync(
+            t => t.GetChildrenAsync(OverridesKey, ScopeLevelKeys.Tenant, _fixture.Leaf, TeamScopeHierarchy.Key, filter, true),
+            authorizer: authorizer,
+            browser: browser);
+
+        result.Result.Success.Should().BeTrue(result.Result.Message);
+        result.Result.Data!.TotalRecords.Should().Be(2);
+        result.Result.Data.Items.Should().ContainSingle(i => i.Name == "Case 07000" && i.Value == "5");
+        await browser.Received(1).ListMemberChildrenAsync(
+            Arg.Is<ScopeRef>(p => p.ScopeId == _fixture.Leaf),
+            ScopeLevelKeys.Tenant,
+            TeamScopeHierarchy.Key,
+            filter,
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 4 && _overriddenTeamIds.All(ids.Contains)),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task TreeChain_DepthSeven_FixedQueries()
     {
         var team = await _fixture.LevelIdAsync(TeamScopeHierarchy.Key);
@@ -107,7 +170,11 @@ public sealed class SettingsQueryCountTests : IAsyncLifetime
     }
 
     /// <summary>The tree service over Postgres, with the request in the top tenant (or <paramref name="requestScope"/>).</summary>
-    private async Task<(int Count, T Result)> CountTreeAsync<T>(Func<SettingsTreeService, Task<T>> read, ScopeRef? requestScope = null)
+    private async Task<(int Count, T Result)> CountTreeAsync<T>(
+        Func<SettingsTreeService, Task<T>> read,
+        ScopeRef? requestScope = null,
+        ISettingsAuthorizer? authorizer = null,
+        ISettingsScopeBrowser? browser = null)
     {
         var counter = new CountingCommandInterceptor();
         await using var sample = _fixture.CreateSampleContext(counter);
@@ -120,12 +187,12 @@ public sealed class SettingsQueryCountTests : IAsyncLifetime
         var request = requestScope ?? new ScopeRef(await _fixture.LevelIdAsync(ScopeLevelKeys.Tenant), _fixture.Top);
         var tree = new SettingsTreeService(
             new SettingsRepository(sample, new PostgresUniqueConstraintDetector()),
-            new AllowAllSettingsAuthorizer(),
+            authorizer ?? new AllowAllSettingsAuthorizer(),
             new FixedCurrentScope(request),
             chains,
             _fixture.Levels,
             hierarchies,
-            new NoMemberChildrenBrowser());
+            browser ?? new NoMemberChildrenBrowser());
         counter.Reset();
         var result = await read(tree);
         return (counter.Count, result);

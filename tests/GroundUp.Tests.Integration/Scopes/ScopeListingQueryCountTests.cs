@@ -136,6 +136,29 @@ public sealed class ScopeListingQueryCountTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task List_OnlyGivenIds_TheOnesTheUserMayOpen_InTheSameQueries()
+    {
+        // 0 and 4 implicit, 1 a member team, 5 neither (not kept)
+        Guid[] only = [_teamIds[0], _teamIds[1], _teamIds[4], _teamIds[5]];
+
+        var (count, page) = await ListAsync(_userId, new FilterParams { PageSize = 50 }, only);
+
+        page.Items.Select(i => i.ScopeId).Should().Equal(_teamIds[0], _teamIds[1], _teamIds[4]);
+        page.TotalRecords.Should().Be(3);
+        count.Should().Be(5);
+    }
+
+    [Fact]
+    public async Task List_OnlyGivenIds_NoneTheUserMayOpen_NoPageQuery()
+    {
+        var (count, page) = await ListAsync(_userId, new FilterParams { PageSize = 50 }, [_teamIds[5], _teamIds[6]]);
+
+        page.TotalRecords.Should().Be(0);
+        // Memberships, the parent membership, the implicit ids; nothing left to page
+        count.Should().Be(3);
+    }
+
+    [Fact]
     public async Task List_SomeoneOutsideLeaf_Nothing_WithoutReadingTheImplicitIds()
     {
         var (count, page) = await ListAsync(_outsiderId, new FilterParams { PageSize = 50 });
@@ -145,7 +168,7 @@ public sealed class ScopeListingQueryCountTests : IAsyncLifetime
         count.Should().Be(3);
     }
 
-    private async Task<(int Count, PaginatedData<GroundUp.Auth.Core.Dtos.ScopeItemDto> Page)> ListAsync(Guid userId, FilterParams filter)
+    private async Task<(int Count, PaginatedData<GroundUp.Auth.Core.Dtos.ScopeItemDto> Page)> ListAsync(Guid userId, FilterParams filter, IReadOnlyCollection<Guid>? onlyScopeIds = null)
     {
         var counter = new CountingCommandInterceptor();
         await using var sample = _fixture.CreateSampleContext(counter);
@@ -159,7 +182,7 @@ public sealed class ScopeListingQueryCountTests : IAsyncLifetime
         var teamLevel = await _fixture.Levels.GetAsync(TeamScopeHierarchy.Key);
         counter.Reset();
 
-        var page = await lister.ListAsync(userId, teamLevel!, chain, new TeamScopeHierarchy(sample), filter);
+        var page = await lister.ListAsync(userId, teamLevel!, chain, new TeamScopeHierarchy(sample), filter, onlyScopeIds);
         return (counter.Count, page);
     }
 

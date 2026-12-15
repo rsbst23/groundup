@@ -64,6 +64,7 @@ internal sealed class ScopeDirectoryService : IScopeDirectoryService
         Guid parentScopeId,
         string? childLevelKey,
         FilterParams filter,
+        IReadOnlyCollection<Guid>? onlyScopeIds = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(filter);
@@ -97,7 +98,9 @@ internal sealed class ScopeDirectoryService : IScopeDirectoryService
         // Every child for someone who may manage below the parent; else the ones they may open (GU-116)
         if (await _rightFinder.FindAsync(userId, PermissionKeysAuth.ScopesManageBelow, parentChain, cancellationToken) is not null)
         {
-            var page = await hierarchy.GetChildrenAsync(parentLevel.Key, parentScopeId, filter, cancellationToken: cancellationToken);
+            var page = onlyScopeIds is { Count: 0 }
+                ? ScopeNodePages.Empty(filter)
+                : await hierarchy.GetChildrenAsync(parentLevel.Key, parentScopeId, filter, onlyScopeIds, cancellationToken);
             return OperationResult<PaginatedData<ScopeItemDto>>.Ok(new PaginatedData<ScopeItemDto>
             {
                 Items = page.Items.Select(n => new ScopeItemDto(level.Key, n.ScopeId, n.Name)).ToList(),
@@ -107,7 +110,7 @@ internal sealed class ScopeDirectoryService : IScopeDirectoryService
             });
         }
 
-        return OperationResult<PaginatedData<ScopeItemDto>>.Ok(await _children.ListAsync(userId, level, parentChain, hierarchy, filter, cancellationToken));
+        return OperationResult<PaginatedData<ScopeItemDto>>.Ok(await _children.ListAsync(userId, level, parentChain, hierarchy, filter, onlyScopeIds, cancellationToken));
     }
 
     /// <inheritdoc />

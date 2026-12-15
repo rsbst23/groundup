@@ -575,7 +575,8 @@ Admins above see every workspace, private ones included: Alice is Tenant Admin o
 2. Open **Alpha** › **Settings** › **Count**. **Expected:** under **Here: Alpha** a field he can change. **Rule:** his explicit Editor role.
 3. Open **Beta** › **Settings** › **Count**. **Expected:** the value with "you cannot change it here", no field. **Rule 1:** he is not a member of Beta, but as a member of My Test Org he has Beta's Viewer role.
 4. Open **Gamma** › **Settings** › **Count**. **Expected:** a field he can change. **Rule 1**, with Gamma's Editor role.
-5. As Alice, Beta › **Members**. **Expected:** Carol (and Alice, its creator), not Bob. **Rule 3:** the Members page lists explicit members; Bob gets in through the implicit role.
+5. Open **Beta** › **Members**. **Expected:** "Permission needed", and "You have the Viewer role in Beta as a member of My Test Org. It does not include auth.members.read. For more, ask for a role in this workspace." Viewer allows only `settings.read`, so Bob can open Beta but not its member list.
+6. As Alice, Beta › **Members**. **Expected:** Carol (and Alice, its creator), not Bob. **Rule 3:** the Members page lists explicit members only. Bob is not listed, although he can open Beta through the implicit Viewer role.
 
 ### 10.4 What Carol sees (Carol)
 1. As Carol, **CHANGE**. **Expected:** Beta and Gamma under My Test Org, not Alpha. Search `Alpha`: nothing. **Why:** Alpha is private and she was not added to it.

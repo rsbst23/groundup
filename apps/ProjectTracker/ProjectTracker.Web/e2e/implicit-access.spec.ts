@@ -89,6 +89,12 @@ test.describe.serial('Part 10: implicit access', () => {
     // The open workspace's own row is editable for him
     await page.goto(`${paths.get(openWorkspace)!}/settings/demo.count`);
     await expect(scopeRow(page, openWorkspace).getByLabel('Count')).toBeVisible();
+
+    // The shared workspace's members list: the notice names the role he has there and what it lacks
+    await page.goto(`${paths.get(sharedWorkspace)!}/members`);
+    await expect(page.getByText(
+      `You have the Workspace Viewer role in ${sharedWorkspace} as a member of ${organization}. It does not include auth.members.read.`,
+    )).toBeVisible();
   });
 
   test('10.5 Ann makes the shared workspace private; Ben loses it on his next page', async () => {

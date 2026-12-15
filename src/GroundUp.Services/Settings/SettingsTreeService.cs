@@ -157,46 +157,26 @@ public sealed class SettingsTreeService : ISettingsTreeService
     }
 
     /// <summary>
-    /// The page of children: the hierarchy's page for someone who sees every child, else their own;
-    /// with overrides only, the children with a row for the key (bounded by those rows).
+    /// The page of children: the hierarchy's page for someone who sees every child, else the page of
+    /// the ones they may open; with overrides only, limited to the children with a row for the key.
+    /// Always one page from the hierarchy's store (paged, searched and counted there), so the cost does
+    /// not grow with the number of children.
     /// </summary>
     private async Task<PaginatedData<ScopeNodeInfo>> ChildrenPageAsync(
         SettingDefinitionDto definition, ScopeLevelDto parentLevel, ScopeRef parent, ScopeLevelDto childLevel,
         IScopeHierarchy hierarchy, FilterParams filter, bool overridesOnly, CancellationToken cancellationToken)
     {
-        var seesAll = await _authorizer.SeesAllChildrenAsync(parent, cancellationToken);
-        if (seesAll && !overridesOnly)
+        IReadOnlyCollection<Guid>? onlyScopeIds = overridesOnly
+            ? await _repository.GetScopeIdsWithValuesAsync(definition.Id, childLevel.Id, cancellationToken)
+            : null;
+        if (onlyScopeIds is { Count: 0 })
         {
-            return await hierarchy.GetChildrenAsync(parentLevel.Key, parent.ScopeId, filter, cancellationToken: cancellationToken);
+            return ScopeNodePages.Empty(filter);
         }
 
-        IEnumerable<ScopeNodeInfo> candidates = seesAll
-            ? []
-            : await _browser.ListMemberChildrenAsync(parent, parentLevel.Key, childLevel.Key, cancellationToken);
-        if (overridesOnly)
-        {
-            var withValues = (await _repository.GetScopeIdsWithValuesAsync(definition.Id, childLevel.Id, cancellationToken)).ToHashSet();
-            candidates = seesAll
-                ? (await hierarchy.GetNodesAsync(withValues, cancellationToken))
-                    .Where(n => n.ParentLevelKey == parentLevel.Key && n.ParentScopeId == parent.ScopeId)
-                : candidates.Where(n => withValues.Contains(n.ScopeId));
-        }
-
-        var search = filter.SearchTerm?.Trim();
-        var matching = candidates
-            .Where(n => string.IsNullOrEmpty(search) || n.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(n => n.Name, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(n => n.ScopeId)
-            .ToList();
-        var pageSize = Math.Clamp(filter.PageSize, 1, 100);
-        var pageNumber = Math.Max(filter.PageNumber, 1);
-        return new PaginatedData<ScopeNodeInfo>
-        {
-            Items = matching.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToList(),
-            PageNumber = pageNumber,
-            PageSize = pageSize,
-            TotalRecords = matching.Count
-        };
+        return await _authorizer.SeesAllChildrenAsync(parent, cancellationToken)
+            ? await hierarchy.GetChildrenAsync(parentLevel.Key, parent.ScopeId, filter, onlyScopeIds, cancellationToken)
+            : await _browser.ListMemberChildrenAsync(parent, parentLevel.Key, childLevel.Key, filter, onlyScopeIds, cancellationToken);
     }
 
     private async Task<ScopeChain?> RequestChainAsync(CancellationToken cancellationToken)

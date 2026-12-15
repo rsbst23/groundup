@@ -31,6 +31,7 @@ public sealed class AuthSessionService : IAuthSessionService
     private readonly IMembershipRepository _memberships;
     private readonly IPermissionService _permissions;
     private readonly GroundUp.Auth.Services.Scopes.OpenableChildren _children;
+    private readonly GroundUp.Auth.Services.Scopes.HeldImplicitRole? _heldImplicitRole;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AuthSessionService"/> class.
@@ -45,6 +46,8 @@ public sealed class AuthSessionService : IAuthSessionService
     /// <param name="hierarchies">The registered scope hierarchies, used to list a parent's children.</param>
     /// <param name="memberships">Memberships at any scope (who may enter a scope, GU-105 design §6).</param>
     /// <param name="permissions">System Admin, roles counted at a scope, and the right to manage below.</param>
+    /// <param name="openableChildren">The children a person may open; without it, only member children.</param>
+    /// <param name="heldImplicitRole">The implicit role the user holds at the current scope (GU-116); without it, none is shown.</param>
     public AuthSessionService(
         IUserTenantRepository userTenantRepository,
         ITenantRepository tenantRepository,
@@ -56,8 +59,10 @@ public sealed class AuthSessionService : IAuthSessionService
         IEnumerable<IScopeHierarchy> hierarchies,
         IMembershipRepository memberships,
         IPermissionService permissions,
-        GroundUp.Auth.Services.Scopes.OpenableChildren? openableChildren = null)
+        GroundUp.Auth.Services.Scopes.OpenableChildren? openableChildren = null,
+        GroundUp.Auth.Services.Scopes.HeldImplicitRole? heldImplicitRole = null)
     {
+        _heldImplicitRole = heldImplicitRole;
         _memberships = memberships;
         _permissions = permissions;
         _children = openableChildren ?? new GroundUp.Auth.Services.Scopes.OpenableChildren(memberships, null, null);
@@ -374,7 +379,7 @@ public sealed class AuthSessionService : IAuthSessionService
         if (!await CanManageBelowAsync(userId, parentChain, cancellationToken))
         {
             return OperationResult<PaginatedData<ScopeItemDto>>.Ok(
-                await _children.ListAsync(userId, level, parentChain, hierarchy, filter, cancellationToken));
+                await _children.ListAsync(userId, level, parentChain, hierarchy, filter, cancellationToken: cancellationToken));
         }
 
         var page = await hierarchy.GetChildrenAsync(parentLevel.Key, parentScopeId, filter, cancellationToken: cancellationToken);
@@ -416,11 +421,13 @@ public sealed class AuthSessionService : IAuthSessionService
         }
 
         var current = chain.Scope;
+        var implicitRole = _heldImplicitRole is null ? null : await _heldImplicitRole.FindAsync(userId, chain, cancellationToken);
         return new SessionScopeDto(
             current.LevelKey,
             current.Scope.ScopeId,
             current.Name,
-            chain.Nodes.Skip(1).Select(n => new ScopeItemDto(n.LevelKey, n.Scope.ScopeId, n.Name)).ToList());
+            chain.Nodes.Skip(1).Select(n => new ScopeItemDto(n.LevelKey, n.Scope.ScopeId, n.Name)).ToList(),
+            implicitRole);
     }
 
     /// <summary>

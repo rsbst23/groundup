@@ -8,4 +8,13 @@ namespace GroundUp.Auth.Core.Dtos;
 /// <param name="ScopeId">The current scope.</param>
 /// <param name="Name">Its display name.</param>
 /// <param name="Chain">The scopes above it, most specific first, ending at System.</param>
-public record SessionScopeDto(string LevelKey, Guid ScopeId, string Name, IReadOnlyList<ScopeItemDto> Chain);
+/// <param name="ImplicitRole">
+/// The role the user holds here as a member of the parent scope (GU-116), with the parent; null when
+/// the scope has no implicit role or the user does not qualify for it.
+/// </param>
+public record SessionScopeDto(
+    string LevelKey,
+    Guid ScopeId,
+    string Name,
+    IReadOnlyList<ScopeItemDto> Chain,
+    ImplicitRoleDto? ImplicitRole = null);
