@@ -48,14 +48,14 @@ Requirements: `requirements.md`. Design: `design.md` (section numbers below, § 
   - [x] 5.7 Dev reset and setup; all suites; commit
   - _Requirements: 4_
 
-- [ ] 6. Routing by slug and key (web)
-  - [ ] 6.1 `pageWords.json`; the router's rewrite (input and output, the `-` placeholder) (§6)
-  - [ ] 6.2 Resolution: `api/scopes.ts` `resolveScope`, `resolveScopeQueryOptions` (cleared on sign-in, sign-out, organization switch); `scopeHeaderApplies` leaves out resolve (G3)
-  - [ ] 6.3 The `/$org`, `/$org/projects/$key` and `/system` layout routes: resolve, sign in on `401` with the return URL, the not-found message, the tab's scope, the session; a key in another case replaced by its stored form
-  - [ ] 6.4 `scopeHref(scope, chain, page)`; `/` as in G10
-  - [ ] 6.5 Dev setup for `*.localhost`: Vite `allowedHosts`, the realm's redirect and post-logout URIs, `auth.application.default-domain` in Development
-  - [ ] 6.6 Tests: unit (the rewrite both ways, `scopeHref` on both hosts, the layout routes' outcomes)
-  - [ ] 6.7 All suites; commit; PR info
+- [x] 6. Routing by slug and key (web)
+  - [x] 6.1 `pageWords.json`; the router's rewrite (input and output, the `-` placeholder) (§6)
+  - [x] 6.2 Resolution: `api/scopes.ts` `resolveScope`, `resolveScopeQueryOptions` (cleared on sign-in, sign-out, organization switch); `scopeHeaderApplies` leaves out resolve (G3)
+  - [x] 6.3 The `/$org`, `/$org/projects/$key` and `/system` layout routes: resolve, sign in on `401` with the return URL, the not-found message, the tab's scope, the session; a key in another case replaced by its stored form
+  - [x] 6.4 `scopeHref(scope, chain, page)`. `/` as in G10 moves to task 8: until the pages move, `/` keeps opening the old `/s/…` pages
+  - [x] 6.5 Dev setup for `*.localhost`: Vite `allowedHosts`; the realm's redirect, web origin and post-logout URIs for `my-test-org`, `second-org` and `e2e-host` on `localhost:5173` (Keycloak takes no wildcard in a host; they load on the next reset); `auth.application.default-domain` is already `localhost` (dev-setup). Also: the Vite proxy keys are anchored to whole segments, so a slug such as `healthcare` is a page, and `setup` is a reserved slug
+  - [x] 6.6 Tests: unit (the rewrite both ways, `scopeHref` on both hosts, the layout routes' outcomes)
+  - [x] 6.7 All suites; commit; PR info
   - _Requirements: 5_
 
 ## PR 117c: The shell
@@ -74,6 +74,7 @@ Requirements: `requirements.md`. Design: `design.md` (section numbers below, § 
 
 - [ ] 8. Pages moved
   - [ ] 8.0 The Workspace level's display name becomes **Project** (D17, moved from 5.4)
+  - [ ] 8.0b `/` as in G10 (moved from 6.4)
   - [ ] 8.1 Every page mounted at its new routes (Requirement 7's list); Data becomes the project's Issues placeholder; Home becomes For you
   - [ ] 8.2 Every `/s/…` link replaced with `scopeHref` (41 files, G7)
   - [ ] 8.3 The `/s/` routes and `NavMenu`, `ScopePickerDialog`, `ScopePath`, `SessionBanner`, `NewWorkspaceForm` removed

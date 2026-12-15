@@ -1,7 +1,28 @@
 import { apiFetch } from './client';
 import { pagedPath, type PaginatedData } from './paging';
 import { segment, withQuery } from './query';
-import type { ScopeItemDto, ScopeLevelDto, ScopeTreeNodeDto } from './types';
+import type { ResolvedScopeDto, ScopeItemDto, ScopeLevelDto, ScopeTreeNodeDto } from './types';
+
+/** What an address names (GU-117): an organization (by slug, or the host's), a scope under it by key, or System. */
+export type ScopeAddress =
+  | { kind: 'system' }
+  | { kind: 'organization'; tenant: string | null }
+  | { kind: 'scope'; tenant: string | null; level: string; key: string };
+
+/**
+ * GET /api/scopes/resolve (GU-117): the scope an address names, with the scopes above it. A null
+ * 	enant is the host's organization. 404 when it does not exist or the caller may not open it (the
+ * API does not say which), 400 when the host names no organization, 401 signed out.
+ */
+export async function resolveScope(address: ScopeAddress, signal?: AbortSignal): Promise<ResolvedScopeDto> {
+  const query =
+    address.kind === 'system'
+      ? { level: 'system' }
+      : address.kind === 'organization'
+        ? { tenant: address.tenant ?? undefined }
+        : { tenant: address.tenant ?? undefined, level: address.level, key: address.key };
+  return (await apiFetch<ResolvedScopeDto>(withQuery('/api/scopes/resolve', query), { signal })).data;
+}
 
 /** GET /api/scopes/levels (GU-105): the registered levels, in display order. Signed in. */
 export async function getScopeLevels(signal?: AbortSignal): Promise<ScopeLevelDto[]> {

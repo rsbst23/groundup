@@ -33,7 +33,8 @@ describe('routes', () => {
 
   it.each(paths)('%s does not start with a proxied prefix', (path) => {
     for (const prefix of proxiedPrefixes) {
-      // Vite matches a proxy key as a plain prefix, so /authors would also go to the API.
+      // A route must never be an API path. The proxy keys are anchored to whole segments (vite.config.ts),
+      // so an organization slug such as healthcare is still a page.
       expect(path.startsWith(prefix), `${path} starts with ${prefix}`).toBe(false);
     }
   });
