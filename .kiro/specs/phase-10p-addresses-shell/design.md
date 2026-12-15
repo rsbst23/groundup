@@ -159,3 +159,20 @@ Components in `src/features/shell/`: `TopBar`, `ProfileMenu`, `GearMenu`, `Sideb
 | 117d (pages and docs) | 8. Every page at its new address; the old `/s/` routes and components removed. 9. E2e specs, `addresses.spec.ts`, TESTING.md, ARCHITECTURE.md. |
 
 Workspace keys move from 117a to 117b (Project Tracker code next to the routing that uses it); the framework PR holds only framework code.
+
+## 12. Gap analysis (after approval)
+
+Found while checking the requirements and this design against the code. Each is a change to the sections above.
+
+| # | Gap | Change |
+|---|---|---|
+| G1 | **Resolve on another organization's host.** On `acme.example.com`, `/other-org/…` would resolve, then every request in it would be refused by the host check. | Resolve (section 3, step 3): on an organization's host, the organization must be the host's or under it; otherwise `404`. |
+| G2 | **Inactive and deleted organizations.** The host resolver skips inactive organizations; `FindByKeyAsync` must too. | The Tenant hierarchy's `FindByKeyAsync` skips inactive and soft-deleted organizations (`404`). |
+| G3 | **A stale scope header on resolve.** Moving from project A to project B in one tab, the resolve call would still carry A's `X-GroundUp-Scope`; the scope middleware checks it before the controller runs. | `scopeHeaderApplies` leaves out `/api/scopes/resolve`; the API's scope resolution ignores the header on that path. |
+| G4 | **The resolve cache and lost access.** A cached answer says a project opens after the person lost access. | No change, recorded: the session load in the scope (and every API call) is the real check, and refuses as today (GU-116 10.5); the cache only saves the resolve call. A test covers it in `addresses.spec.ts`. |
+| G5 | **Two lists of page words.** The web app's rewrite list and Project Tracker's reserved slugs must agree. | One list in Project Tracker's API (`ProjectTrackerReservedSlugs`), and `GET /api/app/reserved-words`... rejected as overbuilt. Instead: the web constant and the API list each carry a comment pointing to the other, and a Project Tracker integration test checks the API list contains every page word of the web's rewrite (read from `src/routing/pageWords.json`, which the web imports). |
+| G6 | **Finding a project by key.** Jira finds a project by its key in search; here the sidebar search and the project list match names only. | `WorkspaceScopeHierarchy` matches the search term against the name or the key (children list and search). |
+| G7 | **Links in 41 web files** use `/s/…` today (98 places). | 117d is split: 117d-1 moves the pages and their links (task 8), 117d-2 the e2e specs and docs (task 9). |
+| G8 | **Sign-in and sign-out on a subdomain.** The browser keeps a separate cookie per host; Keycloak's own session makes the second sign-in silent. Production needs `https://*.{domain}/*` as redirect and post-logout URIs. | No code change. TESTING.md Part 11 says why a new host asks Keycloak again (silently); GU-107 (production realm settings) gets a comment for the wildcard URIs. |
+| G9 | **Invitation links** use one accept URL (`auth.invitations.accept-url`), on the shared host. | No change: `/invite/{token}` works on any host. Links on an organization's own host are left for GU-69 (enterprise flows); a comment there. |
+| G10 | **`/` for a signed-in person** needs "the current organization". | The token's tenant (the default after sign-in), as `/auth/me` says without a scope header; on an organization's host, that organization. |
