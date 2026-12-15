@@ -121,9 +121,9 @@ Every page keeps the search parameters it has today (paging, search, sort).
 ### Requirement 8: A System Admin on an enterprise host (framework and web)
 
 1. On an enterprise host, a `/system` page for someone not signed in, or signed in through the organization's realm without System Admin, offers **Sign in as a System Admin**, which signs in through the shared realm and returns to the page.
-2. The host check (`HostTokenReconciliationMiddleware`) lets a System session (no current organization, System Admin) through on the API calls the `/system` pages make, and only those; on any other path the host's rules apply as today.
+2. The host check (`HostTokenReconciliationMiddleware`) lets a System Admin's session through on requests whose scope is System (`X-GroundUp-Scope` names System), and only those; every other request on that host follows the host's rules as today.
 3. A System Admin signed in this way who opens an organization page on that host is treated as today (the host's organization and realm rules).
-4. Tests: integration tests for the host check (a System session on a `/system` call passes, on another call is refused as today); e2e on `acme.localhost`.
+4. Tests: integration tests for the host check (a System Admin's request in the System scope passes; the same session's request in an organization's scope is refused as today; someone who is not a System Admin is refused in the System scope); e2e on `acme.localhost`.
 
 ### Requirement 9: Tests and documentation
 
