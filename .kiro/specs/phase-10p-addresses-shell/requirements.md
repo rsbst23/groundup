@@ -26,11 +26,13 @@ What exists (main after GU-116):
 | D8 | Order after GU-117: GU-118 (permission keys) and GU-110 (related permissions), then GU-113, then GU-92. |
 | D9 | Scope records carry an optional **Key** (an organization's slug, a workspace's key; null for System and for levels without keys). `IScopeHierarchy.FindByKeyAsync` is optional, null by default. |
 | D10 | One address pattern: a scope's prefix, then `admin/{page}` for its administration. **System pages live under `/system/…` on every host**, enterprise hosts included: a SaaS operator must be able to administer the system from any host. |
-| D11 | Workspace keys as Jira's (assumed; confirm in review): 2 to 10 characters, `A`–`Z` and `0`–`9`, starting with a letter; suggested from the name and editable at creation; unique within the organization ignoring case; fixed once created. No data migration: the dev environment is reset. |
+| D11 | Workspace keys as Jira's: 2 to 10 characters, `A`–`Z` and `0`–`9`, starting with a letter; suggested from the name and editable at creation; unique within the organization ignoring case; fixed once created. No data migration: the dev environment is reset. |
 | D12 | Reserved words: a built-in list in the auth module, extended by the application through options (Project Tracker adds its top-level routes). Checked in every flow that creates an organization. |
 | D13 | Local subdomains use `*.localhost` (no hosts file): Vite's allowed hosts and Keycloak's redirect URIs accept it; an e2e test opens an enterprise organization on `acme.localhost:5173`. |
 | D14 | A new tab resolves its address (one call, cached for the session: keys do not change), then loads the session in that scope. An address that does not resolve shows one message for "does not exist" and "you cannot open it". |
 | D15 | `/acme` opens For you (`/acme/for-you`), a placeholder until GU-92. |
+| D16 | **A System Admin on an enterprise host** signs in through the shared realm: `/system` pages there offer **Sign in as a System Admin**, and the host check lets a System session through on `/system` paths only. Sending them to the shared host instead would fail for a deployment with only enterprise hosts. |
+| D17 | The shell and the pages say **Project** from this story (the Workspace level's display name changes). The code and the level key stay `workspace` until GU-113. |
 
 ## The addresses
 
@@ -116,7 +118,14 @@ Every page keeps the search parameters it has today (paging, search, sort).
 2. The Data placeholder becomes the project's Issues placeholder.
 3. Home becomes For you.
 
-### Requirement 8: Tests and documentation
+### Requirement 8: A System Admin on an enterprise host (framework and web)
+
+1. On an enterprise host, a `/system` page for someone not signed in, or signed in through the organization's realm without System Admin, offers **Sign in as a System Admin**, which signs in through the shared realm and returns to the page.
+2. The host check (`HostTokenReconciliationMiddleware`) lets a System session (no current organization, System Admin) through on the API calls the `/system` pages make, and only those; on any other path the host's rules apply as today.
+3. A System Admin signed in this way who opens an organization page on that host is treated as today (the host's organization and realm rules).
+4. Tests: integration tests for the host check (a System session on a `/system` call passes, on another call is refused as today); e2e on `acme.localhost`.
+
+### Requirement 9: Tests and documentation
 
 1. Framework: unit tests for the slug rules and key comparison; integration tests for the resolve API (an organization, a workspace by key in any case, the enterprise host without `tenant`, `404` for a private workspace and for a missing key, `401`), with query counts.
 2. Project Tracker: integration tests for workspace keys (create, `409 KEY_TAKEN`, the form, unchangeable).
@@ -124,8 +133,3 @@ Every page keeps the search parameters it has today (paging, search, sort).
 4. E2e: every spec moves to the new addresses; a new spec opens links in new tabs on the shared host and on `acme.localhost`, and checks that a private project's address shows the not-found message.
 5. TESTING.md: every part uses the new addresses and the shell; a new part walks through addresses, the shell, and an enterprise organization on its subdomain.
 6. ARCHITECTURE.md: keys on scope records, the resolve API, the address pattern.
-
-## Open questions for the design
-
-1. **A System Admin on an enterprise host.** An organization with its own realm signs people in through that realm, and the host check refuses a token from another organization (`401 REAUTH_REQUIRED`). A System Admin's account is in the shared realm. Opening `acme.example.com/system/admin/…` needs a sign-in that the host accepts. Options: (a) the System pages on an enterprise host offer "Sign in as a System Admin" through the shared realm, and the host check lets a System session through on `/system` paths only; (b) `/system` on an enterprise host sends the person to the same page on the shared host. Option (b) does not work for a deployment with only enterprise hosts. Recommendation: (a), decided in the design.
-2. **"Project" or "Workspace" in the shell.** The addresses and the shell say Projects, but the level is still Workspace until GU-113 renames it. Recommendation: the shell, the gear and the pages say **Project** from this story (the level's display name changes); the code and the level key stay `workspace` until GU-113.
