@@ -20,8 +20,9 @@ public sealed class AuthCookieWriterPropertyTests
 {
     /// <summary>
     /// Feature: phase-10c-auth-dispatcher, Property 1: Cookie Domain Derivation
-    /// For any non-empty, non-whitespace domain string from settings, the cookie Domain
-    /// attribute starts with "." and contains the trimmed domain value.
+    /// For any domain string from settings with at least two labels, the cookie Domain
+    /// attribute starts with "." and contains the trimmed domain value. (A single label such as
+    /// localhost stays host-only; see AuthCookieWriterTests.)
     /// For any empty, null, or whitespace-only domain, the cookie Domain is not set.
     /// **Validates: Requirements 1.2, 1.3**
     /// </summary>
@@ -222,7 +223,6 @@ public static class AuthCookieWriterArbitraries
             "company.co.uk",
             "test-domain.net",
             "internal.corp",
-            "localhost",
             "app.staging.example.com"
         ).Select(d => new NonEmptyDomainSetting(d));
 

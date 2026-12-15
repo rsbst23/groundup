@@ -7,8 +7,8 @@ import {
   inviteAndAccept,
   openArea,
   openBrowser,
+  organizationPath,
   pickOption,
-  searchAndEnterScope,
   signIn,
   signUpWithOrganization,
   type Person,
@@ -16,8 +16,8 @@ import {
 import { newUser, runId, sam } from './support/users';
 
 /**
- * TESTING.md Part 9: settings (GU-91). Alice sets a value at her organization and overrides it in a
- * workspace; two tabs show each scope's value; Bob, who may read settings below but not change them,
+ * TESTING.md Part 9: settings (GU-91), on the addresses of GU-117. Alice sets a value at her organization
+ * and overrides it in a project; two tabs show each scope's value; Bob, who may read settings below but not change them,
  * sees the values without Set; Sam sets a value at System that the organization inherits. Every run
  * uses new people and names (the run's id).
  */
@@ -44,10 +44,11 @@ test.describe.serial('Part 9: settings', () => {
   test('9.1 Alice sets Count at her organization', async () => {
     const { page } = alice;
     await signUpWithOrganization(alice, organization);
+    orgPath = await organizationPath(page, organization);
     workspacePath = await createWorkspace(page, organization, workspace);
-    await searchAndEnterScope(page, organization);
+    await page.goto(`${orgPath}/for-you`);
     await openArea(page, 'Settings');
-    orgPath = new URL(page.url()).pathname.replace(/\/settings$/, '');
+    await expect(page).toHaveURL(new RegExp(`${escape(orgPath)}/admin/settings$`));
     await page.getByLabel('Search name or key').fill('demo.count');
     await expect(page.getByText('1–1 of 1')).toBeVisible();
     await page.getByRole('link', { name: 'Count', exact: true }).click();
@@ -68,7 +69,7 @@ test.describe.serial('Part 9: settings', () => {
     await expect(scopeRow(page, organization, 'tenant').getByLabel('Count')).toHaveValue('25');
   });
 
-  test('9.2 Alice overrides it in the workspace, from the organization page', async () => {
+  test('9.2 Alice overrides it in the project, from the organization page', async () => {
     const { page } = alice;
     const row = scopeRow(page, workspace, 'workspace');
     await expect(row).toContainText(`from ${organization}`);
@@ -89,7 +90,7 @@ test.describe.serial('Part 9: settings', () => {
   test('9.3 Two tabs show each scope\u2019s value', async () => {
     const orgTab = alice.page;
     const workspaceTab = await alice.context.newPage();
-    await workspaceTab.goto(`${workspacePath}/settings/demo.count`);
+    await workspaceTab.goto(`${workspacePath}/admin/settings/demo.count`);
     await expect(scopeRow(workspaceTab, workspace, 'workspace').getByLabel('Count')).toHaveValue('40');
     const above = scopeRow(workspaceTab, organization, 'tenant');
     await expect(above).toContainText('25');
@@ -98,7 +99,7 @@ test.describe.serial('Part 9: settings', () => {
     await orgTab.reload();
     await expect(scopeRow(orgTab, organization, 'tenant').getByLabel('Count')).toHaveValue('25');
 
-    // Clearing the workspace's value: it inherits the organization's again
+    // Clearing the project's value: it inherits the organization's again
     await scopeRow(workspaceTab, workspace, 'workspace').getByRole('button', { name: 'Clear' }).click();
     await expect(scopeRow(workspaceTab, workspace, 'workspace')).toContainText(`from ${organization}`);
     await scopeRow(workspaceTab, workspace, 'workspace').getByLabel('Count').fill('40');
@@ -121,7 +122,7 @@ test.describe.serial('Part 9: settings', () => {
     await inviteAndAccept(alice, bob, 'Settings viewer');
 
     const bobs = bob.page;
-    await bobs.goto(`${orgPath}/settings/demo.count`);
+    await bobs.goto(`${orgPath}/admin/settings/demo.count`);
     const here = scopeRow(bobs, organization, 'tenant');
     await expect(here).toContainText('25');
     await expect(here).toContainText('you cannot change it here');
@@ -138,14 +139,14 @@ test.describe.serial('Part 9: settings', () => {
     try {
       await signIn(admin);
       const { page } = admin;
-      await openArea(page, 'Settings');
-      await page.goto(`${new URL(page.url()).pathname}/demo.text`);
+      // System's settings (GU-117: /system/admin/settings)
+      await page.goto('/system/admin/settings/demo.text');
       const system = scopeRow(page, 'System', 'system');
       await system.getByLabel('Text').fill(systemText);
       await system.getByRole('button', { name: 'Save' }).click();
       await expect(system.getByRole('button', { name: 'Clear' })).toBeVisible();
 
-      await alice.page.goto(`${orgPath}/settings/demo.text`);
+      await alice.page.goto(`${orgPath}/admin/settings/demo.text`);
       await expect(scopeRow(alice.page, organization, 'tenant')).toContainText(systemText);
       await expect(scopeRow(alice.page, organization, 'tenant')).toContainText('from System');
 
@@ -199,12 +200,16 @@ test.describe.serial('Part 9: settings', () => {
       await dialog.getByRole('button', { name: 'Cancel' }).click();
 
       // Alice sees the new setting with its default (none), and her organization can set it
-      await alice.page.goto(`${orgPath}/settings`);
+      await alice.page.goto(`${orgPath}/admin/settings`);
       await alice.page.getByLabel('Search name or key').fill(key);
       await expect(alice.page.getByRole('link', { name, exact: true })).toBeVisible();
-      await alice.page.goto(`${orgPath}/settings/admin`);
-      await expect(alice.page.getByText('System Admin required')).toBeVisible();
-      await expect(alice.page.getByRole('navigation').getByRole('link', { name: 'Settings admin' })).toHaveCount(0);
+      // The definitions are System's: Alice is offered a System Admin sign-in, and her gear has no System section
+      await alice.page.goto('/system/admin/settings-definitions');
+      await expect(alice.page.getByRole('button', { name: 'Sign in as a System Admin' })).toBeVisible();
+      await alice.page.goto(`${orgPath}/for-you`);
+      await alice.page.getByRole('button', { name: 'Administration' }).click();
+      await expect(alice.page.getByRole('menu', { name: 'Administration' }).getByText('Settings definitions')).toHaveCount(0);
+      await alice.page.keyboard.press('Escape');
 
       // Sam deletes the setting, then the group
       await page.getByRole('row').filter({ hasText: key }).getByRole('button', { name: 'Delete' }).click();

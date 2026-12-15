@@ -5,8 +5,8 @@ import {
   inviteAndAccept,
   openArea,
   openBrowser,
+  organizationPath,
   scopePath,
-  searchAndEnterScope,
   signIn,
   signUpWithOrganization,
   type Person,
@@ -14,9 +14,9 @@ import {
 import { newUser, runId, sam } from './support/users';
 
 /**
- * TESTING.md Part 8: each tab in its own scope (GU-112). One sign-in, two tabs: Alice works in two
- * workspaces side by side, Sam in two organizations; a link to a workspace Bob is not in tells him
- * he cannot open it. Every run uses new people and names (the run's id).
+ * TESTING.md Part 8: each tab in its own scope (GU-112), on the addresses of GU-117. One sign-in, two
+ * tabs: Alice works in two projects side by side, Sam in two organizations; a link to a project Bob is
+ * not in tells him he cannot open it. Every run uses new people and names (the run's id).
  */
 test.describe.serial('Part 8: each tab in its own scope', () => {
   const organization = `E2E Tabs Org ${runId}`;
@@ -26,6 +26,7 @@ test.describe.serial('Part 8: each tab in its own scope', () => {
   let alice: Person;
   let bob: Person;
   let tabB: Page;
+  let orgPath: string;
   let caseAPath: string;
   let caseBPath: string;
 
@@ -41,25 +42,26 @@ test.describe.serial('Part 8: each tab in its own scope', () => {
     await bob?.context.close().catch(() => undefined);
   });
 
-  test('8.1 Alice founds an organization with two workspaces; Bob joins it', async () => {
+  test('8.1 Alice founds an organization with two projects; Bob joins it', async () => {
     const { page } = alice;
     await signUpWithOrganization(alice, organization);
+    orgPath = await organizationPath(page, organization);
     await openArea(page, 'Roles');
     await createRole(page, 'Member', `People in ${organization}`);
     await inviteAndAccept(alice, bob, 'Member');
     await expect(scopePath(bob.page)).toContainText(organization);
 
-    await openArea(page, 'Home');
+    await page.goto(`${orgPath}/for-you`);
     caseAPath = await createWorkspace(page, organization, caseA);
-    await searchAndEnterScope(page, organization);
+    await page.goto(`${orgPath}/for-you`);
     caseBPath = await createWorkspace(page, organization, caseB);
   });
 
-  test('8.2 Two tabs, two workspaces: an action in one leaves the other', async () => {
+  test('8.2 Two tabs, two projects: an action in one leaves the other', async () => {
     const tabA = alice.page;
-    await tabA.goto(`${caseAPath}/members`);
+    await tabA.goto(`${caseAPath}/admin/members`);
     tabB = await alice.context.newPage();
-    await tabB.goto(`${caseBPath}/members`);
+    await tabB.goto(`${caseBPath}/admin/members`);
     await expect(tabA.getByRole('heading', { name: `Members of ${caseA}` })).toBeVisible();
     await expect(tabB.getByRole('heading', { name: `Members of ${caseB}` })).toBeVisible();
 
@@ -91,9 +93,10 @@ test.describe.serial('Part 8: each tab in its own scope', () => {
     await expect(defaultRow).toContainText(caseB);
     await expect(defaultRow.getByRole('button', { name: 'Make this my default' })).toHaveCount(0);
 
+    // The root opens the default: Case B's issues
     const fresh = await alice.context.newPage();
     await fresh.goto('/');
-    await expect(fresh).toHaveURL(new RegExp(`${caseBPath}$`));
+    await expect(fresh).toHaveURL(new RegExp(`${caseBPath}/issues$`));
     await expect(scopePath(fresh)).toContainText(caseB);
     await fresh.close();
 
@@ -101,15 +104,15 @@ test.describe.serial('Part 8: each tab in its own scope', () => {
     await expect(scopePath(alice.page)).toContainText(caseA);
   });
 
-  test("8.4 Bob opens a link to a workspace he is not in: he can't open it", async () => {
+  test("8.4 Bob opens a link to a project he is not in: he can't open it", async () => {
     const { page } = bob;
-    await page.goto(`${caseBPath}/members`);
-    await expect(page.getByText("You can't open this")).toBeVisible();
-    await page.getByRole('link', { name: 'Go to your default scope' }).click();
+    await page.goto(`${caseBPath}/admin/members`);
+    await expect(page.getByText('This page does not exist, or you cannot open it')).toBeVisible();
+    await page.getByRole('link', { name: 'Go to For you' }).click();
     await expect(scopePath(page)).toContainText(organization);
 
-    // The workspace he is in opens
-    await page.goto(`${caseAPath}/members`);
+    // The project he is in opens
+    await page.goto(`${caseAPath}/admin/members`);
     await expect(scopePath(page)).toContainText(caseA);
   });
 
@@ -117,19 +120,18 @@ test.describe.serial('Part 8: each tab in its own scope', () => {
     // Bob founds his own organization, so there are two
     await openArea(bob.page, 'Session');
     await bob.page.getByLabel('Name', { exact: true }).fill(bobsOrganization);
-    await bob.page.getByRole('button', { name: 'Create', exact: true }).click();
+    await bob.page.getByRole('main').getByRole('button', { name: 'Create', exact: true }).click();
     await expect(bob.page.getByText(`Created ${bobsOrganization}`)).toBeVisible();
+    const bobsPath = await organizationPath(bob.page, bobsOrganization);
 
     const samPerson = await openBrowser(browser, sam);
     try {
       await signIn(samPerson);
       const tab1 = samPerson.page;
       const tab2 = await samPerson.context.newPage();
-      await tab2.goto('/');
-      await searchAndEnterScope(tab1, organization);
-      await searchAndEnterScope(tab2, bobsOrganization);
-      await openArea(tab1, 'Members');
-      await openArea(tab2, 'Members');
+      // A System Admin opens any organization by its address
+      await tab1.goto(`${orgPath}/admin/members`);
+      await tab2.goto(`${bobsPath}/admin/members`);
 
       await expect(tab1.getByRole('heading', { name: `Members of ${organization}` })).toBeVisible();
       await expect(tab2.getByRole('heading', { name: `Members of ${bobsOrganization}` })).toBeVisible();

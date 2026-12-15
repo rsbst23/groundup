@@ -13,8 +13,9 @@ namespace GroundUp.Auth.Services;
 ///   <item><see cref="AuthOptions.CookieSecure"/> = <c>false</c> outside the Development environment
 ///   stops the application: auth cookies would travel over plain HTTP. In Development it logs a warning.</item>
 ///   <item>A single-label <c>auth.application.default-domain</c> (for example <c>localhost</c>) logs a
-///   warning: browsers drop a cookie whose Domain is a single label on subdomain hosts, so subdomain
-///   tenants cannot sign in. Use a two-part domain such as <c>example.test</c>.</item>
+///   warning: browsers refuse a cookie whose Domain is a single label on subdomain hosts, so
+///   <see cref="AuthCookieWriter"/> writes host-only cookies and each subdomain signs in on its own.
+///   Use a two-part domain such as <c>example.test</c> to share the cookie across subdomains.</item>
 /// </list>
 /// </summary>
 public sealed class AuthCookieStartupValidator : IHostedService
@@ -105,9 +106,9 @@ public sealed class AuthCookieStartupValidator : IHostedService
         if (IsSingleLabelDomain(domain))
         {
             _logger.LogWarning(
-                "auth.application.default-domain is the single-label domain '{Domain}'. Browsers drop the auth cookie on " +
-                "subdomain hosts (for example tenant.{Domain}), so subdomain tenants cannot sign in. Use a domain with at " +
-                "least two labels, such as example.test.",
+                "auth.application.default-domain is the single-label domain '{Domain}'. Browsers refuse such a cookie " +
+                "Domain on subdomain hosts (for example tenant.{Domain}), so auth cookies are host-only and each subdomain " +
+                "signs in on its own. Use a domain with at least two labels, such as example.test, to share the cookie.",
                 domain,
                 domain);
         }

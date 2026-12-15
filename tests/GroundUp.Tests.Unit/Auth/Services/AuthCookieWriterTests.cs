@@ -96,6 +96,21 @@ public sealed class AuthCookieWriterTests
         setCookieHeader.Should().NotContain("domain=");
     }
 
+    [Theory]
+    [InlineData("localhost")]
+    [InlineData(" localhost ")]
+    public async Task WriteAuthCookieAsync_SingleLabelDomain_OmitsDomainAttribute(string domain)
+    {
+        // Browsers refuse Domain=.localhost on tenant.localhost: a host-only cookie works on every host
+        SetupDomainSetting(domain);
+        var httpContext = new DefaultHttpContext();
+
+        await _sut.WriteAuthCookieAsync(httpContext, "test-token");
+        await _sut.ClearAuthCookieAsync(httpContext);
+
+        httpContext.Response.Headers.SetCookie.ToString().Should().NotContain("domain=");
+    }
+
     [Fact]
     public async Task ClearAuthCookieAsync_ProducesSameDomainAsWrite()
     {

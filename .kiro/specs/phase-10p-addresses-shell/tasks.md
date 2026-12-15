@@ -86,12 +86,12 @@ Requirements: `requirements.md`. Design: `design.md` (section numbers below, § 
 
 ### Second commit: E2e and documentation
 
-- [ ] 9. Specs and guides
-  - [ ] 9.1 Every e2e spec on the new addresses and the shell
-  - [ ] 9.2 `addresses.spec.ts`: new tabs on `localhost` and `acme.localhost`, a private project's address, a key in lower case, lost access with a cached resolve (G4), a System Admin on `acme.localhost/system/admin/members`
-  - [ ] 9.3 TESTING.md: every part on the new addresses; Part 11 "Addresses and the shell" (G8 explained)
-  - [ ] 9.4 ARCHITECTURE.md: the address pattern and the rewrite; Jira comments on GU-107 (wildcard URIs, G8) and GU-69 (invitation links on an organization's host, G9)
-  - [ ] 9.5 All suites, e2e; commit; PR info
+- [x] 9. Specs and guides
+  - [x] 9.1 Every e2e spec on the new addresses and the shell
+  - [x] 9.2 `addresses.spec.ts`: new tabs on `localhost` and `acme.localhost`, a private project's address, a key in lower case, lost access with a cached resolve (G4), a System Admin on `acme.localhost/system/admin/members`
+  - [x] 9.3 TESTING.md: every part on the new addresses; Part 11 "Addresses and the shell" (G8 explained)
+  - [x] 9.4 ARCHITECTURE.md: the address pattern and the rewrite; Jira comments on GU-107 (redirect URIs and the cookie domain, G8) and GU-69 (invitation links on an organization's host, G9)
+  - [x] 9.5 All suites, e2e; commit; PR info
   - _Requirements: 9_
 
 ## After the last PR

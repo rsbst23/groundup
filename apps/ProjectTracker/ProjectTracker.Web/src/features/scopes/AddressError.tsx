@@ -16,7 +16,7 @@ import { useStartSignIn } from '../session/useStartSignIn';
 export function AddressError({ error }: ErrorComponentProps) {
   const apiError = error instanceof ApiError ? error : null;
   if (apiError?.status === 401) {
-    return <ErrorPanel error={apiError} title="Sign in to open this page" />;
+    return <SignInToOpen />;
   }
   if (apiError?.status !== 404 && apiError?.status !== 400) {
     return <ErrorPanel error={error} title="Could not open this page" />;
@@ -56,6 +56,28 @@ export function SystemAddressError(props: ErrorComponentProps) {
           onClick={() => startSignIn.mutate({ kind: 'login', system: true, forceLogin: apiError.status === 404 })}
         >
           Sign in as a System Admin
+        </Button>
+      </Stack>
+    </Paper>
+  );
+}
+
+/**
+ * Signed out on an address (GU-117), for example a link opened on an organization's own host when the
+ * cookie is host-only (a single-label default domain such as localhost): sign in, and come back to
+ * the same page.
+ */
+function SignInToOpen() {
+  const startSignIn = useStartSignIn();
+  return (
+    <Paper sx={{ p: 3, maxWidth: 720 }}>
+      <Stack spacing={2}>
+        <Typography variant="h5">Sign in to open this page</Typography>
+        <Typography color="text.secondary">
+          You are not signed in at this address. If you signed in at another address, you are usually not asked for your password again.
+        </Typography>
+        <Button variant="contained" sx={{ alignSelf: 'flex-start' }} loading={startSignIn.isPending} onClick={() => startSignIn.mutate({ kind: 'login' })}>
+          Sign in
         </Button>
       </Stack>
     </Paper>

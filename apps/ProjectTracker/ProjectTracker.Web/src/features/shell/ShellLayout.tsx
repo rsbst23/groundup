@@ -7,6 +7,7 @@ import Drawer from '@mui/material/Drawer';
 import Link from '@mui/material/Link';
 import Toolbar from '@mui/material/Toolbar';
 import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import { useRouter } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import { scopeHref } from '../../routing/addresses';
@@ -31,7 +32,9 @@ export function ShellLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const requestCount = useInspectorEntries().length;
-  const { organization, project } = useShellScopes();
+  const { organization, project, inSystem } = useShellScopes();
+  // Where the tab is (GU-117): the organization, and the project inside it
+  const where = inSystem ? ['System'] : [organization?.scope.name, project?.scope.name].filter((n): n is string => Boolean(n));
   const home = organization ? (scopeHref(organization.scope, organization.chain, 'for-you') ?? '/') : '/';
   const homeHref = router.buildLocation({ to: home }).publicHref;
 
@@ -56,6 +59,11 @@ export function ShellLayout({ children }: { children: ReactNode }) {
               </Button>
             </span>
           </Tooltip>
+          {where.length > 0 && (
+            <Typography variant="body1" aria-label="Current scope" sx={{ ml: 3 }} noWrap>
+              {where.join(' › ')}
+            </Typography>
+          )}
           <Box sx={{ flexGrow: 1 }} />
           <GearMenu />
           <ProfileMenu />

@@ -47,7 +47,7 @@ export function Sidebar({ organization }: SidebarProps) {
       <TextField
         size="small"
         placeholder="Find a project"
-        aria-label="Find a project"
+        slotProps={{ htmlInput: { 'aria-label': 'Find a project' } }}
         value={search}
         onChange={(event) => {
           setSearch(event.target.value);

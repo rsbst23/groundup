@@ -25,18 +25,28 @@ Parts 1 and 2 need a user who already exists (any user from the API guide); Part
 
 | Part | What it tests | You end as |
 |---|---|---|
-| 1 | The scaffold: layout, session banner, errors, the Requests panel, CSRF | signed in, as you started |
+| 1 | The scaffold: layout, the shell, errors, the Requests panel, CSRF | signed in, as you started |
 | 2 | Returning to the app after sign-in (`returnUrl`) | signed in |
 | 3 | Sign-in, session and organizations (the API guide's Parts 2 to 10 and 14.1 to 14.3) | Alice, in My Test Org |
 | 5 | Members, invitations and join links (the API guide's Parts 15 and 16) | Bob, in My Test Org |
-| 7 | Scoped access: child organizations, workspaces, roles given below, System members (GU-105; scripted in e2e/) | Sam, at System |
-| 8 | Each tab in its own scope: two workspaces and two organizations side by side, the default scope (GU-112; scripted in e2e/) | Sam, at System |
-| 10 | Implicit access: private and open workspaces, who sees what and why (GU-116; partly scripted in e2e/) | Alice, in My Test Org |
+| 7 | Scoped access: child organizations, projects, roles given below, System members (GU-105; scripted in e2e/) | Sam, at System |
+| 8 | Each tab in its own scope: two projects and two organizations side by side, the default scope (GU-112; scripted in e2e/) | Sam, at System |
+| 9 | Settings: values at each scope, overrides, reading below, System values, the definitions (GU-91; scripted in e2e/) | Sam, at System |
+| 10 | Implicit access: private and open projects, who sees what and why (GU-116; partly scripted in e2e/) | Alice, in My Test Org |
+| 11 | Addresses and the shell: links in new tabs, project keys, an organization on its own host, System on any host (GU-117; scripted in e2e/) | Alice, in My Test Org |
 
 ### Words used
 
-- **Banner:** the strip under the app bar showing who is signed in, the current tenant, roles and the token's expiry.
-- **Requests panel:** the drawer opened with the **Requests** button in the app bar. It lists the app's recent API calls with headers and bodies.
+- **Top bar:** **Project Tracker** (to the organization's **For you** page), **Create** (disabled until issues, GU-92), where the tab is (`My Test Org › Web Store`, or `System`), the gear, the profile menu, and **Requests**.
+- **Gear** (**Administration**): the current organization's pages (**Members**, **Invitations**, **Join links**, **Roles**, **Policies**, **Settings**, **Projects**; **Access** in a child organization), the **System** pages for System Admins (**Members**, **Roles**, **Policies**, **Settings**, **Settings definitions**, **Organizations**), and **Developer** in development (**Setup**, **Diagnostics**, **Mailbox**). An item you lack the permission for is disabled; hover it to see which permission.
+- **Profile menu** (the person icon): who is signed in, **Switch organization**, **Session**, **Sign out** (this app and Keycloak). Signed out, the top bar shows **Sign in** instead.
+- **Sidebar:** work in the organization: **For you**, **Recent** and **Starred** (placeholders), and **Projects**: the projects you can open, **Find a project** (name or key), **View all**.
+- **Project settings:** the button on every page of a project, next to its name and key: **Members**, **Access**, **Roles**, **Policies**, **Settings** of that project.
+- **Addresses:** an organization's pages are `/{slug}/…` (`/my-test-org/admin/members`), a project's `/{slug}/projects/{KEY}/…` (`/my-test-org/projects/WS/issues`), System's `/system/…`. The address is the tab's scope: two tabs can be in two projects. On an organization's own host (`my-test-org.localhost:5173`) the slug is left out.
+- **Requests panel:** the drawer opened with the **Requests** button in the top bar. It lists the app's recent API calls with headers and bodies.
+- **Projects** are the scopes GroundUp calls workspaces (the level key stays `workspace` until GU-113). The built-in role is **Project Admin**.
+
+"Open **Members**" means the gear's **Members** in an organization, and **Project settings** › **Members** on a project's page.
 
 ---
 
@@ -77,20 +87,20 @@ dotnet ef database update --project src/GroundUp.Auth.Data.Postgres --startup-pr
 **You end:** signed in as the user you chose.
 
 ### 1.1 Layout and navigation
-1. Click each item in the menu. **Expected:** each page except Home names the story that builds it (with a Jira link), and the menu highlights the current page.
-2. On a placeholder page, reload the browser. **Expected:** the same page comes back.
-3. Open **Data**. **Expected:** the address is `/s/{scope}/data`, the scope this tab works in (Part 8). Add `?page=3` to it. **Expected:** "page = 3". Then `?page=abc`. **Expected:** "page = 1".
-4. Open http://localhost:5173/nope. **Expected:** "Page not found" with a link to Home.
+1. Signed in, open http://localhost:5173/. **Expected:** your organization's **For you** page (`/{slug}/for-you`), the sidebar, and the organization's name in the top bar.
+2. Click **Recent** and **Starred** in the sidebar. **Expected:** each placeholder names the story that builds it (with a Jira link), and the sidebar highlights the current page. Reload: the same page comes back.
+3. Open the gear. **Expected:** **Organization: {name}** with its pages, and **Developer** (Setup, Diagnostics, Mailbox). Open **Members** and add `?sort=email` to the address. **Expected:** sorted by email. Then `?page=abc`. **Expected:** the first page.
+4. Open http://localhost:5173/nope/admin/nothing. **Expected:** "Page not found" with a link to For you.
 
 ### 1.2 Signed out
-1. Click **Sign out** in the top bar (if signed in). Keycloak signs you out and returns you to Home.
-2. **Expected:** the banner says "Not signed in" and the top bar shows **Sign in**.
+1. Profile menu › **Sign out** (if signed in). Keycloak signs you out and returns you to the app.
+2. **Expected:** "Not signed in" on the page, and the top bar shows **Sign in**.
 
 ### 1.3 Sign in
 1. Click **Sign in** in the top bar and sign in at Keycloak. Its address contains `redirect_uri=http%3A%2F%2Flocalhost%3A5173%2Fauth%2Fcallback` (the web app's host).
-2. **Expected:** you are back on Home. If you belong to several organizations, the **Choose an organization** dialog is open; pick one.
+2. **Expected:** you are back in the app. If you belong to several organizations, the **Choose an organization** dialog is open; pick one.
 3. Without the app (Swagger on port 5173, `POST /auth/login` with no `returnUrl`, open `redirectUrl`), the sign-in ends on the callback's JSON instead, as for API clients.
-4. **Expected:** the banner shows your email, the current tenant's name (or "No current tenant" if you have several organizations and have not chosen one), your roles, and "Token expires in m:ss" counting down.
+4. Profile menu › **Session**. **Expected:** your email, the current organization (or none if you have several and have not chosen one), your roles, and "Token expires in m:ss" counting down.
 
 ### 1.4 The Requests panel
 1. Click **Requests**. **Expected:** `GET /auth/me` and `GET /auth/me/tenants` with status 200 and durations. Select one to see its headers and bodies.
@@ -98,14 +108,14 @@ dotnet ef database update --project src/GroundUp.Auth.Data.Postgres --startup-pr
 3. **Clear** empties the list; **Copy as JSON** copies it.
 
 ### 1.5 An error, with its code and correlation ID
-1. On Home, click **Call a tenant endpoint (GET /api/members)**.
+1. Gear › **Diagnostics** (the checks that were on Home), click **Call a tenant endpoint (GET /api/members)**.
 2. **Expected**, depending on the session:
    - with a current tenant and the TenantAdmin role: "GET /api/members succeeded"
    - with no current tenant: an error panel with **HTTP 403**, the code **TENANT_REQUIRED**, a message and a correlation ID with a copy button
 3. For the error case: copy the correlation ID and find the same ID on the call in the Requests panel and in the sample API's log.
 
 ### 1.6 A cookie POST without manual CSRF
-1. On Home, click **Send a cookie POST (POST /auth/refresh)**. **Expected:** "POST /auth/refresh succeeded (the CSRF token was sent)".
+1. On **Diagnostics**, click **Send a cookie POST (POST /auth/refresh)**. **Expected:** "POST /auth/refresh succeeded (the CSRF token was sent)".
 2. In the Requests panel:
    - `GET /auth/csrf` came first; its response body shows `{ "token": "***" }`
    - `POST /auth/refresh` has `"x-csrf-token": "***"` in its request headers
@@ -128,10 +138,10 @@ A sign-in comes back to the page it started from. Behind the scenes the app send
 **You start:** signed in as a user with **one** organization. **You end:** signed in.
 
 ### 2.1 Back on the page you started from
-1. Click **Sign out** in the top bar (it signs out everywhere, so Keycloak asks for the password).
-2. Open **Data** and add a search value to the address: `/s/{scope}/data?page=3`.
-3. Click **Sign in** in the top bar and sign in.
-4. **Expected:** you land on `/s/{scope}/data?page=3` ("page = 3"), signed in. In the browser history there is no extra entry for the Session page (Back goes to the page before Data).
+1. Profile menu › **Sign out** (it signs out everywhere, so Keycloak asks for the password).
+2. Open your organization's Members with a sort in the address: `/my-test-org/admin/members?sort=email` (your organization's slug instead of `my-test-org`). **Expected:** "Sign in to open this page".
+3. Click **Sign in** and sign in.
+4. **Expected:** you land on `/my-test-org/admin/members?sort=email`, sorted by email, signed in. In the browser history there is no extra entry for the Session page (Back goes to the page before Members).
 
 ### 2.2 A return URL that is not a path on this site
 The app never builds one, so check the API directly: in Swagger on port 5173, run `POST /auth/login` with **returnUrl** `https://example.com`.
@@ -154,8 +164,8 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 
 **Where things are:**
 - **Session page:** sign-in and sign-up when signed out; session details, **Refresh token**, your organizations (**Switch**, **Leave**), **Create an organization**, and the two sign-out buttons when signed in.
-- **Top bar:** **Sign in**, or **Sign out** (everywhere: the app and Keycloak).
-- **Banner:** who you are, the current organization, roles, the token countdown, and **Choose organization** when you have none selected.
+- **Top bar:** **Sign in** when signed out; the profile menu's **Sign out** (everywhere: the app and Keycloak) and **Session** when signed in.
+- **Session details** (on the Session page): who you are, the current organization, roles, the token countdown. The top bar shows the organization the tab is in; the profile menu's **Switch organization** lists the others.
 - **Organization picker:** a dialog that opens on its own after a sign-in that needs a choice.
 
 | Part | What it tests | You end as |
@@ -177,17 +187,17 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 3. **Expected:** the Session page says "Signed in". Session details: email `testuser@example.com`, current tenant **My Test Org**, role **TenantAdmin**. **Your organizations** lists My Test Org as current.
 
 ### 3.2 Alice logs in (one membership)
-1. Top bar **Sign out**, then open **Members** and click **Sign in**. Sign in as Alice.
-2. **Expected:** you land back on **Members**, in My Test Org (banner), with no picker.
+1. Profile menu › **Sign out**, then open `/my-test-org/admin/members` and click **Sign in**. Sign in as Alice.
+2. **Expected:** you land back on **Members** of My Test Org (top bar), with no picker.
 
 ### 3.3 Second organization and the picker
-1. On **Session**, **Create an organization**: `Second Org`. **Expected:** "Created Second Org (second-org)" with **Switch to it**; the banner still shows **My Test Org** (creating does not move you). Your organizations: two, My Test Org current.
+1. On **Session**, **Create an organization**: `Second Org`. **Expected:** "Created Second Org (second-org)" with **Switch to it**; Session details still show **My Test Org** (creating does not move you). Your organizations: two, My Test Org current.
 2. Refusals: an empty name cannot be submitted; a name over 200 characters shows "At most 200 characters".
-3. Top bar **Sign out**. Open **Members**, click **Sign in**, sign in as Alice.
-4. **Expected:** you land on **Members** with the **Choose an organization** dialog open, listing both. The banner says "No current tenant" with no roles.
-5. Click **Not now**. **Expected:** the dialog closes; the banner shows **Choose organization**. (Pages with organization data would show `TENANT_REQUIRED` now; Home's **Call a tenant endpoint** shows it.)
-6. Click **Choose organization**, pick **My Test Org**. **Expected:** the dialog closes; the banner shows My Test Org and TenantAdmin. Home's **Call a tenant endpoint** succeeds.
-7. On **Session**, **Switch** to Second Org and back. Each time the banner and "current" follow; the sign-in time in Session details does not change.
+3. Profile menu › **Sign out**. Open `/my-test-org/admin/members`, click **Sign in**, sign in as Alice.
+4. **Expected:** you land on **Members** with the **Choose an organization** dialog open, listing both. Behind it the members of My Test Org: the address names the organization.
+5. Click **Not now**. **Expected:** the dialog closes. Profile menu › **Session**: no current organization. (**Diagnostics** › **Call a tenant endpoint** shows `TENANT_REQUIRED` now: it calls without an address.)
+6. On **Session**, **Switch** to **My Test Org**. **Expected:** Session details show My Test Org and TenantAdmin. **Diagnostics** › **Call a tenant endpoint** succeeds.
+7. On **Session**, **Switch** to Second Org and back. Each time Session details and "current" follow; the sign-in time in Session details does not change.
 
 ### 3.4 The last TenantAdmin cannot leave
 1. On **Session**, **Leave** on **Second Org**, and confirm.
@@ -195,31 +205,31 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 
 ### 3.5 Simple sign-up through the default tenant (Bob)
 1. Set the default tenant to `my-test-org` (the API guide's Recipe 3) and restart the app (Shift+F5, F5).
-2. Top bar **Sign out** (Alice's Keycloak session must end, or Keycloak refuses to register someone else).
+2. Profile menu › **Sign out** (Alice's Keycloak session must end, or Keycloak refuses to register someone else).
 3. On **Session**, click **Sign up without an organization**. Register `member@example.com` / `Test123!`, first name `Bob`, last name `Member`.
 4. **Expected:** "Signed in"; current tenant **My Test Org**; **no roles**; one organization, standard, current.
 
 ### 3.6 A member leaves (Bob)
 1. On **Session**, **Leave** on **My Test Org**, and confirm.
-2. **Expected:** the banner says "No current tenant"; Session details show no current tenant and no roles; **Your organizations** is empty. No picker opens (it only opens after a sign-in). Home's **Call a tenant endpoint** gives **403 TENANT_REQUIRED**.
+2. **Expected:** Session details show no current tenant and no roles; **Your organizations** is empty. No picker opens (it only opens after a sign-in). **Diagnostics** › **Call a tenant endpoint** gives **403 TENANT_REQUIRED**.
 3. The API guide's 7.3 (database) and 7.4 (a saved token stops working) still need Swagger, curl and SQL; run them there if you want that check.
 
 ### 3.7 Rejoining through the default tenant (Bob)
-1. Top bar **Sign out**, then **Sign in** as Bob.
+1. Profile menu › **Sign out**, then **Sign in** as Bob.
 2. **Expected:** current tenant **My Test Org**, no roles. (The API guide's Part 8 step 5 checks in the database that the same membership row was reused.)
 
 ### 3.8 Nowhere to go (Bob)
 1. On **Session**, **Leave** My Test Org.
 2. Clear the default tenant (Recipe 3 with `''`) and restart the app.
-3. Top bar **Sign out**, then **Sign in** as Bob.
+3. Profile menu › **Sign out**, then **Sign in** as Bob.
 4. **Expected:** the Session page says "Signed in. You do not belong to any organization yet; create one below." (with no organizations you stay on the Session page, whatever page you started from). No current tenant, no roles, no organizations.
 
 ### 3.9 Creating an organization from a tenantless session (Bob)
-1. **Create an organization**: `Tenantless Org`. **Expected:** "Created Tenantless Org"; the banner still says "No current tenant" and now shows **Choose organization**.
-2. Click **Switch to it**. **Expected:** current tenant **Tenantless Org**, role **TenantAdmin**; Home's **Call a tenant endpoint** succeeds.
+1. **Create an organization**: `Tenantless Org`. **Expected:** "Created Tenantless Org"; Session details still show no current tenant.
+2. Click **Switch to it**. **Expected:** current tenant **Tenantless Org**, role **TenantAdmin**; **Diagnostics** › **Call a tenant endpoint** succeeds.
 
 ### 3.10 Forced sign-in and the session times (Alice)
-1. Top bar **Sign out**, **Sign in** as Alice with the password, and choose **My Test Org** if asked. On **Session**, note **Signed in with password** and **Token expires**.
+1. Profile menu › **Sign out**, **Sign in** as Alice with the password, and choose **My Test Org** if asked. On **Session**, note **Signed in with password** and **Token expires**.
 2. Wait 2 minutes. On **Session**, click **Sign out of this app** (Keycloak keeps its session), then **Sign in**. **Expected:** no Keycloak form (single sign-on), and **Signed in with password** is the **same** time as in step 1; **Token issued** is later.
 3. **Refresh token**. **Expected:** **Token issued** and **Token expires** move forward; **Signed in with password** does not.
 4. **Sign out of this app**, then **Sign in and ask for my password**. **Expected:** Keycloak shows the form; afterwards **Signed in with password** is now.
@@ -243,7 +253,7 @@ The API guide's Parts 15 and 16, from the browser. Start after Part 3: Alice is 
 - **Members:** the organization's members, their roles (a chip per role, with why it is held when that is more than a manual grant), **Add role**, the chip's delete button, **Remove**.
 - **Invitations:** **Invite**, and **Resend** and **Revoke** for pending and expired invitations.
 - **Join links:** **Create link**, and **Regenerate** and **Revoke** for active links. A link is shown once, with **Copy**.
-- **Mailbox** (Development only): the invitation emails the API kept instead of sending them, with their links. It needs a signed-in user, so copy a link before signing out.
+- **Mailbox** (gear › Developer, development only): the invitation emails the API kept instead of sending them, with their links. It needs a signed-in user, so copy a link before signing out.
 - **Accept and join pages** (`/invite/…`, `/join/…`): what a link is for, **Accept** or **Join**, **Sign in as someone else**, and the outcome after the sign-in.
 
 Buttons you do not have the permission for are disabled; hover to see which permission. The API checks every request anyway, and its refusals appear in an error panel above the table.
@@ -279,16 +289,16 @@ Buttons you do not have the permission for are disabled; hover to see which perm
 5. Refusals: **Invite** `invitee@example.com` again. **Expected:** in the dialog, **409 INVITATION_PENDING**. An address that is not an email cannot be submitted.
 
 ### 5.4 Carol accepts and registers
-1. Top bar **Sign out** (Alice's Keycloak session must end, or Keycloak refuses to register someone else).
+1. Profile menu › **Sign out** (Alice's Keycloak session must end, or Keycloak refuses to register someone else).
 2. Paste the link into the address bar. **Expected:** the **Invitation** page: "Join **My Test Org** as **Member**", with **Accept invitation** and **Sign in as someone else**. No sign-in was needed to see it.
 3. Click **Accept invitation**. **Expected:** Keycloak's **registration** form with `invitee@example.com` filled in (Carol has no account). Register with `Test123!`, first name `Carol`, last name `Invitee`.
-4. **Expected:** back on the Invitation page: "You joined My Test Org", with **Session** and **Members** buttons. The banner shows Carol in My Test Org with the Member role. The address no longer has `?result=…`.
+4. **Expected:** back on the Invitation page: "You joined My Test Org", with **Session** and **Members** buttons. **Session** shows Carol in My Test Org with the Member role. The address no longer has `?result=…`.
 
 ### 5.5 An invitation works once
 1. Reload the same link. **Expected:** "This invitation was already used." and no buttons.
 
 ### 5.6 Resend and revoke (Alice)
-1. Top bar **Sign out**, **Sign in** as Alice (choose My Test Org if asked).
+1. Profile menu › **Sign out**, **Sign in** as Alice (choose My Test Org if asked).
 2. **Invitations** → **Invite** `nobody@example.com`, Member. In **Mailbox**, copy its link (link A).
 3. Back on **Invitations**, **Resend** it. **Expected:** "A new invitation was sent… The old link no longer works." **Mailbox** now has a second email (link B).
 4. Open link A. **Expected:** "This link is not valid." Open link B. **Expected:** "Join My Test Org as Member".
@@ -302,12 +312,12 @@ Buttons you do not have the permission for are disabled; hover to see which perm
 
 ### 5.8 A join link for Bob, and its maximum uses
 1. As Alice, **Join links** → **Create link**: role **Member**, maximum uses `1`. **Expected:** the link dialog: `http://localhost:5173/join/…`, "This link is shown only now". **Copy** it, then **Done**. The list shows it **Active**, uses `0 / 1`.
-2. Top bar **Sign out**. Open the link. **Expected:** the **Join link** page: "Join **My Test Org** as **Member**".
-3. **Join**, sign in as **Bob**. **Expected:** "You joined My Test Org"; the banner shows Bob in My Test Org with Member.
+2. Profile menu › **Sign out**. Open the link. **Expected:** the **Join link** page: "Join **My Test Org** as **Member**".
+3. **Join**, sign in as **Bob**. **Expected:** "You joined My Test Org"; **Session** shows Bob in My Test Org with Member.
 4. Open the same link again. **Expected:** "This link has reached its maximum number of uses."
 
 ### 5.9 Regenerate, revoke, and an existing member (Alice)
-1. Top bar **Sign out**, **Sign in** as Alice. **Join links**: the first link shows **Used up**, `1 / 1`, with no actions.
+1. Profile menu › **Sign out**, **Sign in** as Alice. **Join links**: the first link shows **Used up**, `1 / 1`, with no actions.
 2. **Create link**: Member, no maximum. Copy it (link C).
 3. Open link C (still Alice) and **Join**. **Expected:** "You are already a member of My Test Org. Nothing changed." **Join links** still shows `0 / unlimited` (a member's visit is not counted).
 4. **Regenerate** link C and confirm. **Expected:** a new link is shown once. Open link C: "This link is not valid."
@@ -315,7 +325,7 @@ Buttons you do not have the permission for are disabled; hover to see which perm
 6. **Members** lists Alice, Carol and Bob; Carol's chip is **Member · Invitation**, Bob's **Member · Join link**.
 
 ### 5.10 What a member without admin permissions sees (Bob)
-1. Top bar **Sign out**, **Sign in** as Bob.
+1. Profile menu › **Sign out**, **Sign in** as Bob.
 2. Open **Members**. **Expected:** with the optional policy from 5.1, the list loads; **Add role**, **Remove** and the chips' delete buttons are disabled, and hovering names the permission (for example "Needs the permission auth.members.manage"). Without it: "Permission needed. You need the permission auth.members.read to see this page." The Requests panel shows no call to `/api/members` (GU-98).
 3. Open **Invitations** and **Join links**. **Expected:** the same message with `auth.invitations.send` and `auth.joinlinks.manage`, and no call to their endpoints.
 
@@ -327,7 +337,7 @@ After 5.9 there are three members, two invitations and three join links.
 4. Press the browser **Back** button. **Expected:** the previous view (sort, search, status) comes back. Refresh the page: the same view.
 5. **Invitations**: **Status** **Revoked**. **Expected:** only the revoked invitation. Sort by **Role**, **Expires**, **Created**.
 6. **Join links**: **Status** **Used up**. **Expected:** only the first link. **Status** **Revoked**: the revoked link. Type `mem` in **Search role**: links for the Member role.
-7. Add `?page=9` to the Members address (`/s/{scope}/members?page=9`). **Expected:** the first page (the list moves back to the last page with rows).
+7. Add `?page=9` to the Members address (`/my-test-org/admin/members?page=9`). **Expected:** the first page (the list moves back to the last page with rows).
 8. Use `?sort=bogus&status=x` instead. **Expected:** the normal list: values the page does not understand are dropped, and fields the API does not allow are ignored.
 
 **Record the result** in `.kiro/specs/phase-10t-web-members/tasks.md`, task 5.2 (5.1 to 5.10) and in `.kiro/specs/phase-10t-admin-lists/tasks.md` (5.10 and 5.11).
@@ -399,84 +409,89 @@ Two browsers as in 6.6; Carol holds Member, and Member basics allows `auth.membe
 
 ## Part 7: Scoped Access (GU-105)
 
-Organizations, child organizations and workspaces, roles defined at one scope and given at another, and the System members. **Scripted:** `e2e/scoped-access.spec.ts` runs every step below in a browser (`npm run e2e`, see [e2e/README.md](e2e/README.md)); do them by hand to look at the pages. The script uses new people each run; by hand, use Alice and Bob from Part 3 and Part 5 (Bob a member of Alice's organization) and Sam.
+Organizations, child organizations and projects, roles defined at one scope and given at another, and the System members. **Scripted:** `e2e/scoped-access.spec.ts` runs every step below in a browser (`npm run e2e`, see [e2e/README.md](e2e/README.md)); do them by hand to look at the pages. The script uses new people each run; by hand, use Alice and Bob from Part 3 and Part 5 (Bob a member of Alice's organization) and Sam.
 
-Words: a **scope** is System, an organization (a tenant), a child organization, or a workspace. The **path** in the top bar shows where you are (`My Test Org › Case A`); **CHANGE** opens the **scope picker**.
+Words: a **scope** is System, an organization (a tenant), a child organization, or a project. The top bar shows where the tab is (`My Test Org › Case A`); the address says the same (Words used, **Addresses**).
 
 ### 7.1 Where you are (Alice)
-1. Sign in as Alice. **Expected:** the top bar shows `My Test Org` and **CHANGE**.
-2. **CHANGE**. **Expected:** a tree: **System** in grey (it leads to her organization; she cannot enter it), `My Test Org` marked **CURRENT**, and **New workspace** at the bottom. **Close**.
+1. Sign in as Alice and open http://localhost:5173/. **Expected:** `/my-test-org/for-you`, and the top bar shows `My Test Org`.
+2. Open the gear. **Expected:** **Organization: My Test Org** with its pages, and no **System** section (she is not a System Admin). Close it.
 
 ### 7.2 Roles: Defined in and For (Alice)
-1. **Roles**. **Expected:** "Roles at My Test Org"; no Type column; **Tenant Admin** with **Built-in**, Defined in **System**, For **People here**. The ⓘ next to **Defined in** and **For** explains each.
+1. Gear › **Roles**. **Expected:** the address `/my-test-org/admin/roles`, "Roles at My Test Org"; no Type column; **Tenant Admin** with **Built-in**, Defined in **System**, For **People here**. The ⓘ next to **Defined in** and **For** explains each.
 2. **New role** `Member`, "Who is this role for?" **People in My Test Org**, **Create**. **Expected:** its page says "Defined in here · For: people here". (Skip if Member exists.)
-3. **New role** `Case Reviewer`, **People in each workspace under My Test Org**. **Expected:** "For: each workspace"; in **Roles**, For **Each workspace**.
+3. **New role** `Case Reviewer`, **People in each project under My Test Org**. **Expected:** "For: each project"; in **Roles**, For **Each project**.
 
 ### 7.3 Bob joins (Alice and Bob)
 Part 5 covers invitations; Bob needs to be a member of My Test Org with any role (the script invites him with Member).
 
-### 7.4 A workspace (Alice)
-1. **CHANGE** › **New workspace**, name `Case A`, **Create**. **Expected:** the dialog closes and the path reads `My Test Org › Case A`.
-2. **Members**. **Expected:** "Members of Case A", the notice "Workspace does not inherit roles: roles held in My Test Org do not count here…", and Alice with **Workspace Admin · Provisioning** (the creator becomes its Admin).
+### 7.4 A project (Alice)
+1. Sidebar › **View all**. **Expected:** "Projects in My Test Org" with the **New project** form.
+2. **Project name** `Case A`. **Expected:** **Key** fills in with a suggestion (for example `CA`); you may change it before creating: 2 to 10 capitals and digits, starting with a letter, unique in the organization, and fixed once created. **Create**.
+3. **Expected:** the project's **Issues** page at `/my-test-org/projects/CA/issues`, the top bar `My Test Org › Case A`, and the project's name, key and **Project settings** above the page.
+4. **Project settings** › **Members**. **Expected:** "Members of Case A", the notice "Project does not inherit roles: roles held in My Test Org do not count here…", and Alice with **Project Admin · Provisioning** (the creator becomes its Admin).
+5. Back on **View all**, create another project with the key `CA`. **Expected:** "Could not create the project", HTTP 409 `KEY_TAKEN`. Leave the form.
 
-### 7.5 Roles at the workspace (Alice)
-**Roles**. **Expected:** Case Reviewer, Defined in **My Test Org**, its **Delete** disabled (hover: "Defined in My Test Org. Change it there."); Member is not listed (it is given in the organization, not in workspaces); the built-in Workspace Admin.
+### 7.5 Roles at the project (Alice)
+**Project settings** › **Roles**. **Expected:** Case Reviewer, Defined in **My Test Org**, its **Delete** disabled (hover: "Defined in My Test Org. Change it there."); Member is not listed (it is given in the organization, not in projects); the built-in Project Admin.
 
 ### 7.6 Add members in bulk (Alice)
-**Members** › **Add members**. **Expected:** the people of the scopes above who are not here yet, Bob among them with "My Test Org" beside him. Tick Bob, "Give them a role" **Case Reviewer**, **Add 1 person**. **Expected:** the dialog closes; Bob's row shows Case Reviewer. (When some people cannot be added, the dialog stays open and lists them with the reason.)
+**Project settings** › **Members** › **Add members**. **Expected:** the people of the scopes above who are not here yet, Bob among them with "My Test Org" beside him. Tick Bob, "Give them a role" **Case Reviewer**, **Add 1 person**. **Expected:** the dialog closes; Bob's row shows Case Reviewer. (When some people cannot be added, the dialog stays open and lists them with the reason.)
 
 ### 7.7 The details panel (Alice)
 Click Bob's row. **Expected:** a panel on the right: status, **Roles here** with Case Reviewer, **+ Add role**, **View effective permissions**, **Remove from Case A**. Remove the Case Reviewer chip (**Expected:** "No roles in Case A."), then **+ Add role** › Case Reviewer (**Expected:** the chip again). **✕** closes the panel.
 
-### 7.8 Bob in the workspace (Bob)
-1. Reload, **CHANGE**. **Expected:** `My Test Org` open with `Case A` under it.
-2. Click `Case A`, then **Members**. **Expected:** "Permission needed" and why: "Workspace does not inherit roles: roles you hold in My Test Org do not count in Case A…" (Case Reviewer grants nothing yet).
+### 7.8 Bob in the project (Bob)
+1. As Bob, open http://localhost:5173/. **Expected:** the sidebar lists `Case A` under **Projects**.
+2. Click `Case A`, then **Project settings**. **Expected:** **Members** is disabled; hover it to see the permission.
+3. Change the address from `…/issues` to `…/admin/members`. **Expected:** "Permission needed" and why: "Project does not inherit roles: roles you hold in My Test Org do not count in Case A…" (Case Reviewer grants nothing yet).
 
 ### 7.9 A child organization (Alice)
 1. Add one (no page creates them yet), from the repo root:
    ```powershell
    .\scripts\dev-add-child-org.ps1 -Parent 'My Test Org' -Name 'My Test Org West'
    ```
-2. **CHANGE**. **Expected:** under `My Test Org`, both `Case A` and `My Test Org West`. Click `My Test Org West`. **Expected:** the path `My Test Org › My Test Org West`.
-3. **Roles**: Member, Defined in **My Test Org** (a child organization inherits roles, so Alice, Tenant Admin above, may manage it). **Members**: the page opens (nobody is a member yet).
+   It prints the child's slug (`my-test-org-west`).
+2. As Alice, open `/my-test-org-west/for-you`. **Expected:** the top bar `My Test Org West`. A child organization has its own address; Alice is not a member, so she opens it by its address.
+3. Gear › **Roles**: Member, Defined in **My Test Org** (a child organization inherits roles, so Alice, Tenant Admin above, may manage it). Gear › **Members**: the page opens (nobody is a member yet). The gear also has **Access** here (Part 10).
 
 ### 7.10 Search (Alice)
-**CHANGE**, type `Case`. **Expected:** `Case A` with `My Test Org` above it; clicking it enters it. Fewer than 2 characters asks for more.
+In My Test Org, type `Case` in the sidebar's **Find a project**. **Expected:** after a moment only `Case A`; clicking it opens its Issues page. Its key (`CA`) finds it too.
 
 ### 7.11 System members (Sam)
-1. Sign in as Sam. **Expected:** the path `System`, a **System Admin** chip in the banner, and **System members** in the navigation (System Admins only).
-2. **System members**. **Expected:** Sam with **System Admin**. **Remove** on Sam and confirm. **Expected:** **409 LAST_SUPERADMIN** (the last System Admin stays).
+1. Sign in as Sam and open http://localhost:5173/. **Expected:** `/system/admin/members`, the top bar `System`, and the gear's **System** section.
+2. **System members** lists Sam with **System Admin**. **Remove** on Sam and confirm. **Expected:** **409 LAST_SUPERADMIN** (the last System Admin stays).
 3. Add `member@example.com` (Bob) by email. **Expected:** Bob listed with no System roles; **+ Role** offers the System roles (from the System scope). **Remove** Bob. **Expected:** gone; his organization memberships stay.
 
 ## Part 8: Each Tab in Its Own Scope (GU-112)
 
-Every page that works in a scope has the scope in its address: `/s/{levelKey}:{scopeId}/...`, for example `/s/workspace:0193…/members`. Each browser tab works in the scope of its address, with one sign-in, so two tabs can show two workspaces, or two organizations, side by side. The scope picker and the top bar's path only move the tab you use them in. **Scripted:** `e2e/scope-per-tab.spec.ts` runs every step below in a browser. By hand, start from the end of Part 7: Alice, Tenant Admin of My Test Org with `Case A`; Bob, a member of My Test Org and of Case A; Sam.
+Every page that works in a scope has the scope in its address (Words used, **Addresses**). Each browser tab works in the scope of its address, with one sign-in, so two tabs can show two projects, or two organizations, side by side. **Scripted:** `e2e/scope-per-tab.spec.ts` runs every step below in a browser. By hand, start from the end of Part 7: Alice, Tenant Admin of My Test Org with `Case A`; Bob, a member of My Test Org and of Case A; Sam.
 
 **You end:** Sam, at System.
 
-### 8.1 A second workspace (Alice)
-1. As Alice, **CHANGE** › **New workspace** `Case B`, **Create**. **Expected:** the path `My Test Org › Case B` and the address `/s/workspace:…` (the tab went there; nothing else changed).
-2. **Members**. **Expected:** "Members of Case B" with Alice only.
+### 8.1 A second project (Alice)
+1. As Alice, sidebar › **View all**, **New project** `Case B`, **Create**. **Expected:** the top bar `My Test Org › Case B` and the address `/my-test-org/projects/CB/issues` (or the key you chose).
+2. **Project settings** › **Members**. **Expected:** "Members of Case B" with Alice only.
 
-### 8.2 Two tabs, two workspaces (Alice)
-1. **CHANGE**, Ctrl-click `Case A` (or middle-click). **Expected:** a new tab opens on Case A's **Members** (the picker keeps the page); this tab stays on Case B.
-2. In the Case A tab: Bob is listed. In the Case B tab: he is not. Reload both. **Expected:** each tab still shows its own workspace.
+### 8.2 Two tabs, two projects (Alice)
+1. In the sidebar, Ctrl-click `Case A` (or middle-click). **Expected:** a new tab opens on Case A; this tab stays on Case B.
+2. In the Case A tab, **Project settings** › **Members**: Bob is listed. In the Case B tab: he is not. Reload both. **Expected:** each tab still shows its own project.
 3. In the Case B tab, **Add members** › Bob, **Add 1 person**. **Expected:** Bob in Case B. The Case A tab is unchanged; reload it: still Case A.
 4. Open the **Requests** panel in either tab. **Expected:** the calls carry `X-GroundUp-Scope` with that tab's scope (not `/auth/me/tenants` and the other `/auth/*` calls, which work on the sign-in itself).
 
 ### 8.3 Make this my default (Alice)
-1. In the Case B tab, **Session**. **Expected:** "This tab's scope" `My Test Org › Case B`, "Default scope" `My Test Org`, and **Make this my default**.
+1. In the Case B tab, profile menu › **Session**. **Expected:** "This tab's scope" `My Test Org › Case B`, "Default scope" `My Test Org`, and **Make this my default**.
 2. Click it. **Expected:** the default reads `My Test Org › Case B` and the button goes away.
-3. Open http://localhost:5173/ in a new tab. **Expected:** it opens Case B. The Case A tab stays in Case A.
+3. Open http://localhost:5173/ in a new tab. **Expected:** it opens Case B's Issues. The Case A tab stays in Case A.
 
-### 8.4 A link to a scope you cannot open (Bob)
-1. Copy the address of Alice's Case B tab and remove Bob from Case B first (**Members** › Bob › **Remove from Case B**).
-2. As Bob, open the address. **Expected:** "You can't open this" (whether it does not exist or he is not a member, the API answers the same, 404 `SCOPE_NOT_FOUND`) and **Go to your default scope**, which takes him to My Test Org.
-3. Change the address to `/s/nonsense/members`. **Expected:** the default scope (the address does not name a scope).
+### 8.4 A link to a project you cannot open (Bob)
+1. Remove Bob from Case B first (Alice: **Project settings** › **Members** › Bob › **Remove from Case B**), and copy the address of one of Case B's pages.
+2. As Bob, open the address. **Expected:** "This page does not exist, or you cannot open it" (whether the project does not exist or he may not open it, the API answers the same) and **Go to For you**, which takes him to My Test Org.
+3. Change the key in the address to `NOSUCH`. **Expected:** the same answer.
 
 ### 8.5 Two organizations in two tabs (Sam)
-1. As Bob, on **Session**, create an organization `Bob's Org`.
-2. As Sam: **CHANGE**, search `My Test`, click `My Test Org`, **Members**. In a second tab: **CHANGE**, search `Bob's`, click `Bob's Org`, **Members**. **Expected:** "Members of My Test Org" (Alice, Bob) and "Members of Bob's Org" (Bob), each in its tab; reloading keeps each.
+1. As Bob, profile menu › **Session**, create an organization `Bob's Org`.
+2. As Sam, gear › **Organizations**, or open the addresses directly: `/my-test-org/admin/members` in one tab and `/bob-s-org/admin/members` in another. **Expected:** "Members of My Test Org" (Alice, Bob) and "Members of Bob's Org" (Bob), each in its tab; reloading keeps each. A System Admin opens any organization by its address.
 3. An enterprise organization (its own sign-in) cannot be opened from another organization's session: its tab says to sign in again (`401 REAUTH_REQUIRED`).
 
 ---
@@ -487,51 +502,51 @@ Every page that works in a scope has the scope in its address: `/s/{levelKey}:{s
 **You end:** Sam, at System; `demo.text` has no System value, and the setting and group of 9.6 are deleted.
 
 ### 9.1 A value at the organization (Alice)
-1. As Alice, in My Test Org, **Settings**. **Expected:** "Settings at My Test Org", each setting with **Value here** and **From** (Default for the `demo.*` settings).
-2. Search `demo.count`, click **Count**. **Expected:** "Count", "demo.count · Whole number, 0 to 100 · Default 1"; under **Here: My Test Org** an empty Count field with "Inherits 1 from the default"; under **Below My Test Org**, the lists **Child tenants** and **Workspaces** with their counts, Case A and Case B inheriting 1.
+1. As Alice, in My Test Org, gear › **Settings**. **Expected:** `/my-test-org/admin/settings`, "Settings at My Test Org", each setting with **Value here** and **From** (Default for the `demo.*` settings).
+2. Search `demo.count`, click **Count**. **Expected:** the address `/my-test-org/admin/settings/demo.count`; "Count", "demo.count · Whole number, 0 to 100 · Default 1"; under **Here: My Test Org** an empty Count field with "Inherits 1 from the default"; under **Below My Test Org**, the lists of child organizations and projects with their counts, Case A and Case B inheriting 1.
 3. Enter `25`, **Save**. **Expected:** **Clear** appears next to Save; Case A and Case B read "Inherits 25 from My Test Org".
 4. Enter `500`, **Save**. **Expected:** "Could not save Count", HTTP 400 `VALIDATION_FAILED` with the server's message; the value stays 25.
 
-### 9.2 An override in a workspace (Alice)
+### 9.2 An override in a project (Alice)
 1. On the same page, Case A's row, **Set**: enter `40`, **Save**. **Expected:** Case A reads "40 set here" with **Change** and **Clear**; Case B still inherits 25.
-2. Turn on **Only show overrides**. **Expected:** only Case A in Workspaces; the address has `?overrides=true`, and a reload keeps it.
+2. Turn on **Only show overrides**. **Expected:** only Case A among the projects; the address has `?overrides=true`, and a reload keeps it.
 
 ### 9.3 Two tabs, two scopes (Alice)
-1. In a second tab, open Case A (**CHANGE**, Ctrl-click Case A), **Settings** › **Count**. **Expected:** **Here: Case A** shows 40; **Above Case A** shows My Test Org with 25 and **Open My Test Org**, and System inheriting from the default. Nothing above can be changed from here.
+1. In a second tab, open Case A (sidebar, Ctrl-click Case A), **Project settings** › **Settings** › **Count**. **Expected:** **Here: Case A** shows 40; **Above Case A** shows My Test Org with 25 and **Open My Test Org**, and System inheriting from the default. Nothing above can be changed from here.
 2. Reload the first tab. **Expected:** it still shows My Test Org with 25.
 3. In the Case A tab, **Clear**. **Expected:** "Inherits 25 from My Test Org". Enter `40` and **Save** again for the next step.
 
 ### 9.4 Reading below without changing (Alice and Bob)
-1. As Alice, **Policies** › **New policy** `Settings reader` with `settings.read` and `settings.read-below`, **Save**. **Roles** › **New role** `Settings viewer` for the people in My Test Org, **Attach policy** › Settings reader. Invite Bob with Settings viewer (or give him the role on **Members**).
-2. As Bob, **Settings** › **Count**. **Expected:** My Test Org reads "25 set here" and "you cannot change it here", with no field; Case A reads "40 set here", Case B "Inherits 25 from My Test Org", none with **Set** or **Change**.
+1. As Alice, gear › **Policies** › **New policy** `Settings reader` with `settings.read` and `settings.read-below`, **Save**. Gear › **Roles** › **New role** `Settings viewer` for the people in My Test Org, **Attach policy** › Settings reader. Invite Bob with Settings viewer (or give him the role on **Members**).
+2. As Bob, gear › **Settings** › **Count**. **Expected:** My Test Org reads "25 set here" and "you cannot change it here", with no field; Case A reads "40 set here", Case B "Inherits 25 from My Test Org", none with **Set** or **Change**.
 3. Without `settings.read-below`, the rows below show only "Set (you cannot read it)" or "Not set": a value is not shown to someone who may not read it.
 
 ### 9.5 A value at System (Sam)
-1. As Sam, at System, **Settings** › **Text** (`demo.text`). Enter `Hello from System`, **Save**. **Expected:** **Clear** appears; every tenant below inherits it.
-2. As Alice, in My Test Org, **Settings** › **Text**. **Expected:** "Inherits Hello from System from System".
+1. As Sam, gear › System › **Settings** › **Text** (`/system/admin/settings/demo.text`). Enter `Hello from System`, **Save**. **Expected:** **Clear** appears; every tenant below inherits it.
+2. As Alice, in My Test Org, gear › **Settings** › **Text**. **Expected:** "Inherits Hello from System from System".
 3. As Sam, enter `Hello 2`, **Save**. **Expected:** 400 "Letters and spaces only." (the setting's pattern, checked by the server). **Clear**. **Expected:** "Inherits hello from the default".
 4. **Secret** (`demo.api-key`): the stored value is never sent to the browser; the field is "New API key" and starts empty. **Locked** (`demo.locked`) is read-only: no field anywhere.
 
-### 9.6 Settings admin (Sam and Alice)
-1. As Sam, **Settings admin** (in the navigation for System Admins only). **Expected:** tabs **Definitions** (every setting, hidden ones too, with type, group, levels and flags), **Groups** and **Levels** (System, Tenant, Workspace; read-only, the application registers them in code).
+### 9.6 Settings definitions (Sam and Alice)
+1. As Sam, gear › System › **Settings definitions** (`/system/admin/settings-definitions`). **Expected:** tabs **Definitions** (every setting, hidden ones too, with type, group, levels and flags), **Groups** and **Levels** (System, Tenant, Project; read-only, the application registers them in code).
 2. **Groups** › **New group**: key `colors`, name `Colors`, **Create**. **Expected:** the group in the list.
-3. **Definitions** › **New setting**: key `demo.favorite`, name `Favorite`, group Colors; **Add option** twice: `red`, `blue`; keep the three levels; **Create**. **Expected:** the setting in the list with group Colors and "System, Tenant, Workspace". **Create** stays disabled while the key or the name is missing or a field is invalid (an option value twice, a minimum length above the maximum, a bad pattern).
+3. **Definitions** › **New setting**: key `demo.favorite`, name `Favorite`, group Colors; **Add option** twice: `red`, `blue`; keep the three levels; **Create**. **Expected:** the setting in the list with group Colors and its three levels. **Create** stays disabled while the key or the name is missing or a field is invalid (an option value twice, a minimum length above the maximum, a bad pattern).
 4. **New setting** with the key `demo.favorite` again. **Expected:** "Could not save the setting", HTTP 400 "A setting definition with key 'demo.favorite' already exists"; **Cancel**.
-5. As Alice, **Settings**: search `favorite`. **Expected:** Favorite in group Colors, with no value. Open http://localhost:5173/ › **Settings admin** is not in her navigation; adding `/admin` to the Settings address shows "System Admin required".
+5. As Alice, gear › **Settings**: search `favorite`. **Expected:** Favorite in group Colors, with no value. Her gear has no System section; opening `/system/admin/settings-definitions` offers **Sign in as a System Admin** (she is not one, so that sign-in would end in `SYSTEM_ADMIN_REQUIRED`).
 6. As Sam, **Delete** Favorite (the dialog says its values at every scope go too), then **Groups** › **Delete** Colors (its settings would stay, in no group). **Expected:** both gone.
 
 ---
 ## Part 10: Implicit Access (GU-116)
 
-**Scripted:** `e2e/implicit-access.spec.ts` runs a short version (a private, a read-only and an editable workspace for an organization member). Do this part by hand to see each rule at work. Start from the end of Part 9: Alice, Tenant Admin of My Test Org; Bob and Carol, members of My Test Org (Part 5). If Bob was removed from Case B in 8.4, that does not matter here.
+**Scripted:** `e2e/implicit-access.spec.ts` runs a short version (a private, a read-only and an editable project for an organization member). Do this part by hand to see each rule at work. Start from the end of Part 9: Alice, Tenant Admin of My Test Org; Bob and Carol, members of My Test Org (Part 5). If Bob was removed from Case B in 8.4, that does not matter here.
 
 **You end:** Alice, in My Test Org; Bob is no longer a member of My Test Org.
 
 ### 10.0 What this part is about
 
-Until now, there was one way into a workspace: be added to it. Every member of a workspace is listed on its **Members** page and has the roles given to them there. This is an **explicit** membership.
+Until now, there was one way into a project: be added to it. Every member of a project is listed on its **Members** page and has the roles given to them there. This is an **explicit** membership.
 
-Jira has a second way, and Project Tracker will need it for projects (GU-113). A Jira project has an **access level**:
+Jira has a second way, and Project Tracker uses it for projects. A Jira project has an **access level**:
 
 | Jira access level | Who can open the project | Here |
 |---|---|---|
@@ -539,68 +554,68 @@ Jira has a second way, and Project Tracker will need it for projects (GU-113). A
 | **Limited** | Everyone on the site, as viewers | Members of the organization have a viewer role |
 | **Open** | Everyone on the site, as members who can change things | Members of the organization have an editor role |
 
-GroundUp provides this as the **implicit role** of a scope: "every member of the scope above has role R here". It is set on a workspace's (or a child organization's) **Access** page. Nobody is added to the workspace for it, and nobody appears on its **Members** page because of it.
+GroundUp provides this as the **implicit role** of a scope: "every member of the scope above has role R here". It is set on a project's (or a child organization's) **Access** page. Nobody is added to the project for it, and nobody appears on its **Members** page because of it.
 
 Five rules, each shown by a step below:
 
-1. **Members of the scope above get the role.** A member of My Test Org (an Active membership there, or a role that counts there) holds the workspace's implicit role. Someone outside My Test Org gets nothing (10.5).
-2. **Explicit roles add to it, and a Deny still wins.** Someone added to the workspace with another role has both. If one of their roles denies a permission, they do not have it, whatever the implicit role allows (10.4).
+1. **Members of the scope above get the role.** A member of My Test Org (an Active membership there, or a role that counts there) holds the project's implicit role. Someone outside My Test Org gets nothing (10.5).
+2. **Explicit roles add to it, and a Deny still wins.** Someone added to the project with another role has both. If one of their roles denies a permission, they do not have it, whatever the implicit role allows (10.4).
 3. **The Members page lists explicit members only** (10.3).
-4. **Changes apply on the next page.** Making a workspace private, or changing its role, takes effect on the next request; nobody signs in again (10.8).
-5. **Removing someone from the workspace does not shut them out** while they are a member of My Test Org and the workspace has an implicit role. Jira works the same way: you cannot keep one site member out of a Limited project (10.7).
+4. **Changes apply on the next page.** Making a project private, or changing its role, takes effect on the next request; nobody signs in again (10.8).
+5. **Removing someone from the project does not shut them out** while they are a member of My Test Org and the project has an implicit role. Jira works the same way: you cannot keep one site member out of a Limited project (10.7).
 
-Admins above see every workspace, private ones included: Alice is Tenant Admin of My Test Org, so she can open and manage all of them.
+Admins above see every project, private ones included: Alice is Tenant Admin of My Test Org, so she can open and manage all of them.
 
-### 10.1 Roles for the workspaces (Alice)
-1. As Alice, in My Test Org, **Policies** › **New policy** `Workspace readers` with `settings.read`, **Save**. **New policy** `Workspace editors` with `settings.read` and `settings.manage`, **Save**. **New policy** `No settings`: add `settings.read`, then click **Deny** on its row (a red **Deny** chip), **Save**.
-2. **Roles** › **New role** `Viewer`, **People in each workspace under My Test Org**, **Create**, **Attach policy** › Workspace readers. The same for `Editor` (Workspace editors) and `Settings blocked` (No settings).
-   **Why:** the Access page offers only roles given in workspaces. The settings permissions make the difference visible: a Viewer can read a workspace's settings, an Editor can change them.
+### 10.1 Roles for the projects (Alice)
+1. As Alice, in My Test Org, gear › **Policies** › **New policy** `Project readers` with `settings.read`, **Save**. **New policy** `Project editors` with `settings.read` and `settings.manage`, **Save**. **New policy** `No settings`: add `settings.read`, then click **Deny** on its row (a red **Deny** chip), **Save**.
+2. Gear › **Roles** › **New role** `Viewer`, **People in each project under My Test Org**, **Create**, **Attach policy** › Project readers. The same for `Editor` (Project editors) and `Settings blocked` (No settings).
+   **Why:** the Access page offers only roles given in projects. The settings permissions make the difference visible: a Viewer can read a project's settings, an Editor can change them.
 
-### 10.2 Three workspaces with three kinds of access (Alice)
-1. **CHANGE** › **New workspace** `Alpha`. Then `Beta` and `Gamma` the same way (go back to My Test Org first).
-2. In **Alpha**: the navigation now has **Access** (it is shown in workspaces and child organizations, not in My Test Org itself). Open it. **Expected:** "Access to Alpha", the note "Private: only the people on Alpha's Members page, and the Admins of My Test Org and above, can open Alpha", and the choice **Members of My Test Org: No access (private)**. Leave it.
-3. In **Beta**, **Access** › choose **Viewer**, **Save**. **Expected:** "Every member of My Test Org has the Viewer role in Beta, without being listed on Members."
+### 10.2 Three projects with three kinds of access (Alice)
+1. Sidebar › **View all** › **New project** `Alpha`. Then `Beta` and `Gamma` the same way.
+2. In **Alpha**, **Project settings** › **Access** (it is in projects and child organizations, not in My Test Org itself). **Expected:** "Access to Alpha", the note "Private: only the people on Alpha's Members page, and the Admins of My Test Org and above, can open Alpha", and the choice **Members of My Test Org: No access (private)**. Leave it.
+3. In **Beta**, **Project settings** › **Access** › choose **Viewer**, **Save**. **Expected:** "Every member of My Test Org has the Viewer role in Beta, without being listed on Members."
 4. In **Gamma**, **Access** › choose **Editor**, **Save**. **Expected:** the same note with Editor.
 5. In **Alpha**, **Members** › **Add members** › Bob, role **Editor**. In **Beta**, **Members** › **Add members** › Carol, role **Settings blocked**.
    **Why:** Alpha is private, so Bob gets in only because he is added. Carol is added to Beta to show that a Deny wins (rule 2).
 
-| Workspace | Members of My Test Org get | People added |
+| Project | Members of My Test Org get | People added |
 |---|---|---|
 | Alpha | nothing (private) | Bob, Editor |
 | Beta | Viewer | Carol, Settings blocked |
 | Gamma | Editor | nobody |
 
 ### 10.3 What Bob sees (Bob)
-1. As Bob, **CHANGE**. **Expected:** under My Test Org, Alpha, Beta and Gamma. Search `Gamma`: it is found.
-2. Open **Alpha** › **Settings** › **Count**. **Expected:** under **Here: Alpha** a field he can change. **Rule:** his explicit Editor role.
+1. As Bob, in My Test Org. **Expected:** the sidebar lists Alpha, Beta and Gamma. **Find a project** `Gamma`: it is found.
+2. Open **Alpha** › **Project settings** › **Settings** › **Count**. **Expected:** under **Here: Alpha** a field he can change. **Rule:** his explicit Editor role.
 3. Open **Beta** › **Settings** › **Count**. **Expected:** the value with "you cannot change it here", no field. **Rule 1:** he is not a member of Beta, but as a member of My Test Org he has Beta's Viewer role.
 4. Open **Gamma** › **Settings** › **Count**. **Expected:** a field he can change. **Rule 1**, with Gamma's Editor role.
-5. Open **Beta** › **Members**. **Expected:** "Permission needed", and "You have the Viewer role in Beta as a member of My Test Org. It does not include auth.members.read. For more, ask for a role in this workspace." Viewer allows only `settings.read`, so Bob can open Beta but not its member list.
+5. Open Beta's Members (`…/projects/{Beta's key}/admin/members`; the menu item is disabled). **Expected:** "Permission needed", and "You have the Viewer role in Beta as a member of My Test Org. It does not include auth.members.read. For more, ask for a role in this project." Viewer allows only `settings.read`, so Bob can open Beta but not its member list.
 6. As Alice, Beta › **Members**. **Expected:** Carol (and Alice, its creator), not Bob. **Rule 3:** the Members page lists explicit members only. Bob is not listed, although he can open Beta through the implicit Viewer role.
 
 ### 10.4 What Carol sees (Carol)
-1. As Carol, **CHANGE**. **Expected:** Beta and Gamma under My Test Org, not Alpha. Search `Alpha`: nothing. **Why:** Alpha is private and she was not added to it.
-2. Open **Beta** › **Settings**. **Expected:** she cannot read them ("Permission needed"). **Rule 2:** as a member of My Test Org she has Viewer, which allows `settings.read`, but her Settings blocked role denies it, and a Deny wins.
+1. As Carol, in My Test Org. **Expected:** the sidebar lists Beta and Gamma, not Alpha. **Find a project** `Alpha`: nothing. **Why:** Alpha is private and she was not added to it.
+2. Open **Beta** › **Project settings** › **Settings**. **Expected:** she cannot read them ("Permission needed"). **Rule 2:** as a member of My Test Org she has Viewer, which allows `settings.read`, but her Settings blocked role denies it, and a Deny wins.
 3. Open **Gamma** › **Settings** › **Count**. **Expected:** a field she can change.
 
 ### 10.5 Someone outside the organization
-Sign in as anyone who is not a member of My Test Org (for example a person who signed up with their own organization in Part 3). **CHANGE** and search `Gamma`. **Expected:** nothing. Opening Gamma's address shows "You can't open this". **Rule 1:** the implicit role reaches only the members of the scope above.
+Sign in as anyone who is not a member of My Test Org (for example a person who signed up with their own organization in Part 3) and open Gamma's address. **Expected:** "This page does not exist, or you cannot open it". **Rule 1:** the implicit role reaches only the members of the scope above.
 
 ### 10.6 Why someone has a permission (Alice)
 1. In **Gamma**, **Members** › **Add members** › Carol, role **Editor**. **Expected:** Carol is now listed in Gamma.
-2. Click Carol › **View effective permissions**, search `settings.read`. **Expected:** two sources: "Allowed by policy Workspace editors (role Editor, Gamma)" from her explicit role, and "Allowed by policy Workspace editors (role Editor as a member of My Test Org, Gamma)" from the implicit one.
-   **Why:** the explanation says where each grant comes from, so you can see why someone can open a workspace they were never added to.
+2. Click Carol › **View effective permissions**, search `settings.read`. **Expected:** two sources: "Allowed by policy Project editors (role Editor, Gamma)" from her explicit role, and "Allowed by policy Project editors (role Editor as a member of My Test Org, Gamma)" from the implicit one.
+   **Why:** the explanation says where each grant comes from, so you can see why someone can open a project they were never added to.
 
 ### 10.7 Removing someone who still has access (Alice)
 In **Gamma**, **Members** › Carol › **Remove from Gamma**, confirm. **Expected:** Carol leaves the list, and the page says "{Carol's name} is no longer a member of Gamma, but can still open it as a member of My Test Org (see Access)." As Carol, Gamma › **Settings** › **Count** still has a field. **Rule 5.**
 
 ### 10.8 Making Beta private (Alice, then Bob and Carol)
 1. As Alice, Beta › **Access** › **No access (private)**, **Save**. **Expected:** the note says Private.
-2. As Bob, reload. **CHANGE**. **Expected:** Beta is gone; opening its address shows "You can't open this". **Rule 4:** no sign-in needed; his next request is refused.
-3. As Carol, **CHANGE**. **Expected:** Beta is still there: she was added to it. Her Settings blocked role still applies there.
+2. As Bob, reload. **Expected:** Beta is gone from the sidebar; opening its address shows "This page does not exist, or you cannot open it". **Rule 4:** no sign-in needed; his next request is refused.
+3. As Carol, reload. **Expected:** Beta is still in her sidebar: she was added to it. Her Settings blocked role still applies there.
 
 ### 10.9 Removing Bob from the organization (Alice)
-1. As Alice, in **My Test Org**, **Members** › Bob › **Remove from My Test Org**, confirm.
+1. As Alice, gear › **Members** › Bob › **Remove from My Test Org**, confirm.
 2. As Bob, reload. **Expected:** Gamma is gone (he was there only as a member of My Test Org), and so is Alpha (his membership there hung under his membership of My Test Org and ended with it).
 
 ### What each person could do (10.2 to 10.5)
@@ -613,13 +628,54 @@ In **Gamma**, **Members** › Carol › **Remove from Gamma**, confirm. **Expect
 | **Someone outside My Test Org** | nothing | nothing | nothing |
 
 ---
+## Part 11: Addresses and the Shell (GU-117)
+
+Every page has an address you can copy, bookmark or open in a new tab, as in Jira: `/my-test-org/projects/WS/issues`. An organization can also be served on its own host, `my-test-org.localhost:5173`, where its addresses leave out the slug. **Scripted:** `e2e/addresses.spec.ts` runs every step below (with its own organization `E2E Host` on `e2e-host.localhost:5173`). By hand, start from the end of Part 10: Alice, Tenant Admin of My Test Org; Carol, a member; Sam.
+
+`*.localhost` needs no hosts file: browsers send it to your machine. The dev realm accepts sign-ins from `my-test-org`, `second-org` and `e2e-host` `.localhost:5173` only (Keycloak takes no wildcard in a host), so use My Test Org here.
+
+**You end:** Alice, in My Test Org.
+
+### 11.1 A link opens the same page in a new tab (Alice)
+1. As Alice, open **Gamma**, **Project settings** › **Roles**. **Expected:** the address `/my-test-org/projects/{key}/admin/roles`.
+2. Copy the address into a new tab. **Expected:** "Roles at Gamma" and the top bar `My Test Org › Gamma`, without going through any menu.
+3. Ctrl-click a project in the sidebar, and an item of the gear. **Expected:** each opens in a new tab on its page.
+
+### 11.2 A key in any case (Alice)
+In the address, write Gamma's key in lower case (`…/projects/ga/admin/members`). **Expected:** the address changes to the stored key (`…/projects/GA/admin/members`) and the page opens. Keys are matched without case and shown in capitals.
+
+### 11.3 A private project's address (Carol)
+1. As Carol, open the address of **Alpha** (private; she was not added). **Expected:** "This page does not exist, or you cannot open it".
+2. Change the key to `NOSUCH`. **Expected:** the same answer. The API answers both with the same 404, so an address does not tell an outsider whether a project exists.
+
+### 11.4 Losing access while the address is cached (Alice and Carol)
+1. As Alice, add Carol to **Alpha** (**Members** › **Add members**). As Carol, open Alpha's **Settings**. **Expected:** the top bar `My Test Org › Alpha`.
+2. As Alice, remove Carol from Alpha.
+3. As Carol, open another of Alpha's pages, or reload. **Expected:** "This page does not exist, or you cannot open it". The app keeps an address's answer for the whole session (keys never change), but loading the page in the project, and every API call there, are checked again and refused.
+
+### 11.5 An organization on its own host (Alice)
+1. Open http://my-test-org.localhost:5173/projects/{Gamma's key}/issues. **Expected:** "Sign in to open this page".
+   **Why:** the dev default domain is `localhost`, a single label, and browsers do not share a cookie between `localhost` and `my-test-org.localhost`. So each host keeps its own sign-in cookie. With a domain such as `example.com` the cookie is shared by every `{slug}.example.com`.
+2. Click **Sign in**. **Expected:** no Keycloak form (Keycloak still has your session from `localhost`), and you are back on Gamma's Issues on `my-test-org.localhost:5173`, the top bar `My Test Org › Gamma`.
+3. Hover the sidebar's links. **Expected:** `/for-you`, `/projects/{key}/issues`: no slug. Open `/admin/roles` in a new tab on this host. **Expected:** "Roles at My Test Org".
+4. A child organization on its parent's host: open http://my-test-org.localhost:5173/my-test-org-west/for-you (Part 7.9). **Expected:** the top bar `My Test Org West`.
+5. Another organization on this host: open http://my-test-org.localhost:5173/second-org/for-you (Alice's Second Org, Part 3.3). **Expected:** "This page does not exist, or you cannot open it". On an organization's host, only that organization and the organizations under it open.
+
+### 11.6 A System Admin on an organization's host (Sam)
+1. In a private window, open http://my-test-org.localhost:5173/system/admin/members. **Expected:** **Sign in as a System Admin**.
+2. Click it and sign in as Sam. **Expected:** back on `my-test-org.localhost:5173/system/admin/members`, "System members", the top bar `System`. The System sign-in goes through the shared realm whatever the host, and its session has no organization.
+3. As Alice (not a System Admin), the same button signs her in at Keycloak and then refuses: the sign-in did not complete, `SYSTEM_ADMIN_REQUIRED`.
+
+**Record the result** in `.kiro/specs/phase-10p-addresses-shell/tasks.md`, task 9.
+
+---
 ## Parts to Come
 
 | Part | Story | Page |
 |---|---|---|
 | 4 | GU-88 | Setup wizard (placeholder above) |
-| 11 | GU-92 | Sample data |
-| 12 | GU-93 | Diagnostics |
+| 12 | GU-92 | Sample data |
+| 13 | GU-93 | Diagnostics (health and the event log; the page exists with the checks of Part 1) |
 
 ---
 
@@ -628,9 +684,10 @@ In **Gamma**, **Members** › Carol › **Remove from Gamma**, confirm. **Expect
 | Problem | Solution |
 |---|---|
 | Keycloak's verification email bounces ("Address not found") for an address like `name+alice@yahoo.com` | Yahoo does not accept plus addresses. Use Gmail plus addresses (`name+alice@gmail.com`), or turn off **Verify email** in the realm (the API guide's 13.7) and use the `@example.com` test users; invitations go to the Mailbox either way. Delete the half-registered user in Keycloak before retrying |
-| Keycloak says "Invalid parameter: redirect_uri" | Add the three port 5173 URIs (Before You Start, step 4) |
+| Keycloak says "Invalid parameter: redirect_uri" | The realm accepts `localhost:5173` and the hosts `my-test-org`, `second-org` and `e2e-host` `.localhost:5173` (`apps/ProjectTracker/keycloak/realm.json`). Another organization's host needs its own entry there, then a reset (or add it in the Keycloak console) |
+| On `{slug}.localhost:5173`, every page asks to sign in again after signing in | The cookie's Domain is `.localhost`, which browsers refuse on subdomains. The API writes host-only cookies for a single-label default domain (GU-117), so this means an API from before that change: rebuild and restart it |
 | `dotnet ef database update` fails with "relation ... already exists" on a database from before GU-115 | The migrations were squashed. Reset once (Before You Start, "After GU-115, reset once") |
 | The browser opened before the API was ready, and the page says the API is not reachable | Reload once the API's console shows "Now listening on" |
 | `npm run dev` fails with "Port 5173 is in use" | Another dev server is running. Stop it; the port is fixed because Keycloak only accepts that address |
-| After signing in, the banner still says "Not signed in" | You signed in through Swagger on port 5000. Use Swagger on port 5173 (step 1.3.1) so the cookie is set for the web app |
+| After signing in, the top bar still shows **Sign in** | You signed in through Swagger on port 5000. Use Swagger on port 5173 (step 1.3.1) so the cookie is set for the web app |
 | A page you added goes to the API instead of the app | Its path starts with a proxied prefix; see the rules in README.md |
