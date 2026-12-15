@@ -113,8 +113,10 @@ public sealed class AuthCookieWriter : IAuthCookieWriter
             Path = "/"
         };
 
+        // A single-label domain (localhost) stays host-only: browsers refuse Domain=.localhost on
+        // subdomain hosts, so each host keeps its own cookie instead of none.
         var domain = await GetDomainAsync();
-        if (!string.IsNullOrWhiteSpace(domain))
+        if (!string.IsNullOrWhiteSpace(domain) && !AuthCookieStartupValidator.IsSingleLabelDomain(domain))
         {
             cookieOptions.Domain = $".{domain.Trim()}";
         }

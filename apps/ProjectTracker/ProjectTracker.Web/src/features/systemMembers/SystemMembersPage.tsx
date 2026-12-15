@@ -10,7 +10,8 @@ import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useAdminNavigate, usePageSearch } from '../../routing/adminPaths';
+import type { ListSearch } from '../list/listSearch';
 import { useState } from 'react';
 import type { EntityRefDto, TenantMemberDto } from '../../api/types';
 import { ButtonLink } from '../../components/ButtonLink';
@@ -20,16 +21,14 @@ import { ListTable, type ListColumn } from '../list/ListTable';
 import { useListView, usePageBack } from '../list/useListView';
 import { memberName, roleChipLabel } from '../members/membersQuery';
 import { useSession } from '../session/sessionQuery';
-import { scopeKey } from '../scopes/scopeTree';
 import {
-  SYSTEM_SCOPE,
   systemGrantableRolesQueryOptions,
   systemMembersQueryOptions,
   useSystemMemberActions,
 } from './systemMembersQuery';
 
 /** Why System roles can only be changed from the System scope (the API gives roles at the current scope or below). */
-const AT_SYSTEM_ONLY = 'Go to System (top bar) to give or take away System roles.';
+const AT_SYSTEM_ONLY = 'Open System administration (the gear, System) to give or take away System roles.';
 
 /**
  * The System members (GU-105, mockup 4): people who belong to the whole application rather than an
@@ -38,8 +37,8 @@ const AT_SYSTEM_ONLY = 'Go to System (top bar) to give or take away System roles
  */
 export function SystemMembersPage() {
   const { me } = useSession();
-  const navigate = useNavigate({ from: '/s/$scope/system-members' });
-  const view = useListView(useSearch({ from: '/s/$scope/system-members' }), (search, replace) => void navigate({ search, replace }));
+  const navigate = useAdminNavigate();
+  const view = useListView(usePageSearch<ListSearch>(), (search, replace) => void navigate({ search, replace }));
   const atSystem = me?.scope?.levelKey === 'system';
   const members = useQuery({ ...systemMembersQueryOptions(view.state), enabled: me !== null });
   usePageBack(members.data, members.isPlaceholderData, view);
@@ -151,8 +150,7 @@ export function SystemMembersPage() {
             <ButtonLink
               color="inherit"
               size="small"
-              to="/s/$scope/system-members"
-              params={{ scope: scopeKey(SYSTEM_SCOPE) }}
+              to="/system/admin/members"
             >
               Go to System
             </ButtonLink>

@@ -1,6 +1,6 @@
 /**
- * The scope this browser tab works in (GU-112), as `{levelKey}:{scopeId}`: the `/s/{scope}/` part of
- * the address. apiFetch sends it as `X-GroundUp-Scope`, so each tab works in its own scope with one
+ * The scope this browser tab works in (GU-112), as `{levelKey}:{scopeId}`: what its address resolved to
+ * (GU-117). apiFetch sends it as `X-GroundUp-Scope`, so each tab works in its own scope with one
  * sign-in. A module variable: every tab is its own JavaScript context, so tabs never share it.
  * Null until the tab opens a scoped page; the API then uses the token's default.
  */

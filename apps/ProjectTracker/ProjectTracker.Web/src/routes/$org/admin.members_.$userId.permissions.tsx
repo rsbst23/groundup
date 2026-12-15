@@ -2,9 +2,8 @@ import { createFileRoute } from '@tanstack/react-router';
 import { MemberPermissionsPage } from '../../features/members/MemberPermissionsPage';
 import { memberPermissionsSearchSchema } from '../../features/members/memberPermissions';
 
-// Not nested under /members (the trailing underscore): its own page, carrying the members list's view
-// for the back link and the permissions table's view (GU-103)
-export const Route = createFileRoute('/s/$scope/members_/$userId/permissions')({
+/** A member's effective permissions of an organization (GU-117): the same page under every scope's administration. */
+export const Route = createFileRoute('/$org/admin/members_/$userId/permissions')({
   validateSearch: memberPermissionsSearchSchema,
   component: MemberPermissionsPage,
 });

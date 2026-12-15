@@ -7,7 +7,7 @@ import {
   inviteAndAccept,
   openArea,
   openBrowser,
-  openScopePicker,
+  organizationPath,
   pickOption,
   signUpWithOrganization,
   type Person,
@@ -15,7 +15,7 @@ import {
 import { newUser, runId } from './support/users';
 
 /**
- * TESTING.md Part 10: implicit access (GU-116). Ann's organization has three workspaces: Private
+ * TESTING.md Part 10: implicit access (GU-116), on the addresses of GU-117. Ann's organization has three projects: Private
  * (no access for the organization), Shared (members are Viewers: they may read its settings) and Open
  * (members are Editors: they may change them). Ben is a member of the organization only.
  */
@@ -27,7 +27,7 @@ test.describe.serial('Part 10: implicit access', () => {
   let ann: Person;
   let ben: Person;
   const paths = new Map<string, string>();
-  let organizationPath: string;
+  let orgPath: string;
 
   test.beforeAll(async ({ browser }) => {
     ann = await openBrowser(browser, newUser('Ann'));
@@ -39,11 +39,10 @@ test.describe.serial('Part 10: implicit access', () => {
     await ben?.context.close().catch(() => undefined);
   });
 
-  test('10.1 Ann sets up roles for each workspace, and Ben joins the organization', async () => {
+  test('10.1 Ann sets up roles for each project, and Ben joins the organization', async () => {
     const { page } = ann;
     await signUpWithOrganization(ann, organization);
-    await openArea(page, 'Home');
-    organizationPath = new URL(page.url()).pathname;
+    orgPath = await organizationPath(page, organization);
     await openArea(page, 'Policies');
     await createPolicy(page, 'Workspace readers', ['settings.read']);
     await openArea(page, 'Policies');
@@ -55,10 +54,10 @@ test.describe.serial('Part 10: implicit access', () => {
     await inviteAndAccept(ann, ben, 'Member');
   });
 
-  test('10.2 Ann creates three workspaces and opens two of them to the organization', async () => {
+  test('10.2 Ann creates three projects and opens two of them to the organization', async () => {
     const { page } = ann;
     for (const name of [privateWorkspace, sharedWorkspace, openWorkspace]) {
-      await page.goto(organizationPath);
+      await page.goto(`${orgPath}/for-you`);
       paths.set(name, await createWorkspace(page, organization, name));
     }
 
@@ -72,44 +71,44 @@ test.describe.serial('Part 10: implicit access', () => {
     await expect(accessNote(page)).toContainText('Workspace Editor');
   });
 
-  test('10.3 Ben finds the shared and open workspaces, not the private one', async () => {
+  test('10.3 Ben finds the shared and open projects, not the private one', async () => {
     const { page } = ben;
-    await expectFound(page, privateWorkspace, false);
-    await expectFound(page, sharedWorkspace, true);
-    await expectFound(page, openWorkspace, true);
+    await expectFound(page, orgPath, privateWorkspace, false);
+    await expectFound(page, orgPath, sharedWorkspace, true);
+    await expectFound(page, orgPath, openWorkspace, true);
   });
 
-  test('10.4 Ben reads the shared workspace and changes the open one', async () => {
+  test('10.4 Ben reads the shared project and changes the open one', async () => {
     const { page } = ben;
-    await page.goto(`${paths.get(sharedWorkspace)!}/settings/demo.count`);
+    await page.goto(`${paths.get(sharedWorkspace)!}/admin/settings/demo.count`);
     const shared = scopeRow(page, sharedWorkspace);
     await expect(shared).toContainText('you cannot change it here');
     await expect(shared.getByLabel('Count')).toHaveCount(0);
 
-    // The open workspace's own row is editable for him
-    await page.goto(`${paths.get(openWorkspace)!}/settings/demo.count`);
+    // The open project's own row is editable for him
+    await page.goto(`${paths.get(openWorkspace)!}/admin/settings/demo.count`);
     await expect(scopeRow(page, openWorkspace).getByLabel('Count')).toBeVisible();
 
-    // The shared workspace's members list: the notice names the role he has there and what it lacks
-    await page.goto(`${paths.get(sharedWorkspace)!}/members`);
+    // The shared project's members list: the notice names the role he has there and what it lacks
+    await page.goto(`${paths.get(sharedWorkspace)!}/admin/members`);
     await expect(page.getByText(
       `You have the Workspace Viewer role in ${sharedWorkspace} as a member of ${organization}. It does not include auth.members.read.`,
     )).toBeVisible();
   });
 
-  test('10.5 Ann makes the shared workspace private; Ben loses it on his next page', async () => {
+  test('10.5 Ann makes the shared project private; Ben loses it on his next page', async () => {
     await setAccess(ann.page, organization, paths.get(sharedWorkspace)!, 'No access (private)');
     await expect(accessNote(ann.page)).toContainText('Private');
 
-    await ben.page.goto(`${paths.get(sharedWorkspace)!}/settings/demo.count`);
+    await ben.page.goto(`${paths.get(sharedWorkspace)!}/admin/settings/demo.count`);
     await expect(scopeRow(ben.page, sharedWorkspace)).toHaveCount(0);
-    await expectFound(ben.page, sharedWorkspace, false);
+    await expectFound(ben.page, orgPath, sharedWorkspace, false);
   });
 
-  /** A role owned by the organization, given in each workspace, with one policy. */
+  /** A role owned by the organization, given in each project, with one policy. */
   async function createWorkspaceRole(page: Page, name: string, policy: string): Promise<void> {
     await openArea(page, 'Roles');
-    await createRole(page, name, new RegExp(`^People in each workspace under ${escape(organization)}`));
+    await createRole(page, name, new RegExp(`^People in each project under ${escape(organization)}`));
     await page.getByRole('button', { name: 'Attach policy' }).click();
     const dialog = page.getByRole('dialog', { name: `Attach a policy to ${name}` });
     await pickOption(page, dialog, 'Policy', policy);
@@ -118,7 +117,7 @@ test.describe.serial('Part 10: implicit access', () => {
   }
 });
 
-/** Sets a workspace's Access to a role (or "No access (private)"), from its Access page. */
+/** Sets a project's Access to a role (or "No access (private)"), from its Access page. */
 async function setAccess(page: Page, organization: string, workspacePath: string, choice: string): Promise<void> {
   await page.goto(workspacePath);
   await openArea(page, 'Access');
@@ -132,23 +131,22 @@ function accessNote(page: Page): Locator {
 }
 
 /**
- * Checks whether the scope picker's search finds a scope: it waits for the search's answer (the
- * search runs after a short pause), then for the link or its absence.
+ * Checks whether the sidebar's project search finds a project (GU-117): it waits for the search's
+ * answer (the search runs after a short pause), then for the link or its absence.
  */
-async function expectFound(page: Page, name: string, found: boolean): Promise<void> {
-  const dialog = await openScopePicker(page);
-  const answered = page.waitForResponse((r) => r.url().includes('/api/scopes/tree/search'));
-  await dialog.getByPlaceholder('Search by name').fill(name);
+async function expectFound(page: Page, orgPath: string, name: string, found: boolean): Promise<void> {
+  await page.goto(`${orgPath}/for-you`);
+  const sidebar = page.getByRole('navigation', { name: 'Work' });
+  const answered = page.waitForResponse((r) => r.url().includes('/children') && r.url().includes('SearchTerm='));
+  await sidebar.getByLabel('Find a project').fill(name);
   await answered;
-  const link = dialog.getByRole('link', { name: new RegExp(`^${escape(name)}`) });
+  const link = sidebar.getByRole('link', { name: new RegExp(`^${escape(name)}`) });
   if (found) {
     await expect(link).toBeVisible();
   } else {
     await expect(link).toHaveCount(0);
   }
-  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
 }
-
 /** A scope's row on a setting's page, by its name. */
 function scopeRow(page: Page, name: string): Locator {
   return page.getByRole('group', { name: `${name} (workspace)`, exact: true });

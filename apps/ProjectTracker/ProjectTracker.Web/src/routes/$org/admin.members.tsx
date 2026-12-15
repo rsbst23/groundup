@@ -2,8 +2,8 @@ import { createFileRoute } from '@tanstack/react-router';
 import { MembersPage } from '../../features/members/MembersPage';
 import { listSearchSchema } from '../../features/list/listSearch';
 
-// The list's view (page, sort, search, status) is in the URL (GU-98)
-export const Route = createFileRoute('/s/$scope/members')({
+/** The members of an organization (GU-117): the same page under every scope's administration. */
+export const Route = createFileRoute('/$org/admin/members')({
   validateSearch: listSearchSchema,
   component: MembersPage,
 });

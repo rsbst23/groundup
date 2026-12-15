@@ -16,8 +16,9 @@ export async function openBrowser(browser: Browser, user: TestUser): Promise<Per
 }
 
 /**
- * Signs up on the Session page, founding `organization`; ends signed in, in that organization. The
- * Keycloak account is created first (verified), and the person signs in on Keycloak's login form.
+ * Signs up on the Session page, founding `organization`; ends signed in, on the organization's For
+ * you page. The Keycloak account is created first (verified), and the person signs in on Keycloak's
+ * login form.
  */
 export async function signUpWithOrganization(person: Person, organization: string): Promise<void> {
   const { page } = person;
@@ -27,6 +28,7 @@ export async function signUpWithOrganization(person: Person, organization: strin
   await page.getByRole('button', { name: 'Sign up and create it' }).click();
   await signInOnKeycloak(page, person.user);
   await landed(page);
+  await goHome(page);
   await expect(scopePath(page)).toContainText(organization);
 }
 
@@ -38,7 +40,7 @@ export async function signIn(person: Person): Promise<void> {
   await page.getByRole('button', { name: 'Sign in and ask for my password' }).click();
   await signInOnKeycloak(page, person.user);
   await landed(page);
-  await expect(page.getByRole('banner').getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Profile' })).toBeVisible();
 }
 
 /**
@@ -49,53 +51,106 @@ async function landed(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/session$/);
 }
 
-/** The top bar's path to the current scope (ScopePath). */
+/** The root, which opens the session's organization (its For you page, GU-117). */
+export async function goHome(page: Page): Promise<void> {
+  await page.goto('/');
+  await expect(page).not.toHaveURL(/\/$/);
+}
+
+/** The top bar's "where am I": the organization, and the project inside it (GU-117). */
 export function scopePath(page: Page): Locator {
   return page.getByLabel('Current scope');
 }
 
-/** Opens a page from the navigation on the left. */
+/** The pages of a project's Project settings menu; the others are only in the gear. */
+const projectPages = new Set(['Members', 'Access', 'Roles', 'Policies', 'Settings']);
+
+/**
+ * Opens an administration page (GU-117): in a project, from its Project settings menu; otherwise from
+ * the gear's Organization section. `System members` and `Settings admin` are the gear's System pages.
+ */
 export async function openArea(page: Page, label: string): Promise<void> {
-  await page.getByRole('navigation').getByRole('link', { name: label, exact: true }).click();
+  await expect(page.getByRole('banner')).toBeVisible();
+  if (label === 'Session') {
+    await page.getByRole('button', { name: 'Profile' }).click();
+    await page.getByRole('menu', { name: 'Profile' }).getByRole('menuitem', { name: 'Session', exact: true }).click();
+    await expect(page).toHaveURL(/\/session$/);
+    return;
+  }
+  const system: Record<string, string> = { 'System members': '/system/admin/members', 'Settings admin': '/system/admin/settings-definitions' };
+  if (system[label]) {
+    await page.getByRole('button', { name: 'Administration' }).click();
+    await page.getByRole('menu', { name: 'Administration' }).locator(`a[href="${system[label]}"]`).click();
+    return;
+  }
+  const projectSettings = page.getByRole('button', { name: 'Project settings' });
+  if (projectPages.has(label) && (await projectSettings.count()) > 0) {
+    await projectSettings.click();
+    await page.getByRole('menu', { name: 'Project settings' }).getByRole('menuitem', { name: label, exact: true }).click();
+    return;
+  }
+  await page.getByRole('button', { name: 'Administration' }).click();
+  // The Organization section comes first
+  await page.getByRole('menu', { name: 'Administration' }).getByRole('menuitem', { name: label, exact: true }).first().click();
 }
 
-/** The scope picker dialog, opened from the top bar's CHANGE. */
-export async function openScopePicker(page: Page): Promise<Locator> {
-  await scopePath(page).getByRole('button', { name: 'Change' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Change scope' });
-  await expect(dialog).toBeVisible();
-  return dialog;
-}
-
-/** Goes to a scope by name from the picker (a link, GU-112), and waits for the top bar to show it. */
+/**
+ * Goes to a scope by name (GU-117): a project from the sidebar's Projects, an organization from the
+ * profile menu's Switch organization; then waits for the top bar to show it.
+ */
 export async function enterScope(page: Page, name: string): Promise<void> {
-  const dialog = await openScopePicker(page);
-  await dialog.getByRole('link', { name: new RegExp(`^${escape(name)}`) }).click();
-  await expect(dialog).toBeHidden();
+  const project = page.getByRole('navigation', { name: 'Work' }).getByRole('link', { name: new RegExp(`^${escape(name)}`) });
+  // The sidebar loads its projects after the page: give it a moment before trying the organizations
+  const isProject = await project
+    .first()
+    .waitFor({ state: 'visible', timeout: 5000 })
+    .then(() => true)
+    .catch(() => false);
+  if (isProject) {
+    await project.first().click();
+  } else {
+    await page.getByRole('button', { name: 'Profile' }).click();
+    await page.getByRole('menu', { name: 'Profile' }).getByRole('menuitem', { name: new RegExp(`^${escape(name)}`) }).click();
+  }
   await expect(scopePath(page)).toContainText(name);
 }
 
-/** Goes to a scope by searching the picker for its name (any level the person may open). */
+/** Finds a project with the sidebar's search and opens it. */
 export async function searchAndEnterScope(page: Page, name: string): Promise<void> {
-  const dialog = await openScopePicker(page);
-  await dialog.getByPlaceholder('Search by name').fill(name);
-  await dialog.getByRole('link', { name: new RegExp(`^${escape(name)}`) }).click();
-  await expect(dialog).toBeHidden();
+  const sidebar = page.getByRole('navigation', { name: 'Work' });
+  await sidebar.getByLabel('Find a project').fill(name);
+  await sidebar.getByRole('link', { name: new RegExp(`^${escape(name)}`) }).click();
   await expect(scopePath(page)).toContainText(name);
 }
 
-/** Creates a workspace from the picker in the current organization; ends in it. Returns its address. */
+/**
+ * Creates a project from the organization's Projects page (the sidebar's View all) with the suggested
+ * key; ends on it. Returns its address (`/{slug}/projects/{KEY}`); its pages are below it.
+ */
 export async function createWorkspace(page: Page, organization: string, name: string): Promise<string> {
-  const picker = await openScopePicker(page);
-  await picker.getByRole('button', { name: 'New workspace' }).click();
-  await picker.getByLabel(`New workspace in ${organization}`).fill(name);
-  await picker.getByRole('button', { name: 'Create' }).click();
-  await expect(picker).toBeHidden();
+  await page.getByRole('navigation', { name: 'Work' }).getByRole('link', { name: /^View all/ }).click();
+  await expect(page.getByRole('heading', { name: `Projects in ${organization}` })).toBeVisible();
+  await page.getByLabel('Project name').fill(name);
+  // The key is suggested from the name
+  await expect(page.getByLabel('Key', { exact: true })).not.toHaveValue('');
+  await page.getByRole('form', { name: 'New project' }).getByRole('button', { name: 'Create' }).click();
+  await expect(page).toHaveURL(/\/projects\/[A-Z][A-Z0-9]{1,9}\/issues$/);
   await expect(scopePath(page)).toContainText(name);
-  await expect(page).toHaveURL(/\/s\/workspace:[0-9a-f-]{36}$/);
-  return new URL(page.url()).pathname;
+  return new URL(page.url()).pathname.replace(/\/issues$/, '');
 }
 
+/** An organization's address prefix (`/{slug}`), from the signed-in person's list of organizations. */
+export async function organizationPath(page: Page, name: string): Promise<string> {
+  const tenants = (await (await page.request.get('/auth/me/tenants')).json()) as { name: string; slug: string }[];
+  const tenant = tenants.find((t) => t.name === name);
+  expect(tenant, `organization ${name}`).toBeDefined();
+  return `/${tenant!.slug}`;
+}
+
+/** The slug the API makes from an organization's name (SlugGenerator), for an organization the person is not a member of. */
+export function slugOf(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/-{2,}/g, '-').replace(/^-|-$/g, '') || 'org';
+}
 /** Creates a role from the Roles page; ends on the new role's page. */
 export async function createRole(page: Page, name: string, target: string | RegExp): Promise<void> {
   await page.getByRole('button', { name: 'New role' }).click();
@@ -131,6 +186,9 @@ export async function inviteAndAccept(inviter: Person, invitee: Person, role: st
   await invitee.page.goto(invitation!.acceptUrl);
   await invitee.page.getByRole('button', { name: 'Accept invitation' }).click();
   await signInOnKeycloak(invitee.page, invitee.user);
+  await expect(invitee.page.getByText(/You joined/)).toBeVisible();
+  // The organization the invitation joined is the session's default now
+  await goHome(invitee.page);
 }
 
 /** Picks an option of an MUI select by its label. */

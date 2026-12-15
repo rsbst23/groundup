@@ -3,11 +3,12 @@ import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { AdminLink } from '../../routing/adminLinks';
+import { useAdminNavigate, usePageSearch } from '../../routing/adminPaths';
+import type { ListSearch } from '../list/listSearch';
 import { useState } from 'react';
 import type { TenantPolicyDto } from '../../api/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { RouterLink } from '../../components/RouterLink';
 import { PermissionButton } from '../access/PermissionButton';
 import { PermissionKeys } from '../access/permissions';
 import { RequirePermission } from '../access/RequirePermission';
@@ -39,8 +40,8 @@ function PoliciesTable() {
   const { me, currentTenant } = useSession();
   const tenantId = me!.tenantId!;
   const scopeName = me!.scope?.name ?? currentTenant?.name ?? 'this organization';
-  const navigate = useNavigate({ from: '/s/$scope/policies/' });
-  const view = useListView(useSearch({ from: '/s/$scope/policies/' }), (search, replace) => void navigate({ search, replace }));
+  const navigate = useAdminNavigate();
+  const view = useListView(usePageSearch<ListSearch>(), (search, replace) => void navigate({ search, replace }));
   const [creating, setCreating] = useState(false);
   const [dialogKey, setDialogKey] = useState(0);
   const [deleting, setDeleting] = useState<TenantPolicyDto | null>(null);
@@ -56,9 +57,9 @@ function PoliciesTable() {
       label: 'Name',
       sortField: 'name',
       render: (policy) => (
-        <RouterLink from="/s/$scope/policies/" to="/s/$scope/policies/$policyId" params={(prev) => ({ ...prev, policyId: policy.id })} search={listSearch}>
+        <AdminLink page={`policies/${policy.id}`} search={listSearch}>
           {policy.name}
-        </RouterLink>
+        </AdminLink>
       ),
     },
     {
@@ -158,7 +159,7 @@ function PoliciesTable() {
           actions.create.mutate(request, {
             onSuccess: (policy) => {
               setCreating(false);
-              void navigate({ to: '/s/$scope/policies/$policyId', params: (prev) => ({ ...prev, policyId: policy.id }), search: listSearch });
+              void navigate({ page: `policies/${policy.id}`, search: listSearch });
             },
           })
         }

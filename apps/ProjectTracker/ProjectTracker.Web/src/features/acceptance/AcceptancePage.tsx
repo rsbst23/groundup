@@ -11,7 +11,8 @@ import { acceptInvitation, joinWithLink, lookupInvitation, lookupJoinLink } from
 import { setRequestScope } from '../../api/requestScope';
 import { ButtonLink } from '../../components/ButtonLink';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { useTabScope } from '../scopes/useTabScope';
+import { HrefButton } from '../../routing/adminLinks';
+import { scopeHref } from '../../routing/addresses';
 import { outcomeMessage } from '../session/outcomeMessages';
 import { onSessionChanged, useSession } from '../session/sessionQuery';
 import {
@@ -185,20 +186,21 @@ function OutcomePanel({ kind, token, outcome }: { kind: AcceptanceKind; token: s
 }
 
 function Links() {
-  // The organization the sign-in landed in is the session's default now
-  const scope = useTabScope();
+  // The organization the sign-in landed in is the session's default now (GU-117: its members page)
+  const { me } = useSession();
+  const members = me?.scope?.levelKey === 'tenant' ? scopeHref(me.scope, me.scope.chain, 'admin/members') : null;
   return (
     <Stack direction="row" spacing={2}>
       <ButtonLink to="/session" variant="outlined">
         Session
       </ButtonLink>
-      {scope ? (
-        <ButtonLink to="/s/$scope/members" params={{ scope }} variant="outlined">
+      {members ? (
+        <HrefButton href={members} variant="outlined">
           Members
-        </ButtonLink>
+        </HrefButton>
       ) : (
         <ButtonLink to="/" variant="outlined">
-          Home
+          For you
         </ButtonLink>
       )}
     </Stack>

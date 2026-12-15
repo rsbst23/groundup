@@ -15,8 +15,6 @@ export const router = createRouter({
   defaultPreload: 'intent',
   // Loaders read through TanStack Query, which does its own caching.
   defaultPreloadStaleTime: 0,
-  // The scope in the address reads /s/tenant:{id}/, not /s/tenant%3A{id}/ (GU-112)
-  pathParamsAllowedCharacters: [':'],
   // GU-117: on an organization's own host its pages drop the slug (/projects/WEB); routes always have one
   rewrite: {
     input: ({ url }) => rewriteInput(url),

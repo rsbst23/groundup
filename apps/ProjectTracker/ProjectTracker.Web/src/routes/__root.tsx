@@ -5,10 +5,8 @@ import Typography from '@mui/material/Typography';
 import { createRootRouteWithContext, Link, Outlet, type ErrorComponentProps } from '@tanstack/react-router';
 import { lazy, Suspense } from 'react';
 import { isScopeRefusal } from '../api/errors';
-import { AppLayout } from '../components/AppLayout';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { ShellLayout } from '../features/shell/ShellLayout';
-import { useIsNewAddress } from '../features/shell/useShellScopes';
 import { sessionQueryOptions } from '../features/session/sessionQuery';
 import type { RouterContext } from '../router';
 
@@ -67,15 +65,13 @@ function ApiUnavailable({ error }: ErrorComponentProps) {
 }
 
 function RootLayout() {
-  // GU-117: the new addresses get the new shell; the /s/ pages keep theirs until they move (task 8)
-  const Layout = useIsNewAddress() ? ShellLayout : AppLayout;
   return (
-    <Layout>
+    <ShellLayout>
       <Outlet />
       <Suspense fallback={null}>
         <Devtools />
       </Suspense>
-    </Layout>
+    </ShellLayout>
   );
 }
 
@@ -86,7 +82,7 @@ function NotFound() {
         Page not found
       </Typography>
       <Typography>
-        There is no page at this address. <Link to="/">Go to Home</Link>.
+        There is no page at this address. <Link to="/">Go to For you</Link>.
       </Typography>
     </Paper>
   );

@@ -15,7 +15,7 @@ namespace ProjectTracker.Api.Services;
 /// <summary>
 /// The sample's workspaces, one scope of its Workspace level each (GU-105). Shows how an application
 /// keeps access in step with its own scopes through <see cref="IScopeLifecycleService"/>: only a member
-/// of the tenant (or a System Admin) creates a workspace, the creator becomes its Workspace Admin, and
+/// of the tenant (or a System Admin) creates a workspace, the creator becomes its Project Admin, and
 /// deleting it removes its memberships, roles and policies, and its setting values, first.
 /// </summary>
 public class WorkspaceService : BaseService

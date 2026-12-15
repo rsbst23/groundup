@@ -12,23 +12,23 @@ import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import type { ScopeLevelDto, SettingDefinitionDto, SettingNodeDto } from '../../api/types';
-import { ButtonLink } from '../../components/ButtonLink';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { RouterLink } from '../../components/RouterLink';
+import { AdminLink, HrefButton } from '../../routing/adminLinks';
+import { useAdminNavigate, usePageSearch } from '../../routing/adminPaths';
+import { scopeHref } from '../../routing/addresses';
 import { SEARCH_DEBOUNCE_MS, useDebouncedCallback } from '../list/debounce';
-import { childLevels, scopeKey } from '../scopes/scopeTree';
+import { childLevels } from '../scopes/scopeTree';
 import { useScopeLevels } from '../scopes/useScopeLevels';
 import { SignedOutPanel } from '../session/components/SignedOutPanel';
 import { useSession } from '../session/sessionQuery';
 import { SettingValue } from './SettingValue';
 import { typeText } from './settingDisplay';
 import { CHILDREN_PAGE_SIZE, settingChainQueryOptions, settingChildrenQueryOptions, useSaveSetting } from './settingsQuery';
+import type { SettingSearch } from './settingsSearch';
 import { ValueEditor } from './ValueEditor';
 
-const ROUTE = '/s/$scope/settings/$key';
 
 /** Names of the scopes shown so far, by id, to say where an inherited value comes from. */
 type Names = ReadonlyMap<string, string>;
@@ -41,8 +41,8 @@ type Names = ReadonlyMap<string, string>;
 export function SettingPage({ settingKey }: { settingKey: string }) {
   const { me, isLoading } = useSession();
   const chain = useQuery({ ...settingChainQueryOptions(settingKey), enabled: me !== null });
-  const navigate = useNavigate({ from: ROUTE });
-  const overridesOnly = useSearch({ from: ROUTE }).overrides === true;
+  const navigate = useAdminNavigate();
+  const overridesOnly = usePageSearch<SettingSearch>().overrides === true;
 
   if (isLoading) {
     return null;
@@ -51,9 +51,9 @@ export function SettingPage({ settingKey }: { settingKey: string }) {
     return <SignedOutPanel />;
   }
   const back = (
-    <RouterLink from={ROUTE} to="/s/$scope/settings">
+    <AdminLink page="settings">
       ‹ Settings
-    </RouterLink>
+    </AdminLink>
   );
   if (chain.isError) {
     return (
@@ -94,18 +94,18 @@ export function SettingPage({ settingKey }: { settingKey: string }) {
 
       {above.length > 0 && (
         <Section title={`Above ${here.name}`}>
-          {above.map((node) => (
+          {above.map((node, index) => (
             <Row key={node.scopeId} node={node}>
               <NodeValue definition={definition} node={node} names={names} />
               <Box sx={{ flexGrow: 1 }} />
-              <ButtonLink
+              {/* The same setting at that scope (GU-117): the scopes above it, nearest first, give its address */}
+              <HrefButton
                 size="small"
                 endIcon={<OpenInNewIcon fontSize="small" />}
-                to="/s/$scope/settings/$key"
-                params={{ scope: scopeKey(node), key: settingKey }}
+                href={scopeHref(node, above.slice(0, index).reverse(), `admin/settings/${settingKey}`) ?? '/'}
               >
                 Open {node.name}
-              </ButtonLink>
+              </HrefButton>
             </Row>
           ))}
           <Typography variant="caption" color="text.secondary">

@@ -16,13 +16,14 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
-import { useBlocker, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { useBlocker, useParams } from '@tanstack/react-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ApiError } from '../../api/errors';
 import type { CatalogState } from '../../api/policies';
 import { PermissionEffect, type PermissionDto, type PolicyDetailDto } from '../../api/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { RouterLink } from '../../components/RouterLink';
+import { AdminLink } from '../../routing/adminLinks';
+import { useAdminNavigate, usePageSearch } from '../../routing/adminPaths';
 import { PermissionButton } from '../access/PermissionButton';
 import { can, PermissionKeys } from '../access/permissions';
 import { RequirePermission } from '../access/RequirePermission';
@@ -34,7 +35,7 @@ import { usePageBack, type ListView } from '../list/useListView';
 import { useSession } from '../session/sessionQuery';
 import { permissionCatalogQueryOptions, permissionModulesQueryOptions, policyQueryOptions, usePolicyActions } from './policiesQuery';
 import { PolicyInfoDialog } from './PolicyInfoDialog';
-import { policiesListSearch, toCatalogSearch, toCatalogState } from './policySearch';
+import { policiesListSearch, toCatalogSearch, toCatalogState, type PolicyEditorSearch } from './policySearch';
 import {
   addKeys,
   changes,
@@ -67,14 +68,15 @@ export function PolicyEditorPage() {
 function PolicyEditor() {
   const { me } = useSession();
   const tenantId = me!.tenantId!;
-  const { policyId } = useParams({ from: '/s/$scope/policies/$policyId' });
-  const listSearch = policiesListSearch(useSearch({ from: '/s/$scope/policies/$policyId' }));
+  // The same page under every scope's administration (GU-117): …/admin/policies/{policyId}
+  const { policyId } = useParams({ strict: false }) as { policyId: string };
+  const listSearch = policiesListSearch(usePageSearch<PolicyEditorSearch>());
   const policy = useQuery(policyQueryOptions(tenantId, policyId));
 
   const back = (
-    <RouterLink from="/s/$scope/policies/$policyId" to="/s/$scope/policies" search={listSearch}>
+    <AdminLink page="policies" search={listSearch}>
       ‹ Policies
-    </RouterLink>
+    </AdminLink>
   );
 
   if (policy.isPending) {
@@ -114,8 +116,8 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
       ? 'This policy is defined in a scope above this one. Change it there.'
       : null;
   const canWrite = can(me, PermissionKeys.PermissionsWrite) && !readOnly;
-  const navigate = useNavigate({ from: '/s/$scope/policies/$policyId' });
-  const search = useSearch({ from: '/s/$scope/policies/$policyId' });
+  const navigate = useAdminNavigate();
+  const search = usePageSearch<PolicyEditorSearch>();
   const actions = usePolicyActions();
 
   const [ws, setWs] = useState<WorkingSet>(() => startWorkingSet(policy.permissions.map((p) => [p.key, p.effect] as const)));
@@ -141,12 +143,12 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
     state: catalogState,
     change: (state, options) =>
       void navigate({
-        search: (prev) => ({ ...prev, available: toCatalogSearch({ ...state, module: catalogState.module }) }),
+        search: { ...search, available: toCatalogSearch({ ...state, module: catalogState.module }) },
         replace: options?.replace ?? false,
       }),
   };
   const setModule = (module: string | undefined) =>
-    void navigate({ search: (prev) => ({ ...prev, available: toCatalogSearch({ ...catalogState, module, page: 1 }) }) });
+    void navigate({ search: { ...search, available: toCatalogSearch({ ...catalogState, module, page: 1 }) } });
   const catalog = useQuery(permissionCatalogQueryOptions(catalogState as CatalogState));
   usePageBack(catalog.data, catalog.isPlaceholderData, catalogView);
   const modules = useQuery(permissionModulesQueryOptions());
@@ -265,9 +267,9 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
         {policy.roles.map((role, index) => (
           <span key={role.id}>
             {index > 0 && ', '}
-            <RouterLink from="/s/$scope/policies/$policyId" to="/s/$scope/roles/$roleId" params={(prev) => ({ ...prev, roleId: role.id })}>
+            <AdminLink page={`roles/${role.id}`}>
               {role.name}
-            </RouterLink>
+            </AdminLink>
           </span>
         ))}
       </Typography>
@@ -462,7 +464,7 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
         onClose={() => setDeleting(false)}
         onConfirm={() =>
           actions.remove.mutate(
-            { policy, leave: () => navigate({ to: '/s/$scope/policies', search: listSearch }) },
+            { policy, leave: () => navigate({ page: 'policies', search: listSearch }) },
             {
               onError: (error) => setActionError({ title: `Could not delete the policy ${policy.name}`, error }),
               onSettled: () => setDeleting(false),

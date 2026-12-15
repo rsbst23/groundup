@@ -61,7 +61,7 @@ export function ProfileMenu() {
               component="a"
               href={link.href}
               onClick={(event) => {
-                // Another host is a page load (its own sign-in cookie); this host's are the router's
+                // Another host is a page load; this host's are the router's
                 if (!link.otherHost) {
                   handlePlainClick(event, () => void router.navigate({ href: link.href }));
                 }

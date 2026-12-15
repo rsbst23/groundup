@@ -9,12 +9,13 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { useParams } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import { ApiError } from '../../api/errors';
 import type { PolicyDto, TenantRoleDto } from '../../api/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { RouterLink } from '../../components/RouterLink';
+import { AdminLink } from '../../routing/adminLinks';
+import { useAdminNavigate, usePageSearch } from '../../routing/adminPaths';
 import { PermissionButton } from '../access/PermissionButton';
 import { can, PermissionKeys } from '../access/permissions';
 import { RequirePermission } from '../access/RequirePermission';
@@ -27,7 +28,7 @@ import { definedInText, forText, inheritedReason } from './roleScope';
 import { AttachPolicyDialog } from './AttachPolicyDialog';
 import { RoleMembersSection } from './RoleMembersSection';
 import { policyCountsText, policyEffectCounts } from './rolePermissionCounts';
-import { rolesListSearch } from './roleSearch';
+import { rolesListSearch, type RoleDetailSearch } from './roleSearch';
 import { EditRoleDialog } from './EditRoleDialog';
 import {
   allPoliciesQueryOptions,
@@ -52,14 +53,15 @@ export function RoleDetailPage() {
 function RoleDetail() {
   const { me } = useSession();
   const tenantId = me!.tenantId!;
-  const { roleId } = useParams({ from: '/s/$scope/roles/$roleId' });
-  const listSearch = rolesListSearch(useSearch({ from: '/s/$scope/roles/$roleId' }));
+  // The same page under every scope's administration (GU-117): …/admin/roles/{roleId}
+  const { roleId } = useParams({ strict: false }) as { roleId: string };
+  const listSearch = rolesListSearch(usePageSearch<RoleDetailSearch>());
   const role = useQuery(roleQueryOptions(tenantId, roleId));
 
   const back = (
-    <RouterLink from="/s/$scope/roles/$roleId" to="/s/$scope/roles" search={listSearch}>
+    <AdminLink page="roles" search={listSearch}>
       ‹ Roles
-    </RouterLink>
+    </AdminLink>
   );
 
   if (role.isPending) {
@@ -92,7 +94,7 @@ interface RoleContentProps {
 
 function RoleContent({ role, tenantId, back, listSearch }: RoleContentProps) {
   const { me } = useSession();
-  const navigate = useNavigate({ from: '/s/$scope/roles/$roleId' });
+  const navigate = useAdminNavigate();
   const actions = useRoleActions();
   const [editing, setEditing] = useState(false);
   const [dialogKey, setDialogKey] = useState(0);
@@ -345,7 +347,7 @@ function RoleContent({ role, tenantId, back, listSearch }: RoleContentProps) {
         onClose={() => setDeleting(false)}
         onConfirm={() =>
           actions.remove.mutate(
-            { roleId: role.id, leave: () => navigate({ to: '/s/$scope/roles', search: listSearch }) },
+            { roleId: role.id, leave: () => navigate({ page: 'roles', search: listSearch }) },
             {
               onError: (error) => setActionError({ title: `Could not delete the role ${role.name}`, error }),
               onSettled: () => setDeleting(false),

@@ -3,11 +3,12 @@ import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { AdminLink } from '../../routing/adminLinks';
+import { useAdminNavigate, usePageSearch } from '../../routing/adminPaths';
+import type { ListSearch } from '../list/listSearch';
 import { useState } from 'react';
 import type { TenantRoleDto } from '../../api/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { RouterLink } from '../../components/RouterLink';
 import { PermissionButton } from '../access/PermissionButton';
 import { PermissionKeys } from '../access/permissions';
 import { RequirePermission } from '../access/RequirePermission';
@@ -43,8 +44,8 @@ function RolesTable() {
   const tenantId = me!.tenantId!;
   const scope = me!.scope ?? { levelKey: 'tenant', scopeId: tenantId, name: currentTenant?.name ?? 'this organization', chain: [] };
   const levels = useScopeLevels();
-  const navigate = useNavigate({ from: '/s/$scope/roles/' });
-  const view = useListView(useSearch({ from: '/s/$scope/roles/' }), (search, replace) => void navigate({ search, replace }));
+  const navigate = useAdminNavigate();
+  const view = useListView(usePageSearch<ListSearch>(), (search, replace) => void navigate({ search, replace }));
   const [creating, setCreating] = useState(false);
   const [dialogKey, setDialogKey] = useState(0);
   const [deleting, setDeleting] = useState<TenantRoleDto | null>(null);
@@ -61,9 +62,9 @@ function RolesTable() {
       sortField: 'name',
       render: (role) => (
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-          <RouterLink from="/s/$scope/roles/" to="/s/$scope/roles/$roleId" params={(prev) => ({ ...prev, roleId: role.id })} search={listSearch}>
+          <AdminLink page={`roles/${role.id}`} search={listSearch}>
             {role.name}
-          </RouterLink>
+          </AdminLink>
           {role.isSystem && <Chip size="small" color="warning" variant="outlined" label="Built-in" />}
           {role.isDefault && <Chip size="small" color="info" variant="outlined" label="default" />}
         </Stack>
@@ -159,7 +160,7 @@ function RolesTable() {
           actions.create.mutate(request, {
             onSuccess: (role) => {
               setCreating(false);
-              void navigate({ to: '/s/$scope/roles/$roleId', params: (prev) => ({ ...prev, roleId: role.id }), search: listSearch });
+              void navigate({ page: `roles/${role.id}`, search: listSearch });
             },
           })
         }

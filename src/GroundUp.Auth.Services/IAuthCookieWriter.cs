@@ -12,7 +12,9 @@ namespace GroundUp.Auth.Services;
 /// <c>auth.application.default-domain</c> system setting:
 /// <list type="bullet">
 ///   <item>If empty → host-only cookie (no Domain attribute set)</item>
-///   <item>If non-empty (e.g., "sampleapp.com") → Domain = ".sampleapp.com"</item>
+///   <item>If a single label (e.g., "localhost") → host-only cookie: browsers refuse such a Domain on
+///   subdomain hosts, so each host keeps its own cookie</item>
+///   <item>Otherwise (e.g., "sampleapp.com") → Domain = ".sampleapp.com", shared by its subdomains</item>
 /// </list>
 /// </para>
 /// <para>

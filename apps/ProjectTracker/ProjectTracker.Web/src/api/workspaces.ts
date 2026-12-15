@@ -15,7 +15,7 @@ export const WORKSPACE_LEVEL = 'workspace';
 
 /**
  * POST /api/workspaces: creates a workspace in the session's organization. The creator becomes its
- * member with the Workspace Admin role (GU-105). Refused for someone who is not a member of the
+ * member with the level's Admin role (Project Admin, GU-105). Refused for someone who is not a member of the
  * organization (or a System Admin).
  */
 export async function createWorkspace(name: string, key?: string): Promise<WorkspaceDto> {

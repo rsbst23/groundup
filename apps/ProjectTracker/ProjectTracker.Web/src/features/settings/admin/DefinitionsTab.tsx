@@ -11,7 +11,7 @@ import { useState } from 'react';
 import type { DefinitionsListView } from '../../../api/settingsAdmin';
 import type { SettingDefinitionDto } from '../../../api/types';
 import { ErrorPanel } from '../../../components/ErrorPanel';
-import { RouterLink } from '../../../components/RouterLink';
+import { AdminLink } from '../../../routing/adminLinks';
 import { ConfirmDialog } from '../../common/ConfirmDialog';
 import { ListTable, type ListColumn } from '../../list/ListTable';
 import { usePageBack } from '../../list/useListView';
@@ -53,9 +53,9 @@ export function DefinitionsTab({ view, change }: DefinitionsTabProps) {
       sortField: 'name',
       render: (d) => (
         <Stack>
-          <RouterLink to="/s/$scope/settings/$key" from="/s/$scope/settings/admin" params={(prev) => ({ ...prev, key: d.key })}>
+          <AdminLink page={`settings/${d.key}`}>
             {d.displayName}
-          </RouterLink>
+          </AdminLink>
           <Typography variant="caption" color="text.secondary">
             {d.key}
           </Typography>

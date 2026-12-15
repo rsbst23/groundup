@@ -56,4 +56,6 @@ END
 
 $sql | docker compose @compose exec -T postgres psql -U project_tracker -d project_tracker -v ON_ERROR_STOP=1
 if ($LASTEXITCODE -ne 0) { throw 'The child organization could not be added.' }
-Write-Host 'Done. Sign in as a Tenant Admin of the parent and open the scope picker (CHANGE) to enter it.'
+Write-Host "Done. Sign in as a Tenant Admin of the parent and open http://localhost:5173/$slug/for-you (GU-117)."
+# The slug on its own line, for scripts (the e2e spec opens the child organization by its address)
+Write-Output "Slug: $slug"

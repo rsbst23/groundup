@@ -19,7 +19,7 @@ export function resolveAddressQueryOptions(address: ScopeAddress) {
 }
 
 /**
- * Makes `scope` (`{levelKey}:{scopeId}`) the tab's scope, as `/s/…` did (GU-112): what was loaded for
+ * Makes `scope` (`{levelKey}:{scopeId}`) the tab's scope, as the old `/s/{scope}` addresses did (GU-112): what was loaded for
  * the old scope is cleared, then the session is loaded in the new one, which also checks the user
  * may open it. On a refusal the tab goes back to the token's default.
  */
