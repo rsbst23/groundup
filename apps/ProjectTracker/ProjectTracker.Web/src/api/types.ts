@@ -37,6 +37,11 @@ export interface ScopeItemDto {
 /** The session's current scope in GET /auth/me: the scope, and the scopes above it, most specific first, ending at System. */
 export interface SessionScopeDto extends ScopeItemDto {
   chain: ScopeItemDto[];
+  /**
+   * The role the user has here as a member of the parent scope (GU-116), null when the scope has no
+   * implicit role or the user does not qualify. Missing from older servers.
+   */
+  implicitRole?: ImplicitRoleDto | null;
 }
 
 /** Who may become a member of a scope of a level (GU-105 task 13); the API sends the number. */

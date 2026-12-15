@@ -184,6 +184,7 @@ public static class AuthServiceCollectionExtensions
         services.AddScoped<GroundUp.Auth.Services.Scopes.IScopeAccessService, GroundUp.Auth.Services.Scopes.ScopeAccessService>();
         services.AddScoped<GroundUp.Auth.Services.Scopes.ImplicitAccess>();
         services.AddScoped<GroundUp.Auth.Services.Scopes.OpenableChildren>();
+        services.AddScoped<GroundUp.Auth.Services.Scopes.HeldImplicitRole>();
         services.AddScoped<IOrganizationProvisioningService, OrganizationProvisioningService>();
         // Role assignment (GU-68): one class behind the public, rule-checked IUserRoleService and the
         // internal system path IRoleGrantWriter. Applications add rules as IRoleAssignmentRule.

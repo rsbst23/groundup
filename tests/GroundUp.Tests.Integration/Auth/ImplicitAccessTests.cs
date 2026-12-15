@@ -302,6 +302,49 @@ public sealed class ImplicitAccessTests : TeamAccessTestBase
 
     // ── Setup ─────────────────────────────────────────────────────
 
+    // ── What /auth/me says (walkthrough fix 2) ───────────────────
+
+    [Fact]
+    public async Task Me_InATeam_TheImplicitRoleTheUserHoldsThere_WithItsParent()
+    {
+        var acme = await SeedAcmeAsync();
+
+        var beta = await MeScopeAsync(acme.BobToken, acme.Beta);
+        var gamma = await MeScopeAsync(acme.BobToken, acme.Gamma);
+        var alpha = await MeScopeAsync(acme.BobToken, acme.Alpha);
+
+        var viewer = beta.GetProperty("implicitRole");
+        viewer.GetProperty("roleId").GetGuid().Should().Be(acme.Viewer);
+        viewer.GetProperty("parentLevelKey").GetString().Should().Be(ScopeLevelKeys.Tenant);
+        viewer.GetProperty("parentScopeId").GetGuid().Should().Be(acme.Org.TenantId);
+        viewer.GetProperty("parentName").GetString().Should().NotBeNullOrEmpty();
+        gamma.GetProperty("implicitRole").GetProperty("roleId").GetGuid().Should().Be(acme.Editor);
+        alpha.GetProperty("implicitRole").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null, "Alpha is private");
+    }
+
+    [Fact]
+    public async Task Me_AtTheOrganization_NoImplicitRole()
+    {
+        var acme = await SeedAcmeAsync();
+
+        var response = await SendAsync(HttpMethod.Get, "/auth/me", acme.BobToken);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+
+        var scope = (await BodyAsync(response)).GetProperty("scope");
+        scope.GetProperty("scopeId").GetGuid().Should().Be(acme.Org.TenantId);
+        scope.GetProperty("implicitRole").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null);
+    }
+
+    /// <summary><c>/auth/me</c> in the team's scope: its <c>scope</c> object.</summary>
+    private async Task<System.Text.Json.JsonElement> MeScopeAsync(string token, Guid teamId)
+    {
+        var response = await SendInTeamAsync(HttpMethod.Get, "/auth/me", token, teamId);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        var scope = (await BodyAsync(response)).GetProperty("scope");
+        scope.GetProperty("scopeId").GetGuid().Should().Be(teamId);
+        return scope;
+    }
+
     private async Task<Acme> SeedAcmeAsync()
     {
         var org = await SeedOrganizationAsync();

@@ -20,8 +20,9 @@ interface RequirePermissionProps {
 
 /**
  * Shows the page only when the session holds the permission its data needs; otherwise says which
- * permission is missing, without calling the API (GU-98). At a level that does not inherit roles it
- * also says why roles held above do not help here (GU-105). Put it inside `RequireTenant`. The API
+ * permission is missing, without calling the API (GU-98). It also names the role the user has here
+ * as a member of the parent (GU-116), or, at a level that does not inherit roles, says why roles held
+ * above do not help here (GU-105). Put it inside `RequireTenant`. The API
  * still checks every request; a 403 that arrives anyway is shown by `ErrorPanel`.
  */
 export function RequirePermission({ permission, purpose = 'see this page', fallback, children }: RequirePermissionProps) {
@@ -30,7 +31,7 @@ export function RequirePermission({ permission, purpose = 'see this page', fallb
   if (can(me, permission)) {
     return <>{children}</>;
   }
-  const why = me?.scope ? notInheritedText(me.scope, levels) : null;
+  const why = me?.scope ? notInheritedText(me.scope, levels, [permission]) : null;
   return (
     <Paper sx={{ p: 3 }}>
       <Alert severity="info">
