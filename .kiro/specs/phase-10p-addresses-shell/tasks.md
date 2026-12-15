@@ -13,11 +13,11 @@ Requirements: `requirements.md`. Design: `design.md` (section numbers below, § 
   - [x] 1.6 All suites; commit
   - _Requirements: 1_
 
-- [ ] 2. The resolve API
-  - [ ] 2.1 `ResolvedScopeDto`; `IScopeDirectoryService.ResolveAsync` (§3): `401`, `level=system`, the organization by slug or by host, the host rule (G1), `level` and `key`, the chain, the entry rule, one `404` for not found and not allowed
-  - [ ] 2.2 `GET /api/scopes/resolve` on `ScopesController`; the scope header ignored on that path (G3)
-  - [ ] 2.3 Tests: `ScopeResolveApiTests` (organization, team by key in any case, host's organization without `tenant`, child organization, another organization on a host, System for an admin and `404` for others, a private team, a missing key, the `400`s, `401`, a stale scope header); query counts at depth 1 and 3
-  - [ ] 2.4 All suites; commit; PR info if 117a passes about 15 files (then 3 and 4 are their own PR)
+- [x] 2. The resolve API
+  - [x] 2.1 `ResolvedScopeDto`; `IScopeDirectoryService.ResolveAsync` (§3): `401`, `level=system`, the organization by slug or by host, the host rule (G1), `level` and `key`, the chain, the entry rule, one `404` for not found and not allowed
+  - [x] 2.2 `GET /api/scopes/resolve` on `ScopesController`; the scope header ignored on that path (G3), and the host check skips it (resolve applies the host's rule itself)
+  - [x] 2.3 Tests: `ScopeResolveApiTests` (organization, team by key in any case, host's organization without `tenant`, child organization, another organization on a host, System for an admin and `404` for others, a private team, a missing key, the `400`s, `401`, a stale scope header); query counts at depth 1 and 3
+  - [x] 2.4 All suites; commit; PR info if 117a passes about 15 files (then 3 and 4 are their own PR)
   - _Requirements: 2_
 
 - [ ] 3. Reserved slugs

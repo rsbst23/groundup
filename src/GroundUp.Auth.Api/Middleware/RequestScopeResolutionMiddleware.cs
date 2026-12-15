@@ -27,6 +27,9 @@ public sealed class RequestScopeResolutionMiddleware
     /// <summary>The header a request names its scope in: <c>{levelKey}:{scopeId}</c>.</summary>
     public const string HeaderName = "X-GroundUp-Scope";
 
+    /// <summary>The resolve API's path (GU-117), which ignores the header.</summary>
+    internal const string ResolvePath = "/api/scopes/resolve";
+
     private readonly RequestDelegate _next;
     private readonly ILogger<RequestScopeResolutionMiddleware> _logger;
 
@@ -83,11 +86,16 @@ public sealed class RequestScopeResolutionMiddleware
         }
     }
 
-    /// <summary>Every path but <c>/auth/*</c> (except <c>GET /auth/me</c>) and <c>/setup/*</c> (design §1.4).</summary>
+    /// <summary>
+    /// Every path but <c>/auth/*</c> (except <c>GET /auth/me</c>), <c>/setup/*</c> (design §1.4) and
+    /// <c>/api/scopes/resolve</c>: resolving an address must not be checked against the scope the tab
+    /// was in before (GU-117).
+    /// </summary>
     internal static bool AppliesTo(HttpRequest request)
     {
         var path = request.Path;
-        if (path.StartsWithSegments("/setup", StringComparison.OrdinalIgnoreCase))
+        if (path.StartsWithSegments("/setup", StringComparison.OrdinalIgnoreCase)
+            || path.Equals(ResolvePath, StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
