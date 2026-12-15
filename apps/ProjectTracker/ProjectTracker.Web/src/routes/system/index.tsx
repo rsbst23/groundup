@@ -1,17 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { Placeholder } from '../../components/Placeholder';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
-/** System administration's home (GU-117); its pages move here in task 8. */
+/** `/system` opens System's members (GU-117). */
 export const Route = createFileRoute('/system/')({
-  component: SystemPage,
+  beforeLoad: () => {
+    throw redirect({ to: '/system/admin/members', replace: true });
+  },
 });
-
-function SystemPage() {
-  return (
-    <Placeholder
-      title="System administration"
-      story="GU-117"
-      description="System members, roles, policies, settings, setting definitions and organizations."
-    />
-  );
-}

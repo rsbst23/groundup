@@ -34,7 +34,7 @@ export function AccessPage() {
             Access
           </Typography>
           <Alert severity="info">
-            Only scopes inside an organization (a workspace, or an organization under another one) can give the members
+            Only scopes inside an organization (a project, or an organization under another one) can give the members
             above them a role. People join this one by invitation or a join link.
           </Alert>
         </Paper>

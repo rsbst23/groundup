@@ -5,10 +5,10 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { ResolvedSettingDto } from '../../api/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { RouterLink } from '../../components/RouterLink';
+import { AdminLink } from '../../routing/adminLinks';
+import { useAdminNavigate, usePageSearch } from '../../routing/adminPaths';
 import { ListTable, type ListColumn } from '../list/ListTable';
 import { usePageBack } from '../list/useListView';
 import { SignedOutPanel } from '../session/components/SignedOutPanel';
@@ -16,9 +16,8 @@ import { useSession } from '../session/sessionQuery';
 import { SettingValue } from './SettingValue';
 import { sourceText } from './settingDisplay';
 import { settingGroupsQueryOptions, settingsPageQueryOptions } from './settingsQuery';
-import { toSettingsSearch, toSettingsView } from './settingsSearch';
+import { toSettingsSearch, toSettingsView, type SettingsSearch } from './settingsSearch';
 
-const ROUTE = '/s/$scope/settings/';
 
 /**
  * The settings at the tab's scope (GU-91, mockup 1): the value that applies here and where it comes
@@ -34,8 +33,8 @@ export function SettingsPage() {
 }
 
 function SettingsTable({ scopeName }: { scopeName: string }) {
-  const navigate = useNavigate({ from: ROUTE });
-  const search = useSearch({ from: ROUTE });
+  const navigate = useAdminNavigate();
+  const search = usePageSearch<SettingsSearch>();
   const view = toSettingsView(search);
   const change = (next: typeof view, options?: { replace?: boolean }) =>
     void navigate({ search: toSettingsSearch(next), replace: options?.replace ?? false });
@@ -50,13 +49,9 @@ function SettingsTable({ scopeName }: { scopeName: string }) {
       sortField: 'name',
       render: (row) => (
         <Stack>
-          <RouterLink
-            from={ROUTE}
-            to="/s/$scope/settings/$key"
-            params={(prev) => ({ ...prev, key: row.definition.key })}
-          >
+          <AdminLink page={`settings/${row.definition.key}`}>
             {row.definition.displayName}
-          </RouterLink>
+          </AdminLink>
           <Typography variant="caption" color="text.secondary">
             {row.definition.key}
           </Typography>

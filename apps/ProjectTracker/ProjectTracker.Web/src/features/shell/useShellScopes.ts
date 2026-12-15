@@ -32,10 +32,3 @@ export function useShellScopes(): ShellScopes {
     },
   });
 }
-
-/** Whether the current address is one of the new ones (GU-117), which use the new shell. */
-export function useIsNewAddress(): boolean {
-  return useRouterState({
-    select: (state) => state.matches.some((m) => m.routeId === '/$org' || m.routeId === '/system'),
-  });
-}

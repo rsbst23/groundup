@@ -22,29 +22,41 @@ import { Route as OrgRecentRouteImport } from './routes/$org/recent'
 import { Route as OrgStarredRouteImport } from './routes/$org/starred'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as JoinTokenRouteImport } from './routes/join.$token'
-import { Route as SScopeRouteImport } from './routes/s.$scope'
 import { Route as SystemIndexRouteImport } from './routes/system/index'
+import { Route as OrgAdminAccessRouteImport } from './routes/$org/admin.access'
+import { Route as OrgAdminInvitationsRouteImport } from './routes/$org/admin.invitations'
+import { Route as OrgAdminJoinLinksRouteImport } from './routes/$org/admin.join-links'
+import { Route as OrgAdminMembersRouteImport } from './routes/$org/admin.members'
 import { Route as OrgAdminProjectsRouteImport } from './routes/$org/admin.projects'
 import { Route as OrgProjectsIndexRouteImport } from './routes/$org/projects.index'
 import { Route as OrgProjectsKeyRouteImport } from './routes/$org/projects.$key'
-import { Route as SScopeIndexRouteImport } from './routes/s.$scope/index'
-import { Route as SScopeAccessRouteImport } from './routes/s.$scope/access'
-import { Route as SScopeDataRouteImport } from './routes/s.$scope/data'
-import { Route as SScopeInvitationsRouteImport } from './routes/s.$scope/invitations'
-import { Route as SScopeJoinLinksRouteImport } from './routes/s.$scope/join-links'
-import { Route as SScopeMembersRouteImport } from './routes/s.$scope/members'
-import { Route as SScopeSystemMembersRouteImport } from './routes/s.$scope/system-members'
+import { Route as SystemAdminMembersRouteImport } from './routes/system/admin.members'
 import { Route as SystemAdminOrganizationsRouteImport } from './routes/system/admin.organizations'
+import { Route as SystemAdminSettingsDefinitionsRouteImport } from './routes/system/admin.settings-definitions'
+import { Route as OrgAdminPoliciesIndexRouteImport } from './routes/$org/admin.policies.index'
+import { Route as OrgAdminPoliciesPolicyIdRouteImport } from './routes/$org/admin.policies.$policyId'
+import { Route as OrgAdminRolesIndexRouteImport } from './routes/$org/admin.roles.index'
+import { Route as OrgAdminRolesRoleIdRouteImport } from './routes/$org/admin.roles.$roleId'
+import { Route as OrgAdminSettingsIndexRouteImport } from './routes/$org/admin.settings.index'
+import { Route as OrgAdminSettingsSettingKeyRouteImport } from './routes/$org/admin.settings.$settingKey'
 import { Route as OrgProjectsKeyIndexRouteImport } from './routes/$org/projects.$key/index'
 import { Route as OrgProjectsKeyIssuesRouteImport } from './routes/$org/projects.$key/issues'
-import { Route as SScopePoliciesIndexRouteImport } from './routes/s.$scope/policies.index'
-import { Route as SScopePoliciesPolicyIdRouteImport } from './routes/s.$scope/policies.$policyId'
-import { Route as SScopeRolesIndexRouteImport } from './routes/s.$scope/roles.index'
-import { Route as SScopeRolesRoleIdRouteImport } from './routes/s.$scope/roles.$roleId'
-import { Route as SScopeSettingsIndexRouteImport } from './routes/s.$scope/settings.index'
-import { Route as SScopeSettingsKeyRouteImport } from './routes/s.$scope/settings.$key'
-import { Route as SScopeSettingsAdminRouteImport } from './routes/s.$scope/settings.admin'
-import { Route as SScopeMembersUserIdPermissionsRouteImport } from './routes/s.$scope/members_.$userId.permissions'
+import { Route as SystemAdminPoliciesIndexRouteImport } from './routes/system/admin.policies.index'
+import { Route as SystemAdminPoliciesPolicyIdRouteImport } from './routes/system/admin.policies.$policyId'
+import { Route as SystemAdminRolesIndexRouteImport } from './routes/system/admin.roles.index'
+import { Route as SystemAdminRolesRoleIdRouteImport } from './routes/system/admin.roles.$roleId'
+import { Route as SystemAdminSettingsIndexRouteImport } from './routes/system/admin.settings.index'
+import { Route as SystemAdminSettingsSettingKeyRouteImport } from './routes/system/admin.settings.$settingKey'
+import { Route as OrgAdminMembersUserIdPermissionsRouteImport } from './routes/$org/admin.members_.$userId.permissions'
+import { Route as OrgProjectsKeyAdminAccessRouteImport } from './routes/$org/projects.$key/admin.access'
+import { Route as OrgProjectsKeyAdminMembersRouteImport } from './routes/$org/projects.$key/admin.members'
+import { Route as OrgProjectsKeyAdminPoliciesIndexRouteImport } from './routes/$org/projects.$key/admin.policies.index'
+import { Route as OrgProjectsKeyAdminPoliciesPolicyIdRouteImport } from './routes/$org/projects.$key/admin.policies.$policyId'
+import { Route as OrgProjectsKeyAdminRolesIndexRouteImport } from './routes/$org/projects.$key/admin.roles.index'
+import { Route as OrgProjectsKeyAdminRolesRoleIdRouteImport } from './routes/$org/projects.$key/admin.roles.$roleId'
+import { Route as OrgProjectsKeyAdminSettingsIndexRouteImport } from './routes/$org/projects.$key/admin.settings.index'
+import { Route as OrgProjectsKeyAdminSettingsSettingKeyRouteImport } from './routes/$org/projects.$key/admin.settings.$settingKey'
+import { Route as OrgProjectsKeyAdminMembersUserIdPermissionsRouteImport } from './routes/$org/projects.$key/admin.members_.$userId.permissions'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -111,15 +123,30 @@ const JoinTokenRoute = JoinTokenRouteImport.update({
   path: '/join/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SScopeRoute = SScopeRouteImport.update({
-  id: '/s/$scope',
-  path: '/s/$scope',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const SystemIndexRoute = SystemIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => SystemRoute,
+} as any)
+const OrgAdminAccessRoute = OrgAdminAccessRouteImport.update({
+  id: '/admin/access',
+  path: '/admin/access',
+  getParentRoute: () => OrgRoute,
+} as any)
+const OrgAdminInvitationsRoute = OrgAdminInvitationsRouteImport.update({
+  id: '/admin/invitations',
+  path: '/admin/invitations',
+  getParentRoute: () => OrgRoute,
+} as any)
+const OrgAdminJoinLinksRoute = OrgAdminJoinLinksRouteImport.update({
+  id: '/admin/join-links',
+  path: '/admin/join-links',
+  getParentRoute: () => OrgRoute,
+} as any)
+const OrgAdminMembersRoute = OrgAdminMembersRouteImport.update({
+  id: '/admin/members',
+  path: '/admin/members',
+  getParentRoute: () => OrgRoute,
 } as any)
 const OrgAdminProjectsRoute = OrgAdminProjectsRouteImport.update({
   id: '/admin/projects',
@@ -136,46 +163,54 @@ const OrgProjectsKeyRoute = OrgProjectsKeyRouteImport.update({
   path: '/projects/$key',
   getParentRoute: () => OrgRoute,
 } as any)
-const SScopeIndexRoute = SScopeIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => SScopeRoute,
-} as any)
-const SScopeAccessRoute = SScopeAccessRouteImport.update({
-  id: '/access',
-  path: '/access',
-  getParentRoute: () => SScopeRoute,
-} as any)
-const SScopeDataRoute = SScopeDataRouteImport.update({
-  id: '/data',
-  path: '/data',
-  getParentRoute: () => SScopeRoute,
-} as any)
-const SScopeInvitationsRoute = SScopeInvitationsRouteImport.update({
-  id: '/invitations',
-  path: '/invitations',
-  getParentRoute: () => SScopeRoute,
-} as any)
-const SScopeJoinLinksRoute = SScopeJoinLinksRouteImport.update({
-  id: '/join-links',
-  path: '/join-links',
-  getParentRoute: () => SScopeRoute,
-} as any)
-const SScopeMembersRoute = SScopeMembersRouteImport.update({
-  id: '/members',
-  path: '/members',
-  getParentRoute: () => SScopeRoute,
-} as any)
-const SScopeSystemMembersRoute = SScopeSystemMembersRouteImport.update({
-  id: '/system-members',
-  path: '/system-members',
-  getParentRoute: () => SScopeRoute,
+const SystemAdminMembersRoute = SystemAdminMembersRouteImport.update({
+  id: '/admin/members',
+  path: '/admin/members',
+  getParentRoute: () => SystemRoute,
 } as any)
 const SystemAdminOrganizationsRoute =
   SystemAdminOrganizationsRouteImport.update({
     id: '/admin/organizations',
     path: '/admin/organizations',
     getParentRoute: () => SystemRoute,
+  } as any)
+const SystemAdminSettingsDefinitionsRoute =
+  SystemAdminSettingsDefinitionsRouteImport.update({
+    id: '/admin/settings-definitions',
+    path: '/admin/settings-definitions',
+    getParentRoute: () => SystemRoute,
+  } as any)
+const OrgAdminPoliciesIndexRoute = OrgAdminPoliciesIndexRouteImport.update({
+  id: '/admin/policies/',
+  path: '/admin/policies/',
+  getParentRoute: () => OrgRoute,
+} as any)
+const OrgAdminPoliciesPolicyIdRoute =
+  OrgAdminPoliciesPolicyIdRouteImport.update({
+    id: '/admin/policies/$policyId',
+    path: '/admin/policies/$policyId',
+    getParentRoute: () => OrgRoute,
+  } as any)
+const OrgAdminRolesIndexRoute = OrgAdminRolesIndexRouteImport.update({
+  id: '/admin/roles/',
+  path: '/admin/roles/',
+  getParentRoute: () => OrgRoute,
+} as any)
+const OrgAdminRolesRoleIdRoute = OrgAdminRolesRoleIdRouteImport.update({
+  id: '/admin/roles/$roleId',
+  path: '/admin/roles/$roleId',
+  getParentRoute: () => OrgRoute,
+} as any)
+const OrgAdminSettingsIndexRoute = OrgAdminSettingsIndexRouteImport.update({
+  id: '/admin/settings/',
+  path: '/admin/settings/',
+  getParentRoute: () => OrgRoute,
+} as any)
+const OrgAdminSettingsSettingKeyRoute =
+  OrgAdminSettingsSettingKeyRouteImport.update({
+    id: '/admin/settings/$settingKey',
+    path: '/admin/settings/$settingKey',
+    getParentRoute: () => OrgRoute,
   } as any)
 const OrgProjectsKeyIndexRoute = OrgProjectsKeyIndexRouteImport.update({
   id: '/',
@@ -187,46 +222,99 @@ const OrgProjectsKeyIssuesRoute = OrgProjectsKeyIssuesRouteImport.update({
   path: '/issues',
   getParentRoute: () => OrgProjectsKeyRoute,
 } as any)
-const SScopePoliciesIndexRoute = SScopePoliciesIndexRouteImport.update({
-  id: '/policies/',
-  path: '/policies/',
-  getParentRoute: () => SScopeRoute,
+const SystemAdminPoliciesIndexRoute =
+  SystemAdminPoliciesIndexRouteImport.update({
+    id: '/admin/policies/',
+    path: '/admin/policies/',
+    getParentRoute: () => SystemRoute,
+  } as any)
+const SystemAdminPoliciesPolicyIdRoute =
+  SystemAdminPoliciesPolicyIdRouteImport.update({
+    id: '/admin/policies/$policyId',
+    path: '/admin/policies/$policyId',
+    getParentRoute: () => SystemRoute,
+  } as any)
+const SystemAdminRolesIndexRoute = SystemAdminRolesIndexRouteImport.update({
+  id: '/admin/roles/',
+  path: '/admin/roles/',
+  getParentRoute: () => SystemRoute,
 } as any)
-const SScopePoliciesPolicyIdRoute = SScopePoliciesPolicyIdRouteImport.update({
-  id: '/policies/$policyId',
-  path: '/policies/$policyId',
-  getParentRoute: () => SScopeRoute,
+const SystemAdminRolesRoleIdRoute = SystemAdminRolesRoleIdRouteImport.update({
+  id: '/admin/roles/$roleId',
+  path: '/admin/roles/$roleId',
+  getParentRoute: () => SystemRoute,
 } as any)
-const SScopeRolesIndexRoute = SScopeRolesIndexRouteImport.update({
-  id: '/roles/',
-  path: '/roles/',
-  getParentRoute: () => SScopeRoute,
-} as any)
-const SScopeRolesRoleIdRoute = SScopeRolesRoleIdRouteImport.update({
-  id: '/roles/$roleId',
-  path: '/roles/$roleId',
-  getParentRoute: () => SScopeRoute,
-} as any)
-const SScopeSettingsIndexRoute = SScopeSettingsIndexRouteImport.update({
-  id: '/settings/',
-  path: '/settings/',
-  getParentRoute: () => SScopeRoute,
-} as any)
-const SScopeSettingsKeyRoute = SScopeSettingsKeyRouteImport.update({
-  id: '/settings/$key',
-  path: '/settings/$key',
-  getParentRoute: () => SScopeRoute,
-} as any)
-const SScopeSettingsAdminRoute = SScopeSettingsAdminRouteImport.update({
-  id: '/settings/admin',
-  path: '/settings/admin',
-  getParentRoute: () => SScopeRoute,
-} as any)
-const SScopeMembersUserIdPermissionsRoute =
-  SScopeMembersUserIdPermissionsRouteImport.update({
-    id: '/members_/$userId/permissions',
-    path: '/members/$userId/permissions',
-    getParentRoute: () => SScopeRoute,
+const SystemAdminSettingsIndexRoute =
+  SystemAdminSettingsIndexRouteImport.update({
+    id: '/admin/settings/',
+    path: '/admin/settings/',
+    getParentRoute: () => SystemRoute,
+  } as any)
+const SystemAdminSettingsSettingKeyRoute =
+  SystemAdminSettingsSettingKeyRouteImport.update({
+    id: '/admin/settings/$settingKey',
+    path: '/admin/settings/$settingKey',
+    getParentRoute: () => SystemRoute,
+  } as any)
+const OrgAdminMembersUserIdPermissionsRoute =
+  OrgAdminMembersUserIdPermissionsRouteImport.update({
+    id: '/admin/members_/$userId/permissions',
+    path: '/admin/members/$userId/permissions',
+    getParentRoute: () => OrgRoute,
+  } as any)
+const OrgProjectsKeyAdminAccessRoute =
+  OrgProjectsKeyAdminAccessRouteImport.update({
+    id: '/admin/access',
+    path: '/admin/access',
+    getParentRoute: () => OrgProjectsKeyRoute,
+  } as any)
+const OrgProjectsKeyAdminMembersRoute =
+  OrgProjectsKeyAdminMembersRouteImport.update({
+    id: '/admin/members',
+    path: '/admin/members',
+    getParentRoute: () => OrgProjectsKeyRoute,
+  } as any)
+const OrgProjectsKeyAdminPoliciesIndexRoute =
+  OrgProjectsKeyAdminPoliciesIndexRouteImport.update({
+    id: '/admin/policies/',
+    path: '/admin/policies/',
+    getParentRoute: () => OrgProjectsKeyRoute,
+  } as any)
+const OrgProjectsKeyAdminPoliciesPolicyIdRoute =
+  OrgProjectsKeyAdminPoliciesPolicyIdRouteImport.update({
+    id: '/admin/policies/$policyId',
+    path: '/admin/policies/$policyId',
+    getParentRoute: () => OrgProjectsKeyRoute,
+  } as any)
+const OrgProjectsKeyAdminRolesIndexRoute =
+  OrgProjectsKeyAdminRolesIndexRouteImport.update({
+    id: '/admin/roles/',
+    path: '/admin/roles/',
+    getParentRoute: () => OrgProjectsKeyRoute,
+  } as any)
+const OrgProjectsKeyAdminRolesRoleIdRoute =
+  OrgProjectsKeyAdminRolesRoleIdRouteImport.update({
+    id: '/admin/roles/$roleId',
+    path: '/admin/roles/$roleId',
+    getParentRoute: () => OrgProjectsKeyRoute,
+  } as any)
+const OrgProjectsKeyAdminSettingsIndexRoute =
+  OrgProjectsKeyAdminSettingsIndexRouteImport.update({
+    id: '/admin/settings/',
+    path: '/admin/settings/',
+    getParentRoute: () => OrgProjectsKeyRoute,
+  } as any)
+const OrgProjectsKeyAdminSettingsSettingKeyRoute =
+  OrgProjectsKeyAdminSettingsSettingKeyRouteImport.update({
+    id: '/admin/settings/$settingKey',
+    path: '/admin/settings/$settingKey',
+    getParentRoute: () => OrgProjectsKeyRoute,
+  } as any)
+const OrgProjectsKeyAdminMembersUserIdPermissionsRoute =
+  OrgProjectsKeyAdminMembersUserIdPermissionsRouteImport.update({
+    id: '/admin/members_/$userId/permissions',
+    path: '/admin/members/$userId/permissions',
+    getParentRoute: () => OrgProjectsKeyRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -242,30 +330,42 @@ export interface FileRoutesByFullPath {
   '/$org/starred': typeof OrgStarredRoute
   '/invite/$token': typeof InviteTokenRoute
   '/join/$token': typeof JoinTokenRoute
-  '/s/$scope': typeof SScopeRouteWithChildren
   '/$org/': typeof OrgIndexRoute
   '/system/': typeof SystemIndexRoute
+  '/$org/admin/access': typeof OrgAdminAccessRoute
+  '/$org/admin/invitations': typeof OrgAdminInvitationsRoute
+  '/$org/admin/join-links': typeof OrgAdminJoinLinksRoute
+  '/$org/admin/members': typeof OrgAdminMembersRoute
   '/$org/admin/projects': typeof OrgAdminProjectsRoute
   '/$org/projects/$key': typeof OrgProjectsKeyRouteWithChildren
-  '/s/$scope/access': typeof SScopeAccessRoute
-  '/s/$scope/data': typeof SScopeDataRoute
-  '/s/$scope/invitations': typeof SScopeInvitationsRoute
-  '/s/$scope/join-links': typeof SScopeJoinLinksRoute
-  '/s/$scope/members': typeof SScopeMembersRoute
-  '/s/$scope/system-members': typeof SScopeSystemMembersRoute
+  '/system/admin/members': typeof SystemAdminMembersRoute
   '/system/admin/organizations': typeof SystemAdminOrganizationsRoute
+  '/system/admin/settings-definitions': typeof SystemAdminSettingsDefinitionsRoute
   '/$org/projects/': typeof OrgProjectsIndexRoute
-  '/s/$scope/': typeof SScopeIndexRoute
+  '/$org/admin/policies/$policyId': typeof OrgAdminPoliciesPolicyIdRoute
+  '/$org/admin/roles/$roleId': typeof OrgAdminRolesRoleIdRoute
+  '/$org/admin/settings/$settingKey': typeof OrgAdminSettingsSettingKeyRoute
   '/$org/projects/$key/issues': typeof OrgProjectsKeyIssuesRoute
-  '/s/$scope/policies/$policyId': typeof SScopePoliciesPolicyIdRoute
-  '/s/$scope/roles/$roleId': typeof SScopeRolesRoleIdRoute
-  '/s/$scope/settings/$key': typeof SScopeSettingsKeyRoute
-  '/s/$scope/settings/admin': typeof SScopeSettingsAdminRoute
+  '/system/admin/policies/$policyId': typeof SystemAdminPoliciesPolicyIdRoute
+  '/system/admin/roles/$roleId': typeof SystemAdminRolesRoleIdRoute
+  '/system/admin/settings/$settingKey': typeof SystemAdminSettingsSettingKeyRoute
+  '/$org/admin/policies/': typeof OrgAdminPoliciesIndexRoute
+  '/$org/admin/roles/': typeof OrgAdminRolesIndexRoute
+  '/$org/admin/settings/': typeof OrgAdminSettingsIndexRoute
   '/$org/projects/$key/': typeof OrgProjectsKeyIndexRoute
-  '/s/$scope/policies/': typeof SScopePoliciesIndexRoute
-  '/s/$scope/roles/': typeof SScopeRolesIndexRoute
-  '/s/$scope/settings/': typeof SScopeSettingsIndexRoute
-  '/s/$scope/members/$userId/permissions': typeof SScopeMembersUserIdPermissionsRoute
+  '/system/admin/policies/': typeof SystemAdminPoliciesIndexRoute
+  '/system/admin/roles/': typeof SystemAdminRolesIndexRoute
+  '/system/admin/settings/': typeof SystemAdminSettingsIndexRoute
+  '/$org/admin/members/$userId/permissions': typeof OrgAdminMembersUserIdPermissionsRoute
+  '/$org/projects/$key/admin/access': typeof OrgProjectsKeyAdminAccessRoute
+  '/$org/projects/$key/admin/members': typeof OrgProjectsKeyAdminMembersRoute
+  '/$org/projects/$key/admin/policies/$policyId': typeof OrgProjectsKeyAdminPoliciesPolicyIdRoute
+  '/$org/projects/$key/admin/roles/$roleId': typeof OrgProjectsKeyAdminRolesRoleIdRoute
+  '/$org/projects/$key/admin/settings/$settingKey': typeof OrgProjectsKeyAdminSettingsSettingKeyRoute
+  '/$org/projects/$key/admin/policies/': typeof OrgProjectsKeyAdminPoliciesIndexRoute
+  '/$org/projects/$key/admin/roles/': typeof OrgProjectsKeyAdminRolesIndexRoute
+  '/$org/projects/$key/admin/settings/': typeof OrgProjectsKeyAdminSettingsIndexRoute
+  '/$org/projects/$key/admin/members/$userId/permissions': typeof OrgProjectsKeyAdminMembersUserIdPermissionsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -280,26 +380,39 @@ export interface FileRoutesByTo {
   '/join/$token': typeof JoinTokenRoute
   '/$org': typeof OrgIndexRoute
   '/system': typeof SystemIndexRoute
+  '/$org/admin/access': typeof OrgAdminAccessRoute
+  '/$org/admin/invitations': typeof OrgAdminInvitationsRoute
+  '/$org/admin/join-links': typeof OrgAdminJoinLinksRoute
+  '/$org/admin/members': typeof OrgAdminMembersRoute
   '/$org/admin/projects': typeof OrgAdminProjectsRoute
-  '/s/$scope/access': typeof SScopeAccessRoute
-  '/s/$scope/data': typeof SScopeDataRoute
-  '/s/$scope/invitations': typeof SScopeInvitationsRoute
-  '/s/$scope/join-links': typeof SScopeJoinLinksRoute
-  '/s/$scope/members': typeof SScopeMembersRoute
-  '/s/$scope/system-members': typeof SScopeSystemMembersRoute
+  '/system/admin/members': typeof SystemAdminMembersRoute
   '/system/admin/organizations': typeof SystemAdminOrganizationsRoute
+  '/system/admin/settings-definitions': typeof SystemAdminSettingsDefinitionsRoute
   '/$org/projects': typeof OrgProjectsIndexRoute
-  '/s/$scope': typeof SScopeIndexRoute
+  '/$org/admin/policies/$policyId': typeof OrgAdminPoliciesPolicyIdRoute
+  '/$org/admin/roles/$roleId': typeof OrgAdminRolesRoleIdRoute
+  '/$org/admin/settings/$settingKey': typeof OrgAdminSettingsSettingKeyRoute
   '/$org/projects/$key/issues': typeof OrgProjectsKeyIssuesRoute
-  '/s/$scope/policies/$policyId': typeof SScopePoliciesPolicyIdRoute
-  '/s/$scope/roles/$roleId': typeof SScopeRolesRoleIdRoute
-  '/s/$scope/settings/$key': typeof SScopeSettingsKeyRoute
-  '/s/$scope/settings/admin': typeof SScopeSettingsAdminRoute
+  '/system/admin/policies/$policyId': typeof SystemAdminPoliciesPolicyIdRoute
+  '/system/admin/roles/$roleId': typeof SystemAdminRolesRoleIdRoute
+  '/system/admin/settings/$settingKey': typeof SystemAdminSettingsSettingKeyRoute
+  '/$org/admin/policies': typeof OrgAdminPoliciesIndexRoute
+  '/$org/admin/roles': typeof OrgAdminRolesIndexRoute
+  '/$org/admin/settings': typeof OrgAdminSettingsIndexRoute
   '/$org/projects/$key': typeof OrgProjectsKeyIndexRoute
-  '/s/$scope/policies': typeof SScopePoliciesIndexRoute
-  '/s/$scope/roles': typeof SScopeRolesIndexRoute
-  '/s/$scope/settings': typeof SScopeSettingsIndexRoute
-  '/s/$scope/members/$userId/permissions': typeof SScopeMembersUserIdPermissionsRoute
+  '/system/admin/policies': typeof SystemAdminPoliciesIndexRoute
+  '/system/admin/roles': typeof SystemAdminRolesIndexRoute
+  '/system/admin/settings': typeof SystemAdminSettingsIndexRoute
+  '/$org/admin/members/$userId/permissions': typeof OrgAdminMembersUserIdPermissionsRoute
+  '/$org/projects/$key/admin/access': typeof OrgProjectsKeyAdminAccessRoute
+  '/$org/projects/$key/admin/members': typeof OrgProjectsKeyAdminMembersRoute
+  '/$org/projects/$key/admin/policies/$policyId': typeof OrgProjectsKeyAdminPoliciesPolicyIdRoute
+  '/$org/projects/$key/admin/roles/$roleId': typeof OrgProjectsKeyAdminRolesRoleIdRoute
+  '/$org/projects/$key/admin/settings/$settingKey': typeof OrgProjectsKeyAdminSettingsSettingKeyRoute
+  '/$org/projects/$key/admin/policies': typeof OrgProjectsKeyAdminPoliciesIndexRoute
+  '/$org/projects/$key/admin/roles': typeof OrgProjectsKeyAdminRolesIndexRoute
+  '/$org/projects/$key/admin/settings': typeof OrgProjectsKeyAdminSettingsIndexRoute
+  '/$org/projects/$key/admin/members/$userId/permissions': typeof OrgProjectsKeyAdminMembersUserIdPermissionsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -315,30 +428,42 @@ export interface FileRoutesById {
   '/$org/starred': typeof OrgStarredRoute
   '/invite/$token': typeof InviteTokenRoute
   '/join/$token': typeof JoinTokenRoute
-  '/s/$scope': typeof SScopeRouteWithChildren
   '/$org/': typeof OrgIndexRoute
   '/system/': typeof SystemIndexRoute
+  '/$org/admin/access': typeof OrgAdminAccessRoute
+  '/$org/admin/invitations': typeof OrgAdminInvitationsRoute
+  '/$org/admin/join-links': typeof OrgAdminJoinLinksRoute
+  '/$org/admin/members': typeof OrgAdminMembersRoute
   '/$org/admin/projects': typeof OrgAdminProjectsRoute
   '/$org/projects/$key': typeof OrgProjectsKeyRouteWithChildren
-  '/s/$scope/access': typeof SScopeAccessRoute
-  '/s/$scope/data': typeof SScopeDataRoute
-  '/s/$scope/invitations': typeof SScopeInvitationsRoute
-  '/s/$scope/join-links': typeof SScopeJoinLinksRoute
-  '/s/$scope/members': typeof SScopeMembersRoute
-  '/s/$scope/system-members': typeof SScopeSystemMembersRoute
+  '/system/admin/members': typeof SystemAdminMembersRoute
   '/system/admin/organizations': typeof SystemAdminOrganizationsRoute
+  '/system/admin/settings-definitions': typeof SystemAdminSettingsDefinitionsRoute
   '/$org/projects/': typeof OrgProjectsIndexRoute
-  '/s/$scope/': typeof SScopeIndexRoute
+  '/$org/admin/policies/$policyId': typeof OrgAdminPoliciesPolicyIdRoute
+  '/$org/admin/roles/$roleId': typeof OrgAdminRolesRoleIdRoute
+  '/$org/admin/settings/$settingKey': typeof OrgAdminSettingsSettingKeyRoute
   '/$org/projects/$key/issues': typeof OrgProjectsKeyIssuesRoute
-  '/s/$scope/policies/$policyId': typeof SScopePoliciesPolicyIdRoute
-  '/s/$scope/roles/$roleId': typeof SScopeRolesRoleIdRoute
-  '/s/$scope/settings/$key': typeof SScopeSettingsKeyRoute
-  '/s/$scope/settings/admin': typeof SScopeSettingsAdminRoute
+  '/system/admin/policies/$policyId': typeof SystemAdminPoliciesPolicyIdRoute
+  '/system/admin/roles/$roleId': typeof SystemAdminRolesRoleIdRoute
+  '/system/admin/settings/$settingKey': typeof SystemAdminSettingsSettingKeyRoute
+  '/$org/admin/policies/': typeof OrgAdminPoliciesIndexRoute
+  '/$org/admin/roles/': typeof OrgAdminRolesIndexRoute
+  '/$org/admin/settings/': typeof OrgAdminSettingsIndexRoute
   '/$org/projects/$key/': typeof OrgProjectsKeyIndexRoute
-  '/s/$scope/policies/': typeof SScopePoliciesIndexRoute
-  '/s/$scope/roles/': typeof SScopeRolesIndexRoute
-  '/s/$scope/settings/': typeof SScopeSettingsIndexRoute
-  '/s/$scope/members_/$userId/permissions': typeof SScopeMembersUserIdPermissionsRoute
+  '/system/admin/policies/': typeof SystemAdminPoliciesIndexRoute
+  '/system/admin/roles/': typeof SystemAdminRolesIndexRoute
+  '/system/admin/settings/': typeof SystemAdminSettingsIndexRoute
+  '/$org/admin/members_/$userId/permissions': typeof OrgAdminMembersUserIdPermissionsRoute
+  '/$org/projects/$key/admin/access': typeof OrgProjectsKeyAdminAccessRoute
+  '/$org/projects/$key/admin/members': typeof OrgProjectsKeyAdminMembersRoute
+  '/$org/projects/$key/admin/policies/$policyId': typeof OrgProjectsKeyAdminPoliciesPolicyIdRoute
+  '/$org/projects/$key/admin/roles/$roleId': typeof OrgProjectsKeyAdminRolesRoleIdRoute
+  '/$org/projects/$key/admin/settings/$settingKey': typeof OrgProjectsKeyAdminSettingsSettingKeyRoute
+  '/$org/projects/$key/admin/policies/': typeof OrgProjectsKeyAdminPoliciesIndexRoute
+  '/$org/projects/$key/admin/roles/': typeof OrgProjectsKeyAdminRolesIndexRoute
+  '/$org/projects/$key/admin/settings/': typeof OrgProjectsKeyAdminSettingsIndexRoute
+  '/$org/projects/$key/admin/members_/$userId/permissions': typeof OrgProjectsKeyAdminMembersUserIdPermissionsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -355,30 +480,42 @@ export interface FileRouteTypes {
     | '/$org/starred'
     | '/invite/$token'
     | '/join/$token'
-    | '/s/$scope'
     | '/$org/'
     | '/system/'
+    | '/$org/admin/access'
+    | '/$org/admin/invitations'
+    | '/$org/admin/join-links'
+    | '/$org/admin/members'
     | '/$org/admin/projects'
     | '/$org/projects/$key'
-    | '/s/$scope/access'
-    | '/s/$scope/data'
-    | '/s/$scope/invitations'
-    | '/s/$scope/join-links'
-    | '/s/$scope/members'
-    | '/s/$scope/system-members'
+    | '/system/admin/members'
     | '/system/admin/organizations'
+    | '/system/admin/settings-definitions'
     | '/$org/projects/'
-    | '/s/$scope/'
+    | '/$org/admin/policies/$policyId'
+    | '/$org/admin/roles/$roleId'
+    | '/$org/admin/settings/$settingKey'
     | '/$org/projects/$key/issues'
-    | '/s/$scope/policies/$policyId'
-    | '/s/$scope/roles/$roleId'
-    | '/s/$scope/settings/$key'
-    | '/s/$scope/settings/admin'
+    | '/system/admin/policies/$policyId'
+    | '/system/admin/roles/$roleId'
+    | '/system/admin/settings/$settingKey'
+    | '/$org/admin/policies/'
+    | '/$org/admin/roles/'
+    | '/$org/admin/settings/'
     | '/$org/projects/$key/'
-    | '/s/$scope/policies/'
-    | '/s/$scope/roles/'
-    | '/s/$scope/settings/'
-    | '/s/$scope/members/$userId/permissions'
+    | '/system/admin/policies/'
+    | '/system/admin/roles/'
+    | '/system/admin/settings/'
+    | '/$org/admin/members/$userId/permissions'
+    | '/$org/projects/$key/admin/access'
+    | '/$org/projects/$key/admin/members'
+    | '/$org/projects/$key/admin/policies/$policyId'
+    | '/$org/projects/$key/admin/roles/$roleId'
+    | '/$org/projects/$key/admin/settings/$settingKey'
+    | '/$org/projects/$key/admin/policies/'
+    | '/$org/projects/$key/admin/roles/'
+    | '/$org/projects/$key/admin/settings/'
+    | '/$org/projects/$key/admin/members/$userId/permissions'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -393,26 +530,39 @@ export interface FileRouteTypes {
     | '/join/$token'
     | '/$org'
     | '/system'
+    | '/$org/admin/access'
+    | '/$org/admin/invitations'
+    | '/$org/admin/join-links'
+    | '/$org/admin/members'
     | '/$org/admin/projects'
-    | '/s/$scope/access'
-    | '/s/$scope/data'
-    | '/s/$scope/invitations'
-    | '/s/$scope/join-links'
-    | '/s/$scope/members'
-    | '/s/$scope/system-members'
+    | '/system/admin/members'
     | '/system/admin/organizations'
+    | '/system/admin/settings-definitions'
     | '/$org/projects'
-    | '/s/$scope'
+    | '/$org/admin/policies/$policyId'
+    | '/$org/admin/roles/$roleId'
+    | '/$org/admin/settings/$settingKey'
     | '/$org/projects/$key/issues'
-    | '/s/$scope/policies/$policyId'
-    | '/s/$scope/roles/$roleId'
-    | '/s/$scope/settings/$key'
-    | '/s/$scope/settings/admin'
+    | '/system/admin/policies/$policyId'
+    | '/system/admin/roles/$roleId'
+    | '/system/admin/settings/$settingKey'
+    | '/$org/admin/policies'
+    | '/$org/admin/roles'
+    | '/$org/admin/settings'
     | '/$org/projects/$key'
-    | '/s/$scope/policies'
-    | '/s/$scope/roles'
-    | '/s/$scope/settings'
-    | '/s/$scope/members/$userId/permissions'
+    | '/system/admin/policies'
+    | '/system/admin/roles'
+    | '/system/admin/settings'
+    | '/$org/admin/members/$userId/permissions'
+    | '/$org/projects/$key/admin/access'
+    | '/$org/projects/$key/admin/members'
+    | '/$org/projects/$key/admin/policies/$policyId'
+    | '/$org/projects/$key/admin/roles/$roleId'
+    | '/$org/projects/$key/admin/settings/$settingKey'
+    | '/$org/projects/$key/admin/policies'
+    | '/$org/projects/$key/admin/roles'
+    | '/$org/projects/$key/admin/settings'
+    | '/$org/projects/$key/admin/members/$userId/permissions'
   id:
     | '__root__'
     | '/'
@@ -427,30 +577,42 @@ export interface FileRouteTypes {
     | '/$org/starred'
     | '/invite/$token'
     | '/join/$token'
-    | '/s/$scope'
     | '/$org/'
     | '/system/'
+    | '/$org/admin/access'
+    | '/$org/admin/invitations'
+    | '/$org/admin/join-links'
+    | '/$org/admin/members'
     | '/$org/admin/projects'
     | '/$org/projects/$key'
-    | '/s/$scope/access'
-    | '/s/$scope/data'
-    | '/s/$scope/invitations'
-    | '/s/$scope/join-links'
-    | '/s/$scope/members'
-    | '/s/$scope/system-members'
+    | '/system/admin/members'
     | '/system/admin/organizations'
+    | '/system/admin/settings-definitions'
     | '/$org/projects/'
-    | '/s/$scope/'
+    | '/$org/admin/policies/$policyId'
+    | '/$org/admin/roles/$roleId'
+    | '/$org/admin/settings/$settingKey'
     | '/$org/projects/$key/issues'
-    | '/s/$scope/policies/$policyId'
-    | '/s/$scope/roles/$roleId'
-    | '/s/$scope/settings/$key'
-    | '/s/$scope/settings/admin'
+    | '/system/admin/policies/$policyId'
+    | '/system/admin/roles/$roleId'
+    | '/system/admin/settings/$settingKey'
+    | '/$org/admin/policies/'
+    | '/$org/admin/roles/'
+    | '/$org/admin/settings/'
     | '/$org/projects/$key/'
-    | '/s/$scope/policies/'
-    | '/s/$scope/roles/'
-    | '/s/$scope/settings/'
-    | '/s/$scope/members_/$userId/permissions'
+    | '/system/admin/policies/'
+    | '/system/admin/roles/'
+    | '/system/admin/settings/'
+    | '/$org/admin/members_/$userId/permissions'
+    | '/$org/projects/$key/admin/access'
+    | '/$org/projects/$key/admin/members'
+    | '/$org/projects/$key/admin/policies/$policyId'
+    | '/$org/projects/$key/admin/roles/$roleId'
+    | '/$org/projects/$key/admin/settings/$settingKey'
+    | '/$org/projects/$key/admin/policies/'
+    | '/$org/projects/$key/admin/roles/'
+    | '/$org/projects/$key/admin/settings/'
+    | '/$org/projects/$key/admin/members_/$userId/permissions'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -463,7 +625,6 @@ export interface RootRouteChildren {
   WizardRoute: typeof WizardRoute
   InviteTokenRoute: typeof InviteTokenRoute
   JoinTokenRoute: typeof JoinTokenRoute
-  SScopeRoute: typeof SScopeRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -559,19 +720,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof JoinTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/s/$scope': {
-      id: '/s/$scope'
-      path: '/s/$scope'
-      fullPath: '/s/$scope'
-      preLoaderRoute: typeof SScopeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/system/': {
       id: '/system/'
       path: '/'
       fullPath: '/system/'
       preLoaderRoute: typeof SystemIndexRouteImport
       parentRoute: typeof SystemRoute
+    }
+    '/$org/admin/access': {
+      id: '/$org/admin/access'
+      path: '/admin/access'
+      fullPath: '/$org/admin/access'
+      preLoaderRoute: typeof OrgAdminAccessRouteImport
+      parentRoute: typeof OrgRoute
+    }
+    '/$org/admin/invitations': {
+      id: '/$org/admin/invitations'
+      path: '/admin/invitations'
+      fullPath: '/$org/admin/invitations'
+      preLoaderRoute: typeof OrgAdminInvitationsRouteImport
+      parentRoute: typeof OrgRoute
+    }
+    '/$org/admin/join-links': {
+      id: '/$org/admin/join-links'
+      path: '/admin/join-links'
+      fullPath: '/$org/admin/join-links'
+      preLoaderRoute: typeof OrgAdminJoinLinksRouteImport
+      parentRoute: typeof OrgRoute
+    }
+    '/$org/admin/members': {
+      id: '/$org/admin/members'
+      path: '/admin/members'
+      fullPath: '/$org/admin/members'
+      preLoaderRoute: typeof OrgAdminMembersRouteImport
+      parentRoute: typeof OrgRoute
     }
     '/$org/admin/projects': {
       id: '/$org/admin/projects'
@@ -594,54 +776,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrgProjectsKeyRouteImport
       parentRoute: typeof OrgRoute
     }
-    '/s/$scope/': {
-      id: '/s/$scope/'
-      path: '/'
-      fullPath: '/s/$scope/'
-      preLoaderRoute: typeof SScopeIndexRouteImport
-      parentRoute: typeof SScopeRoute
-    }
-    '/s/$scope/access': {
-      id: '/s/$scope/access'
-      path: '/access'
-      fullPath: '/s/$scope/access'
-      preLoaderRoute: typeof SScopeAccessRouteImport
-      parentRoute: typeof SScopeRoute
-    }
-    '/s/$scope/data': {
-      id: '/s/$scope/data'
-      path: '/data'
-      fullPath: '/s/$scope/data'
-      preLoaderRoute: typeof SScopeDataRouteImport
-      parentRoute: typeof SScopeRoute
-    }
-    '/s/$scope/invitations': {
-      id: '/s/$scope/invitations'
-      path: '/invitations'
-      fullPath: '/s/$scope/invitations'
-      preLoaderRoute: typeof SScopeInvitationsRouteImport
-      parentRoute: typeof SScopeRoute
-    }
-    '/s/$scope/join-links': {
-      id: '/s/$scope/join-links'
-      path: '/join-links'
-      fullPath: '/s/$scope/join-links'
-      preLoaderRoute: typeof SScopeJoinLinksRouteImport
-      parentRoute: typeof SScopeRoute
-    }
-    '/s/$scope/members': {
-      id: '/s/$scope/members'
-      path: '/members'
-      fullPath: '/s/$scope/members'
-      preLoaderRoute: typeof SScopeMembersRouteImport
-      parentRoute: typeof SScopeRoute
-    }
-    '/s/$scope/system-members': {
-      id: '/s/$scope/system-members'
-      path: '/system-members'
-      fullPath: '/s/$scope/system-members'
-      preLoaderRoute: typeof SScopeSystemMembersRouteImport
-      parentRoute: typeof SScopeRoute
+    '/system/admin/members': {
+      id: '/system/admin/members'
+      path: '/admin/members'
+      fullPath: '/system/admin/members'
+      preLoaderRoute: typeof SystemAdminMembersRouteImport
+      parentRoute: typeof SystemRoute
     }
     '/system/admin/organizations': {
       id: '/system/admin/organizations'
@@ -649,6 +789,55 @@ declare module '@tanstack/react-router' {
       fullPath: '/system/admin/organizations'
       preLoaderRoute: typeof SystemAdminOrganizationsRouteImport
       parentRoute: typeof SystemRoute
+    }
+    '/system/admin/settings-definitions': {
+      id: '/system/admin/settings-definitions'
+      path: '/admin/settings-definitions'
+      fullPath: '/system/admin/settings-definitions'
+      preLoaderRoute: typeof SystemAdminSettingsDefinitionsRouteImport
+      parentRoute: typeof SystemRoute
+    }
+    '/$org/admin/policies/': {
+      id: '/$org/admin/policies/'
+      path: '/admin/policies'
+      fullPath: '/$org/admin/policies/'
+      preLoaderRoute: typeof OrgAdminPoliciesIndexRouteImport
+      parentRoute: typeof OrgRoute
+    }
+    '/$org/admin/policies/$policyId': {
+      id: '/$org/admin/policies/$policyId'
+      path: '/admin/policies/$policyId'
+      fullPath: '/$org/admin/policies/$policyId'
+      preLoaderRoute: typeof OrgAdminPoliciesPolicyIdRouteImport
+      parentRoute: typeof OrgRoute
+    }
+    '/$org/admin/roles/': {
+      id: '/$org/admin/roles/'
+      path: '/admin/roles'
+      fullPath: '/$org/admin/roles/'
+      preLoaderRoute: typeof OrgAdminRolesIndexRouteImport
+      parentRoute: typeof OrgRoute
+    }
+    '/$org/admin/roles/$roleId': {
+      id: '/$org/admin/roles/$roleId'
+      path: '/admin/roles/$roleId'
+      fullPath: '/$org/admin/roles/$roleId'
+      preLoaderRoute: typeof OrgAdminRolesRoleIdRouteImport
+      parentRoute: typeof OrgRoute
+    }
+    '/$org/admin/settings/': {
+      id: '/$org/admin/settings/'
+      path: '/admin/settings'
+      fullPath: '/$org/admin/settings/'
+      preLoaderRoute: typeof OrgAdminSettingsIndexRouteImport
+      parentRoute: typeof OrgRoute
+    }
+    '/$org/admin/settings/$settingKey': {
+      id: '/$org/admin/settings/$settingKey'
+      path: '/admin/settings/$settingKey'
+      fullPath: '/$org/admin/settings/$settingKey'
+      preLoaderRoute: typeof OrgAdminSettingsSettingKeyRouteImport
+      parentRoute: typeof OrgRoute
     }
     '/$org/projects/$key/': {
       id: '/$org/projects/$key/'
@@ -664,61 +853,117 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrgProjectsKeyIssuesRouteImport
       parentRoute: typeof OrgProjectsKeyRoute
     }
-    '/s/$scope/policies/': {
-      id: '/s/$scope/policies/'
-      path: '/policies'
-      fullPath: '/s/$scope/policies/'
-      preLoaderRoute: typeof SScopePoliciesIndexRouteImport
-      parentRoute: typeof SScopeRoute
+    '/system/admin/policies/': {
+      id: '/system/admin/policies/'
+      path: '/admin/policies'
+      fullPath: '/system/admin/policies/'
+      preLoaderRoute: typeof SystemAdminPoliciesIndexRouteImport
+      parentRoute: typeof SystemRoute
     }
-    '/s/$scope/policies/$policyId': {
-      id: '/s/$scope/policies/$policyId'
-      path: '/policies/$policyId'
-      fullPath: '/s/$scope/policies/$policyId'
-      preLoaderRoute: typeof SScopePoliciesPolicyIdRouteImport
-      parentRoute: typeof SScopeRoute
+    '/system/admin/policies/$policyId': {
+      id: '/system/admin/policies/$policyId'
+      path: '/admin/policies/$policyId'
+      fullPath: '/system/admin/policies/$policyId'
+      preLoaderRoute: typeof SystemAdminPoliciesPolicyIdRouteImport
+      parentRoute: typeof SystemRoute
     }
-    '/s/$scope/roles/': {
-      id: '/s/$scope/roles/'
-      path: '/roles'
-      fullPath: '/s/$scope/roles/'
-      preLoaderRoute: typeof SScopeRolesIndexRouteImport
-      parentRoute: typeof SScopeRoute
+    '/system/admin/roles/': {
+      id: '/system/admin/roles/'
+      path: '/admin/roles'
+      fullPath: '/system/admin/roles/'
+      preLoaderRoute: typeof SystemAdminRolesIndexRouteImport
+      parentRoute: typeof SystemRoute
     }
-    '/s/$scope/roles/$roleId': {
-      id: '/s/$scope/roles/$roleId'
-      path: '/roles/$roleId'
-      fullPath: '/s/$scope/roles/$roleId'
-      preLoaderRoute: typeof SScopeRolesRoleIdRouteImport
-      parentRoute: typeof SScopeRoute
+    '/system/admin/roles/$roleId': {
+      id: '/system/admin/roles/$roleId'
+      path: '/admin/roles/$roleId'
+      fullPath: '/system/admin/roles/$roleId'
+      preLoaderRoute: typeof SystemAdminRolesRoleIdRouteImport
+      parentRoute: typeof SystemRoute
     }
-    '/s/$scope/settings/': {
-      id: '/s/$scope/settings/'
-      path: '/settings'
-      fullPath: '/s/$scope/settings/'
-      preLoaderRoute: typeof SScopeSettingsIndexRouteImport
-      parentRoute: typeof SScopeRoute
+    '/system/admin/settings/': {
+      id: '/system/admin/settings/'
+      path: '/admin/settings'
+      fullPath: '/system/admin/settings/'
+      preLoaderRoute: typeof SystemAdminSettingsIndexRouteImport
+      parentRoute: typeof SystemRoute
     }
-    '/s/$scope/settings/$key': {
-      id: '/s/$scope/settings/$key'
-      path: '/settings/$key'
-      fullPath: '/s/$scope/settings/$key'
-      preLoaderRoute: typeof SScopeSettingsKeyRouteImport
-      parentRoute: typeof SScopeRoute
+    '/system/admin/settings/$settingKey': {
+      id: '/system/admin/settings/$settingKey'
+      path: '/admin/settings/$settingKey'
+      fullPath: '/system/admin/settings/$settingKey'
+      preLoaderRoute: typeof SystemAdminSettingsSettingKeyRouteImport
+      parentRoute: typeof SystemRoute
     }
-    '/s/$scope/settings/admin': {
-      id: '/s/$scope/settings/admin'
-      path: '/settings/admin'
-      fullPath: '/s/$scope/settings/admin'
-      preLoaderRoute: typeof SScopeSettingsAdminRouteImport
-      parentRoute: typeof SScopeRoute
+    '/$org/admin/members_/$userId/permissions': {
+      id: '/$org/admin/members_/$userId/permissions'
+      path: '/admin/members/$userId/permissions'
+      fullPath: '/$org/admin/members/$userId/permissions'
+      preLoaderRoute: typeof OrgAdminMembersUserIdPermissionsRouteImport
+      parentRoute: typeof OrgRoute
     }
-    '/s/$scope/members_/$userId/permissions': {
-      id: '/s/$scope/members_/$userId/permissions'
-      path: '/members/$userId/permissions'
-      fullPath: '/s/$scope/members/$userId/permissions'
-      preLoaderRoute: typeof SScopeMembersUserIdPermissionsRouteImport
-      parentRoute: typeof SScopeRoute
+    '/$org/projects/$key/admin/access': {
+      id: '/$org/projects/$key/admin/access'
+      path: '/admin/access'
+      fullPath: '/$org/projects/$key/admin/access'
+      preLoaderRoute: typeof OrgProjectsKeyAdminAccessRouteImport
+      parentRoute: typeof OrgProjectsKeyRoute
+    }
+    '/$org/projects/$key/admin/members': {
+      id: '/$org/projects/$key/admin/members'
+      path: '/admin/members'
+      fullPath: '/$org/projects/$key/admin/members'
+      preLoaderRoute: typeof OrgProjectsKeyAdminMembersRouteImport
+      parentRoute: typeof OrgProjectsKeyRoute
+    }
+    '/$org/projects/$key/admin/policies/': {
+      id: '/$org/projects/$key/admin/policies/'
+      path: '/admin/policies'
+      fullPath: '/$org/projects/$key/admin/policies/'
+      preLoaderRoute: typeof OrgProjectsKeyAdminPoliciesIndexRouteImport
+      parentRoute: typeof OrgProjectsKeyRoute
+    }
+    '/$org/projects/$key/admin/policies/$policyId': {
+      id: '/$org/projects/$key/admin/policies/$policyId'
+      path: '/admin/policies/$policyId'
+      fullPath: '/$org/projects/$key/admin/policies/$policyId'
+      preLoaderRoute: typeof OrgProjectsKeyAdminPoliciesPolicyIdRouteImport
+      parentRoute: typeof OrgProjectsKeyRoute
+    }
+    '/$org/projects/$key/admin/roles/': {
+      id: '/$org/projects/$key/admin/roles/'
+      path: '/admin/roles'
+      fullPath: '/$org/projects/$key/admin/roles/'
+      preLoaderRoute: typeof OrgProjectsKeyAdminRolesIndexRouteImport
+      parentRoute: typeof OrgProjectsKeyRoute
+    }
+    '/$org/projects/$key/admin/roles/$roleId': {
+      id: '/$org/projects/$key/admin/roles/$roleId'
+      path: '/admin/roles/$roleId'
+      fullPath: '/$org/projects/$key/admin/roles/$roleId'
+      preLoaderRoute: typeof OrgProjectsKeyAdminRolesRoleIdRouteImport
+      parentRoute: typeof OrgProjectsKeyRoute
+    }
+    '/$org/projects/$key/admin/settings/': {
+      id: '/$org/projects/$key/admin/settings/'
+      path: '/admin/settings'
+      fullPath: '/$org/projects/$key/admin/settings/'
+      preLoaderRoute: typeof OrgProjectsKeyAdminSettingsIndexRouteImport
+      parentRoute: typeof OrgProjectsKeyRoute
+    }
+    '/$org/projects/$key/admin/settings/$settingKey': {
+      id: '/$org/projects/$key/admin/settings/$settingKey'
+      path: '/admin/settings/$settingKey'
+      fullPath: '/$org/projects/$key/admin/settings/$settingKey'
+      preLoaderRoute: typeof OrgProjectsKeyAdminSettingsSettingKeyRouteImport
+      parentRoute: typeof OrgProjectsKeyRoute
+    }
+    '/$org/projects/$key/admin/members_/$userId/permissions': {
+      id: '/$org/projects/$key/admin/members_/$userId/permissions'
+      path: '/admin/members/$userId/permissions'
+      fullPath: '/$org/projects/$key/admin/members/$userId/permissions'
+      preLoaderRoute: typeof OrgProjectsKeyAdminMembersUserIdPermissionsRouteImport
+      parentRoute: typeof OrgProjectsKeyRoute
     }
   }
 }
@@ -726,11 +971,32 @@ declare module '@tanstack/react-router' {
 interface OrgProjectsKeyRouteChildren {
   OrgProjectsKeyIssuesRoute: typeof OrgProjectsKeyIssuesRoute
   OrgProjectsKeyIndexRoute: typeof OrgProjectsKeyIndexRoute
+  OrgProjectsKeyAdminAccessRoute: typeof OrgProjectsKeyAdminAccessRoute
+  OrgProjectsKeyAdminMembersRoute: typeof OrgProjectsKeyAdminMembersRoute
+  OrgProjectsKeyAdminPoliciesPolicyIdRoute: typeof OrgProjectsKeyAdminPoliciesPolicyIdRoute
+  OrgProjectsKeyAdminRolesRoleIdRoute: typeof OrgProjectsKeyAdminRolesRoleIdRoute
+  OrgProjectsKeyAdminSettingsSettingKeyRoute: typeof OrgProjectsKeyAdminSettingsSettingKeyRoute
+  OrgProjectsKeyAdminPoliciesIndexRoute: typeof OrgProjectsKeyAdminPoliciesIndexRoute
+  OrgProjectsKeyAdminRolesIndexRoute: typeof OrgProjectsKeyAdminRolesIndexRoute
+  OrgProjectsKeyAdminSettingsIndexRoute: typeof OrgProjectsKeyAdminSettingsIndexRoute
+  OrgProjectsKeyAdminMembersUserIdPermissionsRoute: typeof OrgProjectsKeyAdminMembersUserIdPermissionsRoute
 }
 
 const OrgProjectsKeyRouteChildren: OrgProjectsKeyRouteChildren = {
   OrgProjectsKeyIssuesRoute: OrgProjectsKeyIssuesRoute,
   OrgProjectsKeyIndexRoute: OrgProjectsKeyIndexRoute,
+  OrgProjectsKeyAdminAccessRoute: OrgProjectsKeyAdminAccessRoute,
+  OrgProjectsKeyAdminMembersRoute: OrgProjectsKeyAdminMembersRoute,
+  OrgProjectsKeyAdminPoliciesPolicyIdRoute:
+    OrgProjectsKeyAdminPoliciesPolicyIdRoute,
+  OrgProjectsKeyAdminRolesRoleIdRoute: OrgProjectsKeyAdminRolesRoleIdRoute,
+  OrgProjectsKeyAdminSettingsSettingKeyRoute:
+    OrgProjectsKeyAdminSettingsSettingKeyRoute,
+  OrgProjectsKeyAdminPoliciesIndexRoute: OrgProjectsKeyAdminPoliciesIndexRoute,
+  OrgProjectsKeyAdminRolesIndexRoute: OrgProjectsKeyAdminRolesIndexRoute,
+  OrgProjectsKeyAdminSettingsIndexRoute: OrgProjectsKeyAdminSettingsIndexRoute,
+  OrgProjectsKeyAdminMembersUserIdPermissionsRoute:
+    OrgProjectsKeyAdminMembersUserIdPermissionsRoute,
 }
 
 const OrgProjectsKeyRouteWithChildren = OrgProjectsKeyRoute._addFileChildren(
@@ -742,9 +1008,20 @@ interface OrgRouteChildren {
   OrgRecentRoute: typeof OrgRecentRoute
   OrgStarredRoute: typeof OrgStarredRoute
   OrgIndexRoute: typeof OrgIndexRoute
+  OrgAdminAccessRoute: typeof OrgAdminAccessRoute
+  OrgAdminInvitationsRoute: typeof OrgAdminInvitationsRoute
+  OrgAdminJoinLinksRoute: typeof OrgAdminJoinLinksRoute
+  OrgAdminMembersRoute: typeof OrgAdminMembersRoute
   OrgAdminProjectsRoute: typeof OrgAdminProjectsRoute
   OrgProjectsKeyRoute: typeof OrgProjectsKeyRouteWithChildren
   OrgProjectsIndexRoute: typeof OrgProjectsIndexRoute
+  OrgAdminPoliciesPolicyIdRoute: typeof OrgAdminPoliciesPolicyIdRoute
+  OrgAdminRolesRoleIdRoute: typeof OrgAdminRolesRoleIdRoute
+  OrgAdminSettingsSettingKeyRoute: typeof OrgAdminSettingsSettingKeyRoute
+  OrgAdminPoliciesIndexRoute: typeof OrgAdminPoliciesIndexRoute
+  OrgAdminRolesIndexRoute: typeof OrgAdminRolesIndexRoute
+  OrgAdminSettingsIndexRoute: typeof OrgAdminSettingsIndexRoute
+  OrgAdminMembersUserIdPermissionsRoute: typeof OrgAdminMembersUserIdPermissionsRoute
 }
 
 const OrgRouteChildren: OrgRouteChildren = {
@@ -752,64 +1029,52 @@ const OrgRouteChildren: OrgRouteChildren = {
   OrgRecentRoute: OrgRecentRoute,
   OrgStarredRoute: OrgStarredRoute,
   OrgIndexRoute: OrgIndexRoute,
+  OrgAdminAccessRoute: OrgAdminAccessRoute,
+  OrgAdminInvitationsRoute: OrgAdminInvitationsRoute,
+  OrgAdminJoinLinksRoute: OrgAdminJoinLinksRoute,
+  OrgAdminMembersRoute: OrgAdminMembersRoute,
   OrgAdminProjectsRoute: OrgAdminProjectsRoute,
   OrgProjectsKeyRoute: OrgProjectsKeyRouteWithChildren,
   OrgProjectsIndexRoute: OrgProjectsIndexRoute,
+  OrgAdminPoliciesPolicyIdRoute: OrgAdminPoliciesPolicyIdRoute,
+  OrgAdminRolesRoleIdRoute: OrgAdminRolesRoleIdRoute,
+  OrgAdminSettingsSettingKeyRoute: OrgAdminSettingsSettingKeyRoute,
+  OrgAdminPoliciesIndexRoute: OrgAdminPoliciesIndexRoute,
+  OrgAdminRolesIndexRoute: OrgAdminRolesIndexRoute,
+  OrgAdminSettingsIndexRoute: OrgAdminSettingsIndexRoute,
+  OrgAdminMembersUserIdPermissionsRoute: OrgAdminMembersUserIdPermissionsRoute,
 }
 
 const OrgRouteWithChildren = OrgRoute._addFileChildren(OrgRouteChildren)
 
 interface SystemRouteChildren {
   SystemIndexRoute: typeof SystemIndexRoute
+  SystemAdminMembersRoute: typeof SystemAdminMembersRoute
   SystemAdminOrganizationsRoute: typeof SystemAdminOrganizationsRoute
+  SystemAdminSettingsDefinitionsRoute: typeof SystemAdminSettingsDefinitionsRoute
+  SystemAdminPoliciesPolicyIdRoute: typeof SystemAdminPoliciesPolicyIdRoute
+  SystemAdminRolesRoleIdRoute: typeof SystemAdminRolesRoleIdRoute
+  SystemAdminSettingsSettingKeyRoute: typeof SystemAdminSettingsSettingKeyRoute
+  SystemAdminPoliciesIndexRoute: typeof SystemAdminPoliciesIndexRoute
+  SystemAdminRolesIndexRoute: typeof SystemAdminRolesIndexRoute
+  SystemAdminSettingsIndexRoute: typeof SystemAdminSettingsIndexRoute
 }
 
 const SystemRouteChildren: SystemRouteChildren = {
   SystemIndexRoute: SystemIndexRoute,
+  SystemAdminMembersRoute: SystemAdminMembersRoute,
   SystemAdminOrganizationsRoute: SystemAdminOrganizationsRoute,
+  SystemAdminSettingsDefinitionsRoute: SystemAdminSettingsDefinitionsRoute,
+  SystemAdminPoliciesPolicyIdRoute: SystemAdminPoliciesPolicyIdRoute,
+  SystemAdminRolesRoleIdRoute: SystemAdminRolesRoleIdRoute,
+  SystemAdminSettingsSettingKeyRoute: SystemAdminSettingsSettingKeyRoute,
+  SystemAdminPoliciesIndexRoute: SystemAdminPoliciesIndexRoute,
+  SystemAdminRolesIndexRoute: SystemAdminRolesIndexRoute,
+  SystemAdminSettingsIndexRoute: SystemAdminSettingsIndexRoute,
 }
 
 const SystemRouteWithChildren =
   SystemRoute._addFileChildren(SystemRouteChildren)
-
-interface SScopeRouteChildren {
-  SScopeAccessRoute: typeof SScopeAccessRoute
-  SScopeDataRoute: typeof SScopeDataRoute
-  SScopeInvitationsRoute: typeof SScopeInvitationsRoute
-  SScopeJoinLinksRoute: typeof SScopeJoinLinksRoute
-  SScopeMembersRoute: typeof SScopeMembersRoute
-  SScopeSystemMembersRoute: typeof SScopeSystemMembersRoute
-  SScopeIndexRoute: typeof SScopeIndexRoute
-  SScopePoliciesPolicyIdRoute: typeof SScopePoliciesPolicyIdRoute
-  SScopeRolesRoleIdRoute: typeof SScopeRolesRoleIdRoute
-  SScopeSettingsKeyRoute: typeof SScopeSettingsKeyRoute
-  SScopeSettingsAdminRoute: typeof SScopeSettingsAdminRoute
-  SScopePoliciesIndexRoute: typeof SScopePoliciesIndexRoute
-  SScopeRolesIndexRoute: typeof SScopeRolesIndexRoute
-  SScopeSettingsIndexRoute: typeof SScopeSettingsIndexRoute
-  SScopeMembersUserIdPermissionsRoute: typeof SScopeMembersUserIdPermissionsRoute
-}
-
-const SScopeRouteChildren: SScopeRouteChildren = {
-  SScopeAccessRoute: SScopeAccessRoute,
-  SScopeDataRoute: SScopeDataRoute,
-  SScopeInvitationsRoute: SScopeInvitationsRoute,
-  SScopeJoinLinksRoute: SScopeJoinLinksRoute,
-  SScopeMembersRoute: SScopeMembersRoute,
-  SScopeSystemMembersRoute: SScopeSystemMembersRoute,
-  SScopeIndexRoute: SScopeIndexRoute,
-  SScopePoliciesPolicyIdRoute: SScopePoliciesPolicyIdRoute,
-  SScopeRolesRoleIdRoute: SScopeRolesRoleIdRoute,
-  SScopeSettingsKeyRoute: SScopeSettingsKeyRoute,
-  SScopeSettingsAdminRoute: SScopeSettingsAdminRoute,
-  SScopePoliciesIndexRoute: SScopePoliciesIndexRoute,
-  SScopeRolesIndexRoute: SScopeRolesIndexRoute,
-  SScopeSettingsIndexRoute: SScopeSettingsIndexRoute,
-  SScopeMembersUserIdPermissionsRoute: SScopeMembersUserIdPermissionsRoute,
-}
-
-const SScopeRouteWithChildren =
-  SScopeRoute._addFileChildren(SScopeRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -821,7 +1086,6 @@ const rootRouteChildren: RootRouteChildren = {
   WizardRoute: WizardRoute,
   InviteTokenRoute: InviteTokenRoute,
   JoinTokenRoute: JoinTokenRoute,
-  SScopeRoute: SScopeRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

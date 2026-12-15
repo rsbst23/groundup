@@ -7,12 +7,13 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { listScopeChildren } from '../../api/scopes';
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { useParams } from '@tanstack/react-router';
 import { EffectiveDecision, effectiveDecisionLabel, MembershipStatus, membershipStatusLabel } from '../../api/labels';
 import type { EffectivePermissionDto } from '../../api/types';
 import { ApiError } from '../../api/errors';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { RouterLink } from '../../components/RouterLink';
+import { AdminLink } from '../../routing/adminLinks';
+import { useAdminNavigate, usePageSearch } from '../../routing/adminPaths';
 import { PermissionKeys } from '../access/permissions';
 import { RequirePermission } from '../access/RequirePermission';
 import { RequireTenant } from '../access/RequireTenant';
@@ -22,11 +23,9 @@ import { permissionModulesQueryOptions } from '../policies/policiesQuery';
 import { useSession } from '../session/sessionQuery';
 import { childLevels, scopeKey } from '../scopes/scopeTree';
 import { useScopeLevels } from '../scopes/useScopeLevels';
-import { membersListSearch, parseAt, toMemberPermissionsSearch, toMemberPermissionsState, whyLines } from './memberPermissions';
+import { membersListSearch, parseAt, toMemberPermissionsSearch, toMemberPermissionsState, whyLines, type MemberPermissionsSearch } from './memberPermissions';
 import { memberName, memberPermissionsQueryOptions, memberQueryOptions } from './membersQuery';
 
-/** The route's id (the trailing underscore keeps it out of members); its path is /s/$scope/members/$userId/permissions. */
-const ROUTE = '/s/$scope/members_/$userId/permissions';
 
 const effectOptions: StatusOption[] = [EffectiveDecision.Allowed, EffectiveDecision.Denied, EffectiveDecision.NotGranted].map(
   (value) => ({ value, label: effectiveDecisionLabel(value) }),
@@ -51,9 +50,10 @@ export function MemberPermissionsPage() {
 function MemberPermissions() {
   const { me } = useSession();
   const tenantId = me!.tenantId!;
-  const { userId } = useParams({ from: ROUTE });
-  const search = useSearch({ from: ROUTE });
-  const navigate = useNavigate({ from: '/s/$scope/members/$userId/permissions' });
+  // The same page under every scope's administration (GU-117): …/admin/members/{userId}/permissions
+  const { userId } = useParams({ strict: false }) as { userId: string };
+  const search = usePageSearch<MemberPermissionsSearch>();
+  const navigate = useAdminNavigate();
   const member = useQuery(memberQueryOptions(tenantId, userId));
 
   const state = toMemberPermissionsState(search.permissions);
@@ -61,22 +61,22 @@ function MemberPermissions() {
     state,
     change: (next, options) =>
       void navigate({
-        search: (prev) => ({ ...prev, permissions: toMemberPermissionsSearch({ ...next, module: state.module }) }),
+        search: { ...search, permissions: toMemberPermissionsSearch({ ...next, module: state.module }) },
         replace: options?.replace ?? false,
       }),
   };
   const setModule = (module: string | undefined) =>
-    void navigate({ search: (prev) => ({ ...prev, permissions: toMemberPermissionsSearch({ ...state, module, page: 1 }) }) });
+    void navigate({ search: { ...search, permissions: toMemberPermissionsSearch({ ...state, module, page: 1 }) } });
   const at = parseAt(search.at);
-  const setAt = (next: string | undefined) => void navigate({ search: (prev) => ({ ...prev, at: next }) });
+  const setAt = (next: string | undefined) => void navigate({ search: { ...search, at: next } });
   const permissions = useQuery({ ...memberPermissionsQueryOptions(tenantId, userId, state, at), enabled: member.isSuccess });
   usePageBack(permissions.data, permissions.isPlaceholderData, view);
   const modules = useQuery(permissionModulesQueryOptions());
 
   const back = (
-    <RouterLink from="/s/$scope/members/$userId/permissions" to="/s/$scope/members" search={membersListSearch(search)}>
+    <AdminLink page="members" search={membersListSearch(search)}>
       ‹ Members
-    </RouterLink>
+    </AdminLink>
   );
 
   if (member.isPending) {

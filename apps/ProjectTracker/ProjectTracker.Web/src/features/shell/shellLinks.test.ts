@@ -42,6 +42,13 @@ describe('the gear (GU-117)', () => {
     expect(items.find((i) => i.label === 'Invitations')?.reason).toBe('Needs the permission auth.invitations.send');
   });
 
+  it('a child organization also has Access', () => {
+    const items = organizationItems({ ...acme, key: 'acme-west' }, [acme, system], me({ allPermissions: true }));
+
+    expect(labels(items).slice(0, 2)).toEqual(['Members', 'Access']);
+    expect(items[1]?.href).toBe('/acme-west/admin/access');
+  });
+
   it('opens Members to someone who may only add people', () => {
     const items = organizationItems(acme, [system], me({ permissions: ['auth.roles.assign'] }));
 

@@ -28,11 +28,12 @@ builder.Services.AddGroundUpPostgres<ProjectTrackerDbContext>(connectionString);
 builder.Services.AddGroundUpEvents();
 builder.Services.AddGroundUpServices(typeof(Program).Assembly);
 builder.Services.AddGroundUpApi();
-// Levels (GU-105): System and Tenant from GroundUp, plus the sample's Workspace. Roles held
-// in the tenant do not count inside a workspace; access there is explicit.
+// Levels (GU-105): System and Tenant from GroundUp, plus Project Tracker's projects (the level key stays
+// workspace until GU-113; GU-117 shows it as Project). Roles held in the organization do not count inside a
+// project; access there is explicit, or the project's implicit role (GU-116).
 builder.Services.AddGroundUpScopes(levels => levels.AddLevel(
-    WorkspaceScopeHierarchy.Key, "Workspace", ScopeLevelKeys.Tenant, inheritsRoles: false,
-    description: "A workspace inside a tenant; access is granted per workspace."));
+    WorkspaceScopeHierarchy.Key, "Project", ScopeLevelKeys.Tenant, inheritsRoles: false,
+    description: "A project inside an organization; access is granted per project."));
 builder.Services.AddScopeHierarchy<WorkspaceScopeHierarchy>();
 builder.Services.AddGroundUpSettings();
 builder.Services.AddGroundUpBootstrap(builder.Configuration);

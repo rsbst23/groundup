@@ -18,6 +18,8 @@ export function toSettingsSearch(view: SettingsListView): SettingsSearch {
 }
 
 /** A setting's page: "Only show overrides" is in the URL, so a refresh or a copied link keeps it (GU-91). */
+export type SettingSearch = z.infer<typeof settingSearchSchema>;
+
 export const settingSearchSchema = z.object({
   overrides: z.preprocess((v) => v === true || v === 'true', z.boolean()).optional().catch(undefined),
 });

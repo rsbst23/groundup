@@ -28,7 +28,7 @@ describe('routes', () => {
   it('finds the route files', () => {
     expect(paths).toContain('/');
     expect(paths).toContain('/wizard');
-    expect(paths).toContain('/s/$scope/members');
+    expect(paths).toContain('/$org/admin/members');
   });
 
   it.each(paths)('%s does not start with a proxied prefix', (path) => {

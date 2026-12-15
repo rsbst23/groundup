@@ -2,8 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { createOrganization, leaveTenant, logout, refreshSession, setScope, setTenant } from '../../api/auth';
 import { setRequestScope } from '../../api/requestScope';
-import { scopeKey } from '../scopes/scopeTree';
-import { onSessionChanged, onSessionRefreshed, sessionQueryOptions } from './sessionQuery';
+import { myTenantsQueryOptions, onSessionChanged, onSessionRefreshed, sessionQueryOptions } from './sessionQuery';
 
 /**
  * The signed-in actions. Each one that can change the user or the tenant calls onSessionChanged
@@ -18,14 +17,16 @@ export function useSessionActions() {
   return {
     /**
      * Makes the organization the token's default (needed after a sign-in that left it open), and
-     * takes this tab there (GU-112).
+     * takes this tab to its For you page (GU-117).
      */
     switchTenant: useMutation({
       mutationFn: setTenant,
       onSuccess: async (_, tenantId) => {
         setRequestScope(null);
         await changed();
-        await navigate({ to: '/s/$scope', params: { scope: scopeKey({ levelKey: 'tenant', scopeId: tenantId }) } });
+        const tenants = await queryClient.ensureQueryData(myTenantsQueryOptions(true));
+        const slug = tenants.find((t) => t.id === tenantId)?.slug;
+        await navigate(slug ? { to: '/$org/for-you', params: { org: slug } } : { to: '/' });
       },
     }),
     /**

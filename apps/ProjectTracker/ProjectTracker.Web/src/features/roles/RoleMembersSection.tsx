@@ -3,7 +3,8 @@ import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useAdminNavigate, usePageSearch } from '../../routing/adminPaths';
+import type { RoleDetailSearch } from './roleSearch';
 import { useState } from 'react';
 import { MembershipStatus, membershipStatusLabel } from '../../api/labels';
 import type { TenantMemberDto, TenantRoleDto } from '../../api/types';
@@ -32,12 +33,12 @@ const statusOptions: StatusOption[] = [MembershipStatus.Active, MembershipStatus
 export function RoleMembersSection({ role, tenantId }: { role: TenantRoleDto; tenantId: string }) {
   const { me } = useSession();
   const canRead = can(me, PermissionKeys.MembersRead);
-  const navigate = useNavigate({ from: '/s/$scope/roles/$roleId' });
-  const search = useSearch({ from: '/s/$scope/roles/$roleId' });
+  const navigate = useAdminNavigate();
+  const search = usePageSearch<RoleDetailSearch>();
   const view: ListView = {
     state: toListState(search.members ?? {}),
     change: (state, options) =>
-      void navigate({ search: (prev) => ({ ...prev, members: toListSearch(state) }), replace: options?.replace ?? false }),
+      void navigate({ search: { ...search, members: toListSearch(state) }, replace: options?.replace ?? false }),
   };
 
   const members = useQuery(roleMembersQueryOptions(tenantId, role.id, view.state, canRead));

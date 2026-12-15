@@ -71,18 +71,20 @@ Requirements: `requirements.md`. Design: `design.md` (section numbers below, § 
   - The new shell is used on the new addresses (`/$org/…`, `/system/…`); the `/s/…` pages keep the old layout until task 8 moves them. Gear and Project settings items point at the new admin addresses, which task 8 mounts.
   - _Requirements: 6, 8_
 
-## PR 117d-1: The pages at their new addresses
+## PR 117d (one PR, two commits): The pages at their new addresses
 
-- [ ] 8. Pages moved
-  - [ ] 8.0 The Workspace level's display name becomes **Project** (D17, moved from 5.4)
-  - [ ] 8.0b `/` as in G10 (moved from 6.4)
-  - [ ] 8.1 Every page mounted at its new routes (Requirement 7's list); Data becomes the project's Issues placeholder; Home becomes For you
-  - [ ] 8.2 Every `/s/…` link replaced with `scopeHref` (41 files, G7)
-  - [ ] 8.3 The `/s/` routes and `NavMenu`, `ScopePickerDialog`, `ScopePath`, `SessionBanner`, `NewWorkspaceForm` removed
-  - [ ] 8.4 Tests: web unit tests updated; all suites; commit; PR info
+- [x] 8. Pages moved
+  - [x] 8.0 The Workspace level's display name becomes **Project** (D17, moved from 5.4)
+  - [x] 8.0b `/` as in G10 (moved from 6.4)
+  - [x] 8.1 Every page mounted at its new routes (Requirement 7's list); Data becomes the project's Issues placeholder; Home becomes For you
+  - [x] 8.2 Every `/s/…` link replaced with `scopeHref` (41 files, G7)
+  - [x] 8.3 The `/s/` routes and `NavMenu`, `ScopePickerDialog`, `ScopePath`, `SessionBanner`, `NewWorkspaceForm` removed
+  - [x] 8.4 Tests: web unit tests updated; all suites; commit; PR info
+  - Pages link and navigate relative to the current scope's `…/admin` (`routing/adminPaths.ts`, `adminLinks.tsx`), so one page component serves the organization, project and System prefixes (28 small route files). A setting's route parameter is `$settingKey` (a project route already has `$key`). Home's links and checks moved to Diagnostics. A child organization's gear also has Access.
+  - 117d-1 and 117d-2 are one PR (Rob did not choose; it keeps e2e green at every merge): the e2e specs fail between the two commits.
   - _Requirements: 7_
 
-## PR 117d-2: E2e and documentation
+### Second commit: E2e and documentation
 
 - [ ] 9. Specs and guides
   - [ ] 9.1 Every e2e spec on the new addresses and the shell

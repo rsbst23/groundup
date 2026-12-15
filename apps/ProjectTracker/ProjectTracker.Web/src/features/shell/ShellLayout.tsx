@@ -11,6 +11,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import { scopeHref } from '../../routing/addresses';
 import { RequestInspector } from '../../components/RequestInspector';
+import { TenantPickerDialog } from '../../components/TenantPickerDialog';
 import { useInspectorEntries } from '../../components/useInspectorEntries';
 import { handlePlainClick } from '../scopes/scopeHref';
 import { GearMenu } from './GearMenu';
@@ -80,6 +81,7 @@ export function ShellLayout({ children }: { children: ReactNode }) {
         {children}
       </Box>
       <RequestInspector open={inspectorOpen} onClose={() => setInspectorOpen(false)} />
+      <TenantPickerDialog />
     </Box>
   );
 }

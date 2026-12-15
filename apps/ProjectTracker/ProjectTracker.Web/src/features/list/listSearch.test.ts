@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { Route as InvitationsRoute } from '../../routes/s.$scope/invitations';
-import { Route as JoinLinksRoute } from '../../routes/s.$scope/join-links';
-import { Route as MembersRoute } from '../../routes/s.$scope/members';
-import { Route as PolicyRoute } from '../../routes/s.$scope/policies.$policyId';
-import { Route as PoliciesRoute } from '../../routes/s.$scope/policies.index';
+import { Route as InvitationsRoute } from '../../routes/$org/admin.invitations';
+import { Route as JoinLinksRoute } from '../../routes/$org/admin.join-links';
+import { Route as MembersRoute } from '../../routes/$org/admin.members';
+import { Route as PolicyRoute } from '../../routes/$org/admin.policies.$policyId';
+import { Route as PoliciesRoute } from '../../routes/$org/admin.policies.index';
 import { policyEditorSearchSchema } from '../policies/policySearch';
-import { Route as RoleRoute } from '../../routes/s.$scope/roles.$roleId';
-import { Route as RolesRoute } from '../../routes/s.$scope/roles.index';
+import { Route as RoleRoute } from '../../routes/$org/admin.roles.$roleId';
+import { Route as RolesRoute } from '../../routes/$org/admin.roles.index';
 import { roleDetailSearchSchema } from '../roles/roleSearch';
 import { lastPageWithRows, listSearchSchema, nextSort, pageBackTarget, parseSort, toListSearch, toListState } from './listSearch';
 

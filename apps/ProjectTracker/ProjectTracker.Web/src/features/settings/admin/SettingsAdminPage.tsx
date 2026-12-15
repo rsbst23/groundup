@@ -8,17 +8,16 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Tabs from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
-import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { DefinitionsListView } from '../../../api/settingsAdmin';
-import { RouterLink } from '../../../components/RouterLink';
+import { AdminLink } from '../../../routing/adminLinks';
+import { useAdminNavigate, usePageSearch } from '../../../routing/adminPaths';
 import { useScopeLevels } from '../../scopes/useScopeLevels';
 import { SignedOutPanel } from '../../session/components/SignedOutPanel';
 import { useSession } from '../../session/sessionQuery';
 import { DefinitionsTab } from './DefinitionsTab';
 import { GroupsTab } from './GroupsTab';
-import { toAdminTab, toDefinitionsView, toSettingsAdminSearch, type AdminTab } from './settingsAdminSearch';
+import { toAdminTab, toDefinitionsView, toSettingsAdminSearch, type AdminTab, type SettingsAdminSearch } from './settingsAdminSearch';
 
-const ROUTE = '/s/$scope/settings/admin';
 
 /**
  * Settings admin (GU-91, requirement 6): the definitions and groups, and the levels a value can be
@@ -41,9 +40,9 @@ export function SettingsAdminPage() {
         </Typography>
         <Alert severity="info">
           System Admin required: only System Admins define settings. The values are on the{' '}
-          <RouterLink from={ROUTE} to="/s/$scope/settings">
+          <AdminLink page="settings">
             Settings
-          </RouterLink>{' '}
+          </AdminLink>{' '}
           page.
         </Alert>
       </Paper>
@@ -53,8 +52,8 @@ export function SettingsAdminPage() {
 }
 
 function AdminTabs() {
-  const navigate = useNavigate({ from: ROUTE });
-  const search = useSearch({ from: ROUTE });
+  const navigate = useAdminNavigate();
+  const search = usePageSearch<SettingsAdminSearch>();
   const tab = toAdminTab(search);
   const view = toDefinitionsView(search);
   const go = (nextTab: AdminTab, next: DefinitionsListView, options?: { replace?: boolean }) =>
@@ -62,9 +61,9 @@ function AdminTabs() {
 
   return (
     <Paper sx={{ p: 3 }}>
-      <RouterLink from={ROUTE} to="/s/$scope/settings">
+      <AdminLink page="settings">
         ‹ Settings
-      </RouterLink>
+      </AdminLink>
       <Typography variant="h5" sx={{ mt: 1 }}>
         Settings admin
       </Typography>

@@ -62,9 +62,13 @@ function itemsFor(defs: readonly PageDef[], scope: ScopeItemDto, chain: readonly
   });
 }
 
-/** The gear's Organization items, from the session in the organization's scope. */
+/**
+ * The gear's Organization items, from the session in the organization's scope. A child organization
+ * also has Access: its parent's members can be given a role in it (GU-116).
+ */
 export function organizationItems(organization: ScopeItemDto, chain: readonly ScopeItemDto[], me: MeDto | null): ShellItem[] {
-  return itemsFor(organizationPages, organization, chain, me);
+  const defs = chain[0]?.levelKey === 'tenant' ? [...organizationPages.slice(0, 1), { label: 'Access', page: 'admin/access' }, ...organizationPages.slice(1)] : organizationPages;
+  return itemsFor(defs, organization, chain, me);
 }
 
 /** A project's Project settings items, from the session in the project's scope. */
