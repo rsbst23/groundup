@@ -26,7 +26,7 @@ export function NewWorkspaceForm({ organizationName, onDone }: NewWorkspaceFormP
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const create = useMutation({
-    mutationFn: createWorkspace,
+    mutationFn: (name: string) => createWorkspace(name),
     onSuccess: async (workspace) => {
       await queryClient.invalidateQueries({ queryKey: ['scopes'] });
       onDone();

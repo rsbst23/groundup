@@ -3,7 +3,7 @@ import { login, signup } from '../../api/auth';
 import { buildReturnUrl } from './returnTo';
 
 export type SignInRequest =
-  | { kind: 'login'; forceLogin?: boolean }
+  | { kind: 'login'; forceLogin?: boolean; system?: boolean }
   | { kind: 'signup'; organizationName?: string };
 
 /**
@@ -17,7 +17,7 @@ export function useStartSignIn() {
       const returnUrl = buildReturnUrl(window.location);
       const { redirectUrl } =
         request.kind === 'login'
-          ? await login({ returnUrl, forceLogin: request.forceLogin })
+          ? await login({ returnUrl, forceLogin: request.forceLogin, system: request.system })
           : await signup({ returnUrl, organizationName: request.organizationName });
       window.location.assign(redirectUrl);
       // Never settles: the page is navigating away

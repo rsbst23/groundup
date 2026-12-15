@@ -18,10 +18,14 @@ import { Route as SystemRouteImport } from './routes/system'
 import { Route as WizardRouteImport } from './routes/wizard'
 import { Route as OrgIndexRouteImport } from './routes/$org/index'
 import { Route as OrgForYouRouteImport } from './routes/$org/for-you'
+import { Route as OrgRecentRouteImport } from './routes/$org/recent'
+import { Route as OrgStarredRouteImport } from './routes/$org/starred'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as JoinTokenRouteImport } from './routes/join.$token'
 import { Route as SScopeRouteImport } from './routes/s.$scope'
 import { Route as SystemIndexRouteImport } from './routes/system/index'
+import { Route as OrgAdminProjectsRouteImport } from './routes/$org/admin.projects'
+import { Route as OrgProjectsIndexRouteImport } from './routes/$org/projects.index'
 import { Route as OrgProjectsKeyRouteImport } from './routes/$org/projects.$key'
 import { Route as SScopeIndexRouteImport } from './routes/s.$scope/index'
 import { Route as SScopeAccessRouteImport } from './routes/s.$scope/access'
@@ -30,6 +34,7 @@ import { Route as SScopeInvitationsRouteImport } from './routes/s.$scope/invitat
 import { Route as SScopeJoinLinksRouteImport } from './routes/s.$scope/join-links'
 import { Route as SScopeMembersRouteImport } from './routes/s.$scope/members'
 import { Route as SScopeSystemMembersRouteImport } from './routes/s.$scope/system-members'
+import { Route as SystemAdminOrganizationsRouteImport } from './routes/system/admin.organizations'
 import { Route as OrgProjectsKeyIndexRouteImport } from './routes/$org/projects.$key/index'
 import { Route as OrgProjectsKeyIssuesRouteImport } from './routes/$org/projects.$key/issues'
 import { Route as SScopePoliciesIndexRouteImport } from './routes/s.$scope/policies.index'
@@ -86,6 +91,16 @@ const OrgForYouRoute = OrgForYouRouteImport.update({
   path: '/for-you',
   getParentRoute: () => OrgRoute,
 } as any)
+const OrgRecentRoute = OrgRecentRouteImport.update({
+  id: '/recent',
+  path: '/recent',
+  getParentRoute: () => OrgRoute,
+} as any)
+const OrgStarredRoute = OrgStarredRouteImport.update({
+  id: '/starred',
+  path: '/starred',
+  getParentRoute: () => OrgRoute,
+} as any)
 const InviteTokenRoute = InviteTokenRouteImport.update({
   id: '/invite/$token',
   path: '/invite/$token',
@@ -105,6 +120,16 @@ const SystemIndexRoute = SystemIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => SystemRoute,
+} as any)
+const OrgAdminProjectsRoute = OrgAdminProjectsRouteImport.update({
+  id: '/admin/projects',
+  path: '/admin/projects',
+  getParentRoute: () => OrgRoute,
+} as any)
+const OrgProjectsIndexRoute = OrgProjectsIndexRouteImport.update({
+  id: '/projects/',
+  path: '/projects/',
+  getParentRoute: () => OrgRoute,
 } as any)
 const OrgProjectsKeyRoute = OrgProjectsKeyRouteImport.update({
   id: '/projects/$key',
@@ -146,6 +171,12 @@ const SScopeSystemMembersRoute = SScopeSystemMembersRouteImport.update({
   path: '/system-members',
   getParentRoute: () => SScopeRoute,
 } as any)
+const SystemAdminOrganizationsRoute =
+  SystemAdminOrganizationsRouteImport.update({
+    id: '/admin/organizations',
+    path: '/admin/organizations',
+    getParentRoute: () => SystemRoute,
+  } as any)
 const OrgProjectsKeyIndexRoute = OrgProjectsKeyIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -207,11 +238,14 @@ export interface FileRoutesByFullPath {
   '/system': typeof SystemRouteWithChildren
   '/wizard': typeof WizardRoute
   '/$org/for-you': typeof OrgForYouRoute
+  '/$org/recent': typeof OrgRecentRoute
+  '/$org/starred': typeof OrgStarredRoute
   '/invite/$token': typeof InviteTokenRoute
   '/join/$token': typeof JoinTokenRoute
   '/s/$scope': typeof SScopeRouteWithChildren
   '/$org/': typeof OrgIndexRoute
   '/system/': typeof SystemIndexRoute
+  '/$org/admin/projects': typeof OrgAdminProjectsRoute
   '/$org/projects/$key': typeof OrgProjectsKeyRouteWithChildren
   '/s/$scope/access': typeof SScopeAccessRoute
   '/s/$scope/data': typeof SScopeDataRoute
@@ -219,6 +253,8 @@ export interface FileRoutesByFullPath {
   '/s/$scope/join-links': typeof SScopeJoinLinksRoute
   '/s/$scope/members': typeof SScopeMembersRoute
   '/s/$scope/system-members': typeof SScopeSystemMembersRoute
+  '/system/admin/organizations': typeof SystemAdminOrganizationsRoute
+  '/$org/projects/': typeof OrgProjectsIndexRoute
   '/s/$scope/': typeof SScopeIndexRoute
   '/$org/projects/$key/issues': typeof OrgProjectsKeyIssuesRoute
   '/s/$scope/policies/$policyId': typeof SScopePoliciesPolicyIdRoute
@@ -238,16 +274,21 @@ export interface FileRoutesByTo {
   '/session': typeof SessionRoute
   '/wizard': typeof WizardRoute
   '/$org/for-you': typeof OrgForYouRoute
+  '/$org/recent': typeof OrgRecentRoute
+  '/$org/starred': typeof OrgStarredRoute
   '/invite/$token': typeof InviteTokenRoute
   '/join/$token': typeof JoinTokenRoute
   '/$org': typeof OrgIndexRoute
   '/system': typeof SystemIndexRoute
+  '/$org/admin/projects': typeof OrgAdminProjectsRoute
   '/s/$scope/access': typeof SScopeAccessRoute
   '/s/$scope/data': typeof SScopeDataRoute
   '/s/$scope/invitations': typeof SScopeInvitationsRoute
   '/s/$scope/join-links': typeof SScopeJoinLinksRoute
   '/s/$scope/members': typeof SScopeMembersRoute
   '/s/$scope/system-members': typeof SScopeSystemMembersRoute
+  '/system/admin/organizations': typeof SystemAdminOrganizationsRoute
+  '/$org/projects': typeof OrgProjectsIndexRoute
   '/s/$scope': typeof SScopeIndexRoute
   '/$org/projects/$key/issues': typeof OrgProjectsKeyIssuesRoute
   '/s/$scope/policies/$policyId': typeof SScopePoliciesPolicyIdRoute
@@ -270,11 +311,14 @@ export interface FileRoutesById {
   '/system': typeof SystemRouteWithChildren
   '/wizard': typeof WizardRoute
   '/$org/for-you': typeof OrgForYouRoute
+  '/$org/recent': typeof OrgRecentRoute
+  '/$org/starred': typeof OrgStarredRoute
   '/invite/$token': typeof InviteTokenRoute
   '/join/$token': typeof JoinTokenRoute
   '/s/$scope': typeof SScopeRouteWithChildren
   '/$org/': typeof OrgIndexRoute
   '/system/': typeof SystemIndexRoute
+  '/$org/admin/projects': typeof OrgAdminProjectsRoute
   '/$org/projects/$key': typeof OrgProjectsKeyRouteWithChildren
   '/s/$scope/access': typeof SScopeAccessRoute
   '/s/$scope/data': typeof SScopeDataRoute
@@ -282,6 +326,8 @@ export interface FileRoutesById {
   '/s/$scope/join-links': typeof SScopeJoinLinksRoute
   '/s/$scope/members': typeof SScopeMembersRoute
   '/s/$scope/system-members': typeof SScopeSystemMembersRoute
+  '/system/admin/organizations': typeof SystemAdminOrganizationsRoute
+  '/$org/projects/': typeof OrgProjectsIndexRoute
   '/s/$scope/': typeof SScopeIndexRoute
   '/$org/projects/$key/issues': typeof OrgProjectsKeyIssuesRoute
   '/s/$scope/policies/$policyId': typeof SScopePoliciesPolicyIdRoute
@@ -305,11 +351,14 @@ export interface FileRouteTypes {
     | '/system'
     | '/wizard'
     | '/$org/for-you'
+    | '/$org/recent'
+    | '/$org/starred'
     | '/invite/$token'
     | '/join/$token'
     | '/s/$scope'
     | '/$org/'
     | '/system/'
+    | '/$org/admin/projects'
     | '/$org/projects/$key'
     | '/s/$scope/access'
     | '/s/$scope/data'
@@ -317,6 +366,8 @@ export interface FileRouteTypes {
     | '/s/$scope/join-links'
     | '/s/$scope/members'
     | '/s/$scope/system-members'
+    | '/system/admin/organizations'
+    | '/$org/projects/'
     | '/s/$scope/'
     | '/$org/projects/$key/issues'
     | '/s/$scope/policies/$policyId'
@@ -336,16 +387,21 @@ export interface FileRouteTypes {
     | '/session'
     | '/wizard'
     | '/$org/for-you'
+    | '/$org/recent'
+    | '/$org/starred'
     | '/invite/$token'
     | '/join/$token'
     | '/$org'
     | '/system'
+    | '/$org/admin/projects'
     | '/s/$scope/access'
     | '/s/$scope/data'
     | '/s/$scope/invitations'
     | '/s/$scope/join-links'
     | '/s/$scope/members'
     | '/s/$scope/system-members'
+    | '/system/admin/organizations'
+    | '/$org/projects'
     | '/s/$scope'
     | '/$org/projects/$key/issues'
     | '/s/$scope/policies/$policyId'
@@ -367,11 +423,14 @@ export interface FileRouteTypes {
     | '/system'
     | '/wizard'
     | '/$org/for-you'
+    | '/$org/recent'
+    | '/$org/starred'
     | '/invite/$token'
     | '/join/$token'
     | '/s/$scope'
     | '/$org/'
     | '/system/'
+    | '/$org/admin/projects'
     | '/$org/projects/$key'
     | '/s/$scope/access'
     | '/s/$scope/data'
@@ -379,6 +438,8 @@ export interface FileRouteTypes {
     | '/s/$scope/join-links'
     | '/s/$scope/members'
     | '/s/$scope/system-members'
+    | '/system/admin/organizations'
+    | '/$org/projects/'
     | '/s/$scope/'
     | '/$org/projects/$key/issues'
     | '/s/$scope/policies/$policyId'
@@ -470,6 +531,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrgForYouRouteImport
       parentRoute: typeof OrgRoute
     }
+    '/$org/recent': {
+      id: '/$org/recent'
+      path: '/recent'
+      fullPath: '/$org/recent'
+      preLoaderRoute: typeof OrgRecentRouteImport
+      parentRoute: typeof OrgRoute
+    }
+    '/$org/starred': {
+      id: '/$org/starred'
+      path: '/starred'
+      fullPath: '/$org/starred'
+      preLoaderRoute: typeof OrgStarredRouteImport
+      parentRoute: typeof OrgRoute
+    }
     '/invite/$token': {
       id: '/invite/$token'
       path: '/invite/$token'
@@ -497,6 +572,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/system/'
       preLoaderRoute: typeof SystemIndexRouteImport
       parentRoute: typeof SystemRoute
+    }
+    '/$org/admin/projects': {
+      id: '/$org/admin/projects'
+      path: '/admin/projects'
+      fullPath: '/$org/admin/projects'
+      preLoaderRoute: typeof OrgAdminProjectsRouteImport
+      parentRoute: typeof OrgRoute
+    }
+    '/$org/projects/': {
+      id: '/$org/projects/'
+      path: '/projects'
+      fullPath: '/$org/projects/'
+      preLoaderRoute: typeof OrgProjectsIndexRouteImport
+      parentRoute: typeof OrgRoute
     }
     '/$org/projects/$key': {
       id: '/$org/projects/$key'
@@ -553,6 +642,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/s/$scope/system-members'
       preLoaderRoute: typeof SScopeSystemMembersRouteImport
       parentRoute: typeof SScopeRoute
+    }
+    '/system/admin/organizations': {
+      id: '/system/admin/organizations'
+      path: '/admin/organizations'
+      fullPath: '/system/admin/organizations'
+      preLoaderRoute: typeof SystemAdminOrganizationsRouteImport
+      parentRoute: typeof SystemRoute
     }
     '/$org/projects/$key/': {
       id: '/$org/projects/$key/'
@@ -643,24 +739,34 @@ const OrgProjectsKeyRouteWithChildren = OrgProjectsKeyRoute._addFileChildren(
 
 interface OrgRouteChildren {
   OrgForYouRoute: typeof OrgForYouRoute
+  OrgRecentRoute: typeof OrgRecentRoute
+  OrgStarredRoute: typeof OrgStarredRoute
   OrgIndexRoute: typeof OrgIndexRoute
+  OrgAdminProjectsRoute: typeof OrgAdminProjectsRoute
   OrgProjectsKeyRoute: typeof OrgProjectsKeyRouteWithChildren
+  OrgProjectsIndexRoute: typeof OrgProjectsIndexRoute
 }
 
 const OrgRouteChildren: OrgRouteChildren = {
   OrgForYouRoute: OrgForYouRoute,
+  OrgRecentRoute: OrgRecentRoute,
+  OrgStarredRoute: OrgStarredRoute,
   OrgIndexRoute: OrgIndexRoute,
+  OrgAdminProjectsRoute: OrgAdminProjectsRoute,
   OrgProjectsKeyRoute: OrgProjectsKeyRouteWithChildren,
+  OrgProjectsIndexRoute: OrgProjectsIndexRoute,
 }
 
 const OrgRouteWithChildren = OrgRoute._addFileChildren(OrgRouteChildren)
 
 interface SystemRouteChildren {
   SystemIndexRoute: typeof SystemIndexRoute
+  SystemAdminOrganizationsRoute: typeof SystemAdminOrganizationsRoute
 }
 
 const SystemRouteChildren: SystemRouteChildren = {
   SystemIndexRoute: SystemIndexRoute,
+  SystemAdminOrganizationsRoute: SystemAdminOrganizationsRoute,
 }
 
 const SystemRouteWithChildren =

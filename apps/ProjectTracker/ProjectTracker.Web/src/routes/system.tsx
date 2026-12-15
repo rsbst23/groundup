@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet } from '@tanstack/react-router';
-import { AddressError } from '../features/scopes/AddressError';
+import { SystemAddressError } from '../features/scopes/AddressError';
 import { enterScope, resolveAddressQueryOptions } from '../features/scopes/resolveAddress';
 import { scopeKey } from '../features/scopes/scopeTree';
 
@@ -16,5 +16,5 @@ export const Route = createFileRoute('/system')({
     return { system };
   },
   component: Outlet,
-  errorComponent: AddressError,
+  errorComponent: SystemAddressError,
 });
