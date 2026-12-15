@@ -7,6 +7,9 @@ public class Team : BaseEntity, ITenantEntity, IAuditable
     public string Name { get; set; } = string.Empty;
     public string? Description { get; set; }
 
+    /// <summary>The team's key for addresses (GU-117), upper case, unique in its tenant; optional in the test host.</summary>
+    public string? Key { get; set; }
+
     // ITenantEntity
     public Guid TenantId { get; set; }
 

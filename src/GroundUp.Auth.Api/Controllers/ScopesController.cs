@@ -53,6 +53,20 @@ public sealed class ScopesController : BaseController
         => ToActionResult(await _directory.SearchAsync(q, cancellationToken));
 
     /// <summary>
+    /// The scope an address names (GU-117): <c>?tenant={slug}</c> (left out on an organization's own
+    /// host), optionally <c>&amp;level={levelKey}&amp;key={key}</c> for a scope directly under it, or
+    /// <c>?level=system</c> for System. Answers the scope and its chain; 404, with no detail, when it
+    /// does not exist or the caller may not enter it. The <c>X-GroundUp-Scope</c> header is ignored here.
+    /// </summary>
+    [HttpGet("resolve")]
+    public async Task<ActionResult<OperationResult<ResolvedScopeDto>>> Resolve(
+        [FromQuery] string? tenant = null,
+        [FromQuery] string? level = null,
+        [FromQuery] string? key = null,
+        CancellationToken cancellationToken = default)
+        => ToActionResult(await _directory.ResolveAsync(tenant, level, key, cancellationToken));
+
+    /// <summary>
     /// The scopes of one level directly under a scope, paged (<c>FilterParams</c>: page and
     /// <c>searchTerm</c> on the name). <c>?level=</c> names the children's level; it may be left out when
     /// only one level sits under the parent's. Everything for someone who may manage below the parent,

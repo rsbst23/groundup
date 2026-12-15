@@ -23,6 +23,7 @@ internal sealed class ScopeDirectoryService : IScopeDirectoryService
     private readonly ScopeRightFinder _rightFinder;
     private readonly ScopeEntryRule _entryRule;
     private readonly OpenableChildren _children;
+    private readonly HostResolvedTenant? _host;
 
     public ScopeDirectoryService(
         ICurrentUser currentUser,
@@ -32,8 +33,10 @@ internal sealed class ScopeDirectoryService : IScopeDirectoryService
         IMembershipRepository memberships,
         IPermissionService permissions,
         ICurrentScope currentScope,
-        OpenableChildren? openableChildren = null)
+        OpenableChildren? openableChildren = null,
+        HostResolvedTenant? host = null)
     {
+        _host = host;
         _currentUser = currentUser;
         _levels = levels;
         _chains = chains;
@@ -103,7 +106,7 @@ internal sealed class ScopeDirectoryService : IScopeDirectoryService
                 : await hierarchy.GetChildrenAsync(parentLevel.Key, parentScopeId, filter, onlyScopeIds, cancellationToken);
             return OperationResult<PaginatedData<ScopeItemDto>>.Ok(new PaginatedData<ScopeItemDto>
             {
-                Items = page.Items.Select(n => new ScopeItemDto(level.Key, n.ScopeId, n.Name)).ToList(),
+                Items = page.Items.Select(n => new ScopeItemDto(level.Key, n.ScopeId, n.Name, n.Key)).ToList(),
                 PageNumber = page.PageNumber,
                 PageSize = page.PageSize,
                 TotalRecords = page.TotalRecords
@@ -200,6 +203,115 @@ internal sealed class ScopeDirectoryService : IScopeDirectoryService
         return OperationResult<IReadOnlyList<ScopeTreeNodeDto>>.Ok(tree.Nodes());
     }
 
+    /// <inheritdoc />
+    public async Task<OperationResult<ResolvedScopeDto>> ResolveAsync(
+        string? tenantSlug, string? levelKey, string? key, CancellationToken cancellationToken = default)
+    {
+        var userId = _currentUser.UserId;
+        if (userId == Guid.Empty)
+        {
+            return OperationResult<ResolvedScopeDto>.Unauthorized();
+        }
+
+        var slug = Blank(tenantSlug);
+        var level = Blank(levelKey);
+        var scopeKey = Blank(key);
+
+        // System has no key; only a System Admin may open it
+        if (level == ScopeLevelKeys.System)
+        {
+            if (slug is not null || scopeKey is not null)
+            {
+                return OperationResult<ResolvedScopeDto>.BadRequest("System is resolved without an organization or a key.");
+            }
+
+            return await _levels.GetAsync(ScopeLevelKeys.System, cancellationToken) is { } systemLevel
+                && await _permissions.IsSystemAdminAsync(userId, cancellationToken)
+                && await _chains.GetChainAsync(new ScopeRef(systemLevel.Id, ScopeIds.System), cancellationToken) is { } systemChain
+                ? OperationResult<ResolvedScopeDto>.Ok(ToResolved(systemChain))
+                : NotResolved();
+        }
+
+        if ((level is null) != (scopeKey is null))
+        {
+            return OperationResult<ResolvedScopeDto>.BadRequest("Give both level and key, or neither.");
+        }
+
+        var tenantLevel = await _levels.GetAsync(ScopeLevelKeys.Tenant, cancellationToken);
+        if (tenantLevel is null || !_hierarchies.TryGetValue(ScopeLevelKeys.Tenant, out var tenants))
+        {
+            return NotResolved();
+        }
+
+        // The organization: by slug, else the host's
+        Guid organizationId;
+        if (slug is not null)
+        {
+            if (await tenants.FindByKeyAsync(ScopeLevelKeys.System, ScopeIds.System, slug, cancellationToken) is not { } found)
+            {
+                return NotResolved();
+            }
+
+            organizationId = found.ScopeId;
+        }
+        else if (_host?.Tenant is { } hostTenant)
+        {
+            organizationId = hostTenant.Id;
+        }
+        else
+        {
+            return OperationResult<ResolvedScopeDto>.Fail(
+                "Name an organization: this address's host does not.", 400, AuthErrorCodes.TenantRequired);
+        }
+
+        // The child at a level under Tenant, by its key
+        var target = new ScopeRef(tenantLevel.Id, organizationId);
+        if (level is not null)
+        {
+            var childLevel = await _levels.GetAsync(level, cancellationToken);
+            if (childLevel is null || childLevel.ParentLevelId != tenantLevel.Id || childLevel.Id == tenantLevel.Id)
+            {
+                return OperationResult<ResolvedScopeDto>.Fail(
+                    $"The {level} level is not directly under the organization.", 400, AuthErrorCodes.LevelNotUnderTenant);
+            }
+
+            if (!_hierarchies.TryGetValue(childLevel.Key, out var children)
+                || await children.FindByKeyAsync(ScopeLevelKeys.Tenant, organizationId, scopeKey!, cancellationToken) is not { } child)
+            {
+                return NotResolved();
+            }
+
+            target = new ScopeRef(childLevel.Id, child.ScopeId);
+        }
+
+        var chain = await _chains.GetChainAsync(target, cancellationToken);
+        if (chain is null
+            || !ServedByThisHost(chain)
+            || !await _entryRule.CanEnterAsync(userId, chain, cancellationToken))
+        {
+            return NotResolved();
+        }
+
+        return OperationResult<ResolvedScopeDto>.Ok(ToResolved(chain));
+    }
+
+    /// <summary>On an organization's host, only that organization and the scopes under it (design §12, G1).</summary>
+    private bool ServedByThisHost(ScopeChain chain)
+        => _host?.Tenant is not { } hostTenant
+            || chain.Nodes.Any(n => n.LevelKey == ScopeLevelKeys.Tenant && n.Scope.ScopeId == hostTenant.Id);
+
+    private static ResolvedScopeDto ToResolved(ScopeChain chain)
+        => new(
+            Item(chain.Scope),
+            chain.Nodes.Skip(1).Select(Item).ToList());
+
+    private static ScopeItemDto Item(ScopeNode node) => new(node.LevelKey, node.Scope.ScopeId, node.Name, node.Key);
+
+    // The same answer for "does not exist" and "may not enter": an address does not reveal a private scope
+    private static OperationResult<ResolvedScopeDto> NotResolved() => OperationResult<ResolvedScopeDto>.NotFound("Not found");
+
+    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
     /// <summary>
     /// Collects chains into tree nodes, once per scope, with whether the caller may enter each (asked
     /// once per scope; the permission checks behind it are cached).
@@ -221,7 +333,7 @@ internal sealed class ScopeDirectoryService : IScopeDirectoryService
                 var parentLevel = node.Parent is { } parent ? await directory._levels.GetAsync(parent.LevelId, cancellationToken) : null;
                 var canEnter = await directory._entryRule.CanEnterAsync(userId, new ScopeChain(chain.Nodes.Skip(i).ToList()), cancellationToken);
                 _nodes[node.Scope] = (
-                    new ScopeTreeNodeDto(node.LevelKey, node.Scope.ScopeId, node.Name, parentLevel?.Key, node.Parent?.ScopeId, canEnter),
+                    new ScopeTreeNodeDto(node.LevelKey, node.Scope.ScopeId, node.Name, parentLevel?.Key, node.Parent?.ScopeId, canEnter, node.Key),
                     chain.Nodes.Count - 1 - i);
             }
         }

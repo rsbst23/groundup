@@ -57,4 +57,24 @@ public interface IScopeDirectoryService
     /// <param name="term">At least 2 characters.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The nodes; 400 for a shorter term; 401 without a signed-in user.</returns>
-    Task<OperationResult<IReadOnlyList<ScopeTreeNodeDto>>> SearchAsync(string? term, CancellationToken cancellationToken = default);}
+    Task<OperationResult<IReadOnlyList<ScopeTreeNodeDto>>> SearchAsync(string? term, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The scope an address names (GU-117 design §3): an organization by its slug, or the request
+    /// host's organization when <paramref name="tenantSlug"/> is left out; with <paramref name="levelKey"/>
+    /// and <paramref name="key"/>, the child at that level with that key; <c>level=system</c> alone is
+    /// System. A scope that does not exist and one the caller may not enter are the same 404, so an
+    /// address does not reveal a private scope. On an organization's host, only that organization and
+    /// the ones under it resolve.
+    /// </summary>
+    /// <param name="tenantSlug">The organization's slug; null to use the host's organization.</param>
+    /// <param name="levelKey">A level directly under Tenant, or <c>system</c>; null for the organization itself.</param>
+    /// <param name="key">The scope's key at that level; given with <paramref name="levelKey"/> (not for System).</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>
+    /// The scope and its chain; 400 <c>TENANT_REQUIRED</c>, <c>LEVEL_NOT_UNDER_TENANT</c> or for a
+    /// level without a key; 401 without a signed-in user; 404 when not found or not allowed.
+    /// </returns>
+    Task<OperationResult<ResolvedScopeDto>> ResolveAsync(
+        string? tenantSlug, string? levelKey, string? key, CancellationToken cancellationToken = default);
+}

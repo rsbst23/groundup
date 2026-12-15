@@ -137,7 +137,7 @@ public sealed class ScopeHierarchyFixture : IAsyncLifetime
 
         await using var sample = CreateSampleContext();
         var teams = Enumerable.Range(0, TeamCount)
-            .Select(i => new Team { Name = $"Case {i:D5}", TenantId = leaf.Id, CreatedAt = DateTime.UtcNow })
+            .Select(i => new Team { Name = $"Case {i:D5}", Key = $"C{i:D5}", TenantId = leaf.Id, CreatedAt = DateTime.UtcNow })
             .ToList();
         var orphan = new Team { Name = "Orphan", TenantId = Guid.NewGuid(), CreatedAt = DateTime.UtcNow };
         sample.Teams.AddRange(teams);

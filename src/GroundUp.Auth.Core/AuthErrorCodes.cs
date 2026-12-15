@@ -103,6 +103,15 @@ public static class AuthErrorCodes
     public const string ScopeHasNoParent = "SCOPE_HAS_NO_PARENT";
 
     /// <summary>
+    /// An address names no organization: <c>tenant</c> was left out on a host that does not name one
+    /// (400, GU-117).
+    /// </summary>
+    public const string TenantRequired = "TENANT_REQUIRED";
+
+    /// <summary>An address names a level that is not directly under the organization (400, GU-117).</summary>
+    public const string LevelNotUnderTenant = "LEVEL_NOT_UNDER_TENANT";
+
+    /// <summary>
     /// The request's <c>X-GroundUp-Scope</c> header is not <c>{levelKey}:{scopeId}</c> (400, GU-112).
     /// </summary>
     public const string InvalidScope = "INVALID_SCOPE";

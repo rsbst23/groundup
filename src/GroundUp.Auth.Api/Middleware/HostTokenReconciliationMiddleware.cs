@@ -140,8 +140,10 @@ public sealed class HostTokenReconciliationMiddleware
     /// <summary>
     /// Built-in exemptions, always applied: authentication endpoints (login, callback, me, set-tenant,
     /// refresh, logout) and the tenant-selection UI. Configuration can add prefixes, never remove these.
+    /// The resolve API (GU-117) applies the host's rule itself: it answers 404 for an organization the
+    /// host does not serve.
     /// </summary>
-    private static readonly string[] BuiltInExemptPrefixes = ["/auth", "/tenant-selection"];
+    private static readonly string[] BuiltInExemptPrefixes = ["/auth", "/tenant-selection", RequestScopeResolutionMiddleware.ResolvePath];
 
     /// <summary>
     /// True when <paramref name="path"/> equals an exempt prefix or lies below it on a segment

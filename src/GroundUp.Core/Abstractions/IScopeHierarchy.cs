@@ -59,4 +59,17 @@ public interface IScopeHierarchy
     /// <param name="limit">The most matches to return.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task<IReadOnlyList<ScopeNodeInfo>> SearchAsync(string term, int limit, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The child of the given parent whose key is <paramref name="key"/>, ignoring case, in one read;
+    /// null when there is none (GU-117: addresses such as <c>/acme/projects/WEB</c>). A level without
+    /// keys keeps this default and returns null. A level whose keys are unique across all parents (the
+    /// Tenant level's slugs) may ignore the parent.
+    /// </summary>
+    /// <param name="parentLevelKey">The parent's level key.</param>
+    /// <param name="parentScopeId">The parent's id.</param>
+    /// <param name="key">The key to find; compared without regard to case.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<ScopeNodeInfo?> FindByKeyAsync(string parentLevelKey, Guid parentScopeId, string key, CancellationToken cancellationToken = default)
+        => Task.FromResult<ScopeNodeInfo?>(null);
 }

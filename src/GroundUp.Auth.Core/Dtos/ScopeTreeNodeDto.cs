@@ -13,10 +13,12 @@ namespace GroundUp.Auth.Core.Dtos;
 /// Whether the caller may make it their current scope. False for a scope shown only because it leads
 /// to one they may enter (the picker shows it grey).
 /// </param>
+/// <param name="Key">The scope's key at its level, for addresses (GU-117); null for System and levels without keys.</param>
 public sealed record ScopeTreeNodeDto(
     string LevelKey,
     Guid ScopeId,
     string Name,
     string? ParentLevelKey,
     Guid? ParentScopeId,
-    bool CanEnter);
+    bool CanEnter,
+    string? Key = null);
