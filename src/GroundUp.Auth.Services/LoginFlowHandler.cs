@@ -36,6 +36,7 @@ internal sealed class LoginFlowHandler : IFlowHandler
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly TenantContext _tenantContext;
     private readonly ILogger<LoginFlowHandler> _logger;
+    private readonly IPermissionService? _permissions;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LoginFlowHandler"/> class.
@@ -54,8 +55,10 @@ internal sealed class LoginFlowHandler : IFlowHandler
         DefaultRoleAssigner defaultRoleAssigner,
         IHttpContextAccessor httpContextAccessor,
         TenantContext tenantContext,
-        ILogger<LoginFlowHandler> logger)
+        ILogger<LoginFlowHandler> logger,
+        IPermissionService? permissions = null)
     {
+        _permissions = permissions;
         _identityProviderService = identityProviderService;
         _idTokenValidator = idTokenValidator;
         _sessionGuard = sessionGuard;
@@ -125,7 +128,13 @@ internal sealed class LoginFlowHandler : IFlowHandler
         // 4. Resolve or create the user (claims a pending user whose email the IdP verified)
         var user = await _userResolver.ResolveAsync(userInfo);
 
-        // 5. Check for enterprise host-resolved tenant (not yet implemented)
+        // 5. A System Admin's sign-in (GU-117): a session with no organization, whatever the host
+        if (state.FlowType == FlowType.SystemLogin)
+        {
+            return await HandleSystemSignInAsync(user, tokenResponse.IdToken, authTime);
+        }
+
+        // 6. Check for enterprise host-resolved tenant (not yet implemented)
         if (context.HostResolvedTenant is { RealmName: not null })
         {
             _logger.LogInformation(
@@ -136,7 +145,7 @@ internal sealed class LoginFlowHandler : IFlowHandler
                 httpStatus: 501);
         }
 
-        // 6. Query active memberships
+        // 7. Query active memberships
         var membershipsResult = await _userTenantRepository.GetAllMembershipsForUserAsync(user.Id);
         if (!membershipsResult.Success || membershipsResult.Data is null)
         {
@@ -147,19 +156,43 @@ internal sealed class LoginFlowHandler : IFlowHandler
         // Tenant-level memberships only (GU-105 G10): a System Admin's System membership is not a tenant
         var activeMemberships = TenantMemberships.Of(membershipsResult.Data).Where(m => m.IsActive).ToList();
 
-        // 7. Host-pinned scenarios
+        // 8. Host-pinned scenarios
         if (context.HostResolvedTenant is not null)
         {
             return await HandleHostPinnedAsync(user, activeMemberships, context.HostResolvedTenant, tokenResponse.IdToken, authTime);
         }
 
-        // 8. Non-host-pinned scenarios based on membership count
+        // 9. Non-host-pinned scenarios based on membership count
         return activeMemberships.Count switch
         {
             0 => await HandleZeroMembershipsAsync(user, membershipsResult.Data, tokenResponse.IdToken, authTime),
             1 => await HandleSingleMembershipAsync(user, activeMemberships[0], tokenResponse.IdToken, authTime),
             _ => await HandleMultipleMembershipsAsync(user, activeMemberships, tokenResponse, authTime)
         };
+    }
+
+    /// <summary>
+    /// A System Admin gets a session with no organization (System); anyone else is refused and gets no
+    /// session, so an organization's member cannot use this sign-in to leave their organization's realm.
+    /// </summary>
+    private async Task<FlowResult> HandleSystemSignInAsync(UserDto user, string? idToken, DateTimeOffset authTime)
+    {
+        if (_permissions is null || !await _permissions.IsSystemAdminAsync(user.Id))
+        {
+            _logger.LogInformation("System sign-in refused: user {UserId} is not a System Admin", user.Id);
+            return FlowResult.Error(GroundUp.Auth.Core.AuthErrorCodes.SystemAdminRequired, "System administration needs a System Admin.", httpStatus: 403);
+        }
+
+        var token = await _tokenService.GenerateTenantlessTokenAsync(user.Id, new[] { AuthTimeClaim(authTime) });
+        if (token is null)
+        {
+            return FlowResult.Error("TOKEN_GENERATION_FAILED", "Failed to generate authentication token.");
+        }
+
+        await WriteCookieAsync(token);
+        await WriteIdTokenCookieAsync(idToken);
+        _logger.LogInformation("System sign-in for System Admin {UserId}", user.Id);
+        return FlowResult.Success(token);
     }
 
     /// <summary>

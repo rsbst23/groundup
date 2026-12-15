@@ -127,6 +127,19 @@ public sealed class CreateOrganizationTests : AuthFlowTestBase
         secondSlug.Should().Be($"twin-org-{suffix}-2");
     }
 
+    [Fact]
+    public async Task CreateOrganization_NamedLikeAReservedWord_GetsTheNextSlug()
+    {
+        // GU-117: "admin" is reserved (its addresses would collide with /admin pages)
+        var (_, _, token, _) = await SeedUserInTenantAsync();
+
+        var response = await Client.SendAsync(CreateOrganizationRequest(token, "Admin"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        var slug = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("slug").GetString();
+        slug.Should().MatchRegex("^admin-[0-9]+$", "the reserved slug is skipped as a taken one");
+    }
+
     // ────────────────────────────────────────────────────────────────────────
     // Rejections
     // ────────────────────────────────────────────────────────────────────────

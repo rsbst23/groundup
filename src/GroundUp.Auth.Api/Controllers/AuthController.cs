@@ -83,15 +83,21 @@ public sealed class AuthController : ControllerBase
     /// Optional path on this site (for example <c>/session</c>). The callback then redirects there with
     /// the outcome instead of answering with JSON. Anything else is refused with <c>400 INVALID_RETURN_URL</c>.
     /// </param>
+    /// <param name="system">
+    /// True for a System Admin's sign-in (GU-117): through the shared realm whatever the host, ending in a
+    /// session with no organization; the callback refuses anyone who is not a System Admin
+    /// (<c>SYSTEM_ADMIN_REQUIRED</c>).
+    /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>HTTP 200 with <c>{ redirectUrl }</c> pointing to the Keycloak authorization endpoint.</returns>
     [HttpPost("login")]
     public async Task<IActionResult> Login(
         [FromQuery] bool forceLogin = false,
         [FromQuery] string? returnUrl = null,
+        [FromQuery] bool system = false,
         CancellationToken cancellationToken = default)
     {
-        var request = new FlowInitiationRequest(FlowType.Login, ForceLogin: forceLogin, ReturnUrl: returnUrl);
+        var request = new FlowInitiationRequest(system ? FlowType.SystemLogin : FlowType.Login, ForceLogin: forceLogin, ReturnUrl: returnUrl);
         var result = await _authFlowService.InitiateFlowAsync(request, HttpContext, cancellationToken);
 
         if (!result.Success)

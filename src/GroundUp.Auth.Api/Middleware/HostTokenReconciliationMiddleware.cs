@@ -3,6 +3,8 @@ using GroundUp.Auth.Services.Configuration;
 using GroundUp.Auth.Services.Identity;
 using GroundUp.Auth.Services.Membership;
 using GroundUp.Core;
+using GroundUp.Core.Abstractions;
+using GroundUp.Core.Scopes;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -89,13 +91,22 @@ public sealed class HostTokenReconciliationMiddleware
             return;
         }
 
+        // GU-117: a scope under the host's organization (a child organization, or a scope inside one) is
+        // served by this host too: acme.example.com/acme-west/...
+        var requestScope = context.RequestServices.GetService<RequestScope>()?.Scope;
+        if (requestScope is { } named && await IsUnderHostAsync(context, named, hostResolvedTenant.Tenant.Id))
+        {
+            await _next(context);
+            return;
+        }
+
         // Mismatch detected — determine the appropriate denial response
         _logger.LogInformation(
             "Host/token tenant mismatch. Host tenant: {HostTenantId} ({HostTenantSlug}), Token tenant: {TokenTenantId}",
             hostResolvedTenant.Tenant.Id, hostResolvedTenant.Tenant.Slug, tenantContext.TenantId);
 
         // GU-112: the request named a scope of another organization than this host's
-        if (context.RequestServices.GetService<RequestScope>()?.Scope is not null)
+        if (requestScope is not null)
         {
             await WriteJsonResponse(context, StatusCodes.Status403Forbidden, "FORBIDDEN",
                 "This address serves another organization. Open the scope from its own address.");
@@ -149,6 +160,18 @@ public sealed class HostTokenReconciliationMiddleware
     /// True when <paramref name="path"/> equals an exempt prefix or lies below it on a segment
     /// boundary, ignoring case (<c>/auth</c> matches <c>/auth</c> and <c>/auth/me</c>, not <c>/authx</c>).
     /// </summary>
+    /// <summary>
+    /// Whether the host's organization is on the request scope's chain (GU-117): the scope is that
+    /// organization, an organization under it, or a scope inside one of them. The chain is cached.
+    /// </summary>
+    private static async Task<bool> IsUnderHostAsync(HttpContext context, ScopeRef scope, Guid hostTenantId)
+    {
+        var chains = context.RequestServices.GetService<IScopeChainService>();
+        var chain = chains is null ? null : await chains.GetChainAsync(scope, context.RequestAborted);
+        return chain is not null
+            && chain.Nodes.Any(n => n.LevelKey == ScopeLevelKeys.Tenant && n.Scope.ScopeId == hostTenantId);
+    }
+
     private static bool IsExemptPath(PathString path, IReadOnlyCollection<string> configuredPrefixes)
     {
         if (!path.HasValue)

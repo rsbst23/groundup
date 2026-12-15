@@ -168,7 +168,9 @@ public static class AuthServiceCollectionExtensions
         services.AddScoped<IAuthUrlBuilder, AuthUrlBuilderService>();
         services.AddScoped<IAuthFlowService, AuthFlowService>();
         services.AddScoped<IFlowHandler, NewOrganizationFlowHandler>();
-        services.AddScoped<IFlowHandler, LoginFlowHandler>();
+        services.AddScoped<LoginFlowHandler>();
+        services.AddScoped<IFlowHandler>(sp => sp.GetRequiredService<LoginFlowHandler>());
+        services.AddScoped<IFlowHandler, SystemLoginFlowHandler>();
         services.AddScoped<IFlowHandler, SimpleSignupFlowHandler>();
         services.AddScoped<LastAdminGuard>();
         services.AddScoped<ScopeAccessRevoker>();
@@ -236,5 +238,9 @@ public static class AuthServiceCollectionExtensions
 
         // Cleanup sweeper (hosted service)
         services.AddHostedService<AuthFlowStateCleanupSweeper>();
+
+        // GU-117: slugs no organization may have, and a warning for existing ones
+        services.AddSingleton(sp => new ReservedSlugs(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AuthOptions>>()));
+        services.AddHostedService<ReservedSlugStartupCheck>();
     }
 }

@@ -36,6 +36,7 @@ internal sealed class OrganizationProvisioningService : IOrganizationProvisionin
     private readonly ICurrentUser _currentUser;
     private readonly IUserRepository _userRepository;
     private readonly IValidator<CreateOrganizationRequestDto> _createValidator;
+    private readonly ReservedSlugs _reservedSlugs;
 
     /// <summary>
     /// Initializes a new instance of <see cref="OrganizationProvisioningService"/>.
@@ -49,8 +50,10 @@ internal sealed class OrganizationProvisioningService : IOrganizationProvisionin
         ILogger<OrganizationProvisioningService> logger,
         ICurrentUser currentUser,
         IUserRepository userRepository,
-        IValidator<CreateOrganizationRequestDto> createValidator)
+        IValidator<CreateOrganizationRequestDto> createValidator,
+        ReservedSlugs? reservedSlugs = null)
     {
+        _reservedSlugs = reservedSlugs ?? new ReservedSlugs(applicationSlugs: null);
         _tenantRepository = tenantRepository;
         _lifecycle = lifecycle;
         _levels = levels;
@@ -114,6 +117,13 @@ internal sealed class OrganizationProvisioningService : IOrganizationProvisionin
         for (var attempt = 1; attempt <= MaxSlugRetries; attempt++)
         {
             slug = attempt == 1 ? baseSlug : SlugGenerator.Disambiguate(baseSlug, attempt);
+
+            // A reserved slug would collide with a page's address (GU-117): skip it as a taken one
+            if (_reservedSlugs.IsReserved(slug))
+            {
+                _logger.LogDebug("Slug '{Slug}' is reserved (attempt {Attempt}), trying the next", slug, attempt);
+                continue;
+            }
 
             try
             {
