@@ -1,0 +1,95 @@
+# Tasks: Jira-style Addresses and the App Shell (GU-117)
+
+Requirements: `requirements.md`. Design: `design.md` (section numbers below, § n; gaps G n are in § 12). One task group at a time; stop for review after each.
+
+## PR 117a: Framework (keys, resolve, slugs, host check)
+
+- [ ] 1. Keys on scope records
+  - [ ] 1.1 `ScopeNodeInfo.Key` and `ScopeNode` key; `IScopeHierarchy.FindByKeyAsync` with the default implementation (§2)
+  - [ ] 1.2 Tenant hierarchy: the slug as `Key` in every read; `FindByKeyAsync` by `lower(Slug)`, skipping inactive and soft-deleted organizations (G2)
+  - [ ] 1.3 `ScopeItemDto`, `ScopeTreeNodeDto` and `SettingNodeDto` carry `Key`; every builder copies it (children, tree, search, `/auth/me`'s scope and chain, settings tree)
+  - [ ] 1.4 Test host `Team.Key` (unique per tenant), the fixture's keys, `TeamScopeHierarchy` keys and `FindByKeyAsync`; the test host's migration regenerated
+  - [ ] 1.5 Tests: `FindByKeyAsync` on Tenant and Team (any case, missing, inactive, deleted, another parent); keys in the children, tree, search, `/auth/me` and settings tree responses
+  - [ ] 1.6 All suites; commit
+  - _Requirements: 1_
+
+- [ ] 2. The resolve API
+  - [ ] 2.1 `ResolvedScopeDto`; `IScopeDirectoryService.ResolveAsync` (§3): `401`, `level=system`, the organization by slug or by host, the host rule (G1), `level` and `key`, the chain, the entry rule, one `404` for not found and not allowed
+  - [ ] 2.2 `GET /api/scopes/resolve` on `ScopesController`; the scope header ignored on that path (G3)
+  - [ ] 2.3 Tests: `ScopeResolveApiTests` (organization, team by key in any case, host's organization without `tenant`, child organization, another organization on a host, System for an admin and `404` for others, a private team, a missing key, the `400`s, `401`, a stale scope header); query counts at depth 1 and 3
+  - [ ] 2.4 All suites; commit; PR info if 117a passes about 15 files (then 3 and 4 are their own PR)
+  - _Requirements: 2_
+
+- [ ] 3. Reserved slugs
+  - [ ] 3.1 `AuthReservedSlugs.BuiltIn`, `AuthOptions.ReservedSlugs`, `ReservedSlugs` (§4)
+  - [ ] 3.2 `OrganizationProvisioningService` skips a reserved slug as a taken one
+  - [ ] 3.3 `ReservedSlugStartupCheck` (one query, a warning per organization)
+  - [ ] 3.4 Tests: unit (`ReservedSlugs`, the union, case); integration (an organization named `Admin` gets `admin-2`, a word added by options is skipped, the startup warning)
+  - [ ] 3.5 All suites; commit
+  - _Requirements: 3_
+
+- [ ] 4. The host check and System sign-in
+  - [ ] 4.1 `HostTokenReconciliationMiddleware`: a request whose chain contains the host's organization passes (§5)
+  - [ ] 4.2 `POST /auth/login?system=true`: the shared realm, `SystemSignIn` in the flow state; the callback gives a System Admin a tenantless session, anyone else `?result=system-admin-required`
+  - [ ] 4.3 Tests: a child organization and its team on the parent's host pass, an unrelated one is refused; a System Admin's System-scope request on a host passes, the same session in an unrelated organization is refused, a non-admin is refused at System; the authorization URL on a host with a realm (set in the test database); the callback for an admin and a non-admin
+  - [ ] 4.4 ARCHITECTURE.md: keys on scope records, the resolve API, the host check's chain rule
+  - [ ] 4.5 All suites; commit; PR info
+  - _Requirements: 8_
+
+## PR 117b: Workspace keys and routing by slug and key
+
+- [ ] 5. Workspace keys
+  - [ ] 5.1 `Workspace.Key`, `WorkspaceDto.Key`, the unique (`TenantId`, `Key`) index, migration `WorkspaceKey` (§7)
+  - [ ] 5.2 Validator; `WorkspaceService` create (upper case, `409 KEY_TAKEN`, the index mapped to the same) and update (`400 KEY_CANNOT_CHANGE`)
+  - [ ] 5.3 `GET /api/workspaces/key-suggestion?name=`
+  - [ ] 5.4 `WorkspaceScopeHierarchy`: `Key` in every read, `FindByKeyAsync`, the search matching name or key (G6); the level's display name **Project** (D17)
+  - [ ] 5.5 Project Tracker's reserved words from `src/routing/pageWords.json` added to `AuthOptions.ReservedSlugs` (G5)
+  - [ ] 5.6 Tests: create, upper-casing, `409`, `400` on the form, `400 KEY_CANNOT_CHANGE`, the suggestion with taken keys, search by key, every page word reserved
+  - [ ] 5.7 Dev reset and setup; all suites; commit
+  - _Requirements: 4_
+
+- [ ] 6. Routing by slug and key (web)
+  - [ ] 6.1 `pageWords.json`; the router's rewrite (input and output, the `-` placeholder) (§6)
+  - [ ] 6.2 Resolution: `api/scopes.ts` `resolveScope`, `resolveScopeQueryOptions` (cleared on sign-in, sign-out, organization switch); `scopeHeaderApplies` leaves out resolve (G3)
+  - [ ] 6.3 The `/$org`, `/$org/projects/$key` and `/system` layout routes: resolve, sign in on `401` with the return URL, the not-found message, the tab's scope, the session; a key in another case replaced by its stored form
+  - [ ] 6.4 `scopeHref(scope, chain, page)`; `/` as in G10
+  - [ ] 6.5 Dev setup for `*.localhost`: Vite `allowedHosts`, the realm's redirect and post-logout URIs, `auth.application.default-domain` in Development
+  - [ ] 6.6 Tests: unit (the rewrite both ways, `scopeHref` on both hosts, the layout routes' outcomes)
+  - [ ] 6.7 All suites; commit; PR info
+  - _Requirements: 5_
+
+## PR 117c: The shell
+
+- [ ] 7. Top bar, menus, sidebar
+  - [ ] 7.1 `TopBar`, `ProfileMenu` (Switch organization, Session, Sign out; Sign in signed out) (§8)
+  - [ ] 7.2 `GearMenu`: Organization (from the organization's session), System, Developer; disabled items with the permission
+  - [ ] 7.3 `Sidebar`: For you, Recent, Starred, Projects (first 20, search, View all); the placeholders
+  - [ ] 7.4 `ProjectHeader` with **Project settings**; `/$org/projects` with `NewProjectForm` (the key suggestion); System › Organizations
+  - [ ] 7.5 The `/system` pages' **Sign in as a System Admin** on an organization's host
+  - [ ] 7.6 Tests: unit (the gear's items by permission and host, Switch organization's links, the key suggestion form)
+  - [ ] 7.7 All suites; commit; PR info
+  - _Requirements: 6, 8_
+
+## PR 117d-1: The pages at their new addresses
+
+- [ ] 8. Pages moved
+  - [ ] 8.1 Every page mounted at its new routes (Requirement 7's list); Data becomes the project's Issues placeholder; Home becomes For you
+  - [ ] 8.2 Every `/s/…` link replaced with `scopeHref` (41 files, G7)
+  - [ ] 8.3 The `/s/` routes and `NavMenu`, `ScopePickerDialog`, `ScopePath`, `SessionBanner`, `NewWorkspaceForm` removed
+  - [ ] 8.4 Tests: web unit tests updated; all suites; commit; PR info
+  - _Requirements: 7_
+
+## PR 117d-2: E2e and documentation
+
+- [ ] 9. Specs and guides
+  - [ ] 9.1 Every e2e spec on the new addresses and the shell
+  - [ ] 9.2 `addresses.spec.ts`: new tabs on `localhost` and `acme.localhost`, a private project's address, a key in lower case, lost access with a cached resolve (G4), a System Admin on `acme.localhost/system/admin/members`
+  - [ ] 9.3 TESTING.md: every part on the new addresses; Part 11 "Addresses and the shell" (G8 explained)
+  - [ ] 9.4 ARCHITECTURE.md: the address pattern and the rewrite; Jira comments on GU-107 (wildcard URIs, G8) and GU-69 (invitation links on an organization's host, G9)
+  - [ ] 9.5 All suites, e2e; commit; PR info
+  - _Requirements: 9_
+
+## After the last PR
+
+- Rob walks through TESTING.md Part 11; anything unclear or surprising becomes a fix.
+- Jira: GU-117 Done; then GU-118 and GU-110.
