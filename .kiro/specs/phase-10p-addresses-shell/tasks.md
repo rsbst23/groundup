@@ -28,12 +28,12 @@ Requirements: `requirements.md`. Design: `design.md` (section numbers below, § 
   - [x] 3.5 All suites; commit
   - _Requirements: 3_
 
-- [ ] 4. The host check and System sign-in
-  - [ ] 4.1 `HostTokenReconciliationMiddleware`: a request whose chain contains the host's organization passes (§5)
-  - [ ] 4.2 `POST /auth/login?system=true`: the shared realm, `SystemSignIn` in the flow state; the callback gives a System Admin a tenantless session, anyone else `?result=system-admin-required`
-  - [ ] 4.3 Tests: a child organization and its team on the parent's host pass, an unrelated one is refused; a System Admin's System-scope request on a host passes, the same session in an unrelated organization is refused, a non-admin is refused at System; the authorization URL on a host with a realm (set in the test database); the callback for an admin and a non-admin
-  - [ ] 4.4 ARCHITECTURE.md: keys on scope records, the resolve API, the host check's chain rule
-  - [ ] 4.5 All suites; commit; PR info
+- [x] 4. The host check and System sign-in
+  - [x] 4.1 `HostTokenReconciliationMiddleware`: a request whose chain contains the host's organization passes (§5)
+  - [x] 4.2 `POST /auth/login?system=true`: the shared realm, `SystemSignIn` in the flow state; the callback gives a System Admin a tenantless session, anyone else `?error=SYSTEM_ADMIN_REQUIRED` (the callback's existing error form) and no session
+  - [x] 4.3 Tests: a child organization and its team on the parent's host pass, an unrelated one is refused; a System Admin's System-scope request on a host passes, the same session in an unrelated organization is refused, a non-admin is refused at System; the authorization URL on a host with a realm (set in the test database); the callback for an admin and a non-admin
+  - [x] 4.4 ARCHITECTURE.md: keys on scope records, the resolve API, the host check's chain rule
+  - [x] 4.5 All suites; commit; PR info
   - _Requirements: 8_
 
 ## PR 117b: Workspace keys and routing by slug and key

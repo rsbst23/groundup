@@ -73,7 +73,7 @@ Requests in the System scope are unchanged (they already pass). A test pins it: 
 **Signing in as a System Admin on an organization's host:**
 
 - `POST /auth/login?system=true`: no realm override (the shared realm), whatever the host. The flow state records `SystemSignIn`.
-- Callback with `SystemSignIn`: a System Admin gets a tenantless session (`IssueTenantlessSessionAsync`, as at System today) and is sent to the return URL; anyone else is sent back with `?result=system-admin-required` and no session.
+- Callback with `SystemSignIn`: a System Admin gets a tenantless session (`IssueTenantlessSessionAsync`, as at System today) and is sent to the return URL; anyone else is sent back with `?error=SYSTEM_ADMIN_REQUIRED` (the callback's existing error form) and no session.
 - Web: on an organization's host, a `/system/…` page for someone who is not a System Admin shows "System administration needs a System Admin sign-in" with **Sign in as a System Admin**.
 - Tests: integration (the authorization URL uses the shared realm on a host whose organization has a realm; the callback for an admin and for a non-admin, with the test identity provider); e2e on `acme.localhost` (Sam, a System Admin, opens `/system/admin/members` there).
 

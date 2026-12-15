@@ -74,7 +74,8 @@ public sealed class AuthFlowService : IAuthFlowService
                 "The return URL must be a path on this site.", 400, AuthErrorCodes.InvalidReturnUrl);
         }
 
-        var tenant = _hostResolvedTenant.Tenant;
+        // GU-117: a System Admin's sign-in ignores the host's organization: the shared realm, System's lifetime
+        var tenant = request.FlowType == FlowType.SystemLogin ? null : _hostResolvedTenant.Tenant;
 
         // Determine realm override for enterprise tenants
         var realmOverride = tenant?.RealmName;

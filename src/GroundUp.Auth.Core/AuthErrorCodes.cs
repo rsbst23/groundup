@@ -111,6 +111,9 @@ public static class AuthErrorCodes
     /// <summary>An address names a level that is not directly under the organization (400, GU-117).</summary>
     public const string LevelNotUnderTenant = "LEVEL_NOT_UNDER_TENANT";
 
+    /// <summary>A System Admin sign-in (<c>/auth/login?system=true</c>) by someone who is not one (403, GU-117).</summary>
+    public const string SystemAdminRequired = "SYSTEM_ADMIN_REQUIRED";
+
     /// <summary>
     /// The request's <c>X-GroundUp-Scope</c> header is not <c>{levelKey}:{scopeId}</c> (400, GU-112).
     /// </summary>

@@ -28,5 +28,11 @@ public enum FlowType
     TokenRefresh = 6,
 
     /// <summary>Simple signup flow: user registers and auto-joins the configured default tenant.</summary>
-    SimpleSignup = 7
+    SimpleSignup = 7,
+
+    /// <summary>
+    /// A System Admin signs in through the shared realm on any host, including an organization's own
+    /// host (GU-117), and gets a session with no organization. Anyone else is refused.
+    /// </summary>
+    SystemLogin = 8
 }
