@@ -39,12 +39,12 @@ Requirements: `requirements.md`. Design: `design.md` (section numbers below, § 
 ## PR 117b: Workspace keys and routing by slug and key
 
 - [ ] 5. Workspace keys
-  - [ ] 5.1 `Workspace.Key`, `WorkspaceDto.Key`, the unique (`TenantId`, `Key`) index, migration `WorkspaceKey` (§7)
-  - [ ] 5.2 Validator; `WorkspaceService` create (upper case, `409 KEY_TAKEN`, the index mapped to the same) and update (`400 KEY_CANNOT_CHANGE`)
-  - [ ] 5.3 `GET /api/workspaces/key-suggestion?name=`
-  - [ ] 5.4 `WorkspaceScopeHierarchy`: `Key` in every read, `FindByKeyAsync`, the search matching name or key (G6); the level's display name **Project** (D17)
-  - [ ] 5.5 Project Tracker's reserved words from `src/routing/pageWords.json` added to `AuthOptions.ReservedSlugs` (G5)
-  - [ ] 5.6 Tests: create, upper-casing, `409`, `400` on the form, `400 KEY_CANNOT_CHANGE`, the suggestion with taken keys, search by key, every page word reserved
+  - [x] 5.1 `Workspace.Key`, `WorkspaceDto.Key`, the unique (`TenantId`, `Key`) index, migration `WorkspaceKey` (§7)
+  - [x] 5.2 Validator; `WorkspaceService` create (upper case, `409 KEY_TAKEN`, the index mapped to the same; a create without a key gets the suggestion, so the current web form keeps working until 117c) and update (`400 KEY_CANNOT_CHANGE`; without a key it stays)
+  - [x] 5.3 `GET /api/workspaces/key-suggestion?name=`
+  - [x] 5.4 `WorkspaceScopeHierarchy`: `Key` in every read, `FindByKeyAsync`, the search matching name or key (G6). The level's display name **Project** (D17) moves to task 8: it renames the built-in Workspace Admin role and the texts the e2e specs check, which 117d rewrites
+  - [x] 5.5 Project Tracker's reserved words from `src/routing/pageWords.json` added to `AuthOptions.ReservedSlugs` (G5)
+  - [x] 5.6 Tests: create, upper-casing, `409`, `400` on the form, `400 KEY_CANNOT_CHANGE`, the suggestion with taken keys, search by key, every page word reserved
   - [ ] 5.7 Dev reset and setup; all suites; commit
   - _Requirements: 4_
 
@@ -73,6 +73,7 @@ Requirements: `requirements.md`. Design: `design.md` (section numbers below, § 
 ## PR 117d-1: The pages at their new addresses
 
 - [ ] 8. Pages moved
+  - [ ] 8.0 The Workspace level's display name becomes **Project** (D17, moved from 5.4)
   - [ ] 8.1 Every page mounted at its new routes (Requirement 7's list); Data becomes the project's Issues placeholder; Home becomes For you
   - [ ] 8.2 Every `/s/…` link replaced with `scopeHref` (41 files, G7)
   - [ ] 8.3 The `/s/` routes and `NavMenu`, `ScopePickerDialog`, `ScopePath`, `SessionBanner`, `NewWorkspaceForm` removed

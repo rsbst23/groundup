@@ -41,6 +41,8 @@ builder.Services.AddGroundUpSetup(builder.Configuration);
 // GroundUp auth services
 builder.Services.AddGroundUpAuthPostgres(connectionString);
 builder.Services.AddGroundUpAuth(builder.Configuration);
+// GU-117: no organization's slug may be one of the web app's top-level words (/acme/projects/WEB)
+builder.Services.Configure<GroundUp.Auth.Services.Configuration.AuthOptions>(o => o.ReservedSlugs.AddRange(ProjectTracker.Api.ProjectTrackerAddresses.PageWords));
 builder.Services.AddGroundUpAuthApi();
 builder.Services.AddGroundUpAuthKeycloak();
 
