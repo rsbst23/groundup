@@ -34,6 +34,7 @@ public sealed class OpenableChildren
     /// <param name="parentChain">The parent scope's chain, the parent first.</param>
     /// <param name="hierarchy">The children level's hierarchy.</param>
     /// <param name="filter">Paging and search.</param>
+    /// <param name="onlyScopeIds">When given, keep only these of the openable children; null for all.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     public async Task<PaginatedData<ScopeItemDto>> ListAsync(
         Guid userId,
@@ -41,6 +42,7 @@ public sealed class OpenableChildren
         ScopeChain parentChain,
         IScopeHierarchy hierarchy,
         FilterParams filter,
+        IReadOnlyCollection<Guid>? onlyScopeIds = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(parentChain);
@@ -55,6 +57,11 @@ public sealed class OpenableChildren
             && await _implicitAccess.QualifiesAtAsync(userId, parentChain, cancellationToken))
         {
             ids.UnionWith(await _implicitRoles.GetScopeIdsUnderAsync(parent.Scope.ScopeId, level.Id, cancellationToken));
+        }
+
+        if (onlyScopeIds is not null)
+        {
+            ids.IntersectWith(onlyScopeIds);
         }
 
         var page = ids.Count == 0

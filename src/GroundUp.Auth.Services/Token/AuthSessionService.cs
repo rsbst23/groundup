@@ -374,7 +374,7 @@ public sealed class AuthSessionService : IAuthSessionService
         if (!await CanManageBelowAsync(userId, parentChain, cancellationToken))
         {
             return OperationResult<PaginatedData<ScopeItemDto>>.Ok(
-                await _children.ListAsync(userId, level, parentChain, hierarchy, filter, cancellationToken));
+                await _children.ListAsync(userId, level, parentChain, hierarchy, filter, cancellationToken: cancellationToken));
         }
 
         var page = await hierarchy.GetChildrenAsync(parentLevel.Key, parentScopeId, filter, cancellationToken: cancellationToken);

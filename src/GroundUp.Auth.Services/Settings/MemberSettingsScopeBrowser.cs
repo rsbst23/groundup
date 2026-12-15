@@ -6,12 +6,12 @@ using GroundUp.Core.Scopes;
 namespace GroundUp.Auth.Services.Settings;
 
 /// <summary>
-/// <see cref="ISettingsScopeBrowser"/> from the caller's memberships (GU-91), through the scope
-/// directory the scope picker uses (GU-105): the children of a scope the caller is a member of.
+/// <see cref="ISettingsScopeBrowser"/> through the scope directory the scope picker uses (GU-91,
+/// GU-105): the children of a scope the caller may open, one page per call, paged in the hierarchy's
+/// store (GU-116).
 /// </summary>
 public sealed class MemberSettingsScopeBrowser : ISettingsScopeBrowser
 {
-    private const int PageSize = 100;
     private readonly IScopeDirectoryService _directory;
 
     /// <summary>Initializes a new instance of the <see cref="MemberSettingsScopeBrowser"/> class.</summary>
@@ -22,24 +22,28 @@ public sealed class MemberSettingsScopeBrowser : ISettingsScopeBrowser
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ScopeNodeInfo>> ListMemberChildrenAsync(
-        ScopeRef parent, string parentLevelKey, string childLevelKey, CancellationToken cancellationToken = default)
+    public async Task<PaginatedData<ScopeNodeInfo>> ListMemberChildrenAsync(
+        ScopeRef parent,
+        string parentLevelKey,
+        string childLevelKey,
+        FilterParams filter,
+        IReadOnlyCollection<Guid>? onlyScopeIds = null,
+        CancellationToken cancellationToken = default)
     {
-        var children = new List<ScopeNodeInfo>();
-        for (var page = 1; ; page++)
+        ArgumentNullException.ThrowIfNull(filter);
+        var result = await _directory.ListChildrenAsync(parentLevelKey, parent.ScopeId, childLevelKey, filter, onlyScopeIds, cancellationToken);
+        if (!result.Success || result.Data is null)
         {
-            var result = await _directory.ListChildrenAsync(
-                parentLevelKey, parent.ScopeId, childLevelKey, new FilterParams { PageNumber = page, PageSize = PageSize }, cancellationToken);
-            if (!result.Success || result.Data is null)
-            {
-                return children;
-            }
-
-            children.AddRange(result.Data.Items.Select(i => new ScopeNodeInfo(i.ScopeId, i.Name, parentLevelKey, parent.ScopeId)));
-            if (page >= result.Data.TotalPages)
-            {
-                return children;
-            }
+            return ScopeNodePages.Empty(filter);
         }
+
+        var page = result.Data;
+        return new PaginatedData<ScopeNodeInfo>
+        {
+            Items = page.Items.Select(i => new ScopeNodeInfo(i.ScopeId, i.Name, parentLevelKey, parent.ScopeId)).ToList(),
+            PageNumber = page.PageNumber,
+            PageSize = page.PageSize,
+            TotalRecords = page.TotalRecords
+        };
     }
 }
