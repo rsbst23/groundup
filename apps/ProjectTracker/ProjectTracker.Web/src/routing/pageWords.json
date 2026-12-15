@@ -1,0 +1,5 @@
+{
+  "$comment": "GU-117: Project Tracker's top-level address words. 'hostPages' are the pages of an organization, which an organization's own host serves without its slug (/projects/WEB); 'topLevel' are the pages outside any organization. Every word is reserved as an organization slug (ProjectTracker.Api/ProjectTrackerAddresses.cs; checked by a test).",
+  "hostPages": ["for-you", "recent", "starred", "projects", "admin", "browse"],
+  "topLevel": ["system", "session", "wizard", "invite", "join", "mailbox", "diagnostics"]
+}

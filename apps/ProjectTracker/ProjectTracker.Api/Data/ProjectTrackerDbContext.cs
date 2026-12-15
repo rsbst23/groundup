@@ -52,7 +52,10 @@ public class ProjectTrackerDbContext : GroundUpDbContext
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
             entity.Property(e => e.Description).HasMaxLength(1000);
+            entity.Property(e => e.Key).IsRequired().HasMaxLength(WorkspaceKeys.MaxLength);
             entity.HasIndex(e => e.TenantId);
+            // GU-117: keys are stored in upper case, so a plain unique index ignores case
+            entity.HasIndex(e => new { e.TenantId, e.Key }).IsUnique();
         });
     }
 }

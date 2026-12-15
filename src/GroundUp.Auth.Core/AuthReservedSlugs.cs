@@ -16,6 +16,7 @@ public static class AuthReservedSlugs
         "admin",
         "system",
         "health",
+        "setup",
         "ready",
         "swagger",
         "s"

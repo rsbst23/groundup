@@ -32,6 +32,14 @@ export interface ScopeItemDto {
   levelKey: string;
   scopeId: string;
   name: string;
+  /** The scope's key at its level, for addresses (GU-117): an organization's slug, a project's key; null for System. */
+  key?: string | null;
+}
+
+/** GET /api/scopes/resolve (GU-117): the scope an address names, and the scopes above it, most specific first. */
+export interface ResolvedScopeDto {
+  scope: ScopeItemDto;
+  chain: ScopeItemDto[];
 }
 
 /** The session's current scope in GET /auth/me: the scope, and the scopes above it, most specific first, ending at System. */
@@ -525,6 +533,8 @@ export interface SettingNodeDto {
   canEdit: boolean;
   levelAllowed: boolean;
   canHaveChildren: boolean;
+  /** The scope's key at its level, for links to it (GU-117); null for System. */
+  key?: string | null;
 }
 
 export interface SettingChainDto {

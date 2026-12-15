@@ -35,7 +35,10 @@
         "http://my-test-org.projecttracker.test:5000/auth/callback",
         "http://second-org.projecttracker.test:5000/auth/callback",
         "http://my-test-org.projecttracker.test:5173/auth/callback",
-        "http://second-org.projecttracker.test:5173/auth/callback"
+        "http://second-org.projecttracker.test:5173/auth/callback",
+        "http://my-test-org.localhost:5173/auth/callback",
+        "http://second-org.localhost:5173/auth/callback",
+        "http://e2e-host.localhost:5173/auth/callback"
       ],
       "webOrigins": [
         "http://localhost:5000",
@@ -46,11 +49,14 @@
         "http://my-test-org.projecttracker.test:5000",
         "http://second-org.projecttracker.test:5000",
         "http://my-test-org.projecttracker.test:5173",
-        "http://second-org.projecttracker.test:5173"
+        "http://second-org.projecttracker.test:5173",
+        "http://my-test-org.localhost:5173",
+        "http://second-org.localhost:5173",
+        "http://e2e-host.localhost:5173"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:5000/##https://localhost:5001/##http://localhost:5117/##https://localhost:7295/##http://localhost:5173/##http://my-test-org.projecttracker.test:5000/##http://second-org.projecttracker.test:5000/##http://my-test-org.projecttracker.test:5173/##http://second-org.projecttracker.test:5173/"
+        "post.logout.redirect.uris": "http://localhost:5000/##https://localhost:5001/##http://localhost:5117/##https://localhost:7295/##http://localhost:5173/##http://my-test-org.projecttracker.test:5000/##http://second-org.projecttracker.test:5000/##http://my-test-org.projecttracker.test:5173/##http://second-org.projecttracker.test:5173/##http://my-test-org.localhost:5173/##http://second-org.localhost:5173/##http://e2e-host.localhost:5173/"
       }
     }
   ]

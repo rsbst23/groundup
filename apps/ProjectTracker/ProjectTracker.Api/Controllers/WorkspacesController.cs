@@ -26,6 +26,12 @@ public class WorkspacesController : BaseController
         return ToActionResult(result);
     }
 
+    /// <summary>A free key for a workspace with this name in the current organization (GU-117).</summary>
+    [HttpGet("key-suggestion")]
+    public async Task<ActionResult<OperationResult<string>>> KeySuggestion(
+        [FromQuery] string? name, CancellationToken ct = default)
+        => ToActionResult(await _service.SuggestKeyAsync(name, ct));
+
     [HttpGet("{id}")]
     public async Task<ActionResult<OperationResult<WorkspaceDto>>> GetById(
         Guid id, CancellationToken ct = default)

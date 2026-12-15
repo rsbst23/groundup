@@ -50,10 +50,10 @@ public sealed class WorkspaceScopeHierarchy : IScopeHierarchy
         var workspaces = await _context.Workspaces
             .AsNoTracking()
             .Where(p => ids.Contains(p.Id))
-            .Select(p => new { p.Id, p.Name, p.TenantId })
+            .Select(p => new { p.Id, p.Name, p.TenantId, p.Key })
             .ToListAsync(cancellationToken);
 
-        return workspaces.Select(p => ToInfo(p.Id, p.Name, p.TenantId)).ToList();
+        return workspaces.Select(p => ToInfo(p.Id, p.Name, p.TenantId, p.Key)).ToList();
     }
 
     /// <inheritdoc />
@@ -73,8 +73,9 @@ public sealed class WorkspaceScopeHierarchy : IScopeHierarchy
         }
         if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
         {
+            // GU-117: a project is found by its name or its key, as in Jira
             var term = filter.SearchTerm.Trim().ToLower();
-            query = query.Where(p => p.Name.ToLower().Contains(term));
+            query = query.Where(p => p.Name.ToLower().Contains(term) || p.Key.ToLower().Contains(term));
         }
 
         var total = await query.CountAsync(cancellationToken);
@@ -83,10 +84,10 @@ public sealed class WorkspaceScopeHierarchy : IScopeHierarchy
             .ThenBy(p => p.Id)
             .Skip((filter.PageNumber - 1) * filter.PageSize)
             .Take(filter.PageSize)
-            .Select(p => new { p.Id, p.Name, p.TenantId })
+            .Select(p => new { p.Id, p.Name, p.TenantId, p.Key })
             .ToListAsync(cancellationToken);
 
-        return ScopeNodePages.From(page.Select(p => ToInfo(p.Id, p.Name, p.TenantId)).ToList(), total, filter);
+        return ScopeNodePages.From(page.Select(p => ToInfo(p.Id, p.Name, p.TenantId, p.Key)).ToList(), total, filter);
     }
 
     /// <inheritdoc />
@@ -99,15 +100,33 @@ public sealed class WorkspaceScopeHierarchy : IScopeHierarchy
         var lower = term.Trim().ToLower();
         var workspaces = await _context.Workspaces
             .AsNoTracking()
-            .Where(p => p.Name.ToLower().Contains(lower))
+            .Where(p => p.Name.ToLower().Contains(lower) || p.Key.ToLower().Contains(lower))
             .OrderBy(p => p.Name)
             .ThenBy(p => p.Id)
             .Take(limit)
-            .Select(p => new { p.Id, p.Name, p.TenantId })
+            .Select(p => new { p.Id, p.Name, p.TenantId, p.Key })
             .ToListAsync(cancellationToken);
-        return workspaces.Select(p => ToInfo(p.Id, p.Name, p.TenantId)).ToList();
+        return workspaces.Select(p => ToInfo(p.Id, p.Name, p.TenantId, p.Key)).ToList();
     }
 
-    private static ScopeNodeInfo ToInfo(Guid id, string name, Guid tenantId)
-        => new(id, name, ScopeLevelKeys.Tenant, tenantId);
+    /// <inheritdoc />
+    public async Task<ScopeNodeInfo?> FindByKeyAsync(string parentLevelKey, Guid parentScopeId, string key, CancellationToken cancellationToken = default)
+    {
+        if (parentLevelKey != ScopeLevelKeys.Tenant || string.IsNullOrWhiteSpace(key))
+        {
+            return null;
+        }
+
+        // Keys are stored in upper case: the (tenant, key) unique index answers
+        var upper = key.Trim().ToUpperInvariant();
+        var workspace = await _context.Workspaces
+            .AsNoTracking()
+            .Where(p => p.TenantId == parentScopeId && p.Key == upper)
+            .Select(p => new { p.Id, p.Name, p.TenantId, p.Key })
+            .FirstOrDefaultAsync(cancellationToken);
+        return workspace is null ? null : ToInfo(workspace.Id, workspace.Name, workspace.TenantId, workspace.Key);
+    }
+
+    private static ScopeNodeInfo ToInfo(Guid id, string name, Guid tenantId, string key)
+        => new(id, name, ScopeLevelKeys.Tenant, tenantId, key);
 }

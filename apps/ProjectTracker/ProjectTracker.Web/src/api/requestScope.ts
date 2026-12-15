@@ -40,7 +40,8 @@ export function subscribeRequestScope(listener: () => void): () => void {
  */
 export function scopeHeaderApplies(path: string): boolean {
   const pathname = path.split(/[?#]/, 1)[0] ?? path;
-  if (pathname === '/setup' || pathname.startsWith('/setup/')) {
+  // Resolving a new address must not depend on the scope the tab was in (GU-117); the API ignores it there too
+  if (pathname === '/setup' || pathname.startsWith('/setup/') || pathname === '/api/scopes/resolve') {
     return false;
   }
   if (pathname === '/auth' || pathname.startsWith('/auth/')) {
