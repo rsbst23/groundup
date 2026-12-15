@@ -451,7 +451,7 @@ Click Bob's row. **Expected:** a panel on the right: status, **Roles here** with
    ```powershell
    .\scripts\dev-add-child-org.ps1 -Parent 'My Test Org' -Name 'My Test Org West'
    ```
-   It prints the child's slug with a random suffix (`my-test-org-west-2cf0c6`); if the output shows only a psql NOTICE, read the slug in Keycloak's database or from the organization list (gear › System › **Organizations**).
+   It prints the child's slug with a random suffix (`my-test-org-west-2cf0c6`) on a line `Slug: …`. If PowerShell shows only a psql NOTICE as an error, the child was still added: read the slug from Sam's gear › System › **Organizations**.
 2. As Alice, open `/{the child's slug}/for-you`. **Expected:** the top bar `My Test Org West`. A child organization has its own address; Alice is not a member, so she opens it by its address.
 3. Gear › **Roles**: Member, Defined in **My Test Org** (a child organization inherits roles, so Alice, Tenant Admin above, may manage it). Gear › **Members**: the page opens (nobody is a member yet). The gear also has **Access** here (Part 10).
 
