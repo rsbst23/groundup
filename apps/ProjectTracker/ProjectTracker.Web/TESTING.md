@@ -451,8 +451,8 @@ Click Bob's row. **Expected:** a panel on the right: status, **Roles here** with
    ```powershell
    .\scripts\dev-add-child-org.ps1 -Parent 'My Test Org' -Name 'My Test Org West'
    ```
-   It prints the child's slug (`my-test-org-west`).
-2. As Alice, open `/my-test-org-west/for-you`. **Expected:** the top bar `My Test Org West`. A child organization has its own address; Alice is not a member, so she opens it by its address.
+   It prints the child's slug with a random suffix (`my-test-org-west-2cf0c6`) on a line `Slug: …`. If PowerShell shows only a psql NOTICE as an error, the child was still added: read the slug from Sam's gear › System › **Organizations**.
+2. As Alice, open `/{the child's slug}/for-you`. **Expected:** the top bar `My Test Org West`. A child organization has its own address; Alice is not a member, so she opens it by its address.
 3. Gear › **Roles**: Member, Defined in **My Test Org** (a child organization inherits roles, so Alice, Tenant Admin above, may manage it). Gear › **Members**: the page opens (nobody is a member yet). The gear also has **Access** here (Part 10).
 
 ### 7.10 Search (Alice)
@@ -658,7 +658,7 @@ In the address, write Gamma's key in lower case (`…/projects/ga/admin/members`
    **Why:** the dev default domain is `localhost`, a single label, and browsers do not share a cookie between `localhost` and `my-test-org.localhost`. So each host keeps its own sign-in cookie. With a domain such as `example.com` the cookie is shared by every `{slug}.example.com`.
 2. Click **Sign in**. **Expected:** no Keycloak form (Keycloak still has your session from `localhost`), and you are back on Gamma's Issues on `my-test-org.localhost:5173`, the top bar `My Test Org › Gamma`.
 3. Hover the sidebar's links. **Expected:** `/for-you`, `/projects/{key}/issues`: no slug. Open `/admin/roles` in a new tab on this host. **Expected:** "Roles at My Test Org".
-4. A child organization on its parent's host: open http://my-test-org.localhost:5173/my-test-org-west/for-you (Part 7.9). **Expected:** the top bar `My Test Org West`.
+4. A child organization on its parent's host: open http://my-test-org.localhost:5173/{the child's slug}/for-you (Part 7.9). **Expected:** the top bar `My Test Org West`.
 5. Another organization on this host: open http://my-test-org.localhost:5173/second-org/for-you (Alice's Second Org, Part 3.3). **Expected:** "This page does not exist, or you cannot open it". On an organization's host, only that organization and the organizations under it open.
 
 ### 11.6 A System Admin on an organization's host (Sam)
