@@ -326,8 +326,8 @@ Buttons you do not have the permission for are disabled; hover to see which perm
 
 ### 5.10 What a member without admin permissions sees (Bob)
 1. Profile menu › **Sign out**, **Sign in** as Bob.
-2. Open **Members**. **Expected:** with the optional policy from 5.1, the list loads; **Add role**, **Remove** and the chips' delete buttons are disabled, and hovering names the permission (for example "Needs the permission auth.members.manage"). Without it: "Permission needed. You need the permission auth.members.read to see this page." The Requests panel shows no call to `/api/members` (GU-98).
-3. Open **Invitations** and **Join links**. **Expected:** the same message with `auth.invitations.send` and `auth.joinlinks.manage`, and no call to their endpoints.
+2. Open **Members**. **Expected:** with the optional policy from 5.1, the list loads; **Add role**, **Remove** and the chips' delete buttons are disabled, and hovering names the permission (for example "Needs the permission auth.members.delete"). Without it: "Permission needed. You need the permission auth.members.read to see this page." The Requests panel shows no call to `/api/members` (GU-98).
+3. Open **Invitations** and **Join links**. **Expected:** the same message with `auth.invitations.read` and `auth.joinlinks.read`, and no call to their endpoints.
 
 ### 5.11 Sorting, searching and filtering (Alice, GU-98)
 After 5.9 there are three members, two invitations and three join links.
@@ -517,9 +517,10 @@ Every page that works in a scope has the scope in its address (Words used, **Add
 3. In the Case A tab, **Clear**. **Expected:** "Inherits 25 from My Test Org". Enter `40` and **Save** again for the next step.
 
 ### 9.4 Reading below without changing (Alice and Bob)
-1. As Alice, gear › **Policies** › **New policy** `Settings reader` with `settings.read` and `settings.read-below`, **Save**. Gear › **Roles** › **New role** `Settings viewer` for the people in My Test Org, **Attach policy** › Settings reader. Invite Bob with Settings viewer (or give him the role on **Members**).
+1. As Alice, gear › **Policies** › **New policy** `Settings reader` with `settings.read` and `settings.below.read`, **Save**. Gear › **Roles** › **New role** `Settings viewer` for the people in My Test Org, **Attach policy** › Settings reader. Invite Bob with Settings viewer (or give him the role on **Members**).
 2. As Bob, gear › **Settings** › **Count**. **Expected:** My Test Org reads "25 set here" and "you cannot change it here", with no field; Case A reads "40 set here", Case B "Inherits 25 from My Test Org", none with **Set** or **Change**.
-3. Without `settings.read-below`, the rows below show only "Set (you cannot read it)" or "Not set": a value is not shown to someone who may not read it.
+3. Without `settings.below.read`, the rows below show only "Set (you cannot read it)" or "Not set": a value is not shown to someone who may not read it.
+4. **Setting and clearing are separate rights (GU-118).** As Alice, add `settings.below.update` to the Settings reader policy and **Save**. As Bob, reload Count at My Test Org. **Expected:** Case A and Case B show **Set** or **Change**, and no **Clear**. Add `settings.below.delete` too. **Expected:** **Clear** appears on Case A (it has a value). Neither key lets Bob read more than before: `update` and `delete` do not imply `read`.
 
 ### 9.5 A value at System (Sam)
 1. As Sam, gear › System › **Settings** › **Text** (`/system/admin/settings/demo.text`). Enter `Hello from System`, **Save**. **Expected:** **Clear** appears; every tenant below inherits it.
@@ -567,7 +568,7 @@ Five rules, each shown by a step below:
 Admins above see every project, private ones included: Alice is Tenant Admin of My Test Org, so she can open and manage all of them.
 
 ### 10.1 Roles for the projects (Alice)
-1. As Alice, in My Test Org, gear › **Policies** › **New policy** `Project readers` with `settings.read`, **Save**. **New policy** `Project editors` with `settings.read` and `settings.manage`, **Save**. **New policy** `No settings`: add `settings.read`, then click **Deny** on its row (a red **Deny** chip), **Save**.
+1. As Alice, in My Test Org, gear › **Policies** › **New policy** `Project readers` with `settings.read`, **Save**. **New policy** `Project editors` with `settings.read`, `settings.update` and `settings.delete`, **Save**. **New policy** `No settings`: add `settings.read`, then click **Deny** on its row (a red **Deny** chip), **Save**.
 2. Gear › **Roles** › **New role** `Viewer`, **People in each project under My Test Org**, **Create**, **Attach policy** › Project readers. The same for `Editor` (Project editors) and `Settings blocked` (No settings).
    **Why:** the Access page offers only roles given in projects. The settings permissions make the difference visible: a Viewer can read a project's settings, an Editor can change them.
 

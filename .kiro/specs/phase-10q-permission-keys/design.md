@@ -8,7 +8,7 @@ Requirements: `requirements.md` (approved). This document says where each part l
 GroundUp.Auth.Core
   PermissionAccessLevel, PermissionDefinition, PermissionConvention      (new: the vocabulary and the rules)
   IPermissionDefinitionProvider                                           (new: how a module or app contributes)
-  AuthPermissionDefinitions, SettingsPermissionDefinitions               (new: the 29 keys, with their texts)
+  AuthPermissionDefinitions, SettingsPermissionDefinitions               (new: the 30 keys, with their texts)
   PermissionKeysAuth                                                      (constants only; All and RenamedKeys go)
 GroundUp.Auth.Services
   PermissionCatalogValidator + startup check                              (new)
@@ -70,11 +70,11 @@ public interface IPermissionDefinitionProvider
 - **Settings key strings** are written in three places today (`PermissionKeysAuth`, and private constants in `SettingsService` and `SettingsTreeService`, which cannot reference Auth). One source: `SettingsPermissionKeys` in `GroundUp.Core` (`Read`, `Update`, `Delete`, `BelowRead`, `BelowUpdate`, `BelowDelete`); `PermissionKeysAuth.SettingsRead` and the others point at it, and the two services use it.
 - `PermissionKeysAuth` keeps the `const string` names for use in attributes (`PermissionKeysAuth.SettingsUpdate`). Its `All` and `RenamedKeys` go. The static `SystemOnly` set is gone: a definition's `SystemOnly` flag is the source, `PermissionCatalog.SystemOnlyKeys` and `IsSystemOnly(key)` expose it, and `PermissionRepository`, `PolicyService`, `RoleService` and `MemberManagementService` get the catalogue injected. No framework key is System-only (D12), so the unit tests use a test-only definition and the integration tests the test host's `TestHostPermissions` (`platform.licenses.update`), registered through `AddPermissionDefinitions` like an application's.
 
-## 4. The 29 definitions
+## 4. The 30 definitions
 
-Constants in `PermissionKeysAuth` follow the key: `RolesRead`, `RolesCreate`, `RolesUpdate`, `RolesDelete`, `RolesAssign`, `RolePoliciesCreate`, `RolePoliciesDelete`, `MembersRead`, `MembersDelete`, `InvitationsRead`, `InvitationsCreate`, `InvitationsUpdate`, `InvitationsRevoke`, `JoinLinksRead`, `JoinLinksCreate`, `JoinLinksUpdate`, `JoinLinksRevoke`, `ScopesDelegate`, `PoliciesRead`, `PoliciesCreate`, `PoliciesUpdate`, `PoliciesDelete`, `PermissionsRead`, `SettingsRead`, `SettingsUpdate`, `SettingsDelete`, `SettingsBelowRead`, `SettingsBelowUpdate`, `SettingsBelowDelete`.
+Constants in `PermissionKeysAuth` follow the key: `RolesRead`, `RolesCreate`, `RolesUpdate`, `RolesDelete`, `RolesAssign`, `RolePoliciesCreate`, `RolePoliciesDelete`, `MembersRead`, `MembersCreate`, `MembersDelete`, `InvitationsRead`, `InvitationsCreate`, `InvitationsUpdate`, `InvitationsRevoke`, `JoinLinksRead`, `JoinLinksCreate`, `JoinLinksUpdate`, `JoinLinksRevoke`, `ScopesDelegate`, `PoliciesRead`, `PoliciesCreate`, `PoliciesUpdate`, `PoliciesDelete`, `PermissionsRead`, `SettingsRead`, `SettingsUpdate`, `SettingsDelete`, `SettingsBelowRead`, `SettingsBelowUpdate`, `SettingsBelowDelete`.
 
-23 `auth.*` and 6 `settings.*` make 29. Users, tenants and System roles have no keys until something enforces them (D12).
+24 `auth.*` and 6 `settings.*` make 30. Users, tenants and System roles have no keys until something enforces them (D12).
 
 ### `requires` (R6.1)
 
@@ -83,7 +83,7 @@ Constants in `PermissionKeysAuth` follow the key: `RolesRead`, `RolesCreate`, `R
 | `roles.create`, `update`, `delete` | `roles.read` |
 | `roles.assign` | `members.read`, `roles.read` |
 | `role-policies.create`, `delete` | `roles.read`, `policies.read` |
-| `members.delete` | `members.read` |
+| `members.create`, `members.delete` | `members.read` |
 | `invitations.create`, `update`, `revoke` | `invitations.read` |
 | `joinlinks.create`, `update`, `revoke` | `joinlinks.read` |
 | `policies.create`, `update`, `delete` | `policies.read`, `permissions.read` |
@@ -149,6 +149,7 @@ The `DecideAnyAsync` over several keys becomes a single `DecideAsync`; the rest 
 | Create / Regenerate / Revoke | `joinlinks.manage` | `joinlinks.create` / `update` / `revoke` |
 | `IMemberManagementService` members and effective permissions | `members.read` (+ `roles.read`, `permissions.read`) | unchanged |
 | RemoveMember (checked in code at the scope) | `members.manage` | `members.delete` |
+| AddMember, AddMembers, the candidates list (`CheckAddHereAsync`, in code) | `members.manage` | `members.create` |
 | role grants (`RoleGrantPolicy`) | `roles.assign` | `roles.assign` |
 | scope entry, directory, right finder | `scopes.manage-below` | `scopes.delegate` |
 
@@ -164,7 +165,7 @@ No behavior changes except what the table shows: a person who held `invitations.
 
 - `PermissionKeys` (`features/access/permissions.ts`) is regenerated from the new constants; a unit test compares it with the API's list through the catalogue fixture so they cannot drift.
 - `shellLinks.ts`: Invitations is enabled by `invitations.read`, Join links by `joinlinks.read`, Policies by `policies.read`, Members by `members.read` or `roles.assign` as before.
-- Each action checks its own key: Invite needs `invitations.create`, Resend `update`, Revoke `revoke`; join links alike; Remove member `members.delete`; New role `roles.create`; editing a role `roles.update`; attaching or detaching a policy `role-policies.create` or `delete`; New policy `policies.create`; saving a policy's permissions `policies.update`; Delete `policies.delete`; a setting's Set `settings.update`, **Clear** `settings.delete`.
+- Each action checks its own key: Invite needs `invitations.create`, Resend `update`, Revoke `revoke`; join links alike; Add members `members.create`; Remove member `members.delete`; New role `roles.create`; editing a role `roles.update`; attaching or detaching a policy `role-policies.create` or `delete`; New policy `policies.create`; saving a policy's permissions `policies.update`; Delete `policies.delete`; a setting's Set `settings.update`, **Clear** `settings.delete`.
 - The refusal texts name the permission by key as today; GU-99 later swaps in the label.
 
 ### The policy editor (R7)
@@ -190,7 +191,7 @@ No behavior changes except what the table shows: a person who held `invitations.
 
 | PR | Content | Notes |
 |---|---|---|
-| 1 (118a-1) | Section 2 to 4: the types, the convention, the 29 definitions with their text and `requires`, the tests over them, the convention in CLAUDE.md and the project rules | New files only, nothing registered, no behavior change; this PR is where Rob reads every description |
+| 1 (118a-1) | Section 2 to 4: the types, the convention, the 30 definitions with their text and `requires`, the tests over them, the convention in CLAUDE.md and the project rules | New files only, nothing registered, no behavior change; this PR is where Rob reads every description |
 | 2 (118a-2) | Sections 3, 5, 6 and 7: registration, seeder, migration, validator, the rename in code, the authorizer, DTOs, filters, framework tests; dev reset | One rename cannot be half-built, so this PR is large (about 50 files, mostly mechanical); the unit and integration suites all pass at its end |
 | 3 (118b) | The web app on the new keys, e2e on the new keys, TESTING.md, the API guide | No new screens |
 | 4 (110) | The editor (section 8), Part 12, `permission-keys.spec.ts` | |
@@ -217,3 +218,4 @@ Jira: GU-118 is PRs 1 to 3; GU-110 is PR 4 (its `requires` data is in PR 1, its 
 | G14 | `MANUAL_TESTING.md` (the API guide) and `ARCHITECTURE.md` (34 mentions) and `BUILD_PHASES.md` (8) name old keys; about 30 older spec folders do too. | The first three are updated in PR 3; the older specs are history and are left as written. |
 | G15 | Policies in TESTING.md Parts 9 and 10 and in the e2e specs use `settings.manage` and `settings.read-below`. | PR 3 changes them to `settings.update` (and `delete` where a test clears a value) and `settings.below.read`. |
 | G16 | Nine planned keys guarded nothing (D12). | Dropped; each returns with the story that enforces it, written to the same standard. The catalogue shrinks from 22 old keys to 29 new ones, with no inert entry in the policy editor. |
+| G17 | The first mapping read `members.manage` as "remove members" only; the code also used it to add members, so PR 2 left adding behind `members.delete`. | Found while wiring the web app. `auth.members.create` is its own key (Write, requires `members.read`); the web button, the docs and tests follow. |

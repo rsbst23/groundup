@@ -335,6 +335,10 @@ export interface EntityRefDto {
   name: string;
 }
 
+/** A PermissionAccessLevel (GU-118), as a number on the wire like PermissionEffect: the editor groups by it. */
+export const PermissionAccessLevel = { Read: 0, Write: 1, PermissionsManagement: 2 } as const;
+export type PermissionAccessLevel = (typeof PermissionAccessLevel)[keyof typeof PermissionAccessLevel];
+
 /** A permission of the catalogue. `key` is what the API checks; `name` is for people. */
 export interface PermissionDto {
   id: string;
@@ -342,6 +346,11 @@ export interface PermissionDto {
   name: string;
   description: string | null;
   module: string;
+  /** The resource the key names (`members` in `auth.members.read`); the module for a two-part key. */
+  resource: string;
+  accessLevel: PermissionAccessLevel;
+  /** Keys this permission is not much use without: advice for the policy editor, the check ignores it. */
+  requires: string[];
 }
 
 /** A permission of a role's policies: the policies allowing it and those denying it (a Deny wins, GU-103). */
@@ -530,7 +539,10 @@ export interface SettingNodeDto {
   sourceLevelKey: string | null;
   sourceScopeId: string | null;
   canRead: boolean;
+  /** May set the value here (settings.update). */
   canEdit: boolean;
+  /** May clear the value here (settings.delete): a separate right from `canEdit` (GU-118). */
+  canDelete: boolean;
   levelAllowed: boolean;
   canHaveChildren: boolean;
   /** The scope's key at its level, for links to it (GU-117); null for System. */

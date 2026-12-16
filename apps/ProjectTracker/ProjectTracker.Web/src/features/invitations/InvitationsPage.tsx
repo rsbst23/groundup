@@ -26,7 +26,7 @@ import { InviteDialog } from './InviteDialog';
 export function InvitationsPage() {
   return (
     <RequireTenant purpose="invite people to it">
-      <RequirePermission permission={PermissionKeys.InvitationsSend}>
+      <RequirePermission permission={PermissionKeys.InvitationsRead}>
         <InvitationsTable />
       </RequirePermission>
     </RequireTenant>
@@ -85,7 +85,7 @@ function InvitationsTable() {
         canResendOrRevoke(invitation) && (
           <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
             <PermissionButton
-              permission={PermissionKeys.InvitationsSend}
+              permission={PermissionKeys.InvitationsUpdate}
               size="small"
               disabled={busy}
               onClick={() => {
@@ -99,7 +99,7 @@ function InvitationsTable() {
               Resend
             </PermissionButton>
             <PermissionButton
-              permission={PermissionKeys.InvitationsSend}
+              permission={PermissionKeys.InvitationsRevoke}
               size="small"
               color="error"
               disabled={busy}
@@ -117,7 +117,7 @@ function InvitationsTable() {
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
         <Typography variant="h5">Invitations to {organizationName}</Typography>
         <PermissionButton
-          permission={PermissionKeys.InvitationsSend}
+          permission={PermissionKeys.InvitationsCreate}
           variant="contained"
           onClick={() => {
             actions.create.reset();

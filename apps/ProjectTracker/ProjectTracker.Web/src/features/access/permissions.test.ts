@@ -11,8 +11,8 @@ describe('refusals (GU-98)', () => {
   });
 
   it('reads PERMISSION_REQUIRED and ROLE_REQUIRED refusals', () => {
-    expect(refusalText({ errorCode: 'PERMISSION_REQUIRED', errors: ['auth.members.manage'] })).toBe(
-      'You need the permission auth.members.manage.',
+    expect(refusalText({ errorCode: 'PERMISSION_REQUIRED', errors: ['auth.members.delete'] })).toBe(
+      'You need the permission auth.members.delete.',
     );
     expect(refusalText({ errorCode: 'ROLE_REQUIRED', errors: ['SuperAdmin'] })).toBe('You need the role SuperAdmin.');
     expect(refusalText({ errorCode: 'ROLE_REQUIRED', errors: ['Admin', 'SuperAdmin'] })).toBe(
@@ -22,7 +22,7 @@ describe('refusals (GU-98)', () => {
 
   it('leaves other errors alone', () => {
     expect(refusalText({ errorCode: 'FORBIDDEN', errors: [] })).toBeUndefined();
-    expect(refusalText({ errorCode: 'PERMISSION_NOT_HELD', errors: ['auth.members.manage'] })).toBeUndefined();
+    expect(refusalText({ errorCode: 'PERMISSION_NOT_HELD', errors: ['auth.members.delete'] })).toBeUndefined();
     expect(refusalText({ errorCode: 'PERMISSION_REQUIRED', errors: [] })).toBeUndefined();
   });
 });
@@ -47,7 +47,7 @@ describe('can', () => {
   });
 
   it('is false for a permission not listed', () => {
-    expect(can(me({ permissions: [PermissionKeys.MembersRead] }), PermissionKeys.MembersManage)).toBe(false);
+    expect(can(me({ permissions: [PermissionKeys.MembersRead] }), PermissionKeys.MembersDelete)).toBe(false);
   });
 
   it('is true for anything with allPermissions (TenantAdmin, SuperAdmin)', () => {
@@ -58,7 +58,7 @@ describe('can', () => {
     const denied = [PermissionKeys.MembersRead];
     expect(can(me({ permissions: [PermissionKeys.MembersRead], deniedPermissions: denied }), PermissionKeys.MembersRead)).toBe(false);
     expect(can(me({ allPermissions: true, deniedPermissions: denied }), PermissionKeys.MembersRead)).toBe(false);
-    expect(can(me({ allPermissions: true, deniedPermissions: denied }), PermissionKeys.MembersManage)).toBe(true);
+    expect(can(me({ allPermissions: true, deniedPermissions: denied }), PermissionKeys.MembersDelete)).toBe(true);
   });
 
   it('is false signed out', () => {
@@ -72,6 +72,6 @@ describe('can', () => {
   });
 
   it('names the missing permission', () => {
-    expect(missingPermissionText(PermissionKeys.MembersManage)).toBe('Needs the permission auth.members.manage');
+    expect(missingPermissionText(PermissionKeys.MembersDelete)).toBe('Needs the permission auth.members.delete');
   });
 });

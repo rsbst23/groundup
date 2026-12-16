@@ -565,7 +565,7 @@ internal sealed class MemberManagementService : IMemberManagementService
 
     /// <summary>
     /// Whether the caller may add members at the current scope at all: not at System nor directly under
-    /// it (D2), with <c>auth.members.delete</c> (<see cref="ScopeRightFinder"/>), and not at a level with
+    /// it (D2), with <c>auth.members.create</c> (<see cref="ScopeRightFinder"/>), and not at a level with
     /// rule <see cref="MembershipRule.None"/> (task 13).
     /// </summary>
     private async Task<OperationResult<AddTarget>> CheckAddHereAsync(CancellationToken cancellationToken)
@@ -588,7 +588,7 @@ internal sealed class MemberManagementService : IMemberManagementService
                 "People join an organization through an invitation or a join link, not by being added directly.");
         }
 
-        if (await _rightFinder.FindAsync(_currentUser.UserId, PermissionKeysAuth.MembersDelete, chain, cancellationToken) is null)
+        if (await _rightFinder.FindAsync(_currentUser.UserId, PermissionKeysAuth.MembersCreate, chain, cancellationToken) is null)
         {
             return OperationResult<AddTarget>.Forbidden("You do not have permission to add members here.");
         }

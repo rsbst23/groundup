@@ -28,7 +28,7 @@ import { ShowLinkDialog } from './ShowLinkDialog';
 export function JoinLinksPage() {
   return (
     <RequireTenant purpose="manage its join links">
-      <RequirePermission permission={PermissionKeys.JoinLinksManage}>
+      <RequirePermission permission={PermissionKeys.JoinLinksRead}>
         <JoinLinksTable />
       </RequirePermission>
     </RequireTenant>
@@ -89,7 +89,7 @@ function JoinLinksTable() {
         isActive(link) && (
           <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
             <PermissionButton
-              permission={PermissionKeys.JoinLinksManage}
+              permission={PermissionKeys.JoinLinksUpdate}
               size="small"
               disabled={busy}
               onClick={() => setConfirming({ kind: 'regenerate', link })}
@@ -97,7 +97,7 @@ function JoinLinksTable() {
               Regenerate
             </PermissionButton>
             <PermissionButton
-              permission={PermissionKeys.JoinLinksManage}
+              permission={PermissionKeys.JoinLinksRevoke}
               size="small"
               color="error"
               disabled={busy}
@@ -137,7 +137,7 @@ function JoinLinksTable() {
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
         <Typography variant="h5">Join links for {organizationName}</Typography>
         <PermissionButton
-          permission={PermissionKeys.JoinLinksManage}
+          permission={PermissionKeys.JoinLinksCreate}
           variant="contained"
           onClick={() => {
             actions.create.reset();

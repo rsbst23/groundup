@@ -145,7 +145,10 @@ public sealed class SettingsService : ISettingsService
         }
 
         // Authorization next, so a caller without rights learns nothing about the key or its rules.
-        var denied = await AuthorizeAsync<SettingValueDto>(write: true, key, levelId, levelKey, effectiveScopeId, cancellationToken);
+        // An empty value clears the value here (below), so it is a delete and needs the delete right, not the
+        // update right (GU-118: one key per operation, nothing implied).
+        var clearing = string.IsNullOrWhiteSpace(value);
+        var denied = await AuthorizeAsync<SettingValueDto>(write: !clearing, key, levelId, levelKey, effectiveScopeId, cancellationToken);
         if (denied is not null)
         {
             return denied;

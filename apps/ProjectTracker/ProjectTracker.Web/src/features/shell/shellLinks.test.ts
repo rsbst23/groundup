@@ -39,7 +39,7 @@ describe('the gear (GU-117)', () => {
     const items = organizationItems(acme, [system], me({ permissions: ['auth.roles.read'] }));
 
     expect(enabled(items)).toEqual(['Roles', 'Settings', 'Projects']);
-    expect(items.find((i) => i.label === 'Invitations')?.reason).toBe('Needs the permission auth.invitations.send');
+    expect(items.find((i) => i.label === 'Invitations')?.reason).toBe('Needs the permission auth.invitations.read');
   });
 
   it('a child organization also has Access', () => {

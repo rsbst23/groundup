@@ -104,6 +104,39 @@ public sealed class SettingsScopedAuthorizationTests : AdminApiTestBase, IAsyncL
     }
 
     [Fact]
+    public async Task UpdateRightAlone_SetsAValueButCannotClearIt()
+    {
+        // GU-118: an empty value clears, and clearing is the delete right, never implied by update
+        var org = await SeedOrganizationAsync();
+        var team = await CreateTeamAsync(org);
+        await AddToTeamAsync(org, team, org.MemberId);
+        var role = await RoleWithKeysAsync(org, "team", PermissionEffect.Allow, PermissionKeysAuth.SettingsUpdate);
+        await GrantAtTeamAsync(org, team, org.MemberId, role);
+
+        var set = await PutAsync(org.MemberToken, team, _teamLevelId, team.ScopeId, "6");
+        var clear = await PutAsync(org.MemberToken, team, _teamLevelId, team.ScopeId, "");
+
+        set.StatusCode.Should().Be(HttpStatusCode.OK, await set.Content.ReadAsStringAsync());
+        clear.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task DeleteRightAlone_ClearsAValueButCannotSetOne()
+    {
+        var org = await SeedOrganizationAsync();
+        var team = await CreateTeamAsync(org);
+        await AddToTeamAsync(org, team, org.MemberId);
+        var role = await RoleWithKeysAsync(org, "team", PermissionEffect.Allow, PermissionKeysAuth.SettingsDelete);
+        await GrantAtTeamAsync(org, team, org.MemberId, role);
+
+        var set = await PutAsync(org.MemberToken, team, _teamLevelId, team.ScopeId, "6");
+        var clear = await PutAsync(org.MemberToken, team, _teamLevelId, team.ScopeId, "");
+
+        set.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        clear.StatusCode.Should().Be(HttpStatusCode.OK, await clear.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task ManageBelowAtTheTenant_EveryTeam_ExceptOneWithADeny()
     {
         var org = await SeedOrganizationAsync();
@@ -185,7 +218,12 @@ public sealed class SettingsScopedAuthorizationTests : AdminApiTestBase, IAsyncL
         var response = await SendInAsync(HttpMethod.Put, $"/api/settings/{Key}", token, from, new SetSettingValueDto(value, levelId, scopeId));
         if (response.IsSuccessStatusCode)
         {
-            _writtenValueIds.Add((await DataAsync(response)).GetProperty("id").GetGuid());
+            // Clearing (an empty value) answers with no value
+            var data = await DataAsync(response);
+            if (data.ValueKind == System.Text.Json.JsonValueKind.Object)
+            {
+                _writtenValueIds.Add(data.GetProperty("id").GetGuid());
+            }
         }
 
         return response;

@@ -22,15 +22,15 @@ interface PageDef {
 // Members also opens for someone who may only add people (the page's add-only view)
 const members: PageDef = { label: 'Members', page: 'admin/members', anyOf: [PermissionKeys.MembersRead, PermissionKeys.RolesAssign] };
 const roles: PageDef = { label: 'Roles', page: 'admin/roles', anyOf: [PermissionKeys.RolesRead] };
-const policies: PageDef = { label: 'Policies', page: 'admin/policies', anyOf: [PermissionKeys.PermissionsRead] };
+const policies: PageDef = { label: 'Policies', page: 'admin/policies', anyOf: [PermissionKeys.PoliciesRead] };
 // The settings page says itself what can be read; it opens for everyone
 const settings: PageDef = { label: 'Settings', page: 'admin/settings' };
 
 /** The gear's Organization section (D6). */
 const organizationPages: readonly PageDef[] = [
   members,
-  { label: 'Invitations', page: 'admin/invitations', anyOf: [PermissionKeys.InvitationsSend] },
-  { label: 'Join links', page: 'admin/join-links', anyOf: [PermissionKeys.JoinLinksManage] },
+  { label: 'Invitations', page: 'admin/invitations', anyOf: [PermissionKeys.InvitationsRead] },
+  { label: 'Join links', page: 'admin/join-links', anyOf: [PermissionKeys.JoinLinksRead] },
   roles,
   policies,
   settings,

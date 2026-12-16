@@ -46,7 +46,7 @@ test.describe.serial('Part 10: implicit access', () => {
     await openArea(page, 'Policies');
     await createPolicy(page, 'Workspace readers', ['settings.read']);
     await openArea(page, 'Policies');
-    await createPolicy(page, 'Workspace editors', ['settings.read', 'settings.manage']);
+    await createPolicy(page, 'Workspace editors', ['settings.read', 'settings.update']);
     await createWorkspaceRole(page, 'Workspace Viewer', 'Workspace readers (1 allowed · 0 denied)');
     await createWorkspaceRole(page, 'Workspace Editor', 'Workspace editors (2 allowed · 0 denied)');
     await openArea(page, 'Roles');

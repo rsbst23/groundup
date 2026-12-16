@@ -342,7 +342,10 @@ public sealed class SettingsAuthorizationIntegrationTests : AuthFlowTestBase, IA
             .Should().Be(SettingsAuthorizationResult.Allowed);
         (await authorizer.AuthorizeWriteAsync(Key, _systemLevelId, ScopeLevelKeys.System, ScopeIds.System))
             .Should().Be(SettingsAuthorizationResult.Unauthenticated);
+        // An empty value clears, and the wizard clears the same allowlisted keys (GU-118)
         (await authorizer.AuthorizeDeleteAsync("auth.keycloak.public-base-url", _systemLevelId, ScopeLevelKeys.System, ScopeIds.System))
+            .Should().Be(SettingsAuthorizationResult.Allowed);
+        (await authorizer.AuthorizeDeleteAsync(Key, _systemLevelId, ScopeLevelKeys.System, ScopeIds.System))
             .Should().Be(SettingsAuthorizationResult.Unauthenticated);
     }
 

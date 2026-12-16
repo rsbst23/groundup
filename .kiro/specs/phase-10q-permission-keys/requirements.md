@@ -50,7 +50,7 @@ Access levels: R = Read, W = Write, P = Permissions management. No key is System
 | `auth.roles.delete` | `auth.roles.delete` | W |
 | `auth.roles.assign` | `auth.roles.assign` | P |
 | `auth.members.read` | `auth.members.read` | R |
-| `auth.members.manage` (remove) | `auth.members.delete` | W |
+| `auth.members.manage` (add and remove) | `auth.members.create` (add one, add several, list the candidates), `auth.members.delete` (remove) | W, W |
 | `auth.invitations.send` (list, create, resend, revoke) | `auth.invitations.read`, `auth.invitations.create`, `auth.invitations.update` (resend), `auth.invitations.revoke` | R, W, W, W |
 | `auth.joinlinks.manage` (list, create, regenerate, revoke) | `auth.joinlinks.read`, `auth.joinlinks.create`, `auth.joinlinks.update` (regenerate), `auth.joinlinks.revoke` | R, W, W, W |
 | `auth.scopes.manage-below` | `auth.scopes.delegate` | P |
@@ -61,7 +61,7 @@ Access levels: R = Read, W = Write, P = Permissions management. No key is System
 | `settings.read-below` | `settings.below.read` | R |
 | `settings.manage-below` | `settings.below.update`, `settings.below.delete` | W |
 
-22 keys become 29 (7 old keys are dropped; the other 15 are renamed, split or kept). Built-in Admin roles hold every key, so they are unchanged.
+22 keys become 30 (7 old keys are dropped; the other 15 are renamed, split or kept). Built-in Admin roles hold every key, so they are unchanged.
 
 ## Requirements
 
@@ -79,7 +79,7 @@ Access levels: R = Read, W = Write, P = Permissions management. No key is System
 **User story:** As an administrator, I want each permission to mean one thing, so that I can grant exactly what a person needs.
 
 1. Every old key in the mapping is replaced by its new key(s) in `PermissionKeysAuth`, the seeder, every `[RequiresPermission]`, service checks, and the System-only set, which is empty.
-2. A call that needed `auth.members.manage` to remove a member needs `auth.members.delete`; listing invitations needs `auth.invitations.read` (it no longer needs `send`); the same for join links; a policy's create, change and delete need the `auth.policies.*` keys, and listing policies needs `auth.policies.read`; the catalogue needs `auth.permissions.read`.
+2. A call that needed `auth.members.manage` to remove a member needs `auth.members.delete`, and to add one `auth.members.create`; listing invitations needs `auth.invitations.read` (it no longer needs `send`); the same for join links; a policy's create, change and delete need the `auth.policies.*` keys, and listing policies needs `auth.policies.read`; the catalogue needs `auth.permissions.read`.
 3. The old keys do not exist after a reset: not in the catalogue, not in the code. The old `RenamedKeys` entry is removed.
 4. A startup warning logs, once, each stored permission that no definition lists, saying that a reset is needed after an upgrade from before this story.
 5. The web app's `PermissionKeys`, the gear's and Project settings' `anyOf` lists, the buttons that check a key, TESTING.md, the API guide (`MANUAL_TESTING.md`) and the e2e specs use the new keys.
@@ -101,7 +101,7 @@ Access levels: R = Read, W = Write, P = Permissions management. No key is System
 2. The Description says: what the permission allows; where it shows (the page or button, in the app's words); what it does not include (for example "Does not allow reading them: that needs Read Settings"); and which permissions it is usually used with.
 3. The TranslatorNote says what each term means in the app (policy, scope, organization, project, System Admin), which names stay untranslated, and the tone (a label, a tooltip, a sentence). It is not stored in the database and not returned by the catalogue API; it lives with the definition, for the export to resource files in GU-99 and GU-120.
 4. A unit test fails when a definition has no Name, Description or TranslatorNote, when a Name is over 40 characters, when a Description is under 60 characters or equals its Name, or when a TranslatorNote is empty.
-5. The texts of all 29 GroundUp keys are written to this standard. Project Tracker adds none in this phase.
+5. The texts of all 30 GroundUp keys are written to this standard. Project Tracker adds none in this phase.
 
 ### Requirement 5: Definitions are contributed, not listed in one class
 

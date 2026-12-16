@@ -110,7 +110,7 @@ function RolesTable() {
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
         <Typography variant="h5">Roles at {scope.name}</Typography>
         <PermissionButton
-          permission={PermissionKeys.RolesWrite}
+          permission={PermissionKeys.RolesCreate}
           variant="contained"
           onClick={() => {
             actions.create.reset();

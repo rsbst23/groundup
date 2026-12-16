@@ -41,7 +41,7 @@ export function DefaultRoleBox({ tenantId }: { tenantId: string }) {
         action={
           <Stack direction="row" spacing={1}>
             <PermissionButton
-              permission={PermissionKeys.RolesWrite}
+              permission={PermissionKeys.RolesUpdate}
               size="small"
               color="inherit"
               disabled={current.isPending}
@@ -55,7 +55,7 @@ export function DefaultRoleBox({ tenantId }: { tenantId: string }) {
             </PermissionButton>
             {current.data && (
               <PermissionButton
-                permission={PermissionKeys.RolesWrite}
+                permission={PermissionKeys.RolesUpdate}
                 size="small"
                 color="inherit"
                 onClick={() => {

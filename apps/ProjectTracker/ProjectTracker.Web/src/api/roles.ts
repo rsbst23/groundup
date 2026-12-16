@@ -25,7 +25,7 @@ export async function getRole(roleId: string, signal?: AbortSignal): Promise<Ten
   return (await apiFetch<TenantRoleDto>(`/api/roles/${segment(roleId)}`, { signal })).data;
 }
 
-/** POST /api/roles. Needs auth.roles.write; 409 ROLE_NAME_TAKEN when the name is used (ignoring case). */
+/** POST /api/roles. Needs auth.roles.create; 409 ROLE_NAME_TAKEN when the name is used (ignoring case). */
 export async function createRole(request: CreateRoleRequest): Promise<TenantRoleDto> {
   return (await apiFetch<TenantRoleDto>('/api/roles', { method: 'POST', body: request })).data;
 }
@@ -45,7 +45,7 @@ export async function getDefaultRole(signal?: AbortSignal): Promise<TenantRoleDt
   return (await apiFetch<TenantRoleDto | null>('/api/roles/default', { signal })).data ?? null;
 }
 
-/** PUT /api/roles/{id}/default. Needs auth.roles.write and the right to grant the role. */
+/** PUT /api/roles/{id}/default. Needs auth.roles.update and the right to grant the role. */
 export async function setDefaultRole(roleId: string): Promise<TenantRoleDto> {
   return (await apiFetch<TenantRoleDto>(`/api/roles/${segment(roleId)}/default`, { method: 'PUT' })).data;
 }
@@ -60,7 +60,7 @@ export async function getRolePolicies(roleId: string, signal?: AbortSignal): Pro
   return (await apiFetch<PolicyDto[]>(`/api/roles/${segment(roleId)}/policies`, { signal })).data;
 }
 
-/** POST /api/roles/{id}/policies/{policyId}. Needs auth.roles.write; 403 PERMISSION_NOT_HELD past the escalation guard. */
+/** POST /api/roles/{id}/policies/{policyId}. Needs auth.role-policies.create; 403 PERMISSION_NOT_HELD past the escalation guard. */
 export async function attachPolicy(roleId: string, policyId: string): Promise<RolePolicyLink> {
   return (await apiFetch<RolePolicyLink>(`/api/roles/${segment(roleId)}/policies/${segment(policyId)}`, { method: 'POST' })).data;
 }

@@ -29,7 +29,7 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
   - [x] 3.3 `DefaultPermissionSeeder`: add missing keys, update text and metadata of present rows, log the stale-keys warning, no deletion; remove `RenameKeysAsync` and `RenamedKeys`; tests
   - [x] 3.4 `PermissionCatalogStartupValidator` (hosted service): stops the application with a message naming each problem; tests
 - [x] 4. The new keys in code
-  - [x] 4.1 `PermissionKeysAuth`: the 29 constants with the new names; `All` removed; `SystemOnly` empty and still honored; the settings constants point at `SettingsPermissionKeys`; `SettingsService` and `SettingsTreeService` use `SettingsPermissionKeys`
+  - [x] 4.1 `PermissionKeysAuth`: the 30 constants with the new names; `All` removed; `SystemOnly` empty and still honored; the settings constants point at `SettingsPermissionKeys`; `SettingsService` and `SettingsTreeService` use `SettingsPermissionKeys`
   - [x] 4.2 `[RequiresPermission]` and in-code checks per the design's table (roles, role-policies, policies, invitations, join links, members, scope right finder, entry rule, directory); comments that name old keys
   - [x] 4.3 `SettingsAuthorizer`: one key per operation; `ISettingsAuthorizer.CanUpdateAsync` and `CanDeleteAsync`; `SettingNodeDto.CanDelete`; `SettingsTreeService`, `AllowAllSettingsAuthorizer`
   - [x] 4.4 Catalogue API: `Resource`, `AccessLevel`, `Requires` (`PermissionRefDto`, names from `PermissionCatalog` in `PolicyService`) on `PermissionDto` and `PolicyPermissionEntryDto`; sort and filter fields; `filters[key]` multi-value; `GET /api/permissions/resources?module=`; `CreatePermissionDtoValidator` uses `PermissionConvention.IsValidKey`
@@ -39,12 +39,12 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
 
 ## PR 3: the web app and the guides on the new keys
 
-- [ ] 5. Web, e2e and docs
-  - [ ] 5.1 `PermissionKeys`, `shellLinks.ts`, every button and page check on its own key (design section 8); the settings **Clear** button follows `canDelete`; types for the new DTO fields
-  - [ ] 5.2 A web unit test that `PermissionKeys` equals the catalogue's keys (fixture from the API)
-  - [ ] 5.3 e2e: `createPolicy` and every spec that names keys (`implicit-access`, `settings`, `scoped-access`, `scope-per-tab`, `addresses`); policies get the split keys they now need
-  - [ ] 5.4 TESTING.md (Parts 5, 6, 9, 10: key names, the extra read keys), `MANUAL_TESTING.md`, ARCHITECTURE.md, BUILD_PHASES.md; older spec folders are left as history
-  - [ ] 5.5 `vitest`, `tsc`, `eslint`, all e2e specs green
+- [x] 5. Web, e2e and docs
+  - [x] 5.1 `PermissionKeys`, `shellLinks.ts`, every button and page check on its own key (design section 8); the settings **Clear** button follows `canDelete`; types for the new DTO fields
+  - [x] 5.2 A web unit test that `PermissionKeys` equals the catalogue's keys (fixture from the API)
+  - [x] 5.3 e2e: `createPolicy` and every spec that names keys (`implicit-access`, `settings`, `scoped-access`, `scope-per-tab`, `addresses`); policies get the split keys they now need
+  - [x] 5.4 TESTING.md (Parts 5, 6, 9, 10: key names, the extra read keys), `MANUAL_TESTING.md`, ARCHITECTURE.md, BUILD_PHASES.md; older spec folders are left as history
+  - [x] 5.5 `vitest`, `tsc`, `eslint`, all e2e specs green
   - **Stop: Rob reviews. Open the PR.**
 
 ## PR 4: the policy editor, as AWS's (GU-110)

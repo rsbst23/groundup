@@ -38,7 +38,7 @@ export async function listMembers(state: ListState, signal?: AbortSignal): Promi
 
 /**
  * DELETE /api/members/{userId}: removes the member and all their roles; their sessions for the
- * tenant end. Needs auth.members.manage and the right to remove each role they hold.
+ * tenant end. Needs auth.members.delete and the right to remove each role they hold.
  */
 export async function removeMember(userId: string): Promise<MemberRemovalDto> {
   const result = await apiFetch<MemberRemovalDto | null>(`/api/members/${segment(userId)}`, { method: 'DELETE' });

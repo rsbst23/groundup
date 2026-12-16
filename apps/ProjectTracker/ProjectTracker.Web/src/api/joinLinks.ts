@@ -6,7 +6,7 @@ import type { CreatedJoinLinkDto, CreateJoinLinkRequest, JoinLinkDto } from './t
 
 /**
  * GET /api/join-links: the current tenant's join links (newest first unless sorted). Sort: roleName,
- * status, useCount, expiresAt, createdAt; filter: status (as shown); search: role name. Needs auth.joinlinks.manage.
+ * status, useCount, expiresAt, createdAt; filter: status (as shown); search: role name. Needs auth.joinlinks.read.
  */
 export async function listJoinLinks(state: ListState, signal?: AbortSignal): Promise<PaginatedData<JoinLinkDto>> {
   return (await apiFetch<PaginatedData<JoinLinkDto>>(listPath('/api/join-links', state), { signal })).data;

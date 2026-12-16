@@ -8,7 +8,7 @@ import type { ScopeItemDto, ScopeLevelDto, SessionScopeDto } from '../../api/typ
  *   that it does not include the missing permission, at any level.
  * - Otherwise, at a level that does not inherit roles (GU-105, agreed with Rob in task 13): roles held
  *   in the scope above count here only for entering it, adding or removing its members and giving roles
- *   (with auth.scopes.manage-below).
+ *   (with auth.scopes.delegate).
  *
  * Null at a level that inherits without an implicit role, or at the top.
  */

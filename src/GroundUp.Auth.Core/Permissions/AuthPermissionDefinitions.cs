@@ -3,7 +3,7 @@ using GroundUp.Auth.Core.Enums;
 namespace GroundUp.Auth.Core.Permissions;
 
 /// <summary>
-/// The 23 permissions of the auth module (GU-118): roles, the policies attached to them, members,
+/// The 24 permissions of the auth module (GU-118): roles, the policies attached to them, members,
 /// invitations, join links, policies, the permission catalogue and delegation to the scopes below.
 /// Each says what it allows, where it shows up, what it does not include and what it is used with;
 /// the translator note gives a translator or an LLM the meaning of each term.
@@ -53,6 +53,10 @@ public sealed class AuthPermissionDefinitions : IPermissionDefinitionProvider
         D(PermissionKeysAuth.MembersRead, "Read Members", PermissionAccessLevel.Read,
             "Lets someone list the members of the scope they are in, with their status and roles, and open one member. Opens the Members page. Does not allow removing members (Remove Members), giving roles (Assign Roles) or inviting people. Usually held with Read Roles.",
             ListNote + ScopeTerm + "A \"member\" is a person who belongs to a scope. " + KeyTerm),
+        D(PermissionKeysAuth.MembersCreate, "Add Members", PermissionAccessLevel.Write,
+            "Lets someone add people who already belong to the scope above to the scope they are in, from the Members page (Add members), with an optional role. Does not allow removing members (Remove Members), inviting people from outside (Send Invitations), or giving the role: that needs Assign Roles. Usually held with Read Members.",
+            ListNote + ScopeTerm + "A \"member\" is a person who belongs to a scope; \"Add\" makes an existing person of the scope above a member of this one. " + KeyTerm,
+            PermissionKeysAuth.MembersRead),
         D(PermissionKeysAuth.MembersDelete, "Remove Members", PermissionAccessLevel.Write,
             "Lets someone remove a member from the scope they are in, which ends their membership and the roles they hold there. The last administrator cannot be removed. Does not delete the person's account or their membership in other scopes. Usually held with Read Members.",
             ListNote + ScopeTerm + "A \"member\" is a person who belongs to a scope; removing ends that membership only. " + KeyTerm,

@@ -324,6 +324,28 @@ public sealed class MemberManagementServiceTests
     }
 
     [Fact]
+    public async Task RemoveMemberAsync_WithOnlyTheAddKey_Forbidden()
+    {
+        // GU-118: adding and removing are separate rights; holding auth.members.create does not remove anyone
+        GivenNoMembersManage();
+        GivenKey(PermissionKeysAuth.MembersCreate, null);
+
+        (await _sut.RemoveMemberAsync(MemberId)).StatusCode.Should().Be(403);
+        await _memberships.DidNotReceiveWithAnyArgs().SetStatusAsync(default, default, default);
+    }
+
+    [Fact]
+    public async Task AddMemberAsync_WithOnlyTheRemoveKey_Forbidden()
+    {
+        GivenCurrentScope(PermissionServiceKit.Tenant(ChildId));
+        GivenNoMembersManage();
+        GivenKey(PermissionKeysAuth.MembersDelete, null);
+
+        (await _sut.AddMemberAsync(MemberId)).StatusCode.Should().Be(403);
+        await _memberships.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+    }
+
+    [Fact]
     public async Task RemoveMemberAsync_MembersManageOnlyAbove_NeedsManageBelowThere()
     {
         // At the child tenant; the right is held at the parent only
@@ -697,17 +719,28 @@ public sealed class MemberManagementServiceTests
         => _userRoles.GetAllForTenantAsync(MemberId, scopeId, Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<UserRoleDto>>.Ok(rows.ToList()));
 
-    /// <summary>The caller holds <c>auth.members.manage</c> at the scope (anywhere when null).</summary>
+    /// <summary>The caller holds the keys to add and to remove members at the scope (anywhere when null).</summary>
     private void GivenMembersManage(Guid? scopeId)
+    {
+        GivenKey(PermissionKeysAuth.MembersCreate, scopeId);
+        GivenKey(PermissionKeysAuth.MembersDelete, scopeId);
+    }
+
+    /// <summary>The caller holds one key at the scope (anywhere when null).</summary>
+    private void GivenKey(string key, Guid? scopeId)
         => _permissions.HasPermissionAtScopeAsync(
-                CallerId, PermissionKeysAuth.MembersDelete,
+                CallerId, key,
                 scopeId is { } id ? Arg.Is<ScopeRef>(s => s.ScopeId == id) : Arg.Any<ScopeRef>(),
                 Arg.Any<CancellationToken>())
             .Returns(true);
 
     private void GivenNoMembersManage()
-        => _permissions.HasPermissionAtScopeAsync(CallerId, PermissionKeysAuth.MembersDelete, Arg.Any<ScopeRef>(), Arg.Any<CancellationToken>())
+    {
+        _permissions.HasPermissionAtScopeAsync(CallerId, PermissionKeysAuth.MembersCreate, Arg.Any<ScopeRef>(), Arg.Any<CancellationToken>())
             .Returns(false);
+        _permissions.HasPermissionAtScopeAsync(CallerId, PermissionKeysAuth.MembersDelete, Arg.Any<ScopeRef>(), Arg.Any<CancellationToken>())
+            .Returns(false);
+    }
 
     private static UserRoleDto Row(Guid userId, RoleDto role) => new(Guid.NewGuid(), userId, role.Id, role.TenantId, role.Name);
 }

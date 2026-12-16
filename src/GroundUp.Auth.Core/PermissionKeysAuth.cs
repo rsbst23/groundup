@@ -47,6 +47,9 @@ public static class PermissionKeysAuth
     /// <summary>List the scope's members and their roles (<c>auth.members.read</c>).</summary>
     public const string MembersRead = "auth.members.read";
 
+    /// <summary>Add a person to the scope, with an optional role (<c>auth.members.create</c>).</summary>
+    public const string MembersCreate = "auth.members.create";
+
     /// <summary>Remove a member from the scope (<c>auth.members.delete</c>).</summary>
     public const string MembersDelete = "auth.members.delete";
 

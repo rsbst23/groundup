@@ -11,8 +11,9 @@ namespace GroundUp.Auth.Services.Settings;
 /// <summary>
 /// Enforcing <see cref="ISettingsAuthorizer"/> (GU-91 design §2). For a scope S:
 /// <list type="number">
-///   <item>Writes only: while setup is incomplete, an allowlisted key at System is allowed without a
-///   user (the setup wizard runs before any user exists).</item>
+///   <item>Writes and clears: while setup is incomplete, an allowlisted key at System is allowed without a
+///   user (the setup wizard runs before any user exists, and stores "no value" as an empty one, which
+///   clears). The same keys can already be overwritten then, so clearing them adds no exposure.</item>
 ///   <item>No signed-in user: refused (<see cref="SettingsAuthorizationResult.Unauthenticated"/>).</item>
 ///   <item>Writes and deletes: S must be the request's scope or below it; a scope above is read-only
 ///   for everyone, System Admins included (open that scope to change it).</item>
@@ -79,7 +80,7 @@ public sealed class SettingsAuthorizer : ISettingsAuthorizer
     public Task<SettingsAuthorizationResult> AuthorizeDeleteAsync(
         string key, Guid levelId, string? levelKey, Guid scopeId,
         CancellationToken cancellationToken = default)
-        => AuthorizeAsync("delete", Delete, key, levelId, levelKey, scopeId, allowSetupException: false, cancellationToken);
+        => AuthorizeAsync("delete", Delete, key, levelId, levelKey, scopeId, allowSetupException: true, cancellationToken);
 
     /// <inheritdoc />
     public Task<bool> CanReadAsync(ScopeRef scope, CancellationToken cancellationToken = default)

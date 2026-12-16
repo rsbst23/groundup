@@ -103,7 +103,7 @@ function RoleContent({ role, tenantId, back, listSearch }: RoleContentProps) {
   const [detaching, setDetaching] = useState<PolicyDto | null>(null);
   const [actionError, setActionError] = useState<{ title: string; error: unknown } | null>(null);
 
-  const canReadPolicies = can(me, PermissionKeys.PermissionsRead);
+  const canReadPolicies = can(me, PermissionKeys.PoliciesRead);
   const policies = useQuery(rolePoliciesQueryOptions(tenantId, role.id, !role.isSystem));
   const allPolicies = useQuery(allPoliciesQueryOptions(tenantId, !role.isSystem && canReadPolicies && attaching));
   const permissions = useQuery(rolePermissionsQueryOptions(tenantId, role.id));
@@ -121,7 +121,7 @@ function RoleContent({ role, tenantId, back, listSearch }: RoleContentProps) {
         {role.isDefault && <Chip size="small" color="info" variant="outlined" label="default" />}
         <span style={{ flexGrow: 1 }} />
         <PermissionButton
-          permission={PermissionKeys.RolesWrite}
+          permission={PermissionKeys.RolesUpdate}
           blockedReason={blocked}
           size="small"
           onClick={() => {
@@ -172,8 +172,8 @@ function RoleContent({ role, tenantId, back, listSearch }: RoleContentProps) {
           <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mt: 3 }}>
             <Typography variant="h6">Policies</Typography>
             <PermissionButton
-              // Attaching needs auth.roles.write; listing the policies to pick from needs auth.permissions.read
-              permission={can(me, PermissionKeys.RolesWrite) ? PermissionKeys.PermissionsRead : PermissionKeys.RolesWrite}
+              // Attaching needs auth.role-policies.create; listing the policies to pick from needs auth.policies.read
+              permission={can(me, PermissionKeys.RolePoliciesCreate) ? PermissionKeys.PoliciesRead : PermissionKeys.RolePoliciesCreate}
               blockedReason={blocked}
               size="small"
               variant="contained"
@@ -216,7 +216,7 @@ function RoleContent({ role, tenantId, back, listSearch }: RoleContentProps) {
                     <TableCell>{policyCountsText(policyEffectCounts(permissions.data?.permissions, policy.id))}</TableCell>
                     <TableCell align="right">
                       <PermissionButton
-                        permission={PermissionKeys.RolesWrite}
+                        permission={PermissionKeys.RolePoliciesDelete}
                         blockedReason={blocked}
                         size="small"
                         color="error"

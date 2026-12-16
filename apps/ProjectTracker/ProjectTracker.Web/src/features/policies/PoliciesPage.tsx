@@ -29,7 +29,7 @@ import { PolicyInfoDialog } from './PolicyInfoDialog';
 export function PoliciesPage() {
   return (
     <RequireTenant purpose="manage its policies">
-      <RequirePermission permission={PermissionKeys.PermissionsRead}>
+      <RequirePermission permission={PermissionKeys.PoliciesRead}>
         <PoliciesTable />
       </RequirePermission>
     </RequireTenant>
@@ -90,7 +90,7 @@ function PoliciesTable() {
       align: 'right',
       render: (policy) => (
         <PermissionButton
-          permission={PermissionKeys.PermissionsWrite}
+          permission={PermissionKeys.PoliciesDelete}
           blockedReason={inheritedReason(policy)}
           size="small"
           color="error"
@@ -111,7 +111,7 @@ function PoliciesTable() {
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
         <Typography variant="h5">Policies at {scopeName}</Typography>
         <PermissionButton
-          permission={PermissionKeys.PermissionsWrite}
+          permission={PermissionKeys.PoliciesCreate}
           variant="contained"
           onClick={() => {
             actions.create.reset();

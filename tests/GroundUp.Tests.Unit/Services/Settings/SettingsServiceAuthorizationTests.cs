@@ -85,6 +85,61 @@ public sealed class SettingsServiceAuthorizationTests : IDisposable
         await _authorizer.Received(1).AuthorizeWriteAsync("Guarded", levelId, "tenant", tenantId, Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task SetAsync_EmptyValue_ClearsSoItNeedsTheDeleteRightNotTheUpdateRight(string empty)
+    {
+        // An empty value clears the value (the web app's Clear button), so it is a delete (GU-118)
+        using var context = _fixture.CreateContext();
+        var levelId = await SettingsTestFixture.SeedLevelAsync(context, "Tenant");
+        var definition = await SettingsTestFixture.SeedDefinitionAsync(context, key: "Guarded", allowedLevelIds: levelId);
+        var tenantId = Guid.NewGuid();
+        var valueId = await SettingsTestFixture.SeedValueAsync(context, definition.Id, levelId, tenantId, "keep");
+        _authorizer.AuthorizeWriteAsync(default!, default, default, default, default).ReturnsForAnyArgs(SettingsAuthorizationResult.Allowed);
+        _authorizer.AuthorizeDeleteAsync(default!, default, default, default, default).ReturnsForAnyArgs(SettingsAuthorizationResult.Forbidden);
+
+        var result = await CreateService(context).SetAsync("Guarded", empty, levelId, tenantId);
+
+        result.StatusCode.Should().Be(403, "holding only the update right must not allow clearing");
+        await _authorizer.Received(1).AuthorizeDeleteAsync("Guarded", levelId, "tenant", tenantId, Arg.Any<CancellationToken>());
+        await _authorizer.DidNotReceiveWithAnyArgs().AuthorizeWriteAsync(default!, default, default, default, default);
+        (await context.Set<SettingValue>().AnyAsync(v => v.Id == valueId)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task SetAsync_EmptyValueWithTheDeleteRight_Clears()
+    {
+        using var context = _fixture.CreateContext();
+        var levelId = await SettingsTestFixture.SeedLevelAsync(context, "Tenant");
+        var definition = await SettingsTestFixture.SeedDefinitionAsync(context, key: "Guarded", allowedLevelIds: levelId);
+        var tenantId = Guid.NewGuid();
+        await SettingsTestFixture.SeedValueAsync(context, definition.Id, levelId, tenantId, "gone");
+        _authorizer.AuthorizeWriteAsync(default!, default, default, default, default).ReturnsForAnyArgs(SettingsAuthorizationResult.Forbidden);
+        _authorizer.AuthorizeDeleteAsync(default!, default, default, default, default).ReturnsForAnyArgs(SettingsAuthorizationResult.Allowed);
+
+        var result = await CreateService(context).SetAsync("Guarded", "", levelId, tenantId);
+
+        result.Success.Should().BeTrue(result.Message);
+        (await context.Set<SettingValue>().CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SetAsync_NonEmptyValue_StillNeedsTheUpdateRight()
+    {
+        using var context = _fixture.CreateContext();
+        var levelId = await SettingsTestFixture.SeedLevelAsync(context, "Tenant");
+        await SettingsTestFixture.SeedDefinitionAsync(context, key: "Guarded", allowedLevelIds: levelId);
+        var tenantId = Guid.NewGuid();
+        _authorizer.AuthorizeWriteAsync(default!, default, default, default, default).ReturnsForAnyArgs(SettingsAuthorizationResult.Forbidden);
+        _authorizer.AuthorizeDeleteAsync(default!, default, default, default, default).ReturnsForAnyArgs(SettingsAuthorizationResult.Allowed);
+
+        var result = await CreateService(context).SetAsync("Guarded", "value", levelId, tenantId);
+
+        result.StatusCode.Should().Be(403, "holding only the delete right must not allow setting");
+        await _authorizer.DidNotReceiveWithAnyArgs().AuthorizeDeleteAsync(default!, default, default, default, default);
+    }
+
     [Fact]
     public async Task DeleteValueAsync_Forbidden_ReturnsForbiddenAndKeepsValue()
     {

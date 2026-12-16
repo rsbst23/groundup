@@ -243,6 +243,8 @@ function NodeRow({ definition, settingKey, node, names, alwaysEditing, highlight
 }) {
   const save = useSaveSetting();
   const editable = node.canEdit && node.levelAllowed && !definition.isReadOnly;
+  // Clearing is its own right (settings.delete), not implied by setting a value (GU-118)
+  const clearable = node.canDelete && node.hasValue && node.levelAllowed && !definition.isReadOnly;
   const [opened, setOpened] = useState(false);
   const editing = editable && (alwaysEditing || opened);
   const write = (value: string) =>
@@ -263,7 +265,7 @@ function NodeRow({ definition, settingKey, node, names, alwaysEditing, highlight
             busy={save.isPending}
             error={save.error}
             onSave={write}
-            onClear={() => write('')}
+            onClear={node.canDelete ? () => write('') : undefined}
             onCancel={alwaysEditing ? undefined : () => setOpened(false)}
           />
           {!node.hasValue && (
@@ -276,12 +278,14 @@ function NodeRow({ definition, settingKey, node, names, alwaysEditing, highlight
         <>
           <NodeValue definition={definition} node={node} names={names} />
           <Box sx={{ flexGrow: 1 }} />
-          {editable ? (
+          {editable || clearable ? (
             <Stack direction="row" spacing={1}>
-              <Button size="small" onClick={() => setOpened(true)}>
-                {node.hasValue ? 'Change' : 'Set'}
-              </Button>
-              {node.hasValue && (
+              {editable && (
+                <Button size="small" onClick={() => setOpened(true)}>
+                  {node.hasValue ? 'Change' : 'Set'}
+                </Button>
+              )}
+              {clearable && (
                 <Button size="small" disabled={save.isPending} onClick={() => write('')}>
                   Clear
                 </Button>
