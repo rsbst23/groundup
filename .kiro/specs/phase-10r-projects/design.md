@@ -78,7 +78,7 @@ ProjectKey: Id, TenantId, ProjectId, Key, IsCurrent, CreatedAt
 enum ProjectAccessLevel { Private = 0, Limited = 1, Open = 2 }
 ```
 
-- `Name` unique per organization, case-insensitive (new unique index on `(TenantId, lower(Name))`, Fluent API as for the other app entities).
+- `Name` unique per organization, ignoring case: a unique index on `(TenantId, Name)` as stored, and the service compares without case first (EF has no portable function index; the index catches the exact-case race, the service the rest).
 - **Key uniqueness and aliases (D7).** `ProjectKeys` holds every key a project has had, with `IsCurrent` on the one in use; a unique index on `(TenantId, Key)` makes a key, current or old, belong to one project even when two requests race (the guard lives in one table, the `Projects.Key` column is a copy for reads). Creating a project inserts its first row; changing a key sets the old row's `IsCurrent` false and inserts the new row, in one `SaveChanges`. An old key can come back to the same project (its row is reused); no other project can take it.
 - `ProjectScopeHierarchy.FindByKeyAsync` looks the key up in `ProjectKeys` (any row), so an old address resolves to the same scope. The returned node carries the current key; the web already replaces an address whose key differs from the stored form (GU-117: lower case becomes upper case), so an old key redirects with no new code.
 - **Access level (D3).** `AccessLevel` is stored on the project and applied as the implicit role: Private clears it, Limited sets Project Viewer, Open sets Project Member (`IScopeAccessService.SetImplicitRoleAsync`; role ids found by the names the seeder defines). One write path, `ProjectService`, sets both, so the column is the answer the pages display and the implicit role is what the checks use. If the implicit role is changed through the framework's scopes endpoint behind the app's back, the page still shows the column; `ProjectService` reapplies the role the next time the level is saved. The gap analysis lists this.
@@ -90,7 +90,7 @@ enum ProjectAccessLevel { Private = 0, Limited = 1, Open = 2 }
 
 | Route | Result |
 |---|---|
-| `GET /api/projects` | The projects the caller may open, paged (name, key, description, access level); search by name or key; sort by name or key. Built on `IScopeDirectoryService.ListChildrenAsync` (the same reach rule as the sidebar and the picker: everything for someone who may manage below, else memberships and implicit roles), then the app's rows for those ids. 10,000 projects stay paged in the database. |
+| `GET /api/projects` | The projects the caller may open, paged (name, key, description, access level); search by name or key; sorted by name (the directory's order). Built on `IScopeDirectoryService.ListChildrenAsync` (the same reach rule as the sidebar and the picker: everything for someone who may manage below, else memberships and implicit roles), then the app's rows for those ids. 10,000 projects stay paged in the database. |
 | `GET /api/projects/{id}` | One project; needs `projects.projects.read` at it. Not found and not allowed are the same `404`. |
 | `GET /api/projects/key-suggestion?name=` | A free key (exists), free meaning not in `ProjectKeys`. |
 | `POST /api/projects` | Create (Requirement 2). `201`. |
@@ -128,3 +128,22 @@ The order is chosen so each PR leaves the suites green and the app usable. The t
 ## 10. Not done
 
 Issues, starred projects, project categories or avatars, archiving, and a framework-level default role per scope level.
+
+## 11. Gap analysis
+
+Checked against the code after the design was approved. Each row is handled in the sections or tasks named.
+
+| # | Finding | Handling |
+|---|---|---|
+| G1 | The scope chain (name and key) is cached for 15 minutes (`IScopeChainService`), so a renamed project or a changed key would show the old values in the header and the sidebar. | `ProjectService.UpdateAsync` calls `IScopeChainService.Evict` for the project after a name or key change (it exists); an integration test reads the chain after a change. |
+| G2 | The directory lists children by name only. | The list sorts by name; the requirement's "sorted" means by name. Search keeps matching name and key (`ProjectScopeHierarchy` already does). |
+| G3 | A unique index on the lower-cased name is not portable in EF. | Section 5: exact index plus a case-insensitive check in the service. |
+| G4 | Setting the implicit role needs `auth.roles.assign` at the project (or `auth.scopes.delegate` above) and the role's permissions. A custom role with `projects.projects.update` alone cannot change the access level. | The service returns the framework's `403` and leaves the level as it was (the restore step). The settings page enables **Access** only when the person can, and says why when not. Project Admin and Tenant Admin always can. |
+| G5 | Roles owned at System show in every organization's Roles and Policies pages as inherited ("defined above"), including the Project Viewer and Project Member policies. | Accepted: they are real and explain what a Limited or Open project gives. The texts name them. |
+| G6 | The seeder must run after the permission catalogue is synced (order 10) and the level rows exist. | `BuiltInRoleSeeder.Order` is 30 (after `LevelAdminSeeder`, 20). An unknown key fails startup with the key named. |
+| G7 | The access-level column and the implicit role can drift if someone calls the framework's scopes endpoint directly. | Accepted and documented in TESTING.md: the project page shows the level set through the app. The e2e and integration tests set it only through the app. |
+| G8 | Custom roles: an organization or a project may still create its own roles and policies. | Unchanged: a role owned at the organization is assignable at its projects; a role owned at a project is assignable there. Nothing in this story blocks it; the project's Roles page keeps working. |
+| G9 | The dev scripts and e2e seed data that create projects (`dev-setup.ps1`, `Case A`, `Case B`) use the old route. | Task 1 greps `scripts/`, the e2e helpers and the dev controller. |
+| G10 | The session token's scope claim and the `X-GroundUp-Scope` header carry the level key (`workspace:{id}`). | Old tokens become invalid with the dev reset, and nothing is deployed. No compatibility. |
+
+The creator's first project and "No projects yet" screens depend on one query for the person's openable projects; the sidebar and the page share it (one cache key family, invalidated by create, update and delete).
