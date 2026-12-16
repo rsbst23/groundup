@@ -66,7 +66,8 @@ public interface IPermissionDefinitionProvider
 
 - `AuthPermissionDefinitions` (the 32 `auth.*` keys) and `SettingsPermissionDefinitions` (the 6 `settings.*` keys) are `sealed` providers in Auth.Core. The settings keys sit in the auth module only because the settings authorizer does; when it moves, the provider moves with it.
 - `AddGroundUpAuth()` registers both as singletons. An application registers its own with `services.AddPermissionDefinitions<MyPermissions>()` (an extension in `GroundUp.Auth.Services`: `TryAddEnumerable` of the provider). No module registers another module's provider.
-- `PermissionCatalog` (singleton) merges every provider's list once. It exposes `All`, `Find(key)` and the validation result. The seeder and the validator use it.
+- `PermissionCatalog` (a plain class in **Auth.Core**, registered as a singleton) merges every provider's list once. It exposes `All`, `Find(key)` and the validation result. It lives in Core because the seeder is in Data.Postgres, which the layer rules (`LayerRulesTests`) do not let depend on Services; the startup validator (Services) and the seeder both use it.
+- **Settings key strings** are written in three places today (`PermissionKeysAuth`, and private constants in `SettingsService` and `SettingsTreeService`, which cannot reference Auth). One source: `SettingsPermissionKeys` in `GroundUp.Core` (`Read`, `Update`, `Delete`, `BelowRead`, `BelowUpdate`, `BelowDelete`); `PermissionKeysAuth.SettingsRead` and the others point at it, and the two services use it.
 - `PermissionKeysAuth` keeps the `const string` names for use in attributes (`PermissionKeysAuth.SettingsUpdate`). Its `All` and `RenamedKeys` go. `SystemOnly` stays a static set of the four framework keys, now written next to their definitions (`SystemOnly: true`) and checked by a test that the set and the flags agree. Apps cannot declare System-only keys in this phase.
 
 ## 4. The 38 definitions
@@ -157,7 +158,7 @@ No behavior changes except what the table shows: a person who held `invitations.
 
 ## 7. The catalogue API
 
-`PermissionDto` and `PolicyPermissionEntryDto` gain `Resource`, `AccessLevel` (a string: `Read`, `Write`, `PermissionsManagement`) and `Requires`, a list of `{ Key, Name }` so the web needs no second lookup for the words. `TranslatorNote` is not returned.
+`PermissionDto` and `PolicyPermissionEntryDto` gain `Resource`, `AccessLevel` (a string: `Read`, `Write`, `PermissionsManagement`) and `Requires`, a list of `{ Key, Name }` (`PermissionRefDto`) so the web needs no second lookup for the words. The repository returns the stored keys; `PolicyService` turns them into `{ Key, Name }` from the in-memory `PermissionCatalog` (no extra query; a key the catalogue does not know keeps its key as its name). `TranslatorNote` is not returned.
 
 `GET /api/permissions` (needs `auth.permissions.read`): sort fields `name`, `key`, `module`, `resource`, `accessLevel`; filters `module`, `resource`, `accessLevel`, and `key` (multi-value, for "Add these"); the search is unchanged. System-only keys stay hidden. New `GET /api/permissions/resources?module=` returns the distinct resources, sorted, for the filter. Ordering by default is module, resource, access level, key.
 
@@ -182,7 +183,7 @@ No behavior changes except what the table shows: a person who held `invitations.
 | Layer | What |
 |---|---|
 | Unit (framework) | `PermissionConvention` (shape, verbs, levels, cycles, self, unknown key); every definition of `AuthPermissionDefinitions` and `SettingsPermissionDefinitions` passes (the build-failing test of R1.2, R4.4); SystemOnly flags agree with the set; the settings authorizer for every key at the scope, above, with a Deny, and `settings.update` alone does not read; the seeder adds, updates text and logs the stale warning; the catalogue validator throws with the key named |
-| Unit (Project Tracker) | the same test over Project Tracker's providers (none yet; the test runs and passes on an empty set, and fails the build the day a definition is added without text) |
+| Unit (Project Tracker) | the same test over Project Tracker's providers (none yet; the test runs and passes on an empty set, and fails the build the day a definition is added without text). Both tests find providers by reflection over the GroundUp and Project Tracker assemblies, so a new provider is checked without anyone remembering to list it |
 | Integration | each endpoint is refused without its key and allowed with it (a table-driven test); the catalogue's filters, sort, paging and hidden System-only keys; `requires` and `resource` in the response; tenant isolation unchanged |
 | Web unit | `missingRequires`; the roll-up key sets; address round trip of the new filters; the key table against the fixture |
 | e2e | existing specs on the new keys; new `permission-keys.spec.ts` (Part 12) |
@@ -212,3 +213,8 @@ Jira: GU-118 is PRs 1 to 3; GU-110 is PR 4 (its `requires` data is in PR 1, its 
 | G8 | An access level per key cannot say "Permissions management and Write" as AWS can. | One level, the more sensitive; extendable later (a flags value) without renaming keys. |
 | G9 | The setup wizard calls settings writes with no user. | The allowlist exception is kept, now for `settings.update` at System only; `delete` has no exception (as today). |
 | G10 | The editor's warning cannot see other policies of the same role. | It says so in the notice; a later step can warn on a role's effective permissions. |
+| G11 | The seeder is in Data.Postgres and cannot use a catalogue in Services. | `PermissionCatalog` is in Auth.Core (section 3). |
+| G12 | Two services in `GroundUp.Services` hard-code `"settings.read"`. | One `SettingsPermissionKeys` in `GroundUp.Core` (section 3). |
+| G13 | The e2e helper `createPolicy` relies on the editor's labels (`Add ›`, `Search name, key or description`), and TESTING.md 6.3 on "Add all N shown". | PR 4 keeps those two labels and changes the third; the helper and Part 6 are updated in the same PR. |
+| G14 | `MANUAL_TESTING.md` (the API guide) and `ARCHITECTURE.md` (34 mentions) and `BUILD_PHASES.md` (8) name old keys; about 30 older spec folders do too. | The first three are updated in PR 3; the older specs are history and are left as written. |
+| G15 | Policies in TESTING.md Parts 9 and 10 and in the e2e specs use `settings.manage` and `settings.read-below`. | PR 3 changes them to `settings.update` (and `delete` where a test clears a value) and `settings.below.read`. |
