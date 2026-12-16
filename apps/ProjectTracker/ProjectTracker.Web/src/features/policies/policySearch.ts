@@ -5,6 +5,9 @@ import { listSearchSchema, type ListSearch } from '../list/listSearch';
 /** The catalogue's view on the editor page: the list view plus a module (GU-97d). */
 export const catalogSearchSchema = listSearchSchema.extend({
   module: z.string().trim().min(1).max(100).optional().catch(undefined),
+  resource: z.string().trim().min(1).max(100).optional().catch(undefined),
+  /** A PermissionAccessLevel number (Read 0, Write 1, Permissions management 2). */
+  level: z.coerce.number().int().min(0).max(2).optional().catch(undefined),
 });
 
 /**
@@ -24,7 +27,14 @@ export function policiesListSearch(search: PolicyEditorSearch): ListSearch {
 
 /** The catalogue view with defaults. */
 export function toCatalogState(search: z.infer<typeof catalogSearchSchema> | undefined): CatalogState {
-  return { page: search?.page ?? 1, sort: search?.sort, q: search?.q, module: search?.module };
+  return {
+    page: search?.page ?? 1,
+    sort: search?.sort,
+    q: search?.q,
+    module: search?.module,
+    resource: search?.resource,
+    level: search?.level,
+  };
 }
 
 /** The catalogue view as search params (defaults left out). */
@@ -35,5 +45,7 @@ export function toCatalogSearch(state: CatalogState): z.infer<typeof catalogSear
     q: state.q?.trim() || undefined,
     status: undefined,
     module: state.module || undefined,
+    resource: state.resource || undefined,
+    level: state.level,
   };
 }

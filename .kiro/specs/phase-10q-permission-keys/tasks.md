@@ -49,16 +49,16 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
 
 ## PR 4: the policy editor, as AWS's (GU-110)
 
-- [ ] 6. Editor
-  - [ ] 6.1 Catalogue queries and the address: `resource`, `level` filters beside `module`; the Resources list for the filter
-  - [ ] 6.2 Available table: Resource and Access level columns and filters; keep the labels `Add ›` and `Search name, key or description`
-  - [ ] 6.3 **Add all N matching** (pages fetched, capped at 500) and the module roll-ups **Read only**, **Read and write**, **Full access** (unsaved, undone by Discard)
-  - [ ] 6.4 `workingSet.missingRequires`; the **Needs:** note on a row; the notice above Save with **Add these (n)** and its "this policy only" sentence; Denied does not count as present; Save is never blocked
-  - [ ] 6.5 The access-level summary under "N allowed · M denied"
-  - [ ] 6.6 Web unit tests: `missingRequires` (allowed, denied, removed, added), roll-up sets, address round trip
-  - [ ] 6.7 e2e `permission-keys.spec.ts` (Part 12): build a policy by access level, see the warning, add the missing key, save; update the helper and Part 6.3 for "Add all N matching"
-  - [ ] 6.8 TESTING.md Part 12 "Permission keys and the policy editor"; README of e2e lists the spec
-  - [ ] 6.9 All suites and e2e green
+- [x] 6. Editor
+  - [x] 6.1 Catalogue queries and the address: `resource`, `level` filters beside `module`; the Resources list for the filter
+  - [x] 6.2 Available table: Resource and Access level columns and filters; keep the labels `Add ›` and `Search name, key or description`
+  - [x] 6.3 **Add all N matching** (pages fetched, capped at 500) and the module roll-ups **Read only**, **Read and write**, **Full access** (unsaved, undone by Discard)
+  - [x] 6.4 `workingSet.missingRequires`; the **Needs:** note on a row; the notice above Save with **Add these (n)** and its "this policy only" sentence; Denied does not count as present; Save is never blocked
+  - [x] 6.5 The access-level summary under "N allowed · M denied"
+  - [x] 6.6 Web unit tests: `missingRequires` (allowed, denied, removed, added), roll-up sets, address round trip
+  - [x] 6.7 e2e `permission-keys.spec.ts` (Part 12): build a policy by access level, see the warning, add the missing key, save; update the helper and Part 6.3 for "Add all N matching"
+  - [x] 6.8 TESTING.md Part 12 "Permission keys and the policy editor"; README of e2e lists the spec
+  - [x] 6.9 All suites and e2e green
   - **Stop: Rob walks through Part 12. Open the PR.**
 
 ## Close

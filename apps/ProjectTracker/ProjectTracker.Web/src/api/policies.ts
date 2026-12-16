@@ -1,6 +1,6 @@
 import type { ListState } from '../features/list/listSearch';
 import { apiFetch } from './client';
-import { listPath, pagedPath, type PaginatedData } from './paging';
+import { listPath, pagedPath, PAGE_SIZE, type PaginatedData } from './paging';
 import { segment } from './query';
 import type { CreatePolicyRequest, PermissionDto, PolicyDetailDto, TenantPolicyDto, UpdatePolicyRequest } from './types';
 
@@ -57,19 +57,68 @@ export async function deletePolicy(policyId: string): Promise<void> {
   await apiFetch<unknown>(`/api/policies/${segment(policyId)}`, { method: 'DELETE' });
 }
 
-/** A view of the permission catalogue: the list view plus a module filter. */
+/** A view of the permission catalogue: the list view plus module, resource and access-level filters (GU-118). */
 export interface CatalogState extends ListState {
   module?: string;
+  resource?: string;
+  /** A PermissionAccessLevel number. */
+  level?: number;
 }
+/** The API's largest page; "Add all matching" and the roll-ups fetch by this size. */
+export const CATALOG_FETCH_SIZE = 100;
+/** "Add all matching" is refused above this many permissions: narrow the filters first. */
+export const ADD_ALL_LIMIT = 500;
 
 /**
  * GET /api/permissions (GU-97d): a page of the catalogue, by module then key unless sorted. Sort: name,
  * key, module; filter: module; search: name, key, description. System-only keys are never listed.
  */
 export async function listPermissionCatalog(state: CatalogState, signal?: AbortSignal): Promise<PaginatedData<PermissionDto>> {
-  const base = listPath('/api/permissions', { page: state.page, sort: state.sort, q: state.q });
-  const path = state.module ? `${base}&${new URLSearchParams({ 'filters[module]': state.module })}` : base;
-  return (await apiFetch<PaginatedData<PermissionDto>>(path, { signal })).data;
+  return (await apiFetch<PaginatedData<PermissionDto>>(catalogPath(state, state.page, PAGE_SIZE), { signal })).data;
+}
+/** The catalogue request for a view and page. */
+function catalogPath(state: CatalogState, page: number, pageSize: number): string {
+  const base = listPath('/api/permissions', { page, sort: state.sort, q: state.q }, pageSize);
+  const filters = new URLSearchParams();
+  if (state.module) {
+    filters.set('filters[module]', state.module);
+  }
+  if (state.resource) {
+    filters.set('filters[resource]', state.resource);
+  }
+  if (state.level !== undefined) {
+    filters.set('filters[accessLevel]', String(state.level));
+  }
+  const text = filters.toString();
+  return text ? `${base}&${text}` : base;
+}
+/** Every permission matching a view, fetched in pages of 100 (for "Add all matching" and the roll-ups). */
+export async function listAllPermissions(state: CatalogState, signal?: AbortSignal): Promise<PermissionDto[]> {
+  const items: PermissionDto[] = [];
+  for (let page = 1; ; page++) {
+    const data = (await apiFetch<PaginatedData<PermissionDto>>(catalogPath(state, page, CATALOG_FETCH_SIZE), { signal })).data;
+    items.push(...data.items);
+    if (page >= data.totalPages) {
+      return items;
+    }
+  }
+}
+/** The permissions with these keys (names, ids), fetched with `multiValueFilters[key]` in chunks of 100. */
+export async function listPermissionsByKeys(keys: string[], signal?: AbortSignal): Promise<PermissionDto[]> {
+  const found: PermissionDto[] = [];
+  for (let start = 0; start < keys.length; start += CATALOG_FETCH_SIZE) {
+    const params = new URLSearchParams({ pageNumber: '1', pageSize: String(CATALOG_FETCH_SIZE) });
+    for (const key of keys.slice(start, start + CATALOG_FETCH_SIZE)) {
+      params.append('multiValueFilters[key]', key);
+    }
+    found.push(...(await apiFetch<PaginatedData<PermissionDto>>(`/api/permissions?${params}`, { signal })).data.items);
+  }
+  return found;
+}
+/** GET /api/permissions/resources: the catalogue's resources, sorted; of one module when given. */
+export async function getPermissionResources(module?: string, signal?: AbortSignal): Promise<string[]> {
+  const path = module ? `/api/permissions/resources?${new URLSearchParams({ module })}` : '/api/permissions/resources';
+  return (await apiFetch<string[]>(path, { signal })).data;
 }
 
 /** GET /api/permissions/modules: the catalogue's modules, sorted. */

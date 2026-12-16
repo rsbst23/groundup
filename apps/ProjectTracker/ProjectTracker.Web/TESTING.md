@@ -364,7 +364,7 @@ The roles and policies pages replace the API guide's 15.1 steps 1 and 2. Start a
 
 ### 6.3 The catalogue at scale (Alice)
 1. On **Member basics**, sort **Available** by **Key** (twice) and **Module**, page through it, and search a key (`settings.read`) and a word of a description. **Expected:** the order and the rows change, the address bar has `available=…`, and the browser **Back** button returns to the previous view without the discard prompt.
-2. Pick **Module** `settings` and **Add all N shown**, then **Discard**. **Expected:** every settings permission shown is marked **new**, then gone again.
+2. Pick **Module** `settings` and **Add all N matching**, then **Discard**. **Expected:** every settings permission is marked **new**, then gone again.
 
 ### 6.4 Members of a role (Alice and Carol)
 1. **Roles** › **Member**. **Expected:** Carol is listed if she joined through an invitation with Member (Part 5); otherwise "Nobody holds this role."
@@ -670,13 +670,35 @@ In the address, write Gamma's key in lower case (`…/projects/ga/admin/members`
 **Record the result** in `.kiro/specs/phase-10p-addresses-shell/tasks.md`, task 9.
 
 ---
+## Part 12: Permission Keys and the Policy Editor (GU-118, GU-110)
+
+Every permission key reads `module.resource.operation` (`auth.roles.update`), or `module.operation` for a module with one resource (`settings.read`). Each key has an **access level**: **Read**, **Write** or **Permissions management** (granting access). Nothing is implied: `update` does not allow `read`. A key can **ask for** others (`auth.roles.update` asks for `auth.roles.read`); the policy editor warns about the ones missing and never blocks a save. **Scripted:** `e2e/permission-keys.spec.ts` runs steps 12.1 to 12.3 (12.1 step 3 and 12.3 step 3 by hand only). By hand, sign in as Alice, Tenant Admin of My Test Org, on **Policies**.
+
+### 12.1 A permission that asks for another (Alice)
+1. **New policy** `Role editors`, **Create and choose permissions**. Search `auth.roles.update`, **Add ›**, **Save**. **Expected:** a warning above the table, "Some permissions here are not much use without: Read Roles", and the row on the right says "Needs: Read Roles" with **Add these**. The policy saved all the same.
+2. Click **Add these (1)** in the warning. **Expected:** the warning goes, `auth.roles.read` is on the right as **new**, the bar says "unsaved changes: +1" and "Read 1 · Write 1 · Permissions management 0". **Save**. **Expected:** "2 allowed · 0 denied".
+3. Set `auth.roles.read` to **Deny**. **Expected:** the warning is back: a denied permission does not count as present. Set it back to **Allow**.
+
+### 12.2 A whole module by access level (Alice)
+1. Pick **Module** `auth`. **Expected:** three buttons, **Read only**, **Read and write**, **Full access**, and the **Resource** filter lists the resources of `auth`.
+2. **Read only**. **Expected:** "Read 6 · Write 1 · Permissions management 0" (every Read key of `auth`; the one Write key stays).
+3. **Read and write**, then **Full access**. **Expected:** Write 11, then Permissions management 7. Nothing is saved: **Discard** returns to "2 allowed · 0 denied".
+
+### 12.3 Add all N matching (Alice)
+1. Clear the search. Pick **Resource** `roles` and **Access level** `Write`. **Expected:** the table lists Create, Update and Delete Roles, and the button says **Add all 3 matching ›**.
+2. Click it. **Expected:** two are added as **new** (Update is in the policy already), "Write 3". **Discard**.
+3. With no filter, 30 permissions match. **Expected:** the button is enabled up to 500 matches; above that it is disabled with "Narrow the filters".
+
+**Record the result** in `.kiro/specs/phase-10q-permission-keys/tasks.md`, task 6.
+
+---
 ## Parts to Come
 
 | Part | Story | Page |
 |---|---|---|
 | 4 | GU-88 | Setup wizard (placeholder above) |
-| 12 | GU-92 | Sample data |
-| 13 | GU-93 | Diagnostics (health and the event log; the page exists with the checks of Part 1) |
+| 13 | GU-92 | Sample data |
+| 14 | GU-93 | Diagnostics (health and the event log; the page exists with the checks of Part 1) |
 
 ---
 

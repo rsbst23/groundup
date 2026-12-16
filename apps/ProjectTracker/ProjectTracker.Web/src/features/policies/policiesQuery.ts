@@ -3,6 +3,7 @@ import {
   createPolicy,
   deletePolicy,
   getPermissionModules,
+  getPermissionResources,
   getPolicy,
   listPermissionCatalog,
   listPolicyPage,
@@ -55,6 +56,14 @@ export function permissionModulesQueryOptions() {
   });
 }
 
+/** The catalogue's resources (of a module), for the Resource filter; fixed while the app runs. */
+export function permissionResourcesQueryOptions(module: string | undefined) {
+  return queryOptions({
+    queryKey: [...permissionCatalogKey, 'resources', module ?? ''] as const,
+    queryFn: ({ signal }) => getPermissionResources(module, signal),
+    staleTime: Infinity,
+  });
+}
 /**
  * The policy actions. Each reloads the policies and the roles (their permissions and counts) and
  * refreshes the session: the signed-in user's own permissions may have changed.
