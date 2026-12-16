@@ -26,7 +26,7 @@ What exists today (main after GU-117):
 |---|---|
 | D1 | **One convention.** A key is `{module}.{resource}.{operation}`, or `{module}.{operation}` when the module has a single resource (`settings.read`). Standard operations: `read`, `create`, `update`, `delete`. Other verbs only for actions that are not one of these, each listed in the convention with its reason: `assign`, `delegate`, `revoke`. |
 | D2 | **Discrete operations, never implied.** A key allows only its own operation. `create`, `update` and `delete` do not imply `read`. The "manage implies read" rule in the settings authorizer is removed. |
-| D3 | **Access levels, as AWS.** Every permission declares one: **Read**, **Write** or **Permissions management**. `read` is Read; `create`, `update`, `delete`, `revoke` are Write; `assign`, `delegate` and everything that changes who may do what (policies) are Permissions management. The policy editor groups and selects by access level. |
+| D3 | **Access levels, as AWS** (checked against AWS's service authorization reference). Every permission declares one: **Read**, **Write** or **Permissions management**. `read` is Read; `create`, `update`, `delete`, `revoke` are Write; `assign`, `delegate` and everything that changes who may do what (policies) are Permissions management. The policy editor groups and selects by access level. |
 | D4 | **Roll-ups are an experience, not a key.** The editor can add a whole access level, a resource, a module, or presets (Read only, Read and write, Full access) in one click. They add discrete keys to the policy; the check never sees a roll-up. |
 | D5 | **`requires` is advice.** A permission names the keys it is not much use without (`settings.update` needs `settings.read`). The editor warns when a policy lacks one, offers **Add these**, and never blocks saving. `suggests` waits until a real case needs it. |
 | D6 | **Renames.** `auth.permissions.write` becomes `auth.policies.create`, `update`, `delete`, and `auth.policies.read` is new beside `auth.permissions.read` (the catalogue). `auth.roles.assign-system` becomes `auth.system-roles.assign`. `auth.scopes.manage-below` becomes `auth.scopes.delegate`. `invitations.send` becomes `invitations.create`. The `-below` settings keys become their own resource: `settings.below.read`, `settings.below.update`, `settings.below.delete`. Full table below. |
@@ -49,7 +49,8 @@ Access levels: R = Read, W = Write, P = Permissions management. System-only keys
 | `auth.tenants.write` (S) | `auth.tenants.create` (S), `auth.tenants.update` (S) | W |
 | `auth.tenants.delete` (S) | `auth.tenants.delete` (S) | W |
 | `auth.roles.read` | `auth.roles.read` | R |
-| `auth.roles.write` | `auth.roles.create`, `auth.roles.update` (includes attaching and detaching policies) | W |
+| `auth.roles.write` (also attached and detached policies) | `auth.roles.create`, `auth.roles.update` (the role's name and description) | W |
+| (new, split from `auth.roles.write`) | `auth.role-policies.create` (attach a policy to a role), `auth.role-policies.delete` (detach it) | P |
 | `auth.roles.delete` | `auth.roles.delete` | W |
 | `auth.roles.assign` | `auth.roles.assign` | P |
 | `auth.roles.assign-system` (S) | `auth.system-roles.assign` (S) | P |
@@ -65,7 +66,7 @@ Access levels: R = Read, W = Write, P = Permissions management. System-only keys
 | `settings.read-below` | `settings.below.read` | R |
 | `settings.manage-below` | `settings.below.update`, `settings.below.delete` | W |
 
-22 keys become 36. Built-in Admin roles hold every key, so they are unchanged.
+22 keys become 38. Built-in Admin roles hold every key, so they are unchanged.
 
 ## Requirements
 
@@ -105,7 +106,7 @@ Access levels: R = Read, W = Write, P = Permissions management. System-only keys
 2. The Description says: what the permission allows; where it shows (the page or button, in the app's words); what it does not include (for example "Does not allow reading them: that needs Read Settings"); and which permissions it is usually used with.
 3. The TranslatorNote says what each term means in the app (policy, scope, organization, project, System Admin), which names stay untranslated, and the tone (a label, a tooltip, a sentence). It is not stored in the database and not returned by the catalogue API; it lives with the definition, for the export to resource files in GU-99 and GU-120.
 4. A unit test fails when a definition has no Name, Description or TranslatorNote, when a Name is over 40 characters, when a Description is under 60 characters or equals its Name, or when a TranslatorNote is empty.
-5. The texts of all 36 GroundUp keys are written to this standard. Project Tracker adds none in this phase.
+5. The texts of all 38 GroundUp keys are written to this standard. Project Tracker adds none in this phase.
 
 ### Requirement 5: Definitions are contributed, not listed in one class
 
@@ -162,8 +163,9 @@ Access levels: R = Read, W = Write, P = Permissions management. System-only keys
 | 110a | Requirement 6: `requires`, startup validation, catalogue fields |
 | 110b | Requirement 7 and Part 12: the policy editor, tests, e2e |
 
-## Open points for review
+## Settled with Rob, by AWS's example
 
-1. `auth.roles.update` includes attaching and detaching policies, which changes who can do what; AWS would call that Permissions management. I put it in Write to keep one level per key. Say if you want it P.
-2. `auth.invitations.revoke` and `auth.joinlinks.revoke` are Write.
-3. `auth.permissions.read` (the catalogue) and `auth.policies.read` (the policies) are separate; a person building policies needs both, so `auth.policies.create` and `update` require both.
+1. **Attaching a policy to a role is its own permission**, as in AWS (`iam:AttachRolePolicy` is separate from `iam:UpdateRole`, and rated Permissions management): `auth.role-policies.create` and `delete`. `auth.roles.update` covers only the role's name and description.
+2. **Revoke is Write**: AWS Organizations rates sending an invitation and `CancelHandshake` both Write.
+3. `auth.permissions.read` (the catalogue) and `auth.policies.read` (the policies) are separate; a person building policies needs both, so `auth.policies.create` and `update` require both. `auth.role-policies.create` requires `auth.roles.read` and `auth.policies.read`.
+4. **One level per key.** AWS lets an action carry two levels (`AttachRolePolicy` is "Permissions management, Write"). Ours carries one, the more sensitive; if the editor later needs both, a key can list several.
