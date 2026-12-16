@@ -9,7 +9,7 @@ namespace GroundUp.Auth.Api.Controllers;
 
 /// <summary>
 /// Join-link administration for the caller's current tenant (GU-68). A thin HTTP adapter: the
-/// permission (<c>auth.joinlinks.manage</c>) and the role-grant rules are enforced by
+/// permissions (<c>auth.joinlinks.read</c>, <c>create</c>, <c>update</c> and <c>revoke</c>) and the role-grant rules are enforced by
 /// <see cref="IJoinLinkService"/>. Under <c>/api</c>, so the host/token tenant check applies. The
 /// public look-up and join endpoints are under <c>/auth/join-links</c>.
 /// </summary>

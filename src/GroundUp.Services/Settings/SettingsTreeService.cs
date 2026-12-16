@@ -16,7 +16,7 @@ namespace GroundUp.Services.Settings;
 /// </summary>
 public sealed class SettingsTreeService : ISettingsTreeService
 {
-    private const string ReadPermission = "settings.read";
+    private const string ReadPermission = GroundUp.Core.Constants.SettingsPermissionKeys.Read;
 
     private readonly ISettingsRepository _repository;
     private readonly ISettingsAuthorizer _authorizer;
@@ -81,8 +81,9 @@ public sealed class SettingsTreeService : ISettingsTreeService
             effective = Next(effective, own, node);
             var canRead = isRequestScope || await _authorizer.CanReadAsync(node.Scope, cancellationToken);
             // Only the request's scope can be changed here: everything above it is read-only (§2.4)
-            var canEdit = isRequestScope && Editable(definition, node.Scope) && await _authorizer.CanManageAsync(node.Scope, cancellationToken);
-            nodes.Add(await NodeAsync(definition, node.Scope, node.LevelKey, node.Name, node.Key, own, effective, canRead, canEdit, levels, cancellationToken));
+            var canEdit = isRequestScope && Editable(definition, node.Scope) && await _authorizer.CanUpdateAsync(node.Scope, cancellationToken);
+            var canDelete = isRequestScope && Editable(definition, node.Scope) && await _authorizer.CanDeleteAsync(node.Scope, cancellationToken);
+            nodes.Add(await NodeAsync(definition, node.Scope, node.LevelKey, node.Name, node.Key, own, effective, canRead, canEdit, canDelete, levels, cancellationToken));
         }
 
         return OperationResult<SettingChainDto>.Ok(new SettingChainDto(definition, nodes));
@@ -143,8 +144,9 @@ public sealed class SettingsTreeService : ISettingsTreeService
             var own = OwnValue(definition, childValues, scope);
             var effective = Next(parentEffective, own, new ScopeNode(scope, childLevel.Key, child.Name, parent));
             var canRead = await _authorizer.CanReadAsync(scope, cancellationToken);
-            var canEdit = Editable(definition, scope) && await _authorizer.CanManageAsync(scope, cancellationToken);
-            items.Add(await NodeAsync(definition, scope, childLevel.Key, child.Name, child.Key, own, effective, canRead, canEdit, levels, cancellationToken));
+            var canEdit = Editable(definition, scope) && await _authorizer.CanUpdateAsync(scope, cancellationToken);
+            var canDelete = Editable(definition, scope) && await _authorizer.CanDeleteAsync(scope, cancellationToken);
+            items.Add(await NodeAsync(definition, scope, childLevel.Key, child.Name, child.Key, own, effective, canRead, canEdit, canDelete, levels, cancellationToken));
         }
 
         return OperationResult<PaginatedData<SettingNodeDto>>.Ok(new PaginatedData<SettingNodeDto>
@@ -204,7 +206,7 @@ public sealed class SettingsTreeService : ISettingsTreeService
 
     private async Task<SettingNodeDto> NodeAsync(
         SettingDefinitionDto definition, ScopeRef scope, string levelKey, string name, string? key, SettingValueDto? own, Effective effective,
-        bool canRead, bool canEdit, IReadOnlyList<ScopeLevelDto> levels, CancellationToken cancellationToken)
+        bool canRead, bool canEdit, bool canDelete, IReadOnlyList<ScopeLevelDto> levels, CancellationToken cancellationToken)
     {
         var level = levels.FirstOrDefault(l => l.Id == scope.LevelId);
         var canHaveChildren = level is not null && levels.Any(l => IsChildLevel(level, l));
@@ -221,6 +223,7 @@ public sealed class SettingsTreeService : ISettingsTreeService
             effective.SourceScopeId,
             canRead,
             canEdit,
+            canDelete,
             LevelAllowed: definition.AllowedLevelIds.Contains(scope.LevelId),
             canHaveChildren,
             key);

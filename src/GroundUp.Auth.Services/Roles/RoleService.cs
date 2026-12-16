@@ -1,5 +1,6 @@
 using FluentValidation;
 using GroundUp.Auth.Core;
+using GroundUp.Auth.Core.Permissions;
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Abstractions;
@@ -42,6 +43,7 @@ internal sealed class RoleService : IRoleService
     private readonly IValidator<UpdateRoleDto> _updateValidator;
     private readonly IPolicyRepository _policyRepository;
     private readonly IPermissionRepository _permissionRepository;
+    private readonly PermissionCatalog _catalog;
     private readonly PermissionHoldGuard _holdGuard;
     private readonly PermissionCacheVersions _cacheVersions;
     private readonly IEventBus? _eventBus;
@@ -63,6 +65,7 @@ internal sealed class RoleService : IRoleService
         IValidator<UpdateRoleDto> updateValidator,
         IPolicyRepository policyRepository,
         IPermissionRepository permissionRepository,
+        PermissionCatalog catalog,
         PermissionHoldGuard holdGuard,
         PermissionCacheVersions cacheVersions,
         ILogger<RoleService> logger,
@@ -81,6 +84,7 @@ internal sealed class RoleService : IRoleService
         _updateValidator = updateValidator;
         _policyRepository = policyRepository;
         _permissionRepository = permissionRepository;
+        _catalog = catalog;
         _holdGuard = holdGuard;
         _cacheVersions = cacheVersions;
         _eventBus = eventBus;
@@ -469,7 +473,7 @@ internal sealed class RoleService : IRoleService
 
         // Design §5.6: System-only permissions reach only roles assigned at System
         var systemOnly = policy.Data.Permissions
-            .Where(p => PermissionKeysAuth.SystemOnly.Contains(p.Key))
+            .Where(p => _catalog.IsSystemOnly(p.Key))
             .Select(p => p.Key)
             .Order(StringComparer.Ordinal)
             .ToList();

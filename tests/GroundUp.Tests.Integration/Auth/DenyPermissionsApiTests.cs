@@ -41,7 +41,7 @@ public sealed class DenyPermissionsApiTests : AdminApiTestBase
     {
         var org = await SeedOrganizationAsync();
         await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.MembersRead);
-        await SeedRoleWithEffectAsync(org.TenantId, org.MemberId, PermissionEffect.Deny, PermissionKeysAuth.InvitationsSend);
+        await SeedRoleWithEffectAsync(org.TenantId, org.MemberId, PermissionEffect.Deny, PermissionKeysAuth.InvitationsCreate);
 
         (await SendAsync(HttpMethod.Get, "/api/members", org.MemberToken)).StatusCode.Should().Be(HttpStatusCode.OK);
     }
@@ -59,14 +59,14 @@ public sealed class DenyPermissionsApiTests : AdminApiTestBase
     public async Task Me_MemberWithDeny_ListsDeniedKeysAndLeavesThemOutOfPermissions()
     {
         var org = await SeedOrganizationAsync();
-        await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.MembersRead, PermissionKeysAuth.InvitationsSend);
-        await SeedRoleWithEffectAsync(org.TenantId, org.MemberId, PermissionEffect.Deny, PermissionKeysAuth.InvitationsSend);
+        await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.MembersRead, PermissionKeysAuth.InvitationsCreate);
+        await SeedRoleWithEffectAsync(org.TenantId, org.MemberId, PermissionEffect.Deny, PermissionKeysAuth.InvitationsCreate);
 
         var me = await BodyAsync(await SendAsync(HttpMethod.Get, "/auth/me", org.MemberToken));
 
         me.GetProperty("allPermissions").GetBoolean().Should().BeFalse();
         me.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()).Should().Equal(PermissionKeysAuth.MembersRead);
-        me.GetProperty("deniedPermissions").EnumerateArray().Select(p => p.GetString()).Should().Equal(PermissionKeysAuth.InvitationsSend);
+        me.GetProperty("deniedPermissions").EnumerateArray().Select(p => p.GetString()).Should().Equal(PermissionKeysAuth.InvitationsCreate);
     }
 
     [Fact]
@@ -90,8 +90,8 @@ public sealed class DenyPermissionsApiTests : AdminApiTestBase
         var aliceId = await SeedMemberOfAsync(acme);
         await AssignRoleToUserAsync(aliceId, await SeedRoleAsync(acme, AuthRoleNames.TenantAdmin, isSystem: true), acme);
 
-        (await CheckAsync(aliceId, PermissionKeysAuth.SettingsManage, west)).Should().BeTrue();
-        (await CheckAsync(aliceId, PermissionKeysAuth.SettingsManage, caseTenant)).Should().BeTrue();
+        (await CheckAsync(aliceId, PermissionKeysAuth.SettingsUpdate, west)).Should().BeTrue();
+        (await CheckAsync(aliceId, PermissionKeysAuth.SettingsUpdate, caseTenant)).Should().BeTrue();
     }
 
     [Fact]
@@ -101,11 +101,11 @@ public sealed class DenyPermissionsApiTests : AdminApiTestBase
         var aliceId = await SeedMemberOfAsync(acme);
         await AssignRoleToUserAsync(aliceId, await SeedRoleAsync(acme, AuthRoleNames.TenantAdmin, isSystem: true), acme);
         await SeedMembershipAsync(aliceId, west);
-        await SeedRoleWithEffectAsync(west, aliceId, PermissionEffect.Deny, PermissionKeysAuth.SettingsManage);
+        await SeedRoleWithEffectAsync(west, aliceId, PermissionEffect.Deny, PermissionKeysAuth.SettingsUpdate);
 
-        (await CheckAsync(aliceId, PermissionKeysAuth.SettingsManage, acme)).Should().BeTrue();
-        (await CheckAsync(aliceId, PermissionKeysAuth.SettingsManage, west)).Should().BeFalse();
-        (await CheckAsync(aliceId, PermissionKeysAuth.SettingsManage, caseTenant)).Should().BeFalse();
+        (await CheckAsync(aliceId, PermissionKeysAuth.SettingsUpdate, acme)).Should().BeTrue();
+        (await CheckAsync(aliceId, PermissionKeysAuth.SettingsUpdate, west)).Should().BeFalse();
+        (await CheckAsync(aliceId, PermissionKeysAuth.SettingsUpdate, caseTenant)).Should().BeFalse();
         (await CheckAsync(aliceId, PermissionKeysAuth.MembersRead, west)).Should().BeTrue("only the denied key is refused");
     }
 

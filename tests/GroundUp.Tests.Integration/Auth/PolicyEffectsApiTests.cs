@@ -21,26 +21,26 @@ public sealed class PolicyEffectsApiTests : AdminApiTestBase
     {
         var org = await SeedOrganizationAsync();
         await EnsurePermissionAsync(PermissionKeysAuth.MembersRead);
-        await EnsurePermissionAsync(PermissionKeysAuth.InvitationsSend);
+        await EnsurePermissionAsync(PermissionKeysAuth.InvitationsCreate);
 
         var created = await SendAsync(HttpMethod.Post, "/api/policies", org.AdminToken, new
         {
             name = "Limited",
             permissionKeys = new[] { PermissionKeysAuth.MembersRead },
-            deniedPermissionKeys = new[] { PermissionKeysAuth.InvitationsSend }
+            deniedPermissionKeys = new[] { PermissionKeysAuth.InvitationsCreate }
         });
 
         created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
         Effects(await DataAsync(created)).Should().BeEquivalentTo(new Dictionary<string, string>
         {
             [PermissionKeysAuth.MembersRead] = "Allow",
-            [PermissionKeysAuth.InvitationsSend] = "Deny"
+            [PermissionKeysAuth.InvitationsCreate] = "Deny"
         });
 
         var row = (await DataAsync(await SendAsync(HttpMethod.Get, "/api/policies?searchTerm=Limited", org.AdminToken)))
             .GetProperty("items").EnumerateArray().Single();
         row.GetProperty("permissionKeys").EnumerateArray().Select(k => k.GetString()).Should().Equal(PermissionKeysAuth.MembersRead);
-        row.GetProperty("deniedPermissionKeys").EnumerateArray().Select(k => k.GetString()).Should().Equal(PermissionKeysAuth.InvitationsSend);
+        row.GetProperty("deniedPermissionKeys").EnumerateArray().Select(k => k.GetString()).Should().Equal(PermissionKeysAuth.InvitationsCreate);
     }
 
     [Fact]
@@ -48,18 +48,18 @@ public sealed class PolicyEffectsApiTests : AdminApiTestBase
     {
         var org = await SeedOrganizationAsync();
         await EnsurePermissionAsync(PermissionKeysAuth.MembersRead);
-        await EnsurePermissionAsync(PermissionKeysAuth.InvitationsSend);
-        var policyId = await CreatePolicyAsync(org, "Flip", PermissionKeysAuth.MembersRead, PermissionKeysAuth.InvitationsSend);
+        await EnsurePermissionAsync(PermissionKeysAuth.InvitationsCreate);
+        var policyId = await CreatePolicyAsync(org, "Flip", PermissionKeysAuth.MembersRead, PermissionKeysAuth.InvitationsCreate);
 
         var response = await SendAsync(HttpMethod.Put, $"/api/policies/{policyId}/permissions", org.AdminToken, new
         {
             permissionKeys = new[] { PermissionKeysAuth.MembersRead },
-            deniedPermissionKeys = new[] { PermissionKeysAuth.InvitationsSend }
+            deniedPermissionKeys = new[] { PermissionKeysAuth.InvitationsCreate }
         });
 
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         var detail = await DataAsync(await SendAsync(HttpMethod.Get, $"/api/policies/{policyId}", org.AdminToken));
-        Effects(detail)[PermissionKeysAuth.InvitationsSend].Should().Be("Deny");
+        Effects(detail)[PermissionKeysAuth.InvitationsCreate].Should().Be("Deny");
     }
 
     [Fact]
@@ -117,19 +117,19 @@ public sealed class PolicyEffectsApiTests : AdminApiTestBase
     public async Task Writer_AddsADenyOfAKeyTheyLack_Allowed_ButCannotRemoveIt()
     {
         var org = await SeedOrganizationAsync();
-        await EnsurePermissionAsync(PermissionKeysAuth.MembersManage);
-        await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.PermissionsWrite, PermissionKeysAuth.PermissionsRead);
+        await EnsurePermissionAsync(PermissionKeysAuth.MembersDelete);
+        await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.PoliciesUpdate, PermissionKeysAuth.PermissionsRead);
         var policyId = await CreatePolicyAsync(org, "Guarded");
 
         var addDeny = await SendAsync(HttpMethod.Put, $"/api/policies/{policyId}/permissions", org.MemberToken,
-            new { permissionKeys = Array.Empty<string>(), deniedPermissionKeys = new[] { PermissionKeysAuth.MembersManage } });
+            new { permissionKeys = Array.Empty<string>(), deniedPermissionKeys = new[] { PermissionKeysAuth.MembersDelete } });
         addDeny.StatusCode.Should().Be(HttpStatusCode.OK, "a Deny restricts and needs no hold");
 
         var liftDeny = await SendAsync(HttpMethod.Put, $"/api/policies/{policyId}/permissions", org.MemberToken,
             new { permissionKeys = Array.Empty<string>() });
         liftDeny.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await ErrorCodeAsync(liftDeny)).Should().Be(AuthErrorCodes.PermissionNotHeld);
-        (await ErrorsAsync(liftDeny)).Should().Equal(PermissionKeysAuth.MembersManage);
+        (await ErrorsAsync(liftDeny)).Should().Equal(PermissionKeysAuth.MembersDelete);
 
         // The TenantAdmin holds everything and can lift it
         (await SendAsync(HttpMethod.Put, $"/api/policies/{policyId}/permissions", org.AdminToken,

@@ -1,5 +1,6 @@
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Core.Enums;
+using GroundUp.Auth.Core.Permissions;
 using GroundUp.Auth.Data.Postgres;
 using GroundUp.Auth.Repositories;
 using GroundUp.Core.Abstractions;
@@ -75,7 +76,11 @@ public abstract class AuthIntegrationTestBase
     /// <summary>
     /// Creates a PermissionRepository (no tenant scoping — permissions are global).
     /// </summary>
-    protected PermissionRepository CreatePermissionRepository() => new(DbContext);
+    protected PermissionRepository CreatePermissionRepository() => new(DbContext, TestPermissionCatalog());
+
+    /// <summary>The permission definitions the test host registers: the framework's, and its one System-only key.</summary>
+    protected static PermissionCatalog TestPermissionCatalog()
+        => new([new AuthPermissionDefinitions(), new SettingsPermissionDefinitions(), new GroundUp.Tests.Host.Permissions.TestHostPermissions()]);
 
     /// <summary>
     /// Seeds a tenant directly into the database and returns its ID.

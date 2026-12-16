@@ -9,7 +9,7 @@ namespace GroundUp.Auth.Api.Controllers;
 
 /// <summary>
 /// Invitation administration for the caller's current tenant (GU-68). A thin HTTP adapter: the
-/// permission (<c>auth.invitations.send</c>) and the role-grant rules are enforced by
+/// permissions (<c>auth.invitations.read</c>, <c>create</c>, <c>update</c> and <c>revoke</c>) and the role-grant rules are enforced by
 /// <see cref="IInvitationService"/>. Under <c>/api</c>, so the host/token tenant check applies. The
 /// public look-up and accept endpoints are separate, under <c>/auth</c>.
 /// </summary>

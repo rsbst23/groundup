@@ -83,7 +83,7 @@ public interface IAuthSessionService
     /// <see cref="SetTenantAsync"/> (and clears <c>scp</c>).
     /// <para>
     /// Who may (design §6): a System Admin, an Active member of the scope, a holder of a role counted
-    /// there, or someone holding <c>auth.scopes.manage-below</c> above it (Admins above do). The System
+    /// there, or someone holding <c>auth.scopes.delegate</c> above it (Admins above do). The System
     /// scope gives a tenantless session (its current scope is System).
     /// </para>
     /// </summary>
@@ -103,7 +103,7 @@ public interface IAuthSessionService
     /// A page of the scopes of <paramref name="levelKey"/> under a parent scope that the user can switch
     /// to with <see cref="SetScopeAsync"/> (for a picker). The parent is at the level's parent level.
     /// Every child for someone who may manage below the parent (a System Admin, an Admin at or above it,
-    /// <c>auth.scopes.manage-below</c>); otherwise the children where the user is an Active member.
+    /// <c>auth.scopes.delegate</c>); otherwise the children where the user is an Active member.
     /// </summary>
     /// <param name="userId">The authenticated user's identifier.</param>
     /// <param name="levelKey">The level to list (below Tenant, for example "team").</param>

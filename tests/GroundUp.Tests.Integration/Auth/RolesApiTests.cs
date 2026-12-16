@@ -357,7 +357,7 @@ public sealed class RolesApiTests : AuthFlowTestBase
     {
         var org = await SeedOrganizationAsync();
         var editorId = await SeedRoleAsync(org.TenantId, "Editor");
-        await GrantPermissionsAsync(org, PermissionKeysAuth.RolesRead, PermissionKeysAuth.RolesWrite);
+        await GrantPermissionsAsync(org, PermissionKeysAuth.RolesRead, PermissionKeysAuth.RolesUpdate);
 
         var response = await SendAsync(HttpMethod.Put, $"/api/roles/{editorId}/default", org.MemberToken);
 
@@ -371,7 +371,7 @@ public sealed class RolesApiTests : AuthFlowTestBase
     {
         var org = await SeedOrganizationAsync();
         var editorId = await SeedRoleAsync(org.TenantId, "Editor");
-        await GrantPermissionsAsync(org, PermissionKeysAuth.RolesWrite, PermissionKeysAuth.RolesAssign);
+        await GrantPermissionsAsync(org, PermissionKeysAuth.RolesUpdate, PermissionKeysAuth.RolesAssign);
 
         (await SendAsync(HttpMethod.Put, $"/api/roles/{editorId}/default", org.MemberToken))
             .StatusCode.Should().Be(HttpStatusCode.OK);

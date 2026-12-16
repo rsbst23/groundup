@@ -79,7 +79,7 @@ public sealed class RolesController : BaseController
         => ToActionResult(await _roleService.GetAsync(id, cancellationToken));
 
     /// <summary>
-    /// Creates a role (type Application or Custom). Needs <c>auth.roles.write</c>.
+    /// Creates a role (type Application or Custom). Needs <c>auth.roles.create</c>.
     /// 409 <c>ROLE_NAME_TAKEN</c> when the name is used, ignoring case.
     /// </summary>
     [HttpPost]
@@ -88,7 +88,7 @@ public sealed class RolesController : BaseController
         => ToActionResult(await _roleService.CreateAsync(request, cancellationToken));
 
     /// <summary>
-    /// Renames a role or changes its description. Needs <c>auth.roles.write</c>. A built-in role keeps
+    /// Renames a role or changes its description. Needs <c>auth.roles.update</c>. A built-in role keeps
     /// its name (409 <c>ROLE_IS_BUILT_IN</c>).
     /// </summary>
     [HttpPut("{id:guid}")]
@@ -112,7 +112,7 @@ public sealed class RolesController : BaseController
         => ToActionResult(await _roleService.GetDefaultAsync(cancellationToken));
 
     /// <summary>
-    /// Makes a role the one new members receive. Needs <c>auth.roles.write</c> and the right to grant
+    /// Makes a role the one new members receive. Needs <c>auth.roles.update</c> and the right to grant
     /// the role; a built-in role is refused (409 <c>ROLE_IS_BUILT_IN</c>).
     /// </summary>
     [HttpPut("{id:guid}/default")]
@@ -120,7 +120,7 @@ public sealed class RolesController : BaseController
         => ToActionResult(await _roleService.SetDefaultAsync(id, cancellationToken));
 
     /// <summary>
-    /// Clears the default role: new members then receive no role. Needs <c>auth.roles.write</c>.
+    /// Clears the default role: new members then receive no role. Needs <c>auth.roles.update</c>.
     /// </summary>
     [HttpDelete("default")]
     public async Task<ActionResult<OperationResult>> ClearDefault(CancellationToken cancellationToken = default)
@@ -135,7 +135,7 @@ public sealed class RolesController : BaseController
 
     /// <summary>
     /// Attaches a policy to a role (GU-96): 201, or 200 when already attached. Needs
-    /// <c>auth.roles.write</c> and every permission of the policy (unless TenantAdmin or SuperAdmin).
+    /// <c>auth.role-policies.create</c> and every permission of the policy (unless TenantAdmin or SuperAdmin).
     /// Members holding the role get the permissions on their next request.
     /// </summary>
     [HttpPost("{id:guid}/policies/{policyId:guid}")]
@@ -144,7 +144,7 @@ public sealed class RolesController : BaseController
         => ToActionResult(await _roleService.AttachPolicyAsync(id, policyId, cancellationToken));
 
     /// <summary>
-    /// Detaches a policy from a role (GU-96). Needs <c>auth.roles.write</c>. 404 when not attached.
+    /// Detaches a policy from a role (GU-96). Needs <c>auth.role-policies.delete</c>. 404 when not attached.
     /// </summary>
     [HttpDelete("{id:guid}/policies/{policyId:guid}")]
     public async Task<ActionResult<OperationResult>> DetachPolicy(

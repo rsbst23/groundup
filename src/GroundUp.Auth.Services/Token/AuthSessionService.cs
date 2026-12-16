@@ -375,7 +375,7 @@ public sealed class AuthSessionService : IAuthSessionService
         }
 
         // Design §6: every child for someone who may manage below the parent (a System Admin, an Admin
-        // at or above it, auth.scopes.manage-below); otherwise the children the user may open (GU-116)
+        // at or above it, auth.scopes.delegate); otherwise the children the user may open (GU-116)
         if (!await CanManageBelowAsync(userId, parentChain, cancellationToken))
         {
             return OperationResult<PaginatedData<ScopeItemDto>>.Ok(

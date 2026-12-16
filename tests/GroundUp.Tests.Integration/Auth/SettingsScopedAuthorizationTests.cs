@@ -93,7 +93,7 @@ public sealed class SettingsScopedAuthorizationTests : AdminApiTestBase, IAsyncL
         var org = await SeedOrganizationAsync();
         var team = await CreateTeamAsync(org);
         await AddToTeamAsync(org, team, org.MemberId);
-        var role = await RoleWithKeysAsync(org, "team", PermissionEffect.Allow, PermissionKeysAuth.SettingsManage);
+        var role = await RoleWithKeysAsync(org, "team", PermissionEffect.Allow, PermissionKeysAuth.SettingsUpdate);
         await GrantAtTeamAsync(org, team, org.MemberId, role);
 
         var atTeam = await PutAsync(org.MemberToken, team, _teamLevelId, team.ScopeId, "6");
@@ -111,8 +111,8 @@ public sealed class SettingsScopedAuthorizationTests : AdminApiTestBase, IAsyncL
         var caseB = await CreateTeamAsync(org, "B");
         await AddToTeamAsync(org, caseA, org.MemberId);
         await AddToTeamAsync(org, caseB, org.MemberId);
-        await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.SettingsManageBelow);
-        var deny = await RoleWithKeysAsync(org, "team", PermissionEffect.Deny, PermissionKeysAuth.SettingsManage);
+        await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.SettingsBelowUpdate);
+        var deny = await RoleWithKeysAsync(org, "team", PermissionEffect.Deny, PermissionKeysAuth.SettingsUpdate);
         await GrantAtTeamAsync(org, caseB, org.MemberId, deny);
 
         var inA = await PutAsync(org.MemberToken, caseA, _teamLevelId, caseA.ScopeId, "7");
@@ -130,7 +130,7 @@ public sealed class SettingsScopedAuthorizationTests : AdminApiTestBase, IAsyncL
         var org = await SeedOrganizationAsync();
         var team = await CreateTeamAsync(org);
         await AddToTeamAsync(org, team, org.MemberId);
-        await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.SettingsReadBelow);
+        await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.SettingsBelowRead);
 
         var inTeam = await SendInAsync(HttpMethod.Get, "/api/settings", org.MemberToken, team);
         var atTenant = await SendInAsync(HttpMethod.Get, "/api/settings", org.MemberToken, TenantScope(org));

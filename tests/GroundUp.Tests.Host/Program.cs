@@ -12,6 +12,7 @@ using GroundUp.Services;
 using GroundUp.Services.Scopes;
 using GroundUp.Services.Settings;
 using GroundUp.Tests.Host.Data;
+using GroundUp.Tests.Host.Permissions;
 using GroundUp.Tests.Host.Teams;
 using GroundUp.Tests.Host.TestItems;
 
@@ -47,6 +48,7 @@ public partial class Program
         builder.Services.AddGroundUpSetup(builder.Configuration);
         builder.Services.AddGroundUpAuthPostgres(connectionString);
         builder.Services.AddGroundUpAuth(builder.Configuration);
+builder.Services.AddPermissionDefinitions<TestHostPermissions>();
         builder.Services.AddGroundUpAuthApi();
         builder.Services.AddGroundUpAuthKeycloak();
         builder.Services.AddAuthorized<ISettingsAdminService, SettingsAdminService>();

@@ -79,14 +79,16 @@ public sealed class SettingsAuthorizationDefaultsTests
     }
 
     [Fact]
-    public void PermissionKeysAuth_HasSettingsReadAndManageTenant_ButNotRemovedKeys()
+    public void SettingsPermissions_AreOneKeyPerOperation_AndNoManageOrWriteKeys()
     {
-        var keys = PermissionKeysAuth.All.Select(p => p.Key).ToList();
+        var keys = new GroundUp.Auth.Core.Permissions.SettingsPermissionDefinitions().GetDefinitions().Select(p => p.Key).ToList();
 
-        Assert.Contains("settings.read", keys);
-        Assert.Contains("settings.manage", keys);
+        Assert.Equal(
+            ["settings.read", "settings.update", "settings.delete", "settings.below.read", "settings.below.update", "settings.below.delete"],
+            keys);
+        Assert.DoesNotContain("settings.manage", keys);
         Assert.DoesNotContain("settings.write", keys);
-        Assert.DoesNotContain("settings.delete", keys);
+        Assert.DoesNotContain("settings.manage-below", keys);
         Assert.Equal(keys.Count, keys.Distinct().Count());
     }
 
@@ -103,7 +105,10 @@ public sealed class SettingsAuthorizationDefaultsTests
         public Task<bool> CanReadAsync(GroundUp.Core.Scopes.ScopeRef scope, CancellationToken cancellationToken = default)
             => Task.FromResult(false);
 
-        public Task<bool> CanManageAsync(GroundUp.Core.Scopes.ScopeRef scope, CancellationToken cancellationToken = default)
+        public Task<bool> CanUpdateAsync(GroundUp.Core.Scopes.ScopeRef scope, CancellationToken cancellationToken = default)
+            => Task.FromResult(false);
+
+        public Task<bool> CanDeleteAsync(GroundUp.Core.Scopes.ScopeRef scope, CancellationToken cancellationToken = default)
             => Task.FromResult(false);
 
         public Task<bool> SeesAllChildrenAsync(GroundUp.Core.Scopes.ScopeRef parent, CancellationToken cancellationToken = default)

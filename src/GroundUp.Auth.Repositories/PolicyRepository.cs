@@ -271,7 +271,10 @@ public sealed class PolicyRepository : TenantScopedRepository<Policy, PolicyDto>
             .Where(pp => pp.PolicyId == policyId)
             .OrderBy(pp => pp.Permission.Key)
             .Select(pp => new PolicyPermissionEntryDto(
-                pp.Permission.Id, pp.Permission.Key, pp.Permission.Name, pp.Permission.Description, pp.Permission.Module, pp.Effect))
+                pp.Permission.Id, pp.Permission.Key, pp.Permission.Name, pp.Permission.Description, pp.Permission.Module,
+                pp.Permission.Resource, pp.Permission.AccessLevel,
+                pp.Permission.Requires,
+                pp.Effect))
             .ToListAsync(cancellationToken);
 
         var roles = await Context.Set<RolePolicy>().AsNoTracking()

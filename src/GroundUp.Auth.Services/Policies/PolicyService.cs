@@ -1,5 +1,6 @@
 using FluentValidation;
 using GroundUp.Auth.Core;
+using GroundUp.Auth.Core.Permissions;
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Abstractions;
@@ -34,6 +35,7 @@ internal sealed class PolicyService : IPolicyService
     private readonly IScopeChainService _chains;
     private readonly IPolicyRepository _policyRepository;
     private readonly IPermissionRepository _permissionRepository;
+    private readonly PermissionCatalog _catalog;
     private readonly PermissionHoldGuard _holdGuard;
     private readonly PermissionCacheVersions _cacheVersions;
     private readonly IUnitOfWork _unitOfWork;
@@ -53,6 +55,7 @@ internal sealed class PolicyService : IPolicyService
         IScopeChainService chains,
         IPolicyRepository policyRepository,
         IPermissionRepository permissionRepository,
+        PermissionCatalog catalog,
         PermissionHoldGuard holdGuard,
         PermissionCacheVersions cacheVersions,
         IUnitOfWork unitOfWork,
@@ -67,6 +70,7 @@ internal sealed class PolicyService : IPolicyService
         _chains = chains;
         _policyRepository = policyRepository;
         _permissionRepository = permissionRepository;
+        _catalog = catalog;
         _holdGuard = holdGuard;
         _cacheVersions = cacheVersions;
         _unitOfWork = unitOfWork;
@@ -89,6 +93,10 @@ internal sealed class PolicyService : IPolicyService
     /// <inheritdoc />
     public Task<OperationResult<List<string>>> GetModulesAsync(CancellationToken cancellationToken = default)
         => _permissionRepository.ListModulesAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public Task<OperationResult<List<string>>> GetResourcesAsync(string? module, CancellationToken cancellationToken = default)
+        => _permissionRepository.ListResourcesAsync(module, cancellationToken);
 
     /// <inheritdoc />
     public async Task<OperationResult<PaginatedData<TenantPolicyDto>>> ListAsync(
@@ -291,7 +299,7 @@ internal sealed class PolicyService : IPolicyService
 
         // Design §5.6: a System policy used by a role assigned below System cannot gain System-only keys
         var addsSystemOnly = permissions.Data!
-            .Any(p => PermissionKeysAuth.SystemOnly.Contains(p.Key)
+            .Any(p => _catalog.IsSystemOnly(p.Key)
                 && !writable.Data.Detail.Permissions.Any(e => e.Key == p.Key));
         if (addsSystemOnly && await _policyRepository.IsUsedBelowSystemAsync(policyId, cancellationToken))
         {
@@ -442,7 +450,7 @@ internal sealed class PolicyService : IPolicyService
             .Order(StringComparer.Ordinal)
             .Select(k => $"Unknown permission '{k}'.")
             .Concat(wanted
-                .Where(k => !allowSystemOnly && known.Contains(k) && PermissionKeysAuth.SystemOnly.Contains(k))
+                .Where(k => !allowSystemOnly && known.Contains(k) && _catalog.IsSystemOnly(k))
                 .Order(StringComparer.Ordinal)
                 .Select(k => $"The permission '{k}' is reserved for the system and cannot be added to a policy."))
             .ToList();
@@ -469,7 +477,7 @@ internal sealed class PolicyService : IPolicyService
 
         return OperationResult<List<PolicyPermissionEntryDto>>.Ok(resolved.Data
             .Select(p => new PolicyPermissionEntryDto(
-                p.Id, p.Key, p.Name, p.Description, p.Module,
+                p.Id, p.Key, p.Name, p.Description, p.Module, p.Resource, p.AccessLevel, p.Requires,
                 denied.Contains(p.Key) ? PermissionEffect.Deny : PermissionEffect.Allow))
             .ToList());
     }

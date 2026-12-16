@@ -27,7 +27,7 @@ public sealed class PermissionsController : BaseController
 
     /// <summary>
     /// A page of the catalogue, without System-only keys. Needs <c>auth.permissions.read</c>. Accepts
-    /// <c>FilterParams</c>: <c>sortBy</c> (name, key, module), <c>filters[module]</c>, <c>searchTerm</c> (name,
+    /// <c>FilterParams</c>: <c>sortBy</c> (name, key, module, resource, accessLevel), <c>filters[module]</c>, <c>filters[resource]</c>, <c>filters[accessLevel]</c>, <c>multiValueFilters[key]</c>, <c>searchTerm</c> (name,
     /// key, description); other fields are ignored. By module then key unless sorted. Pagination metadata
     /// is also returned in the headers.
     /// </summary>
@@ -44,6 +44,14 @@ public sealed class PermissionsController : BaseController
 
         return ToActionResult(result);
     }
+
+    /// <summary>
+    /// The catalogue's resources, sorted, optionally of one <c>module</c> (for the policy editor's Resource
+    /// filter, GU-118). Needs <c>auth.permissions.read</c>.
+    /// </summary>
+    [HttpGet("resources")]
+    public async Task<ActionResult<OperationResult<List<string>>>> Resources([FromQuery] string? module, CancellationToken cancellationToken = default)
+        => ToActionResult(await _policyService.GetResourcesAsync(module, cancellationToken));
 
     /// <summary>The catalogue's modules, sorted (for a filter). Needs <c>auth.permissions.read</c>.</summary>
     [HttpGet("modules")]

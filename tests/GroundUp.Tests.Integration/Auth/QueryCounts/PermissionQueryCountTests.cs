@@ -247,7 +247,8 @@ public sealed class PermissionQueryCountTests
             new MembershipCascade(memberships, userRoles, unitOfWork, revoker, chains, GroundUp.Tests.Integration.Scopes.TestLevels.Registry),
             revoker, unitOfWork, permissions,
             NullLogger<MemberManagementService>.Instance,
-            new PermissionRepository(context));
+            new PermissionRepository(context, new GroundUp.Auth.Core.Permissions.PermissionCatalog(
+                [new GroundUp.Auth.Core.Permissions.AuthPermissionDefinitions(), new GroundUp.Auth.Core.Permissions.SettingsPermissionDefinitions()])));
         return (sut, counter);
     }
 

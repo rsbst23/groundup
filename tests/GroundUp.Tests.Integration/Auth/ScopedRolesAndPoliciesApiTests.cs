@@ -1,6 +1,7 @@
 using System.Net;
 using FluentAssertions;
 using GroundUp.Auth.Core;
+using GroundUp.Tests.Host.Permissions;
 using GroundUp.Auth.Core.Entities;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Core.Scopes;
@@ -76,10 +77,10 @@ public sealed class ScopedRolesAndPoliciesApiTests : AdminApiTestBase
     {
         var systemToken = await SeedSystemAdminTokenAsync();
         var org = await SeedOrganizationAsync();
-        await EnsurePermissionAsync(PermissionKeysAuth.TenantsWrite);
+        await EnsurePermissionAsync(TestHostPermissions.SystemOnlyKey);
 
         // System-only permissions are allowed in a policy owned at System
-        var platform = await CreatePolicyAsync(systemToken, $"Platform {org.Suffix}", PermissionKeysAuth.TenantsWrite);
+        var platform = await CreatePolicyAsync(systemToken, $"Platform {org.Suffix}", TestHostPermissions.SystemOnlyKey);
 
         var created = await SendAsync(HttpMethod.Post, "/api/roles", systemToken, new { name = $"Operator {org.Suffix}", roleType = (int)RoleType.Application });
         created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
@@ -97,7 +98,7 @@ public sealed class ScopedRolesAndPoliciesApiTests : AdminApiTestBase
         var tenantRoleId = await SeedRoleAsync(org.TenantId, "Helper");
         var refused = await SendAsync(HttpMethod.Post, $"/api/roles/{tenantRoleId}/policies/{platform}", org.AdminToken);
         refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await ErrorsAsync(refused)).Should().Equal(PermissionKeysAuth.TenantsWrite);
+        (await ErrorsAsync(refused)).Should().Equal(TestHostPermissions.SystemOnlyKey);
 
         // The System role is not visible to the organization
         (await SendAsync(HttpMethod.Get, $"/api/roles/{systemRoleId}", org.AdminToken)).StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -107,10 +108,10 @@ public sealed class ScopedRolesAndPoliciesApiTests : AdminApiTestBase
     public async Task TenantPolicy_SystemOnlyKey_Refused()
     {
         var org = await SeedOrganizationAsync();
-        await EnsurePermissionAsync(PermissionKeysAuth.TenantsWrite);
+        await EnsurePermissionAsync(TestHostPermissions.SystemOnlyKey);
 
         var response = await SendAsync(HttpMethod.Post, "/api/policies", org.AdminToken,
-            new { name = "Sneaky", permissionKeys = new[] { PermissionKeysAuth.TenantsWrite } });
+            new { name = "Sneaky", permissionKeys = new[] { TestHostPermissions.SystemOnlyKey } });
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }

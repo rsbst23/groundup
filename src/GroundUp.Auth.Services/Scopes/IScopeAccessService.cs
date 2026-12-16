@@ -22,7 +22,7 @@ public interface IScopeAccessService
     /// <summary>
     /// Sets the scope's implicit role, or clears it when <paramref name="roleId"/> is null. Who may: as
     /// for granting the role to everyone at the scope (<c>auth.roles.assign</c> at the scope, or above
-    /// with <c>auth.scopes.manage-below</c>, holding the role's permissions). Changing or clearing also
+    /// with <c>auth.scopes.delegate</c>, holding the role's permissions). Changing or clearing also
     /// needs the right to remove the role it replaces. Setting the role the scope already has changes nothing.
     /// </summary>
     /// <param name="levelKey">The scope's level.</param>

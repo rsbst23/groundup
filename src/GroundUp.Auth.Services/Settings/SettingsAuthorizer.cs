@@ -17,21 +17,25 @@ namespace GroundUp.Auth.Services.Settings;
 ///   <item>Writes and deletes: S must be the request's scope or below it; a scope above is read-only
 ///   for everyone, System Admins included (open that scope to change it).</item>
 ///   <item>System Admin: allowed.</item>
-///   <item>At S: <c>settings.manage</c> (reads: <c>settings.read</c> or <c>settings.manage</c>), with
-///   the roles S inherits. A Deny there refuses, even with a right held above.</item>
-///   <item>Above S, nearest first: <c>settings.manage-below</c> (reads: <c>settings.read-below</c> or
-///   <c>settings.manage-below</c>) allowed at an ancestor allows; denied there refuses.</item>
+///   <item>At S, with the roles S inherits, one key per operation and none implied (GU-118): reads need
+///   <c>settings.read</c>, setting a value <c>settings.update</c>, clearing one <c>settings.delete</c>.
+///   A Deny there refuses, even with a right held above.</item>
+///   <item>Above S, nearest first: the same operation with <c>settings.below.*</c>
+///   (<c>read</c>, <c>update</c>, <c>delete</c>); allowed at an ancestor allows, denied there refuses.</item>
 /// </list>
 /// The class never logs a setting value.
 /// </summary>
 public sealed class SettingsAuthorizer : ISettingsAuthorizer
 {
-    private static readonly string[] ReadHere = [PermissionKeysAuth.SettingsRead, PermissionKeysAuth.SettingsManage];
-    private static readonly string[] ReadBelow = [PermissionKeysAuth.SettingsReadBelow, PermissionKeysAuth.SettingsManageBelow];
-    private static readonly string[] ManageHere = [PermissionKeysAuth.SettingsManage];
-    private static readonly string[] ManageBelow = [PermissionKeysAuth.SettingsManageBelow];
-    private static readonly string[] SeeChildren =
-        [PermissionKeysAuth.SettingsReadBelow, PermissionKeysAuth.SettingsManageBelow, PermissionKeysAuth.ScopesManageBelow];
+    /// <summary>The keys of one operation: at the scope itself, and the same operation in the scopes below.</summary>
+    private readonly record struct Operation(string Here, string Below);
+
+    private static readonly Operation Read = new(PermissionKeysAuth.SettingsRead, PermissionKeysAuth.SettingsBelowRead);
+    private static readonly Operation Update = new(PermissionKeysAuth.SettingsUpdate, PermissionKeysAuth.SettingsBelowUpdate);
+    private static readonly Operation Delete = new(PermissionKeysAuth.SettingsDelete, PermissionKeysAuth.SettingsBelowDelete);
+
+    // Seeing every child in the settings tree takes a read right below, or the right to manage below (GU-105)
+    private static readonly string[] SeeChildren = [PermissionKeysAuth.SettingsBelowRead, PermissionKeysAuth.ScopesDelegate];
 
     private readonly ICurrentUser _currentUser;
     private readonly IPermissionService _permissionService;
@@ -69,21 +73,25 @@ public sealed class SettingsAuthorizer : ISettingsAuthorizer
     public Task<SettingsAuthorizationResult> AuthorizeWriteAsync(
         string key, Guid levelId, string? levelKey, Guid scopeId,
         CancellationToken cancellationToken = default)
-        => AuthorizeAsync("write", key, levelId, levelKey, scopeId, allowSetupException: true, cancellationToken);
+        => AuthorizeAsync("write", Update, key, levelId, levelKey, scopeId, allowSetupException: true, cancellationToken);
 
     /// <inheritdoc />
     public Task<SettingsAuthorizationResult> AuthorizeDeleteAsync(
         string key, Guid levelId, string? levelKey, Guid scopeId,
         CancellationToken cancellationToken = default)
-        => AuthorizeAsync("delete", key, levelId, levelKey, scopeId, allowSetupException: false, cancellationToken);
+        => AuthorizeAsync("delete", Delete, key, levelId, levelKey, scopeId, allowSetupException: false, cancellationToken);
 
     /// <inheritdoc />
     public Task<bool> CanReadAsync(ScopeRef scope, CancellationToken cancellationToken = default)
-        => IsAllowedAsync(_currentUser.UserId, scope, ReadHere, ReadBelow, belowRequestScope: false, cancellationToken);
+        => IsAllowedAsync(_currentUser.UserId, scope, Read, belowRequestScope: false, cancellationToken);
 
     /// <inheritdoc />
-    public Task<bool> CanManageAsync(ScopeRef scope, CancellationToken cancellationToken = default)
-        => IsAllowedAsync(_currentUser.UserId, scope, ManageHere, ManageBelow, belowRequestScope: true, cancellationToken);
+    public Task<bool> CanUpdateAsync(ScopeRef scope, CancellationToken cancellationToken = default)
+        => IsAllowedAsync(_currentUser.UserId, scope, Update, belowRequestScope: true, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<bool> CanDeleteAsync(ScopeRef scope, CancellationToken cancellationToken = default)
+        => IsAllowedAsync(_currentUser.UserId, scope, Delete, belowRequestScope: true, cancellationToken);
 
     /// <inheritdoc />
     public async Task<bool> SeesAllChildrenAsync(ScopeRef parent, CancellationToken cancellationToken = default)
@@ -120,7 +128,7 @@ public sealed class SettingsAuthorizer : ISettingsAuthorizer
     }
 
     private async Task<SettingsAuthorizationResult> AuthorizeAsync(
-        string action, string key, Guid levelId, string? levelKey, Guid scopeId,
+        string action, Operation operation, string key, Guid levelId, string? levelKey, Guid scopeId,
         bool allowSetupException, CancellationToken cancellationToken)
     {
         // 1. Setup exception: allowlisted key, System level, setup not complete. No user needed.
@@ -140,7 +148,7 @@ public sealed class SettingsAuthorizer : ISettingsAuthorizer
             return SettingsAuthorizationResult.Unauthenticated;
         }
 
-        if (await IsAllowedAsync(userId, new ScopeRef(levelId, scopeId), ManageHere, ManageBelow, belowRequestScope: true, cancellationToken))
+        if (await IsAllowedAsync(userId, new ScopeRef(levelId, scopeId), operation, belowRequestScope: true, cancellationToken))
         {
             return SettingsAuthorizationResult.Allowed;
         }
@@ -153,7 +161,7 @@ public sealed class SettingsAuthorizer : ISettingsAuthorizer
 
     /// <summary>The rule of the class summary for one scope.</summary>
     private async Task<bool> IsAllowedAsync(
-        Guid userId, ScopeRef scope, string[] keysHere, string[] keysBelow, bool belowRequestScope,
+        Guid userId, ScopeRef scope, Operation operation, bool belowRequestScope,
         CancellationToken cancellationToken)
     {
         if (userId == Guid.Empty || await _chains.GetChainAsync(scope, cancellationToken) is not { } chain)
@@ -173,7 +181,7 @@ public sealed class SettingsAuthorizer : ISettingsAuthorizer
         }
 
         // At S: a Deny refuses, whatever is held above
-        var here = await DecideAnyAsync(userId, keysHere, chain.Scope.Scope, cancellationToken);
+        var here = await DecideAsync(userId, operation.Here, chain.Scope.Scope, cancellationToken);
         if (here != EffectiveDecision.NotGranted)
         {
             return here == EffectiveDecision.Allowed;
@@ -182,7 +190,7 @@ public sealed class SettingsAuthorizer : ISettingsAuthorizer
         // Above S, nearest first
         foreach (var ancestor in chain.Nodes.Skip(1))
         {
-            var above = await DecideAnyAsync(userId, keysBelow, ancestor.Scope, cancellationToken);
+            var above = await DecideAsync(userId, operation.Below, ancestor.Scope, cancellationToken);
             if (above != EffectiveDecision.NotGranted)
             {
                 return above == EffectiveDecision.Allowed;
@@ -192,24 +200,6 @@ public sealed class SettingsAuthorizer : ISettingsAuthorizer
         return false;
     }
 
-    /// <summary>Denied when any key is denied at the scope, else allowed when any is allowed, else not granted.</summary>
-    private async Task<EffectiveDecision> DecideAnyAsync(Guid userId, string[] keys, ScopeRef scope, CancellationToken cancellationToken)
-    {
-        var allowed = false;
-        foreach (var key in keys)
-        {
-            switch (await DecideAsync(userId, key, scope, cancellationToken))
-            {
-                case EffectiveDecision.Denied:
-                    return EffectiveDecision.Denied;
-                case EffectiveDecision.Allowed:
-                    allowed = true;
-                    break;
-            }
-        }
-
-        return allowed ? EffectiveDecision.Allowed : EffectiveDecision.NotGranted;
-    }
 
     private Task<EffectiveDecision> DecideAsync(Guid userId, string key, ScopeRef scope, CancellationToken cancellationToken)
         => _permissionService.GetDecisionAtScopeAsync(userId, key, scope, cancellationToken);

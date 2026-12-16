@@ -24,9 +24,9 @@ public sealed class RolePoliciesApiTests : AdminApiTestBase
     {
         var org = await SeedOrganizationAsync();
         await EnsurePermissionAsync(PermissionKeysAuth.MembersRead);
-        await EnsurePermissionAsync(PermissionKeysAuth.InvitationsSend);
+        await EnsurePermissionAsync(PermissionKeysAuth.InvitationsCreate);
         var readers = await CreatePolicyAsync(org, "Readers", PermissionKeysAuth.MembersRead);
-        var inviters = await CreatePolicyAsync(org, "Inviters", PermissionKeysAuth.MembersRead, PermissionKeysAuth.InvitationsSend);
+        var inviters = await CreatePolicyAsync(org, "Inviters", PermissionKeysAuth.MembersRead, PermissionKeysAuth.InvitationsCreate);
         var roleId = await SeedRoleAsync(org.TenantId, "Coordinator");
 
         var first = await SendAsync(HttpMethod.Post, $"/api/roles/{roleId}/policies/{readers}", org.AdminToken);
@@ -43,9 +43,9 @@ public sealed class RolePoliciesApiTests : AdminApiTestBase
         var permissions = await DataAsync(await SendAsync(HttpMethod.Get, $"/api/roles/{roleId}/permissions", org.AdminToken));
         permissions.GetProperty("allPermissions").GetBoolean().Should().BeFalse();
         var byKey = permissions.GetProperty("permissions").EnumerateArray().ToDictionary(p => p.GetProperty("key").GetString()!);
-        byKey.Keys.Should().BeEquivalentTo(PermissionKeysAuth.MembersRead, PermissionKeysAuth.InvitationsSend);
+        byKey.Keys.Should().BeEquivalentTo(PermissionKeysAuth.MembersRead, PermissionKeysAuth.InvitationsCreate);
         GrantedBy(byKey[PermissionKeysAuth.MembersRead]).Should().Equal("Inviters", "Readers");
-        GrantedBy(byKey[PermissionKeysAuth.InvitationsSend]).Should().Equal("Inviters");
+        GrantedBy(byKey[PermissionKeysAuth.InvitationsCreate]).Should().Equal("Inviters");
 
         (await SendAsync(HttpMethod.Delete, $"/api/roles/{roleId}/policies/{readers}", org.AdminToken)).StatusCode.Should().Be(HttpStatusCode.OK);
         (await SendAsync(HttpMethod.Delete, $"/api/roles/{roleId}/policies/{readers}", org.AdminToken)).StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -80,31 +80,31 @@ public sealed class RolePoliciesApiTests : AdminApiTestBase
     // ── Escalation guard ──────────────────────────────────────────
 
     [Fact]
-    public async Task Attach_MemberWithRolesWriteAttachesAPolicyGrantingMore_PermissionNotHeld()
+    public async Task Attach_MemberWithTheAttachKeyAttachesAPolicyGrantingMore_PermissionNotHeld()
     {
         var org = await SeedOrganizationAsync();
-        await EnsurePermissionAsync(PermissionKeysAuth.MembersManage);
-        await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.RolesWrite);
-        var policyId = await CreatePolicyAsync(org, "Removers", PermissionKeysAuth.MembersManage);
+        await EnsurePermissionAsync(PermissionKeysAuth.MembersDelete);
+        await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.RolePoliciesCreate);
+        var policyId = await CreatePolicyAsync(org, "Removers", PermissionKeysAuth.MembersDelete);
         var roleId = await SeedRoleAsync(org.TenantId, "Remover");
 
         var response = await SendAsync(HttpMethod.Post, $"/api/roles/{roleId}/policies/{policyId}", org.MemberToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await ErrorCodeAsync(response)).Should().Be(AuthErrorCodes.PermissionNotHeld);
-        (await ErrorsAsync(response)).Should().Equal(PermissionKeysAuth.MembersManage);
+        (await ErrorsAsync(response)).Should().Equal(PermissionKeysAuth.MembersDelete);
     }
 
     [Fact]
     public async Task GrantRole_AssignHolderGrantsARoleWithPermissionsTheyLack_PermissionNotHeld()
     {
         var org = await SeedOrganizationAsync();
-        await EnsurePermissionAsync(PermissionKeysAuth.MembersManage);
+        await EnsurePermissionAsync(PermissionKeysAuth.MembersDelete);
         var grantorId = await SeedExtraMemberAsync(org);
         await GrantPermissionsAsync(org, grantorId, PermissionKeysAuth.RolesAssign);
         var grantorToken = Fixture.GenerateTestToken(grantorId, org.TenantId);
         var roleId = await SeedRoleAsync(org.TenantId, "Remover");
-        var policyId = await CreatePolicyAsync(org, "Removers", PermissionKeysAuth.MembersManage);
+        var policyId = await CreatePolicyAsync(org, "Removers", PermissionKeysAuth.MembersDelete);
         (await SendAsync(HttpMethod.Post, $"/api/roles/{roleId}/policies/{policyId}", org.AdminToken)).StatusCode.Should().Be(HttpStatusCode.Created);
 
         var refused = await SendAsync(HttpMethod.Post, $"/api/members/{org.MemberId}/roles/{roleId}", grantorToken);
@@ -163,13 +163,13 @@ public sealed class RolePoliciesApiTests : AdminApiTestBase
     public async Task Me_Member_ListsTheirPermissions()
     {
         var org = await SeedOrganizationAsync();
-        await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.MembersRead, PermissionKeysAuth.InvitationsSend);
+        await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.MembersRead, PermissionKeysAuth.InvitationsCreate);
 
         var me = await BodyAsync(await SendAsync(HttpMethod.Get, "/auth/me", org.MemberToken));
 
         me.GetProperty("allPermissions").GetBoolean().Should().BeFalse();
         me.GetProperty("permissions").EnumerateArray().Select(p => p.GetString())
-            .Should().Equal(new[] { PermissionKeysAuth.InvitationsSend, PermissionKeysAuth.MembersRead }.Order(StringComparer.Ordinal));
+            .Should().Equal(new[] { PermissionKeysAuth.InvitationsCreate, PermissionKeysAuth.MembersRead }.Order(StringComparer.Ordinal));
     }
 
     [Fact]

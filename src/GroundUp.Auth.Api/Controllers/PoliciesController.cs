@@ -56,7 +56,7 @@ public sealed class PoliciesController : BaseController
 
     /// <summary>
     /// Creates a policy, optionally with allowed (<c>permissionKeys</c>) and denied
-    /// (<c>deniedPermissionKeys</c>) keys. Needs <c>auth.permissions.write</c>, and every allowed key
+    /// (<c>deniedPermissionKeys</c>) keys. Needs <c>auth.policies.create</c>, and every allowed key
     /// must be held by the caller (unless Tenant Admin or System Admin); denied keys need no hold. A key
     /// in both lists is 400.
     /// </summary>
@@ -66,7 +66,7 @@ public sealed class PoliciesController : BaseController
         => ToActionResult(await _policyService.CreateAsync(request, cancellationToken));
 
     /// <summary>
-    /// Renames a policy or changes its description. Needs <c>auth.permissions.write</c>.
+    /// Renames a policy or changes its description. Needs <c>auth.policies.update</c>.
     /// </summary>
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<OperationResult<PolicyDetailDto>>> Update(
@@ -76,7 +76,7 @@ public sealed class PoliciesController : BaseController
     /// <summary>
     /// Replaces the policy's permissions: <c>permissionKeys</c> are allowed, the optional
     /// <c>deniedPermissionKeys</c> are denied (GU-103); a key in both lists is 400. Needs
-    /// <c>auth.permissions.write</c>. The caller must hold every key that becomes allowed, and every
+    /// <c>auth.policies.update</c>. The caller must hold every key that becomes allowed, and every
     /// key whose Deny is removed or turned into an Allow (unless Tenant Admin or System Admin).
     /// </summary>
     [HttpPut("{id:guid}/permissions")]
@@ -85,7 +85,7 @@ public sealed class PoliciesController : BaseController
         => ToActionResult(await _policyService.SetPermissionsAsync(id, request, cancellationToken));
 
     /// <summary>
-    /// Deletes a policy that no role uses. Needs <c>auth.permissions.write</c>. 409
+    /// Deletes a policy that no role uses. Needs <c>auth.policies.delete</c>. 409
     /// <c>POLICY_IN_USE</c> names the roles in <c>errors</c>.
     /// </summary>
     [HttpDelete("{id:guid}")]

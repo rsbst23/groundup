@@ -23,18 +23,18 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
 
 ## PR 2: the switch (one rename cannot be half-built; one commit when green)
 
-- [ ] 3. Registration, database, seeder and validator
-  - [ ] 3.1 `Permission` gains `Resource`, `AccessLevel`, `Requires` (`List<string>`); `PermissionConfiguration` (`text[]` in Data.Postgres only); migration `PermissionMetadata` (`GROUNDUP_DESIGN_CONNECTION` set; the snapshot updated)
-  - [ ] 3.2 `AddPermissionDefinitions<T>()` in `GroundUp.Auth.Services`; `AddGroundUpAuth()` registers both framework providers and `PermissionCatalog`
-  - [ ] 3.3 `DefaultPermissionSeeder`: add missing keys, update text and metadata of present rows, log the stale-keys warning, no deletion; remove `RenameKeysAsync` and `RenamedKeys`; tests
-  - [ ] 3.4 `PermissionCatalogStartupValidator` (hosted service): stops the application with a message naming each problem; tests
-- [ ] 4. The new keys in code
-  - [ ] 4.1 `PermissionKeysAuth`: the 29 constants with the new names; `All` removed; `SystemOnly` empty and still honored; the settings constants point at `SettingsPermissionKeys`; `SettingsService` and `SettingsTreeService` use `SettingsPermissionKeys`
-  - [ ] 4.2 `[RequiresPermission]` and in-code checks per the design's table (roles, role-policies, policies, invitations, join links, members, scope right finder, entry rule, directory); comments that name old keys
-  - [ ] 4.3 `SettingsAuthorizer`: one key per operation; `ISettingsAuthorizer.CanUpdateAsync` and `CanDeleteAsync`; `SettingNodeDto.CanDelete`; `SettingsTreeService`, `AllowAllSettingsAuthorizer`
-  - [ ] 4.4 Catalogue API: `Resource`, `AccessLevel`, `Requires` (`PermissionRefDto`, names from `PermissionCatalog` in `PolicyService`) on `PermissionDto` and `PolicyPermissionEntryDto`; sort and filter fields; `filters[key]` multi-value; `GET /api/permissions/resources?module=`; `CreatePermissionDtoValidator` uses `PermissionConvention.IsValidKey`
-  - [ ] 4.5 Update every existing unit and integration test that names a key (about 40 files); add: a table-driven integration test that every `[RequiresPermission]` endpoint is refused without its key and allowed with it; the authorizer matrix (at the scope, above, with a Deny; `settings.update` alone does not read); the catalogue's new fields and filters
-  - [ ] 4.6 Full unit and integration suites green; API stopped; dev reset and setup; the app starts with no stale-key warning
+- [x] 3. Registration, database, seeder and validator
+  - [x] 3.1 `Permission` gains `Resource`, `AccessLevel`, `Requires` (`List<string>`); `PermissionConfiguration` (`text[]` in Data.Postgres only); migration `PermissionMetadata` (`GROUNDUP_DESIGN_CONNECTION` set; the snapshot updated)
+  - [x] 3.2 `AddPermissionDefinitions<T>()` in `GroundUp.Auth.Services`; `AddGroundUpAuth()` registers both framework providers and `PermissionCatalog`
+  - [x] 3.3 `DefaultPermissionSeeder`: add missing keys, update text and metadata of present rows, log the stale-keys warning, no deletion; remove `RenameKeysAsync` and `RenamedKeys`; tests
+  - [x] 3.4 `PermissionCatalogStartupValidator` (hosted service): stops the application with a message naming each problem; tests
+- [x] 4. The new keys in code
+  - [x] 4.1 `PermissionKeysAuth`: the 29 constants with the new names; `All` removed; `SystemOnly` empty and still honored; the settings constants point at `SettingsPermissionKeys`; `SettingsService` and `SettingsTreeService` use `SettingsPermissionKeys`
+  - [x] 4.2 `[RequiresPermission]` and in-code checks per the design's table (roles, role-policies, policies, invitations, join links, members, scope right finder, entry rule, directory); comments that name old keys
+  - [x] 4.3 `SettingsAuthorizer`: one key per operation; `ISettingsAuthorizer.CanUpdateAsync` and `CanDeleteAsync`; `SettingNodeDto.CanDelete`; `SettingsTreeService`, `AllowAllSettingsAuthorizer`
+  - [x] 4.4 Catalogue API: `Resource`, `AccessLevel`, `Requires` (`PermissionRefDto`, names from `PermissionCatalog` in `PolicyService`) on `PermissionDto` and `PolicyPermissionEntryDto`; sort and filter fields; `filters[key]` multi-value; `GET /api/permissions/resources?module=`; `CreatePermissionDtoValidator` uses `PermissionConvention.IsValidKey`
+  - [x] 4.5 Update every existing unit and integration test that names a key (about 40 files); add: a table-driven integration test that every `[RequiresPermission]` endpoint is refused without its key and allowed with it; the authorizer matrix (at the scope, above, with a Deny; `settings.update` alone does not read); the catalogue's new fields and filters
+  - [x] 4.6 Full unit and integration suites green; API stopped; dev reset and setup; the app starts with no stale-key warning
   - **Stop: Rob reviews. Open the PR (large, mechanical; list the groups in the description).**
 
 ## PR 3: the web app and the guides on the new keys

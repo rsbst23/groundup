@@ -14,6 +14,7 @@ using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
+using GroundUp.Tests.Unit.Auth.Permissions;
 using GroundUp.Tests.Unit.Auth.TestHelpers;
 using GroundUp.Events;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -31,10 +32,10 @@ public sealed class PolicyServiceTests
     private static readonly Guid TenantId = Guid.NewGuid();
     private static readonly Guid CallerId = Guid.NewGuid();
 
-    private static readonly PermissionDto DocsRead = new(Guid.NewGuid(), "docs.read", "Read docs", null, "docs");
-    private static readonly PermissionDto DocsWrite = new(Guid.NewGuid(), "docs.write", "Write docs", null, "docs");
-    private static readonly PermissionDto SettingsRead = new(Guid.NewGuid(), "settings.read", "Read settings", null, "settings");
-    private static readonly PermissionDto AssignSystem = new(Guid.NewGuid(), PermissionKeysAuth.RolesAssignSystem, "Assign system roles", null, "auth");
+    private static readonly PermissionDto DocsRead = new(Guid.NewGuid(), "docs.read", "Read docs", null, "docs", "docs", PermissionAccessLevel.Read, []);
+    private static readonly PermissionDto DocsWrite = new(Guid.NewGuid(), "docs.write", "Write docs", null, "docs", "docs", PermissionAccessLevel.Write, []);
+    private static readonly PermissionDto SettingsRead = new(Guid.NewGuid(), "settings.read", "Read settings", null, "settings", "settings", PermissionAccessLevel.Read, []);
+    private static readonly PermissionDto AssignSystem = new(Guid.NewGuid(), PermissionDefinitions.SystemOnlyKey, "Update licenses", null, "platform", "licenses", PermissionAccessLevel.Write, []);
     private static readonly PermissionDto[] Catalogue = [DocsWrite, SettingsRead, AssignSystem, DocsRead];
 
     private static readonly PolicyDetailDto Editors = new(Guid.NewGuid(), "Editors", null, [Entry(DocsRead)], []);
@@ -164,12 +165,12 @@ public sealed class PolicyServiceTests
     public async Task CreateAsync_AtSystem_OwnedAtSystemAndSystemOnlyKeysAllowed()
     {
         GivenCurrentScope(PermissionServiceKit.SystemScope);
-        GivenCallerHolds(PermissionKeysAuth.RolesAssignSystem);
+        GivenCallerHolds(PermissionDefinitions.SystemOnlyKey);
         var created = GivenAddReturns("Platform", ScopeIds.System);
         _policies.ReplacePermissionsAsync(created.Id, Arg.Any<IReadOnlyDictionary<Guid, PermissionEffect>>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<PolicyPermissionChangesDto>.Ok(new PolicyPermissionChangesDto([], [])));
 
-        var result = await _sut.CreateAsync(new CreatePolicyDto("Platform", null, [PermissionKeysAuth.RolesAssignSystem]));
+        var result = await _sut.CreateAsync(new CreatePolicyDto("Platform", null, [PermissionDefinitions.SystemOnlyKey]));
 
         result.StatusCode.Should().Be(201, result.Message);
         await _policies.Received(1).AddAsync(Arg.Is<PolicyDto>(p => p.TenantId == ScopeIds.System), Arg.Any<CancellationToken>());
@@ -180,10 +181,10 @@ public sealed class PolicyServiceTests
     {
         GivenCurrentScope(PermissionServiceKit.SystemScope);
         GivenPolicy(Editors, ScopeIds.System);
-        GivenCallerHolds("docs.read", PermissionKeysAuth.RolesAssignSystem);
+        GivenCallerHolds("docs.read", PermissionDefinitions.SystemOnlyKey);
         GivenReplaceAdds(AssignSystem);
 
-        var result = await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto(["docs.read", PermissionKeysAuth.RolesAssignSystem]));
+        var result = await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto(["docs.read", PermissionDefinitions.SystemOnlyKey]));
 
         result.Success.Should().BeTrue(result.Message);
         _versions.Current(ScopeIds.System).Should().Be(1);
@@ -194,10 +195,10 @@ public sealed class PolicyServiceTests
     {
         GivenCurrentScope(PermissionServiceKit.SystemScope);
         GivenPolicy(Editors, ScopeIds.System);
-        GivenCallerHolds("docs.read", PermissionKeysAuth.RolesAssignSystem);
+        GivenCallerHolds("docs.read", PermissionDefinitions.SystemOnlyKey);
         _policies.IsUsedBelowSystemAsync(Editors.Id, Arg.Any<CancellationToken>()).Returns(true);
 
-        var result = await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto(["docs.read", PermissionKeysAuth.RolesAssignSystem]));
+        var result = await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto(["docs.read", PermissionDefinitions.SystemOnlyKey]));
 
         result.StatusCode.Should().Be(400);
         await _policies.DidNotReceiveWithAnyArgs().ReplacePermissionsAsync(default, default!, default);
@@ -224,11 +225,6 @@ public sealed class PolicyServiceTests
 
         (await _sut.GetModulesAsync()).Data.Should().Equal("docs", "settings");
     }
-
-    [Fact]
-    public void SystemOnly_IsTheAgreedKeys()
-        => PermissionKeysAuth.SystemOnly.Should().BeEquivalentTo(
-            PermissionKeysAuth.RolesAssignSystem, PermissionKeysAuth.TenantsWrite, PermissionKeysAuth.TenantsDelete);
 
     // ── Create ────────────────────────────────────────────────────
 
@@ -271,13 +267,13 @@ public sealed class PolicyServiceTests
     [Fact]
     public async Task CreateAsync_UnknownAndSystemOnlyKeys_BadRequestListingThem()
     {
-        var result = await _sut.CreateAsync(new CreatePolicyDto("Bad", null, ["docs.read", "nope.nope", PermissionKeysAuth.RolesAssignSystem]));
+        var result = await _sut.CreateAsync(new CreatePolicyDto("Bad", null, ["docs.read", "nope.nope", PermissionDefinitions.SystemOnlyKey]));
 
         result.StatusCode.Should().Be(400);
         result.ErrorCode.Should().Be(CoreErrorCodes.ValidationFailed);
         result.Errors.Should().HaveCount(2);
         result.Errors.Should().Contain(e => e.Contains("nope.nope"));
-        result.Errors.Should().Contain(e => e.Contains(PermissionKeysAuth.RolesAssignSystem));
+        result.Errors.Should().Contain(e => e.Contains(PermissionDefinitions.SystemOnlyKey));
         await _policies.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
     }
 
@@ -421,7 +417,7 @@ public sealed class PolicyServiceTests
     [Fact]
     public async Task SetPermissionsAsync_SystemOnlyKey_BadRequest()
     {
-        var result = await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto([PermissionKeysAuth.RolesAssignSystem]));
+        var result = await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto([PermissionDefinitions.SystemOnlyKey]));
 
         result.StatusCode.Should().Be(400);
         await _policies.DidNotReceiveWithAnyArgs().ReplacePermissionsAsync(default, default!, default);
@@ -476,7 +472,7 @@ public sealed class PolicyServiceTests
     [Fact]
     public async Task SetPermissionsAsync_SystemOnlyDeniedKey_BadRequest()
     {
-        (await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto([], [PermissionKeysAuth.RolesAssignSystem])))
+        (await _sut.SetPermissionsAsync(Editors.Id, new SetPolicyPermissionsDto([], [PermissionDefinitions.SystemOnlyKey])))
             .StatusCode.Should().Be(400);
     }
 
@@ -631,12 +627,13 @@ public sealed class PolicyServiceTests
     [Theory]
     [InlineData(nameof(IPolicyService.ListCatalogAsync), PermissionKeysAuth.PermissionsRead)]
     [InlineData(nameof(IPolicyService.GetModulesAsync), PermissionKeysAuth.PermissionsRead)]
-    [InlineData(nameof(IPolicyService.ListAsync), PermissionKeysAuth.PermissionsRead)]
-    [InlineData(nameof(IPolicyService.GetAsync), PermissionKeysAuth.PermissionsRead)]
-    [InlineData(nameof(IPolicyService.CreateAsync), PermissionKeysAuth.PermissionsWrite)]
-    [InlineData(nameof(IPolicyService.UpdateAsync), PermissionKeysAuth.PermissionsWrite)]
-    [InlineData(nameof(IPolicyService.SetPermissionsAsync), PermissionKeysAuth.PermissionsWrite)]
-    [InlineData(nameof(IPolicyService.DeleteAsync), PermissionKeysAuth.PermissionsWrite)]
+    [InlineData(nameof(IPolicyService.GetResourcesAsync), PermissionKeysAuth.PermissionsRead)]
+    [InlineData(nameof(IPolicyService.ListAsync), PermissionKeysAuth.PoliciesRead)]
+    [InlineData(nameof(IPolicyService.GetAsync), PermissionKeysAuth.PoliciesRead)]
+    [InlineData(nameof(IPolicyService.CreateAsync), PermissionKeysAuth.PoliciesCreate)]
+    [InlineData(nameof(IPolicyService.UpdateAsync), PermissionKeysAuth.PoliciesUpdate)]
+    [InlineData(nameof(IPolicyService.SetPermissionsAsync), PermissionKeysAuth.PoliciesUpdate)]
+    [InlineData(nameof(IPolicyService.DeleteAsync), PermissionKeysAuth.PoliciesDelete)]
     public void Interface_MethodRequiresPermission(string method, string permission)
     {
         var attribute = typeof(IPolicyService).GetMethod(method)!.GetCustomAttribute<RequiresPermissionAttribute>();
@@ -655,7 +652,7 @@ public sealed class PolicyServiceTests
     private PolicyService CreateSut(bool withEventBus)
         => new(
             _currentUser, _currentScope, ScopeStubs.Chains(), _policies, _permissionCatalogue,
-            new PermissionHoldGuard(_permissions), _versions, _unitOfWork,
+            PermissionDefinitions.CatalogWithASystemOnlyKey(), new PermissionHoldGuard(_permissions), _versions, _unitOfWork,
             new CreatePolicyDtoValidator(), new UpdatePolicyDtoValidator(), new SetPolicyPermissionsDtoValidator(),
             NullLogger<PolicyService>.Instance, withEventBus ? _eventBus : null);
 
@@ -728,5 +725,5 @@ public sealed class PolicyServiceTests
         => _permissions.GetPermissionSummaryAsync(CallerId, Arg.Any<CancellationToken>()).Returns(new PermissionSummaryDto(false, keys.ToList()));
 
     private static PolicyPermissionEntryDto Entry(PermissionDto p, PermissionEffect effect = PermissionEffect.Allow)
-        => new(p.Id, p.Key, p.Name, p.Description, p.Module, effect);
+        => new(p.Id, p.Key, p.Name, p.Description, p.Module, p.Resource, p.AccessLevel, p.Requires, effect);
 }
