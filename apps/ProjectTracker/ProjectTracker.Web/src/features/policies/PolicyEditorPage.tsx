@@ -58,8 +58,10 @@ const WORKING_PAGE_SIZE = 25;
 export function PolicyEditorPage() {
   return (
     <RequireTenant purpose="manage its policies">
-      <RequirePermission permission={PermissionKeys.PermissionsRead}>
-        <PolicyEditor />
+      <RequirePermission permission={PermissionKeys.PoliciesRead}>
+        <RequirePermission permission={PermissionKeys.PermissionsRead}>
+          <PolicyEditor />
+        </RequirePermission>
       </RequirePermission>
     </RequireTenant>
   );
@@ -115,7 +117,7 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
     policy.ownerScopeId && me?.scope && policy.ownerScopeId !== me.scope.scopeId
       ? 'This policy is defined in a scope above this one. Change it there.'
       : null;
-  const canWrite = can(me, PermissionKeys.PermissionsWrite) && !readOnly;
+  const canWrite = can(me, PermissionKeys.PoliciesUpdate) && !readOnly;
   const navigate = useAdminNavigate();
   const search = usePageSearch<PolicyEditorSearch>();
   const actions = usePolicyActions();
@@ -191,7 +193,7 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
             In policy
           </Typography>
         ) : (
-          <PermissionButton permission={PermissionKeys.PermissionsWrite} blockedReason={readOnly} size="small" onClick={() => add([p])}>
+          <PermissionButton permission={PermissionKeys.PoliciesUpdate} blockedReason={readOnly} size="small" onClick={() => add([p])}>
             Add ›
           </PermissionButton>
         ),
@@ -235,7 +237,7 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
         <Typography variant="h5">{policy.name}</Typography>
         <span style={{ flexGrow: 1 }} />
         <PermissionButton
-          permission={PermissionKeys.PermissionsWrite} blockedReason={readOnly}
+          permission={PermissionKeys.PoliciesUpdate} blockedReason={readOnly}
           size="small"
           onClick={() => {
             actions.update.reset();
@@ -245,7 +247,7 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
           Edit
         </PermissionButton>
         <PermissionButton
-          permission={PermissionKeys.PermissionsWrite} blockedReason={readOnly}
+          permission={PermissionKeys.PoliciesUpdate} blockedReason={readOnly}
           size="small"
           color="error"
           onClick={() => {
@@ -378,12 +380,12 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
                   <TableRow key={row.key}>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
                       {removed ? (
-                        <PermissionButton permission={PermissionKeys.PermissionsWrite} blockedReason={readOnly} size="small" onClick={() => setWs((set) => undoRemoval(set, row.key))}>
+                        <PermissionButton permission={PermissionKeys.PoliciesUpdate} blockedReason={readOnly} size="small" onClick={() => setWs((set) => undoRemoval(set, row.key))}>
                           Undo
                         </PermissionButton>
                       ) : (
                         <PermissionButton
-                          permission={PermissionKeys.PermissionsWrite} blockedReason={readOnly}
+                          permission={PermissionKeys.PoliciesUpdate} blockedReason={readOnly}
                           size="small"
                           color="error"
                           onClick={() => setWs((set) => removeKey(set, row.key))}

@@ -479,9 +479,9 @@ The timeouts are runtime settings, changed through the settings API with no rest
 | Change | Allowed for | Others get |
 |---|---|---|
 | A System value | System Admin (Sam), from System | **403** |
-| A tenant's value | System Admin, or a Tenant Admin (or a user with `settings.manage`) **of that tenant**, or someone with `settings.manage-below` above it; from that tenant (or above) | **403** |
+| A tenant's value | System Admin, or a Tenant Admin (or a user with `settings.update`; clearing a value, which is an empty value, needs `settings.delete`) **of that tenant**, or someone with `settings.below.update` (`settings.below.delete` to clear) above it; from that tenant (or above) | **403** |
 | Groups, definitions (create, update, delete) | System Admin | **403** |
-| List settings, groups, definitions (`GET /api/settings`, `GET /api/settings/groups`, `GET /api/settings/definitions`; paged, with `searchTerm`, `sortBy`, `pageNumber`, `pageSize`) | `settings.read` at the request's scope (or `settings.read-below` above it) | **403** |
+| List settings, groups, definitions (`GET /api/settings`, `GET /api/settings/groups`, `GET /api/settings/definitions`; paged, with `searchTerm`, `sortBy`, `pageNumber`, `pageSize`) | `settings.read` at the request's scope (or `settings.below.read` above it) | **403** |
 | One effective value (`GET /api/settings/{key}`), the chain (`GET /api/settings/{key}/values`), the children below (`GET /api/settings/{key}/values/children?parentLevel=&parentScopeId=&level=`) | the same read rule | **403** (also with no sign-in) |
 | The levels (`GET /api/settings/levels`) | anyone (the app itself reads these during login) | — |
 
@@ -699,7 +699,7 @@ The sample app has no email sender and no accept page. In Development the defaul
 > From the browser: steps 1 and 2 are the web app's TESTING.md, Part 6.1 and 6.2 (roles and policies pages, GU-97); step 3 is seeded in Development.
 
 1. **Add a Member role to My Test Org.** New organizations only get TenantAdmin. As Alice in My Test Org: `POST /api/roles` with `{ "name": "Member", "description": "Regular member" }`. **Expected:** 201 with the role (`roleType` 1, Application). Note its `id`. If you created it in Part 6.1, `GET /api/roles` lists it; a second create returns `409 ROLE_NAME_TAKEN` (names ignore case).
-2. **Let Members see the member list (GU-96).** A new role grants nothing until a policy is attached. As Alice: `GET /api/permissions` lists the catalogue, paged (`filters[module]=auth`, `searchTerm=members`; GU-97d) (`auth.roles.assign-system`, `auth.tenants.write` and `auth.tenants.delete` are not listed). `POST /api/policies` with `{ "name": "Member basics", "permissionKeys": ["auth.members.read"] }` → 201, note its `id`. Then `POST /api/roles/<Member id>/policies/<policy id>` → 201. `GET /api/roles/<Member id>/permissions` shows `auth.members.read` granted by `Member basics`.
+2. **Let Members see the member list (GU-96).** A new role grants nothing until a policy is attached. As Alice: `GET /api/permissions` lists the catalogue, paged (`filters[module]=auth`, `searchTerm=members`; GU-97d) (System-only keys are never listed; no key is System-only today). `POST /api/policies` with `{ "name": "Member basics", "permissionKeys": ["auth.members.read"] }` → 201, note its `id`. Then `POST /api/roles/<Member id>/policies/<policy id>` → 201. `GET /api/roles/<Member id>/permissions` shows `auth.members.read` granted by `Member basics`.
 3. **Set the accept page URL** (System level, so as Sam; Part 11 shows how to get the System level id): `PUT /api/settings/auth.invitations.accept-url` with `{ "value": "http://localhost:5000/invite/{token}", "levelId": "<System id>" }` (use your port). Until it is set, `POST /api/invitations` returns `INVITATION_URL_NOT_CONFIGURED`.
 
 ### 15.2 Alice sends the invitation
@@ -714,7 +714,7 @@ The sample app has no email sender and no accept page. In Development the defaul
 3. `POST /auth/invitations/accept` with `{ "token": "<token>" }`. **Expected:** the `redirectUrl` contains `prompt=create` and `login_hint=invitee%40example.com`, because Carol has no Keycloak account.
 4. Open it. **Expected:** the Keycloak **registration** form, with the email filled in. Register with password `Test123!`.
 5. **Expected:** the callback succeeds. `GET /auth/me` shows Carol in My Test Org with the Member role, `"allPermissions": false` and `"permissions": ["auth.members.read"]`.
-6. As Carol, `GET /api/members` → 200 (the Member role's policy grants it). `DELETE /api/members/<someone>` → 403 `PERMISSION_REQUIRED` with `errors: ["auth.members.manage"]` and the message "You need the permission auth.members.manage." (GU-98).
+6. As Carol, `GET /api/members` → 200 (the Member role's policy grants it). `DELETE /api/members/<someone>` → 403 "You do not have permission to remove members here." (removing a member needs `auth.members.delete`; adding one needs `auth.members.create`).
 
 ### 15.4 The link only works once
 1. `POST /auth/invitations/lookup` with the same token. **Expected:** `usable: false`, `reason: "accepted"`.
@@ -733,7 +733,7 @@ Needs two sessions: Alice in your normal browser, Carol in a private window (sig
 2. As Alice: `PUT /api/policies/<policy id>/permissions` with `{ "permissionKeys": [] }` → 200.
 3. As Carol, without signing in again: `GET /api/members` → **403** `PERMISSION_REQUIRED` (`errors: ["auth.members.read"]`), and `GET /auth/me` shows `"permissions": []`.
 4. As Alice: put `auth.members.read` back (`{ "permissionKeys": ["auth.members.read"] }`). Carol's next `GET /api/members` → 200.
-5. **Escalation guard:** Alice is TenantAdmin, so she can add any key (Deny: 15.8). A member who holds `auth.permissions.write` but not `auth.members.manage` gets `403 PERMISSION_NOT_HELD` (with `auth.members.manage` in `errors`) when adding it to a policy. The automated tests cover this; to try it by hand, give Carol a role with a policy holding `auth.permissions.read` and `auth.permissions.write`.
+5. **Escalation guard:** Alice is TenantAdmin, so she can add any key (Deny: 15.8). A member who holds `auth.policies.update` but not `auth.members.delete` gets `403 PERMISSION_NOT_HELD` (with `auth.members.delete` in `errors`) when adding it to a policy. The automated tests cover this; to try it by hand, give Carol a role with a policy holding `auth.policies.read`, `auth.permissions.read` and `auth.policies.update`.
 
 This holds on one app instance. With several instances, others see the change when their cached permissions expire (`PermissionCacheTtlMinutes`, 15 by default).
 
@@ -759,7 +759,7 @@ Needs Carol (15.3) with the Member role and its policy ("Member basics") grantin
 5. **TenantAdmin is not restricted in her own tenant.** Give Alice the Member role too (`POST /api/members/<Alice's id>/roles/<Member id>`). `GET /api/members` as Alice → 200. Her explanation shows the Deny with `applies: false` and `reason` 1 (TenantAdmin).
 6. **Put it back.** As Alice: `DELETE /api/members/<Alice's id>/roles/<Member id>`, then `DELETE /api/roles/<Member id>/policies/<id>`. Carol's next `GET /api/members` → 200.
 
-Lifting a Deny is guarded like granting: a member with `auth.roles.write` but not `auth.members.read` gets `403 PERMISSION_NOT_HELD` when detaching that policy (the automated tests cover it).
+Lifting a Deny is guarded like granting: a member with `auth.role-policies.delete` but not `auth.members.read` gets `403 PERMISSION_NOT_HELD` when detaching that policy (the automated tests cover it).
 
 ---
 

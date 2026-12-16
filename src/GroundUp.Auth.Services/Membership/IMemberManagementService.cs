@@ -40,7 +40,7 @@ public interface IMemberManagementService
 
     /// <summary>
     /// Adds a member to the current scope (GU-105 design §5.4). The caller holds
-    /// <c>auth.members.delete</c> at the scope, or above it together with
+    /// <c>auth.members.create</c> at the scope, or above it together with
     /// <c>auth.scopes.delegate</c>. The person must meet the level's membership rule (task 13: an
     /// Active member of the scope above, or of any scope above; nobody under rule None). Not
     /// allowed at System (see <see cref="AddSystemMemberAsync"/>) nor directly under System: people

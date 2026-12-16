@@ -111,7 +111,7 @@ test.describe.serial('Part 9: settings', () => {
   test('9.4 Bob may read the settings below but not change them', async () => {
     const { page } = alice;
     await openArea(page, 'Policies');
-    await createPolicy(page, 'Settings reader', ['settings.read', 'settings.read-below']);
+    await createPolicy(page, 'Settings reader', ['settings.read', 'settings.below.read']);
     await openArea(page, 'Roles');
     await createRole(page, 'Settings viewer', `People in ${organization}`);
     await page.getByRole('button', { name: 'Attach policy' }).click();

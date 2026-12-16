@@ -198,7 +198,7 @@ function MembersTable() {
           <Typography variant="h5">Members of {scope.name}</Typography>
           {add.blocked === null && (
             <PermissionButton
-              permission={PermissionKeys.MembersManage}
+              permission={PermissionKeys.MembersCreate}
               variant="contained"
               onClick={() => {
                 actions.addMembers.reset();

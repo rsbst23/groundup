@@ -21,7 +21,8 @@ public sealed class PermissionEnforcementTests
     private static readonly string[] CheckedInCode =
     [
         PermissionKeysAuth.RolesAssign,            // RoleGrantPolicy
-        PermissionKeysAuth.MembersDelete,          // MemberManagementService.RemoveMemberAsync and the system member removal
+        PermissionKeysAuth.MembersCreate,          // MemberManagementService.CheckAddHereAsync (add one, add several, the candidates)
+        PermissionKeysAuth.MembersDelete,          // MemberManagementService.RemoveMemberAsync
         PermissionKeysAuth.ScopesDelegate,         // ScopeRightFinder, ScopeEntryRule, ScopeDirectoryService, SettingsAuthorizer
         PermissionKeysAuth.SettingsRead,           // SettingsAuthorizer, SettingsService
         PermissionKeysAuth.SettingsUpdate,         // SettingsAuthorizer

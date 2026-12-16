@@ -126,12 +126,45 @@ public sealed class SettingsAuthorizerTests
     }
 
     [Fact]
-    public async Task Delete_SetupIncompleteAllowlistedKeyNoUser_Unauthenticated()
+    public async Task Delete_SetupIncompleteAllowlistedKeyNoUser_Allowed()
     {
+        // The wizard stores "no domain" as an empty value, which clears (GU-118): the same exception as a write
         SignedOut();
         _bootstrap.IsCompleteAsync(Arg.Any<CancellationToken>()).Returns(false);
 
         var result = await Create().AuthorizeDeleteAsync(AllowlistedKey, SystemLevelId, ScopeLevelKeys.System, ScopeIds.System);
+
+        Assert.Equal(SettingsAuthorizationResult.Allowed, result);
+    }
+
+    [Fact]
+    public async Task Delete_SetupCompleteAllowlistedKeyNoUser_Unauthenticated()
+    {
+        SignedOut();
+
+        var result = await Create().AuthorizeDeleteAsync(AllowlistedKey, SystemLevelId, ScopeLevelKeys.System, ScopeIds.System);
+
+        Assert.Equal(SettingsAuthorizationResult.Unauthenticated, result);
+    }
+
+    [Fact]
+    public async Task Delete_SetupIncompleteKeyNotAllowlisted_Unauthenticated()
+    {
+        SignedOut();
+        _bootstrap.IsCompleteAsync(Arg.Any<CancellationToken>()).Returns(false);
+
+        var result = await Create().AuthorizeDeleteAsync(SessionKey, SystemLevelId, ScopeLevelKeys.System, ScopeIds.System);
+
+        Assert.Equal(SettingsAuthorizationResult.Unauthenticated, result);
+    }
+
+    [Fact]
+    public async Task Delete_SetupIncompleteAllowlistedKeyAtTenantLevel_NotAllowed()
+    {
+        SignedOut();
+        _bootstrap.IsCompleteAsync(Arg.Any<CancellationToken>()).Returns(false);
+
+        var result = await Create().AuthorizeDeleteAsync(AllowlistedKey, TenantLevelId, ScopeLevelKeys.Tenant, Tenant.ScopeId);
 
         Assert.Equal(SettingsAuthorizationResult.Unauthenticated, result);
     }

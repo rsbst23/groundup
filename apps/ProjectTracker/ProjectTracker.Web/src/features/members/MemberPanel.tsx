@@ -119,7 +119,7 @@ export function MemberPanel(props: MemberPanelProps) {
 
           <Divider sx={{ my: 2 }} />
           <PermissionButton
-            permission={PermissionKeys.MembersManage}
+            permission={PermissionKeys.MembersDelete}
             variant="outlined"
             color="error"
             disabled={busy}

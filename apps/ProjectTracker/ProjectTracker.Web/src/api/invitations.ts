@@ -6,7 +6,7 @@ import type { CreateInvitationRequest, InvitationDto } from './types';
 
 /**
  * GET /api/invitations: the current tenant's invitations (newest first unless sorted). Sort: email,
- * roleName, status, expiresAt, createdAt; filter: status (as shown); search: email. Needs auth.invitations.send.
+ * roleName, status, expiresAt, createdAt; filter: status (as shown); search: email. Needs auth.invitations.read.
  */
 export async function listInvitations(state: ListState, signal?: AbortSignal): Promise<PaginatedData<InvitationDto>> {
   return (await apiFetch<PaginatedData<InvitationDto>>(listPath('/api/invitations', state), { signal })).data;

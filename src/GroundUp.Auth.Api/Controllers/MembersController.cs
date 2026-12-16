@@ -92,7 +92,7 @@ public sealed class MembersController : BaseController
     /// Adds an existing user as a member of the current scope (GU-105). The user must meet the level's
     /// membership rule (an Active member of the scope above, or of any scope above; 400
     /// <c>INVITATION_REQUIRED</c> under rule None); refused at System and directly under it (people join an organization
-    /// through invitations and join links). Needs <c>auth.members.delete</c> here, or above together with
+    /// through invitations and join links). Needs <c>auth.members.create</c> here, or above together with
     /// <c>auth.scopes.delegate</c>. 201 when added, 200 when already a member or reactivated; 409
     /// <c>NOT_A_MEMBER</c>.
     /// </summary>

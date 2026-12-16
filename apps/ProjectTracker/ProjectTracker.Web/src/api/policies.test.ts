@@ -28,7 +28,7 @@ import {
   updatePolicy,
 } from './policies';
 import { jsonResponse, mockFetch } from './testing';
-import { PermissionEffect, type PolicyDetailDto } from './types';
+import { PermissionAccessLevel, PermissionEffect, type PolicyDetailDto } from './types';
 
 beforeEach(() => {
   clearCsrfToken();
@@ -41,7 +41,17 @@ const ok = <T>(data: T, statusCode = 200) => () => jsonResponse(statusCode, { da
 const done = () => jsonResponse(200, { success: true, statusCode: 200, message: 'Success' });
 const page = <T>(items: T[]) => ({ items, pageNumber: 1, pageSize: 25, totalRecords: items.length, totalPages: 1 });
 
-const permission = (key: string) => ({ id: key, key, name: key, description: null, module: key.split('.')[0]!, effect: PermissionEffect.Allow });
+const permission = (key: string) => ({
+  id: key,
+  key,
+  name: key,
+  description: null,
+  module: key.split('.')[0]!,
+  resource: key.split('.').length > 2 ? key.split('.')[1]! : key.split('.')[0]!,
+  accessLevel: PermissionAccessLevel.Read,
+  requires: [],
+  effect: PermissionEffect.Allow,
+});
 const detail = (overrides: Partial<PolicyDetailDto> = {}): PolicyDetailDto => ({
   id: 'p1',
   name: 'Basics',

@@ -1,18 +1,42 @@
 import type { MeDto } from '../../api/types';
 import { useSession } from '../session/sessionQuery';
 
-/** The permission keys the pages check, as in the API's PermissionKeysAuth. */
+/**
+ * The permission keys, as in the API's PermissionKeysAuth (GU-118): one key per operation, never implied
+ * (`update` does not allow `read`). Every action checks its own key. A test compares this list with the
+ * API's definitions, so it cannot drift.
+ */
 export const PermissionKeys = {
-  MembersRead: 'auth.members.read',
-  MembersManage: 'auth.members.manage',
   RolesRead: 'auth.roles.read',
-  RolesWrite: 'auth.roles.write',
+  RolesCreate: 'auth.roles.create',
+  RolesUpdate: 'auth.roles.update',
   RolesDelete: 'auth.roles.delete',
   RolesAssign: 'auth.roles.assign',
+  RolePoliciesCreate: 'auth.role-policies.create',
+  RolePoliciesDelete: 'auth.role-policies.delete',
+  MembersRead: 'auth.members.read',
+  MembersCreate: 'auth.members.create',
+  MembersDelete: 'auth.members.delete',
+  InvitationsRead: 'auth.invitations.read',
+  InvitationsCreate: 'auth.invitations.create',
+  InvitationsUpdate: 'auth.invitations.update',
+  InvitationsRevoke: 'auth.invitations.revoke',
+  JoinLinksRead: 'auth.joinlinks.read',
+  JoinLinksCreate: 'auth.joinlinks.create',
+  JoinLinksUpdate: 'auth.joinlinks.update',
+  JoinLinksRevoke: 'auth.joinlinks.revoke',
+  ScopesDelegate: 'auth.scopes.delegate',
+  PoliciesRead: 'auth.policies.read',
+  PoliciesCreate: 'auth.policies.create',
+  PoliciesUpdate: 'auth.policies.update',
+  PoliciesDelete: 'auth.policies.delete',
   PermissionsRead: 'auth.permissions.read',
-  PermissionsWrite: 'auth.permissions.write',
-  InvitationsSend: 'auth.invitations.send',
-  JoinLinksManage: 'auth.joinlinks.manage',
+  SettingsRead: 'settings.read',
+  SettingsUpdate: 'settings.update',
+  SettingsDelete: 'settings.delete',
+  SettingsBelowRead: 'settings.below.read',
+  SettingsBelowUpdate: 'settings.below.update',
+  SettingsBelowDelete: 'settings.below.delete',
 } as const;
 
 export type PermissionKey = (typeof PermissionKeys)[keyof typeof PermissionKeys];

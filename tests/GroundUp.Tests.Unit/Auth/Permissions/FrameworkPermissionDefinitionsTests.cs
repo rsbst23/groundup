@@ -8,7 +8,7 @@ namespace GroundUp.Tests.Unit.Auth.Permissions;
 
 /// <summary>
 /// The build-failing checks on GroundUp's own permissions (GU-118): every definition follows the
-/// convention and has its texts, and the 29 keys with their access levels are the reviewed table.
+/// convention and has its texts, and the 30 keys with their access levels are the reviewed table.
 /// </summary>
 public sealed class FrameworkPermissionDefinitionsTests
 {
@@ -29,8 +29,8 @@ public sealed class FrameworkPermissionDefinitionsTests
         => Scan.Value.Providers.Select(p => p.GetType()).Should().BeEquivalentTo([typeof(AuthPermissionDefinitions), typeof(SettingsPermissionDefinitions)]);
 
     [Fact]
-    public void Catalogue_HasTwentyNineKeys()
-        => All.Should().HaveCount(29);
+    public void Catalogue_HasThirtyKeys()
+        => All.Should().HaveCount(30);
 
     /// <summary>The reviewed table: every key and its access level (requirements, "The mapping").</summary>
     public static TheoryData<string, PermissionAccessLevel> KeysAndLevels => new()
@@ -43,6 +43,7 @@ public sealed class FrameworkPermissionDefinitionsTests
         { "auth.role-policies.create", PermissionAccessLevel.PermissionsManagement },
         { "auth.role-policies.delete", PermissionAccessLevel.PermissionsManagement },
         { "auth.members.read", PermissionAccessLevel.Read },
+        { "auth.members.create", PermissionAccessLevel.Write },
         { "auth.members.delete", PermissionAccessLevel.Write },
         { "auth.invitations.read", PermissionAccessLevel.Read },
         { "auth.invitations.create", PermissionAccessLevel.Write },

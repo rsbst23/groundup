@@ -7,14 +7,14 @@ import type { CreatePolicyRequest, PermissionDto, PolicyDetailDto, TenantPolicyD
 /** The API's largest page; the attach picker shows at most this many policies, by name. */
 export const MAX_POLICIES = 100;
 
-/** GET /api/policies: the current tenant's policies by name, for pickers. Needs auth.permissions.read. */
+/** GET /api/policies: the current tenant's policies by name, for pickers. Needs auth.policies.read. */
 export async function listAllPolicies(signal?: AbortSignal): Promise<TenantPolicyDto[]> {
   return (await apiFetch<PaginatedData<TenantPolicyDto>>(pagedPath('/api/policies', 1, MAX_POLICIES), { signal })).data.items;
 }
 
 /**
  * GET /api/policies for the Policies table (GU-97): by name unless sorted. Sort: name, roleCount,
- * permissionCount; search: name and description. Needs auth.permissions.read.
+ * permissionCount; search: name and description. Needs auth.policies.read.
  */
 export async function listPolicyPage(state: ListState, signal?: AbortSignal): Promise<PaginatedData<TenantPolicyDto>> {
   return (await apiFetch<PaginatedData<TenantPolicyDto>>(listPath('/api/policies', state), { signal })).data;
@@ -25,7 +25,7 @@ export async function getPolicy(policyId: string, signal?: AbortSignal): Promise
   return (await apiFetch<PolicyDetailDto>(`/api/policies/${segment(policyId)}`, { signal })).data;
 }
 
-/** POST /api/policies. Needs auth.permissions.write; 409 POLICY_NAME_TAKEN; 403 PERMISSION_NOT_HELD. */
+/** POST /api/policies. Needs auth.policies.create; 409 POLICY_NAME_TAKEN; 403 PERMISSION_NOT_HELD. */
 export async function createPolicy(request: CreatePolicyRequest): Promise<PolicyDetailDto> {
   return (await apiFetch<PolicyDetailDto>('/api/policies', { method: 'POST', body: request })).data;
 }

@@ -21,7 +21,8 @@ interface ValueEditorProps {
   busy: boolean;
   error: unknown;
   onSave: (value: string) => void;
-  onClear: () => void;
+  /** Clears the value; omitted when the person lacks the delete right (GU-118), which hides Clear. */
+  onClear?: () => void;
   /** Shown next to the buttons when the editor was opened from a row (Cancel). */
   onCancel?: () => void;
 }
@@ -54,7 +55,7 @@ export function ValueEditor({ definition, value, hasValue, busy, error, onSave, 
             Save
           </Button>
         )}
-        {hasValue && (
+        {hasValue && onClear && (
           <Button variant="outlined" size="small" disabled={busy} onClick={onClear}>
             Clear
           </Button>
