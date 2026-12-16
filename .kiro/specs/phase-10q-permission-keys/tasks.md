@@ -63,4 +63,4 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
 
 ## Close
 
-- [ ] 7. After the last merge: switch to main and pull; GU-118 and GU-110 to Done with a comment; tick this list; delete merged branches; next story from the backlog (GU-113)
+- [x] 7. After the last merge: switch to main and pull; GU-118 and GU-110 to Done with a comment; tick this list; delete merged branches; next story from the backlog (GU-113)
