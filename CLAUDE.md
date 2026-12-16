@@ -459,6 +459,14 @@ These flows are battle-tested from the existing GroundUp implementation and must
 
 **Caching:** Permission lookups cached in IMemoryCache per user with configurable TTL (default 15 min). Cache invalidated on permission/role/policy changes.
 
+**Permission keys (GU-118).** One rule, in code at `PermissionConvention` (`GroundUp.Auth.Core.Permissions`); the build fails on a key that breaks it.
+- **Shape:** `{module}.{resource}.{operation}`, or `{module}.{operation}` when the module has one resource (`settings.read`). Lower case; a hyphen only inside a resource (`role-policies`).
+- **Operations:** `read`, `create`, `update`, `delete`. Another verb only for an action that is not one of these, listed with its reason in `PermissionConvention.ExtraVerbs`: `assign` (give or take a role), `delegate` (use a management right in the scopes below), `revoke` (withdraw an invitation or link, keeping its record).
+- **Discrete, never implied** (as AWS): a key allows only its own operation. `update` does not allow `read`. No `manage` or `write` keys that roll several operations up.
+- **Access levels** (as AWS), one per key, used by the policy editor to group and select (never by the check): `read` is Read; `create`, `update`, `delete`, `revoke` are Write; `assign`, `delegate` and every non-read operation on `policies` and `role-policies` are Permissions management.
+- **Related permissions:** a definition lists the keys it is not much use without in `Requires` (advice: the editor warns, the check ignores it). Every `create`, `update`, `delete` and `revoke` requires its resource's `read`.
+- **Definitions, not constants alone:** a module or app declares each permission as a `PermissionDefinition` in an `IPermissionDefinitionProvider` (Name, Description, TranslatorNote, access level, requires). The Description says what it allows, where it shows in the app, what it does not include and what it is used with (at least 60 characters); the TranslatorNote gives a translator or LLM the meaning of each term and what stays untranslated. Tests fail a definition without them. Only add a key when something enforces it.
+
 ---
 
 ## Module Detail: GroundUp.Security (Object-Level Authorization)

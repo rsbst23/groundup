@@ -6,13 +6,13 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
 
 ## PR 1: the vocabulary and the 29 definitions (new files only, no behavior change)
 
-- [ ] 1. Types, convention and catalogue (`GroundUp.Auth.Core`)
-  - [ ] 1.1 `PermissionAccessLevel`, `PermissionDefinition` (with `Module`, `Resource`, `Operation` read from the key), `IPermissionDefinitionProvider`
-  - [ ] 1.2 `PermissionConvention`: the key shape, `Standard` operations, `ExtraVerbs` (assign, delegate, revoke, each with its reason), the level rules, `IsValidKey`, `Validate(definition)`, `ValidateAll(definitions)` (duplicates, unknown `requires`, self, cycles with the path, text rules R4.4)
-  - [ ] 1.3 `PermissionCatalog` (merges providers; `All`, `Find`, validation result)
-  - [ ] 1.4 Unit tests: every rule, with a failing and a passing case each (shape, verb, level, duplicate, unknown requires, self, a three-key cycle, short or missing text)
-  - [ ] 1.5 CLAUDE.md and `.kiro` project rules: the convention, the verbs with reasons, the access levels, the description standard (R1.1, R4)
-  - [ ] 1.6 Jira: GU-118 to In Progress; add the phase entry to BUILD_PHASES.md
+- [x] 1. Types, convention and catalogue (`GroundUp.Auth.Core`)
+  - [x] 1.1 `PermissionAccessLevel`, `PermissionDefinition` (with `Module`, `Resource`, `Operation` read from the key), `IPermissionDefinitionProvider`
+  - [x] 1.2 `PermissionConvention`: the key shape, `Standard` operations, `ExtraVerbs` (assign, delegate, revoke, each with its reason), the level rules, `IsValidKey`, `Validate(definition)`, `ValidateAll(definitions)` (duplicates, unknown `requires`, self, cycles with the path, text rules R4.4)
+  - [x] 1.3 `PermissionCatalog` (merges providers; `All`, `Find`, validation result)
+  - [x] 1.4 Unit tests: every rule, with a failing and a passing case each (shape, verb, level, duplicate, unknown requires, self, a three-key cycle, short or missing text)
+  - [x] 1.5 CLAUDE.md and `.kiro` project rules: the convention, the verbs with reasons, the access levels, the description standard (R1.1, R4)
+  - [x] 1.6 Jira: GU-118 to In Progress; add the phase entry to BUILD_PHASES.md
 - [ ] 2. The 29 definitions, with their texts
   - [ ] 2.1 `SettingsPermissionKeys` in `GroundUp.Core` (`Read`, `Update`, `Delete`, `BelowRead`, `BelowUpdate`, `BelowDelete`)
   - [ ] 2.2 `AuthPermissionDefinitions`: the 23 `auth.*` keys, each with Name, Description, TranslatorNote, access level, `requires` (design section 4)
