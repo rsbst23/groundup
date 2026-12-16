@@ -102,6 +102,13 @@ Events → Core only
 - Extension classes: {Module}ServiceCollectionExtensions
 - Seeders: Seeder suffix (DefaultRoleSeeder)
 
+### Permission keys (GU-118)
+- Shape `{module}.{resource}.{operation}`, or `{module}.{operation}` for a single-resource module; operations `read`, `create`, `update`, `delete`; extra verbs only those in `PermissionConvention.ExtraVerbs` (`assign`, `delegate`, `revoke`), each with its reason
+- Discrete and never implied, as AWS: no `manage` or `write` keys, and `update` never allows `read`
+- One access level per key (Read, Write, Permissions management), used by the policy editor, never by the check
+- Declare each permission as a `PermissionDefinition` in an `IPermissionDefinitionProvider`: Name (40 characters at most), Description (what it allows, where it shows in the app, what it does not include, what it is used with; 60 characters at least), TranslatorNote, access level, `Requires`
+- Add a key only when something enforces it
+
 ### Error Handling
 - Business logic errors: return OperationResult.Fail(...) — NEVER throw exceptions
 - Cross-cutting errors: use typed exception hierarchy (ForbiddenAccessException, NotFoundException, ConflictException, ValidationException, BusinessRuleException)
