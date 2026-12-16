@@ -8,7 +8,7 @@ Requirements: `requirements.md` (approved). This document says where each part l
 GroundUp.Auth.Core
   PermissionAccessLevel, PermissionDefinition, PermissionConvention      (new: the vocabulary and the rules)
   IPermissionDefinitionProvider                                           (new: how a module or app contributes)
-  AuthPermissionDefinitions, SettingsPermissionDefinitions               (new: the 38 keys, with their texts)
+  AuthPermissionDefinitions, SettingsPermissionDefinitions               (new: the 29 keys, with their texts)
   PermissionKeysAuth                                                      (constants only; All and RenamedKeys go)
 GroundUp.Auth.Services
   PermissionCatalogValidator + startup check                              (new)
@@ -48,7 +48,7 @@ public sealed record PermissionDefinition(
 
 One static class holds the rules; CLAUDE.md quotes it, the tests and the startup check call it.
 
-- **Shape:** `^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*(-[a-z0-9]+)*){1,2}$`, that is two or three segments; hyphens only inside a resource segment (`system-roles`, `role-policies`).
+- **Shape:** `^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*(-[a-z0-9]+)*){1,2}$`, that is two or three segments; hyphens only inside a resource segment (`role-policies`).
 - **Operations:** `Standard = { read, create, update, delete }`. `ExtraVerbs` is a dictionary verb to reason: `assign` (give a role to someone), `delegate` (use a management right in the scopes below), `revoke` (withdraw an invitation or a link, keeping its record). A new verb is one line here.
 - **Levels:** `read` must be Read; `create`, `update`, `delete`, `revoke` must be Write or PermissionsManagement; `assign` and `delegate` must be PermissionsManagement. Resources whose changes alter who may do what (`policies`, `role-policies`) are PermissionsManagement for every operation except `read`.
 - **`Validate(definition)`** returns a list of problems in words; `ValidateAll(definitions)` adds the cross rules: no duplicate key, every `requires` names a registered key, none names itself, no cycle (depth-first with the path in the message), descriptions and notes present and long enough (R4.4).
@@ -64,26 +64,24 @@ public interface IPermissionDefinitionProvider
 }
 ```
 
-- `AuthPermissionDefinitions` (the 32 `auth.*` keys) and `SettingsPermissionDefinitions` (the 6 `settings.*` keys) are `sealed` providers in Auth.Core. The settings keys sit in the auth module only because the settings authorizer does; when it moves, the provider moves with it.
+- `AuthPermissionDefinitions` (the 23 `auth.*` keys) and `SettingsPermissionDefinitions` (the 6 `settings.*` keys) are `sealed` providers in Auth.Core. The settings keys sit in the auth module only because the settings authorizer does; when it moves, the provider moves with it.
 - `AddGroundUpAuth()` registers both as singletons. An application registers its own with `services.AddPermissionDefinitions<MyPermissions>()` (an extension in `GroundUp.Auth.Services`: `TryAddEnumerable` of the provider). No module registers another module's provider.
 - `PermissionCatalog` (a plain class in **Auth.Core**, registered as a singleton) merges every provider's list once. It exposes `All`, `Find(key)` and the validation result. It lives in Core because the seeder is in Data.Postgres, which the layer rules (`LayerRulesTests`) do not let depend on Services; the startup validator (Services) and the seeder both use it.
 - **Settings key strings** are written in three places today (`PermissionKeysAuth`, and private constants in `SettingsService` and `SettingsTreeService`, which cannot reference Auth). One source: `SettingsPermissionKeys` in `GroundUp.Core` (`Read`, `Update`, `Delete`, `BelowRead`, `BelowUpdate`, `BelowDelete`); `PermissionKeysAuth.SettingsRead` and the others point at it, and the two services use it.
-- `PermissionKeysAuth` keeps the `const string` names for use in attributes (`PermissionKeysAuth.SettingsUpdate`). Its `All` and `RenamedKeys` go. `SystemOnly` stays a static set of the four framework keys, now written next to their definitions (`SystemOnly: true`) and checked by a test that the set and the flags agree. Apps cannot declare System-only keys in this phase.
+- `PermissionKeysAuth` keeps the `const string` names for use in attributes (`PermissionKeysAuth.SettingsUpdate`). Its `All` and `RenamedKeys` go. `SystemOnly` stays a static set, now empty (D12): the flag, the hiding from a tenant's catalogue and the check that the set and the flags agree remain, tested with a test-only definition. Apps cannot declare System-only keys in this phase.
 
-## 4. The 38 definitions
+## 4. The 29 definitions
 
-Constants in `PermissionKeysAuth` follow the key: `UsersRead`, `UsersCreate`, `UsersUpdate`, `UsersDelete`, `TenantsRead`, `TenantsCreate`, `TenantsUpdate`, `TenantsDelete`, `RolesRead`, `RolesCreate`, `RolesUpdate`, `RolesDelete`, `RolesAssign`, `SystemRolesAssign`, `RolePoliciesCreate`, `RolePoliciesDelete`, `MembersRead`, `MembersDelete`, `InvitationsRead`, `InvitationsCreate`, `InvitationsUpdate`, `InvitationsRevoke`, `JoinLinksRead`, `JoinLinksCreate`, `JoinLinksUpdate`, `JoinLinksRevoke`, `ScopesDelegate`, `PoliciesRead`, `PoliciesCreate`, `PoliciesUpdate`, `PoliciesDelete`, `PermissionsRead`, `SettingsRead`, `SettingsUpdate`, `SettingsDelete`, `SettingsBelowRead`, `SettingsBelowUpdate`, `SettingsBelowDelete`.
+Constants in `PermissionKeysAuth` follow the key: `RolesRead`, `RolesCreate`, `RolesUpdate`, `RolesDelete`, `RolesAssign`, `RolePoliciesCreate`, `RolePoliciesDelete`, `MembersRead`, `MembersDelete`, `InvitationsRead`, `InvitationsCreate`, `InvitationsUpdate`, `InvitationsRevoke`, `JoinLinksRead`, `JoinLinksCreate`, `JoinLinksUpdate`, `JoinLinksRevoke`, `ScopesDelegate`, `PoliciesRead`, `PoliciesCreate`, `PoliciesUpdate`, `PoliciesDelete`, `PermissionsRead`, `SettingsRead`, `SettingsUpdate`, `SettingsDelete`, `SettingsBelowRead`, `SettingsBelowUpdate`, `SettingsBelowDelete`.
 
-32 `auth.*` and 6 `settings.*` make 38.
+23 `auth.*` and 6 `settings.*` make 29. Users, tenants and System roles have no keys until something enforces them (D12).
 
 ### `requires` (R6.1)
 
 | Key | Requires |
 |---|---|
-| users, tenants: `create`, `update`, `delete` | the resource's `read` |
 | `roles.create`, `update`, `delete` | `roles.read` |
 | `roles.assign` | `members.read`, `roles.read` |
-| `system-roles.assign` | `members.read`, `roles.read` |
 | `role-policies.create`, `delete` | `roles.read`, `policies.read` |
 | `members.delete` | `members.read` |
 | `invitations.create`, `update`, `revoke` | `invitations.read` |
@@ -182,7 +180,7 @@ No behavior changes except what the table shows: a person who held `invitations.
 
 | Layer | What |
 |---|---|
-| Unit (framework) | `PermissionConvention` (shape, verbs, levels, cycles, self, unknown key); every definition of `AuthPermissionDefinitions` and `SettingsPermissionDefinitions` passes (the build-failing test of R1.2, R4.4); SystemOnly flags agree with the set; the settings authorizer for every key at the scope, above, with a Deny, and `settings.update` alone does not read; the seeder adds, updates text and logs the stale warning; the catalogue validator throws with the key named |
+| Unit (framework) | `PermissionConvention` (shape, verbs, levels, cycles, self, unknown key); every definition of `AuthPermissionDefinitions` and `SettingsPermissionDefinitions` passes (the build-failing test of R1.2, R4.4); SystemOnly flags agree with the set (with a test-only definition); the settings authorizer for every key at the scope, above, with a Deny, and `settings.update` alone does not read; the seeder adds, updates text and logs the stale warning; the catalogue validator throws with the key named |
 | Unit (Project Tracker) | the same test over Project Tracker's providers (none yet; the test runs and passes on an empty set, and fails the build the day a definition is added without text). Both tests find providers by reflection over the GroundUp and Project Tracker assemblies, so a new provider is checked without anyone remembering to list it |
 | Integration | each endpoint is refused without its key and allowed with it (a table-driven test); the catalogue's filters, sort, paging and hidden System-only keys; `requires` and `resource` in the response; tenant isolation unchanged |
 | Web unit | `missingRequires`; the roll-up key sets; address round trip of the new filters; the key table against the fixture |
@@ -192,7 +190,7 @@ No behavior changes except what the table shows: a person who held `invitations.
 
 | PR | Content | Notes |
 |---|---|---|
-| 1 (118a-1) | Section 2 to 4: the types, the convention, the 38 definitions with their text and `requires`, the tests over them, the convention in CLAUDE.md and the project rules | New files only, nothing registered, no behavior change; this PR is where Rob reads every description |
+| 1 (118a-1) | Section 2 to 4: the types, the convention, the 29 definitions with their text and `requires`, the tests over them, the convention in CLAUDE.md and the project rules | New files only, nothing registered, no behavior change; this PR is where Rob reads every description |
 | 2 (118a-2) | Sections 3, 5, 6 and 7: registration, seeder, migration, validator, the rename in code, the authorizer, DTOs, filters, framework tests; dev reset | One rename cannot be half-built, so this PR is large (about 50 files, mostly mechanical); the unit and integration suites all pass at its end |
 | 3 (118b) | The web app on the new keys, e2e on the new keys, TESTING.md, the API guide | No new screens |
 | 4 (110) | The editor (section 8), Part 12, `permission-keys.spec.ts` | |
@@ -218,3 +216,4 @@ Jira: GU-118 is PRs 1 to 3; GU-110 is PR 4 (its `requires` data is in PR 1, its 
 | G13 | The e2e helper `createPolicy` relies on the editor's labels (`Add ›`, `Search name, key or description`), and TESTING.md 6.3 on "Add all N shown". | PR 4 keeps those two labels and changes the third; the helper and Part 6 are updated in the same PR. |
 | G14 | `MANUAL_TESTING.md` (the API guide) and `ARCHITECTURE.md` (34 mentions) and `BUILD_PHASES.md` (8) name old keys; about 30 older spec folders do too. | The first three are updated in PR 3; the older specs are history and are left as written. |
 | G15 | Policies in TESTING.md Parts 9 and 10 and in the e2e specs use `settings.manage` and `settings.read-below`. | PR 3 changes them to `settings.update` (and `delete` where a test clears a value) and `settings.below.read`. |
+| G16 | Nine planned keys guarded nothing (D12). | Dropped; each returns with the story that enforces it, written to the same standard. The catalogue shrinks from 22 old keys to 29 new ones, with no inert entry in the policy editor. |

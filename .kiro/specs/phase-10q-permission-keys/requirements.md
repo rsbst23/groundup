@@ -29,31 +29,26 @@ What exists today (main after GU-117):
 | D3 | **Access levels, as AWS** (checked against AWS's service authorization reference). Every permission declares one: **Read**, **Write** or **Permissions management**. `read` is Read; `create`, `update`, `delete`, `revoke` are Write; `assign`, `delegate` and everything that changes who may do what (policies) are Permissions management. The policy editor groups and selects by access level. |
 | D4 | **Roll-ups are an experience, not a key.** The editor can add a whole access level, a resource, a module, or presets (Read only, Read and write, Full access) in one click. They add discrete keys to the policy; the check never sees a roll-up. |
 | D5 | **`requires` is advice.** A permission names the keys it is not much use without (`settings.update` needs `settings.read`). The editor warns when a policy lacks one, offers **Add these**, and never blocks saving. `suggests` waits until a real case needs it. |
-| D6 | **Renames.** `auth.permissions.write` becomes `auth.policies.create`, `update`, `delete`, and `auth.policies.read` is new beside `auth.permissions.read` (the catalogue). `auth.roles.assign-system` becomes `auth.system-roles.assign`. `auth.scopes.manage-below` becomes `auth.scopes.delegate`. `invitations.send` becomes `invitations.create`. The `-below` settings keys become their own resource: `settings.below.read`, `settings.below.update`, `settings.below.delete`. Full table below. |
+| D6 | **Renames.** `auth.permissions.write` becomes `auth.policies.create`, `update`, `delete`, and `auth.policies.read` is new beside `auth.permissions.read` (the catalogue). `auth.scopes.manage-below` becomes `auth.scopes.delegate`. `invitations.send` becomes `invitations.create`. The `-below` settings keys become their own resource: `settings.below.read`, `settings.below.update`, `settings.below.delete`. Full table below. |
 | D7 | **Resend and regenerate are `update`; withdraw is `revoke`.** The one extra verb for invitations and join links. |
 | D8 | **No definitions for settings definitions.** Creating and changing definitions stays `[RequiresSystemAdmin]`; no `settings.definitions.*` keys. |
 | D9 | **Descriptions are required and detailed**, for people and for translators. Every permission has a **Name** (short label), a **Description** (what it allows, where it shows up in the app, what it does not include, what it is usually used with) and a **TranslatorNote** (context for a translator or an LLM; never shown to users). A unit test enforces all three. GU-99 and GU-120 later move the same texts into resource files. |
 | D10 | **No data migration.** Nothing is deployed: keys change in code and seeders, and the dev environment is reset (`dev-reset.ps1`, then `dev-setup.ps1`). The old rename list (`settings.manage.tenant` to `settings.manage`) goes with the key it points at. A startup warning names stored permissions that no definition lists, so a stale database is visible. The catalogue does not delete anything (correction of GU-118's text). |
 | D11 | **Contributed definitions.** A module or an app registers its permission definitions (key, name, description, translator note, access level, requires) through one registration; the seeder, the catalogue and the validation use that set. GroundUp's own keys use it too. |
+| D12 | **Only keys that something enforces.** Seven old keys guard nothing today and are dropped, so their nine new names (`auth.users.*` 4, `auth.tenants.*` 4, `auth.system-roles.assign`) do not exist: `auth.users.read`, `write`, `delete`, `auth.tenants.read`, `write`, `delete` and `auth.roles.assign-system`. System roles are granted under `[RequiresSystemAdmin]`, and no endpoint checks the others. A key is added in the story that enforces it, with its text. The System-only mechanism (hidden from a tenant's catalogue, never added to a tenant policy) stays, with no key using it yet. |
 
 ## The mapping (every old key)
 
-Access levels: R = Read, W = Write, P = Permissions management. System-only keys are marked S (not in a tenant's catalogue, cannot be added to a tenant policy).
+Access levels: R = Read, W = Write, P = Permissions management. No key is System-only after D12.
 
 | Old key | New key(s) | Level |
 |---|---|---|
-| `auth.users.read` | `auth.users.read` | R |
-| `auth.users.write` | `auth.users.create`, `auth.users.update` | W |
-| `auth.users.delete` | `auth.users.delete` | W |
-| `auth.tenants.read` | `auth.tenants.read` | R |
-| `auth.tenants.write` (S) | `auth.tenants.create` (S), `auth.tenants.update` (S) | W |
-| `auth.tenants.delete` (S) | `auth.tenants.delete` (S) | W |
+| `auth.users.read`, `write`, `delete`; `auth.tenants.read`, `write`, `delete`; `auth.roles.assign-system` | dropped (D12): nothing enforces them | |
 | `auth.roles.read` | `auth.roles.read` | R |
 | `auth.roles.write` (also attached and detached policies) | `auth.roles.create`, `auth.roles.update` (the role's name and description) | W |
 | (new, split from `auth.roles.write`) | `auth.role-policies.create` (attach a policy to a role), `auth.role-policies.delete` (detach it) | P |
 | `auth.roles.delete` | `auth.roles.delete` | W |
 | `auth.roles.assign` | `auth.roles.assign` | P |
-| `auth.roles.assign-system` (S) | `auth.system-roles.assign` (S) | P |
 | `auth.members.read` | `auth.members.read` | R |
 | `auth.members.manage` (remove) | `auth.members.delete` | W |
 | `auth.invitations.send` (list, create, resend, revoke) | `auth.invitations.read`, `auth.invitations.create`, `auth.invitations.update` (resend), `auth.invitations.revoke` | R, W, W, W |
@@ -66,7 +61,7 @@ Access levels: R = Read, W = Write, P = Permissions management. System-only keys
 | `settings.read-below` | `settings.below.read` | R |
 | `settings.manage-below` | `settings.below.update`, `settings.below.delete` | W |
 
-22 keys become 38. Built-in Admin roles hold every key, so they are unchanged.
+22 keys become 29 (7 old keys are dropped; the other 15 are renamed, split or kept). Built-in Admin roles hold every key, so they are unchanged.
 
 ## Requirements
 
@@ -83,7 +78,7 @@ Access levels: R = Read, W = Write, P = Permissions management. System-only keys
 
 **User story:** As an administrator, I want each permission to mean one thing, so that I can grant exactly what a person needs.
 
-1. Every old key in the mapping is replaced by its new key(s) in `PermissionKeysAuth`, the seeder, every `[RequiresPermission]`, service checks, and the System-only set (`auth.tenants.create`, `update`, `delete`, `auth.system-roles.assign`).
+1. Every old key in the mapping is replaced by its new key(s) in `PermissionKeysAuth`, the seeder, every `[RequiresPermission]`, service checks, and the System-only set, which is empty.
 2. A call that needed `auth.members.manage` to remove a member needs `auth.members.delete`; listing invitations needs `auth.invitations.read` (it no longer needs `send`); the same for join links; a policy's create, change and delete need the `auth.policies.*` keys, and listing policies needs `auth.policies.read`; the catalogue needs `auth.permissions.read`.
 3. The old keys do not exist after a reset: not in the catalogue, not in the code. The old `RenamedKeys` entry is removed.
 4. A startup warning logs, once, each stored permission that no definition lists, saying that a reset is needed after an upgrade from before this story.
@@ -106,7 +101,7 @@ Access levels: R = Read, W = Write, P = Permissions management. System-only keys
 2. The Description says: what the permission allows; where it shows (the page or button, in the app's words); what it does not include (for example "Does not allow reading them: that needs Read Settings"); and which permissions it is usually used with.
 3. The TranslatorNote says what each term means in the app (policy, scope, organization, project, System Admin), which names stay untranslated, and the tone (a label, a tooltip, a sentence). It is not stored in the database and not returned by the catalogue API; it lives with the definition, for the export to resource files in GU-99 and GU-120.
 4. A unit test fails when a definition has no Name, Description or TranslatorNote, when a Name is over 40 characters, when a Description is under 60 characters or equals its Name, or when a TranslatorNote is empty.
-5. The texts of all 38 GroundUp keys are written to this standard. Project Tracker adds none in this phase.
+5. The texts of all 29 GroundUp keys are written to this standard. Project Tracker adds none in this phase.
 
 ### Requirement 5: Definitions are contributed, not listed in one class
 
@@ -141,7 +136,7 @@ Access levels: R = Read, W = Write, P = Permissions management. System-only keys
 ### Requirement 8: Tests and guides
 
 1. **Framework unit:** the convention, the descriptions, the `requires` validation, the authorizer without implied keys, the seeder updating text and warning about stale keys.
-2. **Framework integration:** the catalogue API (fields, filters, paging, System-only keys hidden), each endpoint refused without its new key and allowed with it, tenant isolation and the Deny unchanged.
+2. **Framework integration:** the catalogue API (fields, filters, paging; System-only keys hidden, tested with a test-only definition), each endpoint refused without its new key and allowed with it, tenant isolation and the Deny unchanged.
 3. **Web unit:** the key table, `can` checks, the roll-up buttons' sets, the warning's logic.
 4. **e2e:** the existing specs on the new keys; a new Part 12 spec: build a policy by access level, see the warning, add the missing key, save.
 5. **TESTING.md** gets Part 12 "Permission keys and the policy editor" (access levels, roll-ups, the warning, a person with update but not read); the API guide's key names are updated.
@@ -158,7 +153,7 @@ Access levels: R = Read, W = Write, P = Permissions management. System-only keys
 
 | PR | Content |
 |---|---|
-| 118a | Requirement 1 and 5 (convention in CLAUDE.md, the definition type with level, description and note, the registration), Requirement 2 for framework code, Requirement 3, Requirement 4 for the 36 keys; dev reset |
+| 118a | Requirement 1 and 5 (convention in CLAUDE.md, the definition type with level, description and note, the registration), Requirement 2 for framework code, Requirement 3, Requirement 4 for the 29 keys; dev reset |
 | 118b | The web app, e2e, TESTING.md and the API guide on the new keys |
 | 110a | Requirement 6: `requires`, startup validation, catalogue fields |
 | 110b | Requirement 7 and Part 12: the policy editor, tests, e2e |
