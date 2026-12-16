@@ -13,12 +13,12 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
   - [x] 1.4 Unit tests: every rule, with a failing and a passing case each (shape, verb, level, duplicate, unknown requires, self, a three-key cycle, short or missing text)
   - [x] 1.5 CLAUDE.md and `.kiro` project rules: the convention, the verbs with reasons, the access levels, the description standard (R1.1, R4)
   - [x] 1.6 Jira: GU-118 to In Progress; add the phase entry to BUILD_PHASES.md
-- [ ] 2. The 29 definitions, with their texts
-  - [ ] 2.1 `SettingsPermissionKeys` in `GroundUp.Core` (`Read`, `Update`, `Delete`, `BelowRead`, `BelowUpdate`, `BelowDelete`)
-  - [ ] 2.2 `AuthPermissionDefinitions`: the 23 `auth.*` keys, each with Name, Description, TranslatorNote, access level, `requires` (design section 4)
-  - [ ] 2.3 `SettingsPermissionDefinitions`: the 6 `settings.*` keys
-  - [ ] 2.4 Tests: all definitions pass `ValidateAll`; providers found by reflection over the GroundUp assemblies; the same test in `ProjectTracker.Tests.Unit` over Project Tracker's assemblies (passes on an empty set); a test-only System-only definition for the flag
-  - [ ] 2.5 Nothing is registered yet: confirm the suites are unchanged
+- [x] 2. The 29 definitions, with their texts
+  - [x] 2.1 `SettingsPermissionKeys` in `GroundUp.Core` (`Read`, `Update`, `Delete`, `BelowRead`, `BelowUpdate`, `BelowDelete`)
+  - [x] 2.2 `AuthPermissionDefinitions`: the 23 `auth.*` keys, each with Name, Description, TranslatorNote, access level, `requires` (design section 4)
+  - [x] 2.3 `SettingsPermissionDefinitions`: the 6 `settings.*` keys
+  - [x] 2.4 Tests: all definitions pass `ValidateAll`; providers found by reflection over the GroundUp assemblies; the same test in `ProjectTracker.Tests.Unit` over Project Tracker's assemblies (passes on an empty set); a test-only System-only definition for the flag
+  - [x] 2.5 Nothing is registered yet: confirm the suites are unchanged
   - **Stop: Rob reads every description. Open the PR (new files only).**
 
 ## PR 2: the switch (one rename cannot be half-built; one commit when green)

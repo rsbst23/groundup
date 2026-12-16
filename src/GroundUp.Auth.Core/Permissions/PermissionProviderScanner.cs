@@ -1,0 +1,63 @@
+using System.Reflection;
+
+namespace GroundUp.Auth.Core.Permissions;
+
+/// <summary>
+/// Finds the <see cref="IPermissionDefinitionProvider"/> implementations in assemblies (GU-118), so a
+/// test can check every provider of a project without anyone remembering to list a new one. An
+/// application's unit tests call <see cref="Scan"/> on its own assembly and assert that
+/// <see cref="PermissionScan.Problems"/> is empty.
+/// </summary>
+public static class PermissionProviderScanner
+{
+    /// <summary>
+    /// Creates every public, concrete provider found in <paramref name="assemblies"/> and validates the
+    /// whole set. A provider must have a public parameterless constructor (it only returns constants),
+    /// or it is reported.
+    /// </summary>
+    /// <param name="assemblies">The assemblies to search.</param>
+    public static PermissionScan Scan(IEnumerable<Assembly> assemblies)
+    {
+        ArgumentNullException.ThrowIfNull(assemblies);
+        var providers = new List<IPermissionDefinitionProvider>();
+        var problems = new List<string>();
+        var types = assemblies
+            .Distinct()
+            .SelectMany(SafeGetTypes)
+            .Where(t => t is { IsClass: true, IsAbstract: false, IsPublic: true } && typeof(IPermissionDefinitionProvider).IsAssignableFrom(t))
+            .OrderBy(t => t.FullName, StringComparer.Ordinal);
+
+        foreach (var type in types)
+        {
+            if (type.GetConstructor(Type.EmptyTypes) is null)
+            {
+                problems.Add($"{type.FullName}: a permission provider needs a public parameterless constructor, so tests can create it.");
+                continue;
+            }
+
+            providers.Add((IPermissionDefinitionProvider)Activator.CreateInstance(type)!);
+        }
+
+        problems.AddRange(new PermissionCatalog(providers).Problems);
+        return new PermissionScan(providers, problems);
+    }
+
+    private static IEnumerable<Type> SafeGetTypes(Assembly assembly)
+    {
+        try
+        {
+            return assembly.GetTypes();
+        }
+        catch (ReflectionTypeLoadException ex)
+        {
+            return ex.Types.Where(t => t is not null)!;
+        }
+    }
+}
+
+/// <summary>What <see cref="PermissionProviderScanner.Scan"/> found.</summary>
+/// <param name="Providers">The providers that were created.</param>
+/// <param name="Problems">Everything wrong with them or their definitions; empty when sound.</param>
+public sealed record PermissionScan(
+    IReadOnlyList<IPermissionDefinitionProvider> Providers,
+    IReadOnlyList<string> Problems);

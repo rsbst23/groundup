@@ -78,6 +78,79 @@ public static class PermissionKeysAuth
     /// </summary>
     public const string SettingsManageBelow = "settings.manage-below";
 
+    // --- Keys of GU-118 (one per operation, never implied). The old keys above stay until the switch
+    // (task 4 of phase-10q), then they are removed; the definitions are in AuthPermissionDefinitions
+    // and SettingsPermissionDefinitions. ---
+
+    /// <summary>Create a role (<c>auth.roles.create</c>).</summary>
+    public const string RolesCreate = "auth.roles.create";
+
+    /// <summary>Change a role's name and description, and set or clear the default role (<c>auth.roles.update</c>).</summary>
+    public const string RolesUpdate = "auth.roles.update";
+
+    /// <summary>Attach a policy to a role (<c>auth.role-policies.create</c>).</summary>
+    public const string RolePoliciesCreate = "auth.role-policies.create";
+
+    /// <summary>Detach a policy from a role (<c>auth.role-policies.delete</c>).</summary>
+    public const string RolePoliciesDelete = "auth.role-policies.delete";
+
+    /// <summary>Remove a member from a scope (<c>auth.members.delete</c>).</summary>
+    public const string MembersDelete = "auth.members.delete";
+
+    /// <summary>List invitations (<c>auth.invitations.read</c>).</summary>
+    public const string InvitationsRead = "auth.invitations.read";
+
+    /// <summary>Send an invitation (<c>auth.invitations.create</c>).</summary>
+    public const string InvitationsCreate = "auth.invitations.create";
+
+    /// <summary>Resend an invitation (<c>auth.invitations.update</c>).</summary>
+    public const string InvitationsUpdate = "auth.invitations.update";
+
+    /// <summary>Withdraw an invitation (<c>auth.invitations.revoke</c>).</summary>
+    public const string InvitationsRevoke = "auth.invitations.revoke";
+
+    /// <summary>List join links (<c>auth.joinlinks.read</c>).</summary>
+    public const string JoinLinksRead = "auth.joinlinks.read";
+
+    /// <summary>Create a join link (<c>auth.joinlinks.create</c>).</summary>
+    public const string JoinLinksCreate = "auth.joinlinks.create";
+
+    /// <summary>Regenerate a join link (<c>auth.joinlinks.update</c>).</summary>
+    public const string JoinLinksUpdate = "auth.joinlinks.update";
+
+    /// <summary>Withdraw a join link (<c>auth.joinlinks.revoke</c>).</summary>
+    public const string JoinLinksRevoke = "auth.joinlinks.revoke";
+
+    /// <summary>Let a management right count in the scopes below (<c>auth.scopes.delegate</c>).</summary>
+    public const string ScopesDelegate = "auth.scopes.delegate";
+
+    /// <summary>List and open policies (<c>auth.policies.read</c>).</summary>
+    public const string PoliciesRead = "auth.policies.read";
+
+    /// <summary>Create a policy (<c>auth.policies.create</c>).</summary>
+    public const string PoliciesCreate = "auth.policies.create";
+
+    /// <summary>Rename a policy and change its permissions (<c>auth.policies.update</c>).</summary>
+    public const string PoliciesUpdate = "auth.policies.update";
+
+    /// <summary>Delete a policy (<c>auth.policies.delete</c>).</summary>
+    public const string PoliciesDelete = "auth.policies.delete";
+
+    /// <summary>Set a setting value (<c>settings.update</c>).</summary>
+    public const string SettingsUpdate = GroundUp.Core.Constants.SettingsPermissionKeys.Update;
+
+    /// <summary>Clear a setting value (<c>settings.delete</c>).</summary>
+    public const string SettingsDelete = GroundUp.Core.Constants.SettingsPermissionKeys.Delete;
+
+    /// <summary>Read settings in the scopes below (<c>settings.below.read</c>).</summary>
+    public const string SettingsBelowRead = GroundUp.Core.Constants.SettingsPermissionKeys.BelowRead;
+
+    /// <summary>Set settings in the scopes below (<c>settings.below.update</c>).</summary>
+    public const string SettingsBelowUpdate = GroundUp.Core.Constants.SettingsPermissionKeys.BelowUpdate;
+
+    /// <summary>Clear settings in the scopes below (<c>settings.below.delete</c>).</summary>
+    public const string SettingsBelowDelete = GroundUp.Core.Constants.SettingsPermissionKeys.BelowDelete;
+
     /// <summary>
     /// Keys that only the system (System Admin) may hold (GU-96). They are not listed in a tenant's
     /// permission catalogue and cannot be added to a tenant policy.
