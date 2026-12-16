@@ -8,6 +8,7 @@ A real browser (Chromium) clicks through the sample web app against the running 
 | `scope-per-tab.spec.ts` | Part 8: Each tab in its own scope (GU-112) |
 | `settings.spec.ts` | Part 9: Settings (GU-91) |
 | `implicit-access.spec.ts` | Part 10: Implicit access (GU-116), a short version |
+| `permission-keys.spec.ts` | Part 12: Permission keys and the policy editor (GU-118, GU-110) |
 | `addresses.spec.ts` | Part 11: Addresses and the shell (GU-117), with the organization `E2E Host` on `e2e-host.localhost:5173` |
 
 ## Running them

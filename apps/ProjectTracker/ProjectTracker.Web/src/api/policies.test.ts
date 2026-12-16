@@ -8,7 +8,11 @@ import {
   effectCounts,
   effectOf,
   isDirty,
+  levelCounts,
+  missingFor,
+  missingRequires,
   removeKey,
+  rollUpKeys,
   setEffect,
   startWorkingSet,
   toRequest,
@@ -21,6 +25,9 @@ import {
   createPolicy,
   deletePolicy,
   getPermissionModules,
+  getPermissionResources,
+  listAllPermissions,
+  listPermissionsByKeys,
   getPolicy,
   listPermissionCatalog,
   listPolicyPage,
@@ -235,5 +242,108 @@ describe('policy editor search', () => {
       status: undefined,
       module: undefined,
     });
+  });
+});
+
+describe('catalogue queries (GU-118)', () => {
+  it('filters by resource and access level, and lists the resources of a module', async () => {
+    mockFetch({
+      '/api/permissions?pageNumber=1&pageSize=25&filters%5Bmodule%5D=auth&filters%5Bresource%5D=roles&filters%5BaccessLevel%5D=1': [ok(page([permission('auth.roles.update')]))],
+      '/api/permissions/resources?module=auth': [ok(['members', 'roles'])],
+      '/api/permissions/resources': [ok(['members', 'roles', 'settings'])],
+    });
+    const result = await listPermissionCatalog({ page: 1, module: 'auth', resource: 'roles', level: PermissionAccessLevel.Write });
+    expect(result.items).toHaveLength(1);
+    expect(await getPermissionResources('auth')).toEqual(['members', 'roles']);
+    expect(await getPermissionResources()).toHaveLength(3);
+  });
+
+  it('lists every matching permission in pages of 100', async () => {
+    const mock = mockFetch({
+      '/api/permissions?pageNumber=1&pageSize=100&filters%5Bmodule%5D=auth': [
+        ok({ ...page([permission('auth.a.read')]), totalPages: 2 }),
+      ],
+      '/api/permissions?pageNumber=2&pageSize=100&filters%5Bmodule%5D=auth': [
+        ok({ ...page([permission('auth.b.read')]), pageNumber: 2, totalPages: 2 }),
+      ],
+    });
+    const all = await listAllPermissions({ page: 1, module: 'auth' });
+    expect(all.map((p) => p.key)).toEqual(['auth.a.read', 'auth.b.read']);
+    expect(mock).toHaveBeenCalledTimes(2);
+  });
+
+  it('fetches permissions by key with multiValueFilters', async () => {
+    const mock = mockFetch({
+      '/api/permissions?pageNumber=1&pageSize=100&multiValueFilters%5Bkey%5D=a.read&multiValueFilters%5Bkey%5D=b.read': [
+        ok(page([permission('a.read'), permission('b.read')])),
+      ],
+    });
+    expect((await listPermissionsByKeys(['a.read', 'b.read'])).map((p) => p.key)).toEqual(['a.read', 'b.read']);
+    expect(mock).toHaveBeenCalledTimes(1);
+    expect(await listPermissionsByKeys([])).toEqual([]);
+  });
+
+  it('round-trips the resource and level through the address', () => {
+    const search = policyEditorSearchSchema.parse({ available: { module: 'auth', resource: 'roles', level: '1' } });
+    expect(toCatalogState(search.available)).toMatchObject({ module: 'auth', resource: 'roles', level: 1 });
+    expect(toCatalogSearch(toCatalogState(search.available))).toMatchObject({ module: 'auth', resource: 'roles', level: 1 });
+    expect(toCatalogSearch({ page: 1, level: 0 }).level).toBe(0);
+    expect(policyEditorSearchSchema.parse({ available: { level: 7 } }).available?.level).toBeUndefined();
+  });
+});
+
+describe('requires advice (GU-118)', () => {
+  const lookup = new Map([
+    ['roles.update', { requires: ['roles.read', 'perms.read'] }],
+    ['roles.read', { requires: [] }],
+    ['perms.read', { requires: [] }],
+  ]);
+
+  it('lists what the allowed permissions ask for and the policy lacks', () => {
+    const ws = startWorkingSet(['roles.update']);
+    expect(missingRequires(ws, lookup)).toEqual(['perms.read', 'roles.read']);
+    expect(missingFor(ws, 'roles.update', lookup)).toEqual(['roles.read', 'perms.read']);
+  });
+
+  it('counts an unsaved addition and stops asking once the key is there', () => {
+    const ws = addKeys(startWorkingSet(['roles.update']), ['roles.read', 'perms.read']);
+    expect(missingRequires(ws, lookup)).toEqual([]);
+  });
+
+  it('does not count a Denied permission as present', () => {
+    const ws = setEffect(startWorkingSet(['roles.update', 'roles.read', 'perms.read']), 'roles.read', PermissionEffect.Deny);
+    expect(missingRequires(ws, lookup)).toEqual(['roles.read']);
+  });
+
+  it('does not count a removed permission as present, and ignores the advice of a removed or denied one', () => {
+    const saved = startWorkingSet(['roles.update', 'roles.read', 'perms.read']);
+    expect(missingRequires(removeKey(saved, 'roles.read'), lookup)).toEqual(['roles.read']);
+    expect(missingRequires(removeKey(saved, 'roles.update'), lookup)).toEqual([]);
+    expect(missingRequires(setEffect(startWorkingSet(['roles.update']), 'roles.update', PermissionEffect.Deny), lookup)).toEqual([]);
+  });
+
+  it('asks for nothing from a permission it does not know', () => {
+    expect(missingRequires(startWorkingSet(['unknown.read']), lookup)).toEqual([]);
+  });
+});
+
+describe('roll-ups and access levels (GU-118)', () => {
+  const module = [
+    { key: 'm.a.read', accessLevel: PermissionAccessLevel.Read },
+    { key: 'm.a.update', accessLevel: PermissionAccessLevel.Write },
+    { key: 'm.a.assign', accessLevel: PermissionAccessLevel.PermissionsManagement },
+  ];
+
+  it('covers Read, then Read and Write, then every level', () => {
+    expect(rollUpKeys(module, 'read')).toEqual(['m.a.read']);
+    expect(rollUpKeys(module, 'write')).toEqual(['m.a.read', 'm.a.update']);
+    expect(rollUpKeys(module, 'full')).toEqual(['m.a.read', 'm.a.update', 'm.a.assign']);
+  });
+
+  it('counts the allowed keys by level, leaving out denied and removed ones', () => {
+    const levelOf = (key: string) => module.find((p) => p.key === key)?.accessLevel;
+    const ws = setEffect(startWorkingSet(module.map((p) => p.key)), 'm.a.assign', PermissionEffect.Deny);
+    expect(levelCounts(ws, levelOf)).toEqual([1, 1, 0]);
+    expect(levelCounts(removeKey(ws, 'm.a.read'), levelOf)).toEqual([0, 1, 0]);
   });
 });

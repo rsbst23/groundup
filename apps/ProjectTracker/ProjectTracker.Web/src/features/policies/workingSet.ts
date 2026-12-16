@@ -168,3 +168,55 @@ export function workingRows(ws: WorkingSet): { key: string; state: RowState; eff
     ...[...ws.added].map(([key, effect]) => ({ key, state: 'added' as const, effect, effectChanged: false })),
   ];
 }
+
+/** What the editor knows about a permission's advice: its `requires` keys. */
+export type RequiresLookup = ReadonlyMap<string, { requires: readonly string[] }>;
+
+/** The keys the policy would allow if saved now (a Deny does not count as present). */
+export function allowedKeys(ws: WorkingSet): Set<string> {
+  return new Set([...currentKeys(ws)].filter((key) => effectOf(ws, key) !== PermissionEffect.Deny));
+}
+
+/**
+ * The keys `key` asks for that the policy would not allow if saved now (GU-118). Advice only: the
+ * editor shows it and never blocks a save. A key whose permission is not known asks for nothing.
+ */
+export function missingFor(ws: WorkingSet, key: string, byKey: RequiresLookup): string[] {
+  const allowed = allowedKeys(ws);
+  return (byKey.get(key)?.requires ?? []).filter((required) => !allowed.has(required));
+}
+
+/** The keys that the allowed permissions of the policy ask for and the policy would not allow, sorted. */
+export function missingRequires(ws: WorkingSet, byKey: RequiresLookup): string[] {
+  const allowed = allowedKeys(ws);
+  const missing = new Set<string>();
+  for (const key of allowed) {
+    for (const required of byKey.get(key)?.requires ?? []) {
+      if (!allowed.has(required)) {
+        missing.add(required);
+      }
+    }
+  }
+  return [...missing].sort();
+}
+
+/** How many keys of each access level the policy would allow: Read, Write, Permissions management. */
+export function levelCounts(ws: WorkingSet, levelOf: (key: string) => number | undefined): [number, number, number] {
+  const counts: [number, number, number] = [0, 0, 0];
+  for (const key of allowedKeys(ws)) {
+    const level = levelOf(key);
+    if (level !== undefined && level >= 0 && level <= 2) {
+      counts[level] = (counts[level] ?? 0) + 1;
+    }
+  }
+  return counts;
+}
+
+/** A module roll-up: "Read only" is the Read keys, "Read and write" adds Write, "Full access" is every level. */
+export type RollUp = 'read' | 'write' | 'full';
+
+/** The keys of `permissions` that a roll-up covers. */
+export function rollUpKeys<T extends { key: string; accessLevel: number }>(permissions: readonly T[], rollUp: RollUp): string[] {
+  const top = rollUp === 'read' ? 0 : rollUp === 'write' ? 1 : 2;
+  return permissions.filter((p) => p.accessLevel <= top).map((p) => p.key);
+}
