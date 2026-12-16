@@ -72,6 +72,20 @@ public sealed class PermissionCatalogTests
     }
 
     [Fact]
+    public void SystemOnlyKeys_AreTheDefinitionsFlaggedSystemOnly()
+    {
+        var catalog = PermissionDefinitions.CatalogWithASystemOnlyKey();
+
+        Assert.Equal([PermissionDefinitions.SystemOnlyKey], catalog.SystemOnlyKeys.ToArray());
+        Assert.True(catalog.IsSystemOnly("PLATFORM.licenses.UPDATE"));
+        Assert.False(catalog.IsSystemOnly("auth.roles.read"));
+    }
+
+    [Fact]
+    public void SystemOnlyKeys_NoFrameworkKeyIsSystemOnly()
+        => Assert.Empty(new PermissionCatalog([new AuthPermissionDefinitions(), new SettingsPermissionDefinitions()]).SystemOnlyKeys);
+
+    [Fact]
     public void Constructor_NullProviders_Throws()
         => FluentActions.Invoking(() => new PermissionCatalog(null!)).Should().Throw<ArgumentNullException>();
 }

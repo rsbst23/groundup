@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using FluentAssertions;
 using GroundUp.Auth.Core;
+using GroundUp.Tests.Host.Permissions;
 using GroundUp.Auth.Core.Entities;
 
 namespace GroundUp.Tests.Integration.Auth;
@@ -84,14 +85,15 @@ public sealed class PermissionCatalogApiTests : AdminApiTestBase
     public async Task SystemOnlyKeys_NeverListed()
     {
         var (org, _) = await SeedAsync();
-        foreach (var key in PermissionKeysAuth.SystemOnly)
+        foreach (var key in TestHostPermissions.SystemOnlyKeys)
         {
             await EnsurePermissionAsync(key);
         }
 
-        var keys = Keys(await ItemsAsync(org, "searchTerm=auth.&pageSize=100"));
+        // The search finds the key's module, so the test sees it would be listed if it were not hidden
+        var keys = Keys(await ItemsAsync(org, "searchTerm=platform.&pageSize=100"));
 
-        keys.Should().NotContain(PermissionKeysAuth.SystemOnly);
+        keys.Should().NotContain(TestHostPermissions.SystemOnlyKeys);
     }
 
     [Fact]
@@ -113,5 +115,112 @@ public sealed class PermissionCatalogApiTests : AdminApiTestBase
         var (org, _) = await SeedAsync();
 
         (await SendAsync(HttpMethod.Get, "/api/permissions/modules", org.MemberToken)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await SendAsync(HttpMethod.Get, "/api/permissions/resources", org.MemberToken)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    // ── Resource, access level and related permissions (GU-118) ──
+
+    /// <summary>A module with a read, an update and a delete of one resource, and a read of another.</summary>
+    private async Task<(Organization Org, string Module)> SeedTypedAsync()
+    {
+        var org = await SeedOrganizationAsync();
+        var module = $"typ{org.Suffix}";
+        await using var context = Fixture.CreateAuthDbContext();
+        context.Permissions.AddRange(
+            new Permission { Key = $"{module}.items.read", Name = "Read items", Module = module, Resource = "items", AccessLevel = GroundUp.Auth.Core.Enums.PermissionAccessLevel.Read },
+            new Permission { Key = $"{module}.items.update", Name = "Update items", Module = module, Resource = "items", AccessLevel = GroundUp.Auth.Core.Enums.PermissionAccessLevel.Write, Requires = [$"{module}.items.read"] },
+            new Permission { Key = $"{module}.items.delete", Name = "Delete items", Module = module, Resource = "items", AccessLevel = GroundUp.Auth.Core.Enums.PermissionAccessLevel.Write, Requires = [$"{module}.items.read"] },
+            new Permission { Key = $"{module}.owners.read", Name = "Read owners", Module = module, Resource = "owners", AccessLevel = GroundUp.Auth.Core.Enums.PermissionAccessLevel.Read });
+        await context.SaveChangesAsync();
+        return (org, module);
+    }
+
+    [Fact]
+    public async Task Catalog_ReturnsResourceAccessLevelAndRequires()
+    {
+        var (org, module) = await SeedTypedAsync();
+
+        var items = await ItemsAsync(org, $"filters[module]={module}");
+
+        var update = items.Single(i => i.GetProperty("key").GetString() == $"{module}.items.update");
+        update.GetProperty("resource").GetString().Should().Be("items");
+        update.GetProperty("accessLevel").GetInt32().Should().Be(1, "Write is 1 on the wire, as PermissionEffect is");
+        update.GetProperty("requires").EnumerateArray().Select(r => r.GetString()).Should().Equal($"{module}.items.read");
+        items.Single(i => i.GetProperty("key").GetString() == $"{module}.items.read").GetProperty("requires").GetArrayLength().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Catalog_DefaultOrder_ByModuleResourceLevelThenKey()
+    {
+        var (org, module) = await SeedTypedAsync();
+
+        Keys(await ItemsAsync(org, $"filters[module]={module}")).Should().Equal(
+            $"{module}.items.read", $"{module}.items.delete", $"{module}.items.update", $"{module}.owners.read");
+    }
+
+    [Fact]
+    public async Task Catalog_FilterByResource()
+    {
+        var (org, module) = await SeedTypedAsync();
+
+        Keys(await ItemsAsync(org, $"filters[module]={module}&filters[resource]=owners")).Should().Equal($"{module}.owners.read");
+    }
+
+    [Theory]
+    [InlineData("Read", 2)]
+    [InlineData("Write", 2)]
+    [InlineData("PermissionsManagement", 0)]
+    [InlineData("1", 2)]
+    public async Task Catalog_FilterByAccessLevel_ByNameOrNumber(string level, int expected)
+    {
+        var (org, module) = await SeedTypedAsync();
+
+        (await ItemsAsync(org, $"filters[module]={module}&filters[accessLevel]={level}")).Should().HaveCount(expected);
+    }
+
+    [Fact]
+    public async Task Catalog_FilterBySeveralKeys_ForTheEditorsAddThese()
+    {
+        var (org, module) = await SeedTypedAsync();
+
+        var keys = Keys(await ItemsAsync(org,
+            $"multiValueFilters[key]={module}.items.read&multiValueFilters[key]={module}.owners.read&multiValueFilters[key]={module}.nothing.here"));
+
+        keys.Should().BeEquivalentTo($"{module}.items.read", $"{module}.owners.read");
+    }
+
+    [Fact]
+    public async Task Catalog_SortByResourceAndAccessLevel()
+    {
+        var (org, module) = await SeedTypedAsync();
+
+        Keys(await ItemsAsync(org, $"filters[module]={module}&sortBy=resource%20desc,key"))
+            .Should().Equal($"{module}.owners.read", $"{module}.items.delete", $"{module}.items.read", $"{module}.items.update");
+        Keys(await ItemsAsync(org, $"filters[module]={module}&sortBy=accessLevel%20desc,key"))
+            .Should().Equal($"{module}.items.delete", $"{module}.items.update", $"{module}.items.read", $"{module}.owners.read");
+    }
+
+    [Fact]
+    public async Task Resources_OfAModule_SortedAndDistinct()
+    {
+        var (org, module) = await SeedTypedAsync();
+
+        var response = await SendAsync(HttpMethod.Get, $"/api/permissions/resources?module={module}", org.AdminToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await DataAsync(response)).EnumerateArray().Select(r => r.GetString()).Should().Equal("items", "owners");
+    }
+
+    [Fact]
+    public async Task Resources_NoModule_ListsAllWithoutSystemOnlyOnes()
+    {
+        var (org, _) = await SeedTypedAsync();
+        await EnsurePermissionAsync(TestHostPermissions.SystemOnlyKey);
+
+        var response = await SendAsync(HttpMethod.Get, "/api/permissions/resources", org.AdminToken);
+
+        var resources = (await DataAsync(response)).EnumerateArray().Select(r => r.GetString()).ToList();
+        resources.Should().Contain("items").And.OnlyHaveUniqueItems();
+        resources.Should().BeInAscendingOrder(StringComparer.Ordinal);
     }
 }

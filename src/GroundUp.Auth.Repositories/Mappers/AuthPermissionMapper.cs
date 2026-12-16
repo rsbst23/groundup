@@ -15,4 +15,5 @@ public static partial class AuthPermissionMapper
 
     /// <summary>Maps a PermissionDto to a Permission entity.</summary>
     public static partial Permission ToEntity(PermissionDto dto);
+
 }

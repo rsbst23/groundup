@@ -1,6 +1,7 @@
 using GroundUp.Auth.Core;
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Core.Entities;
+using GroundUp.Auth.Core.Permissions;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Repositories.Mappers;
 using GroundUp.Core.Models;
@@ -20,10 +21,14 @@ public sealed class PermissionRepository : BaseRepository<Permission, Permission
     /// Initializes a new instance of <see cref="PermissionRepository"/>.
     /// </summary>
     /// <param name="context">The EF Core database context.</param>
-    public PermissionRepository(DbContext context)
+    /// <param name="catalog">The permission definitions, for the System-only keys.</param>
+    public PermissionRepository(DbContext context, PermissionCatalog catalog)
         : base(context, AuthPermissionMapper.ToDto, AuthPermissionMapper.ToEntity)
     {
+        _catalog = catalog;
     }
+
+    private readonly PermissionCatalog _catalog;
 
     /// <inheritdoc />
     public async Task<OperationResult<PaginatedData<PermissionDto>>> ListCatalogAsync(
@@ -31,22 +36,26 @@ public sealed class PermissionRepository : BaseRepository<Permission, Permission
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(filterParams);
-        var systemOnly = PermissionKeysAuth.SystemOnly.ToList();
+        var systemOnly = _catalog.SystemOnlyKeys.ToList();
         var options = new ListQueryOptions<Permission>
         {
             Fields = new ListFieldMap<Permission>()
                 .Sort("name", p => p.Name)
-                .Sort("key", p => p.Key)
+                .SortAndFilter("key", p => p.Key)
                 .SortAndFilter("module", p => p.Module)
+                .SortAndFilter("resource", p => p.Resource)
+                .SortAndFilter("accessLevel", p => p.AccessLevel)
                 .Search(p => p.Name, p => p.Key, p => p.Description),
-            DefaultOrder = q => q.OrderBy(p => p.Module).ThenBy(p => p.Key),
+            DefaultOrder = q => q.OrderBy(p => p.Module).ThenBy(p => p.Resource).ThenBy(p => p.AccessLevel).ThenBy(p => p.Key),
             TieBreaker = p => p.Id
         };
 
         return await GetAllAsync(
             filterParams,
             q => q.Where(p => !systemOnly.Contains(p.Key)),
-            p => new PermissionDto(p.Id, p.Key, p.Name, p.Description, p.Module),
+            p => new PermissionDto(
+                p.Id, p.Key, p.Name, p.Description, p.Module, p.Resource, p.AccessLevel,
+                p.Requires),
             options,
             cancellationToken);
     }
@@ -54,7 +63,7 @@ public sealed class PermissionRepository : BaseRepository<Permission, Permission
     /// <inheritdoc />
     public async Task<OperationResult<List<string>>> ListModulesAsync(CancellationToken cancellationToken = default)
     {
-        var systemOnly = PermissionKeysAuth.SystemOnly.ToList();
+        var systemOnly = _catalog.SystemOnlyKeys.ToList();
         var modules = await DbSet.AsNoTracking()
             .Where(p => !systemOnly.Contains(p.Key))
             .Select(p => p.Module)
@@ -62,6 +71,20 @@ public sealed class PermissionRepository : BaseRepository<Permission, Permission
             .OrderBy(m => m)
             .ToListAsync(cancellationToken);
         return OperationResult<List<string>>.Ok(modules);
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<List<string>>> ListResourcesAsync(string? module, CancellationToken cancellationToken = default)
+    {
+        var systemOnly = _catalog.SystemOnlyKeys.ToList();
+        var query = DbSet.AsNoTracking().Where(p => !systemOnly.Contains(p.Key));
+        if (!string.IsNullOrWhiteSpace(module))
+        {
+            query = query.Where(p => p.Module == module);
+        }
+
+        var resources = await query.Select(p => p.Resource).Distinct().OrderBy(r => r).ToListAsync(cancellationToken);
+        return OperationResult<List<string>>.Ok(resources);
     }
 
     /// <inheritdoc />

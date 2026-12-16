@@ -28,7 +28,21 @@ public sealed class PermissionCatalog
 
         All = all;
         Problems = PermissionConvention.ValidateAll(all);
+        SystemOnlyKeys = new HashSet<string>(
+            all.Where(d => d.SystemOnly && !string.IsNullOrWhiteSpace(d.Key)).Select(d => d.Key),
+            StringComparer.OrdinalIgnoreCase);
     }
+
+    /// <summary>
+    /// The keys only the system (System Admin) may hold (GU-96): never listed in a tenant's catalogue and
+    /// never allowed in a tenant policy. From the definitions' <see cref="PermissionDefinition.SystemOnly"/>
+    /// flag. Empty today: a key is added when something enforces it, and the first System-only one fills this.
+    /// </summary>
+    public IReadOnlySet<string> SystemOnlyKeys { get; }
+
+    /// <summary>Whether <paramref name="key"/> is System-only (compared without regard to case).</summary>
+    /// <param name="key">The permission key.</param>
+    public bool IsSystemOnly(string key) => SystemOnlyKeys.Contains(key);
 
     /// <summary>Every definition, in provider order.</summary>
     public IReadOnlyList<PermissionDefinition> All { get; }

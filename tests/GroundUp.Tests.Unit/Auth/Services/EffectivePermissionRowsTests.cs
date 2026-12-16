@@ -18,9 +18,9 @@ public sealed class EffectivePermissionRowsTests
     private static readonly Guid AcmeWest = Guid.NewGuid();
     private static readonly Dictionary<Guid, string> Names = new() { [Acme] = "Acme", [AcmeWest] = "Acme West" };
 
-    private static readonly PermissionDto DocsRead = new(Guid.NewGuid(), "docs.read", "Read docs", null, "docs");
-    private static readonly PermissionDto DocsWrite = new(Guid.NewGuid(), "docs.write", "Write docs", null, "docs");
-    private static readonly PermissionDto BillingView = new(Guid.NewGuid(), "billing.view", "View billing", null, "billing");
+    private static readonly PermissionDto DocsRead = new(Guid.NewGuid(), "docs.read", "Read docs", null, "docs", "docs", GroundUp.Auth.Core.Enums.PermissionAccessLevel.Read, []);
+    private static readonly PermissionDto DocsWrite = new(Guid.NewGuid(), "docs.write", "Write docs", null, "docs", "docs", GroundUp.Auth.Core.Enums.PermissionAccessLevel.Write, []);
+    private static readonly PermissionDto BillingView = new(Guid.NewGuid(), "billing.view", "View billing", null, "billing", "billing", GroundUp.Auth.Core.Enums.PermissionAccessLevel.Read, []);
     private static readonly PermissionDto[] Catalogue = [DocsRead, DocsWrite, BillingView];
 
     [Fact]

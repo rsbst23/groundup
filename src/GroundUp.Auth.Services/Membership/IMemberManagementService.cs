@@ -11,7 +11,7 @@ namespace GroundUp.Auth.Services.Membership;
 /// session's scope, else its tenant, else System. Registered by <c>AddGroundUpAuth</c> through the
 /// authorization proxy, so the permissions below are enforced for HTTP and SDK callers alike. Adding
 /// and removing members are checked by the service instead, because the right may be held at a scope
-/// above (with <c>auth.scopes.manage-below</c>). Role changes for members go through
+/// above (with <c>auth.scopes.delegate</c>). Role changes for members go through
 /// <see cref="Roles.IUserRoleService"/>.
 /// </summary>
 public interface IMemberManagementService
@@ -40,8 +40,8 @@ public interface IMemberManagementService
 
     /// <summary>
     /// Adds a member to the current scope (GU-105 design §5.4). The caller holds
-    /// <c>auth.members.manage</c> at the scope, or above it together with
-    /// <c>auth.scopes.manage-below</c>. The person must meet the level's membership rule (task 13: an
+    /// <c>auth.members.delete</c> at the scope, or above it together with
+    /// <c>auth.scopes.delegate</c>. The person must meet the level's membership rule (task 13: an
     /// Active member of the scope above, or of any scope above; nobody under rule None). Not
     /// allowed at System (see <see cref="AddSystemMemberAsync"/>) nor directly under System: people
     /// join an organization through organization creation, invitations and join links. An Inactive
@@ -89,8 +89,8 @@ public interface IMemberManagementService
     /// <summary>
     /// Removes a member from the current scope, like leaving: the membership and every membership of
     /// theirs below it become Inactive and their roles there are removed, in one transaction, and their
-    /// existing tokens for the tenant stop working. The caller holds <c>auth.members.manage</c> at the
-    /// scope, or above it together with <c>auth.scopes.manage-below</c>, and must be allowed to remove
+    /// existing tokens for the tenant stop working. The caller holds <c>auth.members.delete</c> at the
+    /// scope, or above it together with <c>auth.scopes.delegate</c>, and must be allowed to remove
     /// each role the member holds at the scope (so only an Admin can remove an Admin). The last active
     /// System Admin, and the last active Tenant Admin of a top-level tenant, cannot be removed.
     /// </summary>

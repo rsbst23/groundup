@@ -21,6 +21,20 @@ internal static class PermissionDefinitions
     public static PermissionDefinition Read(string key, params string[] requires)
         => Valid(key, PermissionAccessLevel.Read, requires);
 
+    /// <summary>
+    /// A test-only System-only key. No framework key is System-only since GU-118, so the tests of that
+    /// mechanism (hidden from a tenant's catalogue, refused in a tenant policy) use this one.
+    /// </summary>
+    public const string SystemOnlyKey = "platform.licenses.update";
+
+    /// <summary>The framework's definitions plus <see cref="SystemOnlyKey"/>.</summary>
+    public static PermissionCatalog CatalogWithASystemOnlyKey()
+        => new([
+            new AuthPermissionDefinitions(),
+            new SettingsPermissionDefinitions(),
+            Provider(Valid(SystemOnlyKey, PermissionAccessLevel.Write) with { SystemOnly = true })
+        ]);
+
     /// <summary>A provider that returns the given definitions.</summary>
     public static IPermissionDefinitionProvider Provider(params PermissionDefinition[] definitions)
         => new FixedProvider(definitions);

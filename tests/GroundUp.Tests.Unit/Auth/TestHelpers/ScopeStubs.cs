@@ -116,7 +116,7 @@ internal static class ScopeStubs
     public static void GivenManageBelow(IPermissionService permissions, Guid userId, Guid tenantId)
         => permissions.HasPermissionAtScopeAsync(
                 userId,
-                GroundUp.Auth.Core.PermissionKeysAuth.ScopesManageBelow,
+                GroundUp.Auth.Core.PermissionKeysAuth.ScopesDelegate,
                 Arg.Is<ScopeRef>(s => s.ScopeId == tenantId),
                 Arg.Any<CancellationToken>())
             .Returns(true);

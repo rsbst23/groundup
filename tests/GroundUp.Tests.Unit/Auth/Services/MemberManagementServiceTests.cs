@@ -337,7 +337,7 @@ public sealed class MemberManagementServiceTests
         (await _sut.RemoveMemberAsync(MemberId)).StatusCode.Should().Be(403);
 
         _permissions.HasPermissionAtScopeAsync(
-                CallerId, PermissionKeysAuth.ScopesManageBelow, Arg.Is<ScopeRef>(s => s.ScopeId == TenantId), Arg.Any<CancellationToken>())
+                CallerId, PermissionKeysAuth.ScopesDelegate, Arg.Is<ScopeRef>(s => s.ScopeId == TenantId), Arg.Any<CancellationToken>())
             .Returns(true);
         (await _sut.RemoveMemberAsync(MemberId)).Success.Should().BeTrue();
     }
@@ -700,13 +700,13 @@ public sealed class MemberManagementServiceTests
     /// <summary>The caller holds <c>auth.members.manage</c> at the scope (anywhere when null).</summary>
     private void GivenMembersManage(Guid? scopeId)
         => _permissions.HasPermissionAtScopeAsync(
-                CallerId, PermissionKeysAuth.MembersManage,
+                CallerId, PermissionKeysAuth.MembersDelete,
                 scopeId is { } id ? Arg.Is<ScopeRef>(s => s.ScopeId == id) : Arg.Any<ScopeRef>(),
                 Arg.Any<CancellationToken>())
             .Returns(true);
 
     private void GivenNoMembersManage()
-        => _permissions.HasPermissionAtScopeAsync(CallerId, PermissionKeysAuth.MembersManage, Arg.Any<ScopeRef>(), Arg.Any<CancellationToken>())
+        => _permissions.HasPermissionAtScopeAsync(CallerId, PermissionKeysAuth.MembersDelete, Arg.Any<ScopeRef>(), Arg.Any<CancellationToken>())
             .Returns(false);
 
     private static UserRoleDto Row(Guid userId, RoleDto role) => new(Guid.NewGuid(), userId, role.Id, role.TenantId, role.Name);

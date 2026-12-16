@@ -1,3 +1,4 @@
+using GroundUp.Auth.Core.Permissions;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Data.Postgres.Scopes;
 using GroundUp.Auth.Data.Postgres.Seeders;
@@ -72,7 +73,7 @@ public static class AuthServiceCollectionExtensions
                 sp.GetService<ICurrentScope>()));
 
         services.AddScoped<IPermissionRepository>(sp =>
-            new PermissionRepository(sp.GetRequiredService<AuthDbContext>()));
+            new PermissionRepository(sp.GetRequiredService<AuthDbContext>(), sp.GetRequiredService<PermissionCatalog>()));
 
         services.AddScoped<IUserTenantRepository>(sp =>
             new UserTenantRepository(

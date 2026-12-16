@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using FluentAssertions;
 using GroundUp.Auth.Core;
+using GroundUp.Tests.Host.Permissions;
 using GroundUp.Auth.Core.Entities;
 using GroundUp.Auth.Core.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -69,9 +70,9 @@ public sealed class MemberPermissionsApiTests : AdminApiTestBase
     {
         var org = await SeedOrganizationAsync();
         await SeedRoleWithEffectsAsync(org.TenantId, org.MemberId, "Editor", "Editors",
-            (PermissionKeysAuth.MembersRead, PermissionEffect.Allow), (PermissionKeysAuth.InvitationsSend, PermissionEffect.Allow));
+            (PermissionKeysAuth.MembersRead, PermissionEffect.Allow), (PermissionKeysAuth.InvitationsCreate, PermissionEffect.Allow));
         await SeedRoleWithEffectsAsync(org.TenantId, org.MemberId, "Auditor", "No invites",
-            (PermissionKeysAuth.InvitationsSend, PermissionEffect.Deny));
+            (PermissionKeysAuth.InvitationsCreate, PermissionEffect.Deny));
 
         var rows = await RowsAsync(org.AdminToken, org.MemberId, "pageSize=100");
 
@@ -80,7 +81,7 @@ public sealed class MemberPermissionsApiTests : AdminApiTestBase
         read.GetProperty("reason").GetInt32().Should().Be(ReasonPolicy);
         Source(read).GetProperty("policyName").GetString().Should().Be("Editors");
 
-        var invite = rows[PermissionKeysAuth.InvitationsSend];
+        var invite = rows[PermissionKeysAuth.InvitationsCreate];
         invite.GetProperty("effect").GetInt32().Should().Be(Denied);
         var deny = Source(invite);
         deny.GetProperty("policyName").GetString().Should().Be("No invites");
@@ -88,10 +89,10 @@ public sealed class MemberPermissionsApiTests : AdminApiTestBase
         deny.GetProperty("tenantName").GetString().Should().StartWith("Admin Org");
         deny.GetProperty("applies").GetBoolean().Should().BeTrue();
 
-        var other = rows[PermissionKeysAuth.RolesWrite];
+        var other = rows[PermissionKeysAuth.RolesUpdate];
         other.GetProperty("effect").GetInt32().Should().Be(NotGranted);
         other.GetProperty("reason").GetInt32().Should().Be(ReasonNone);
-        rows.Keys.Should().NotContain(PermissionKeysAuth.RolesAssignSystem, "System-only keys are not listed");
+        rows.Keys.Should().NotContain(TestHostPermissions.SystemOnlyKey, "System-only keys are not listed");
     }
 
     [Fact]
@@ -101,7 +102,7 @@ public sealed class MemberPermissionsApiTests : AdminApiTestBase
 
         var rows = await RowsAsync(org.AdminToken, org.AdminId, "pageSize=100");
 
-        rows[PermissionKeysAuth.RolesWrite].GetProperty("reason").GetInt32().Should().Be(ReasonTenantAdmin);
+        rows[PermissionKeysAuth.RolesUpdate].GetProperty("reason").GetInt32().Should().Be(ReasonTenantAdmin);
     }
 
     [Fact]
@@ -109,14 +110,14 @@ public sealed class MemberPermissionsApiTests : AdminApiTestBase
     {
         var org = await SeedOrganizationAsync();
         await SeedRoleWithEffectsAsync(org.TenantId, org.MemberId, "Auditor", "No invites",
-            (PermissionKeysAuth.InvitationsSend, PermissionEffect.Deny));
+            (PermissionKeysAuth.InvitationsCreate, PermissionEffect.Deny));
 
         var response = await SendAsync(HttpMethod.Get, $"/api/members/{org.MemberId}/permissions?filters[effect]=Denied", org.AdminToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         response.Headers.GetValues("X-Total-Count").Single().Should().Be("1");
         (await DataAsync(response)).GetProperty("items").EnumerateArray().Single()
-            .GetProperty("key").GetString().Should().Be(PermissionKeysAuth.InvitationsSend);
+            .GetProperty("key").GetString().Should().Be(PermissionKeysAuth.InvitationsCreate);
 
         var byKeyDesc = (await DataAsync(await SendAsync(HttpMethod.Get,
                 $"/api/members/{org.MemberId}/permissions?filters[module]=auth&sortBy=key%20desc&pageSize=2", org.AdminToken)))
@@ -154,17 +155,17 @@ public sealed class MemberPermissionsApiTests : AdminApiTestBase
         // The org's admin, as a plain member of the child with a Deny there
         await SeedMembershipAsync(org.AdminId, child);
         await SeedRoleWithEffectsAsync(child, org.AdminId, "Member", "No settings",
-            (PermissionKeysAuth.SettingsManage, PermissionEffect.Deny));
+            (PermissionKeysAuth.SettingsUpdate, PermissionEffect.Deny));
 
         var rows = await RowsAsync(org.AdminToken, org.AdminId, $"tenantId={child}&pageSize=100");
 
-        var settings = rows[PermissionKeysAuth.SettingsManage];
+        var settings = rows[PermissionKeysAuth.SettingsUpdate];
         settings.GetProperty("effect").GetInt32().Should().Be(Denied);
         Source(settings).GetProperty("tenantName").GetString().Should().StartWith("West");
         rows[PermissionKeysAuth.MembersRead].GetProperty("reason").GetInt32().Should().Be(ReasonTenantAdmin, "the parent's admin rights flow down");
 
         // In the org itself the child's Deny does not apply
-        (await RowsAsync(org.AdminToken, org.AdminId, "pageSize=100"))[PermissionKeysAuth.SettingsManage]
+        (await RowsAsync(org.AdminToken, org.AdminId, "pageSize=100"))[PermissionKeysAuth.SettingsUpdate]
             .GetProperty("effect").GetInt32().Should().Be(Allowed);
     }
 
@@ -186,13 +187,13 @@ public sealed class MemberPermissionsApiTests : AdminApiTestBase
         var org = await SeedOrganizationAsync();
         var (managerId, managerToken) = await SeedManagerAsync(org, PermissionKeysAuth.RolesAssign);
         var roleId = await SeedRoleWithEffectsAsync(org.TenantId, org.MemberId, "Restricted", "No billing",
-            (PermissionKeysAuth.MembersManage, PermissionEffect.Deny));
+            (PermissionKeysAuth.MembersDelete, PermissionEffect.Deny));
 
         var response = await SendAsync(HttpMethod.Delete, $"/api/members/{org.MemberId}/roles/{roleId}", managerToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden, managerId.ToString());
         (await ErrorCodeAsync(response)).Should().Be(AuthErrorCodes.PermissionNotHeld);
-        (await ErrorsAsync(response)).Should().Equal(PermissionKeysAuth.MembersManage);
+        (await ErrorsAsync(response)).Should().Equal(PermissionKeysAuth.MembersDelete);
 
         // The TenantAdmin holds everything
         (await SendAsync(HttpMethod.Delete, $"/api/members/{org.MemberId}/roles/{roleId}", org.AdminToken))
@@ -203,24 +204,24 @@ public sealed class MemberPermissionsApiTests : AdminApiTestBase
     public async Task RemoveMember_RoleDeniesAKeyTheCallerLacks_PermissionNotHeld()
     {
         var org = await SeedOrganizationAsync();
-        var (_, managerToken) = await SeedManagerAsync(org, PermissionKeysAuth.MembersManage, PermissionKeysAuth.RolesAssign);
+        var (_, managerToken) = await SeedManagerAsync(org, PermissionKeysAuth.MembersDelete, PermissionKeysAuth.RolesAssign);
         await SeedRoleWithEffectsAsync(org.TenantId, org.MemberId, "Restricted", "No exports",
-            (PermissionKeysAuth.PermissionsWrite, PermissionEffect.Deny));
+            (PermissionKeysAuth.PoliciesUpdate, PermissionEffect.Deny));
 
         var response = await SendAsync(HttpMethod.Delete, $"/api/members/{org.MemberId}", managerToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await ErrorCodeAsync(response)).Should().Be(AuthErrorCodes.PermissionNotHeld);
-        (await ErrorsAsync(response)).Should().Equal(PermissionKeysAuth.PermissionsWrite);
+        (await ErrorsAsync(response)).Should().Equal(PermissionKeysAuth.PoliciesUpdate);
     }
 
     [Fact]
     public async Task DetachPolicy_PolicyDeniesAKeyTheCallerLacks_PermissionNotHeld()
     {
         var org = await SeedOrganizationAsync();
-        var (_, managerToken) = await SeedManagerAsync(org, PermissionKeysAuth.RolesWrite);
+        var (_, managerToken) = await SeedManagerAsync(org, PermissionKeysAuth.RolePoliciesCreate, PermissionKeysAuth.RolePoliciesDelete);
         var roleId = await SeedRoleAsync(org.TenantId, "Limited");
-        var policyId = await SeedPolicyAsync(org.TenantId, "No members", (PermissionKeysAuth.MembersManage, PermissionEffect.Deny));
+        var policyId = await SeedPolicyAsync(org.TenantId, "No members", (PermissionKeysAuth.MembersDelete, PermissionEffect.Deny));
         (await SendAsync(HttpMethod.Post, $"/api/roles/{roleId}/policies/{policyId}", managerToken))
             .StatusCode.Should().Be(HttpStatusCode.Created, "attaching a Deny needs no hold");
 
@@ -228,7 +229,7 @@ public sealed class MemberPermissionsApiTests : AdminApiTestBase
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await ErrorCodeAsync(response)).Should().Be(AuthErrorCodes.PermissionNotHeld);
-        (await ErrorsAsync(response)).Should().Equal(PermissionKeysAuth.MembersManage);
+        (await ErrorsAsync(response)).Should().Equal(PermissionKeysAuth.MembersDelete);
     }
 
     // ── Helpers ───────────────────────────────────────────────────
@@ -238,8 +239,8 @@ public sealed class MemberPermissionsApiTests : AdminApiTestBase
         // The fixture does not run the permission seeder: make sure the keys looked up are in the catalogue
         foreach (var key in new[]
                  {
-                     PermissionKeysAuth.MembersRead, PermissionKeysAuth.InvitationsSend, PermissionKeysAuth.RolesWrite,
-                     PermissionKeysAuth.SettingsManage, PermissionKeysAuth.RolesAssignSystem
+                     PermissionKeysAuth.MembersRead, PermissionKeysAuth.InvitationsCreate, PermissionKeysAuth.RolesUpdate,
+                     PermissionKeysAuth.SettingsUpdate, TestHostPermissions.SystemOnlyKey
                  })
         {
             await EnsurePermissionAsync(key);

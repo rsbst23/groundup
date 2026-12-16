@@ -18,7 +18,7 @@ public interface IScopeDirectoryService
 
     /// <summary>
     /// A page of the scopes of one level directly under a parent scope. Every child for someone who may
-    /// manage below the parent (a System Admin, an Admin at or above it, <c>auth.scopes.manage-below</c>);
+    /// manage below the parent (a System Admin, an Admin at or above it, <c>auth.scopes.delegate</c>);
     /// otherwise the children the caller may open: an Active membership, or the child's implicit role
     /// for a member of the parent (GU-116). <paramref name="childLevelKey"/> may be left out when only
     /// one level sits under the parent's level.

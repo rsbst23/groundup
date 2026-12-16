@@ -99,7 +99,7 @@ internal sealed class ScopeDirectoryService : IScopeDirectoryService
         }
 
         // Every child for someone who may manage below the parent; else the ones they may open (GU-116)
-        if (await _rightFinder.FindAsync(userId, PermissionKeysAuth.ScopesManageBelow, parentChain, cancellationToken) is not null)
+        if (await _rightFinder.FindAsync(userId, PermissionKeysAuth.ScopesDelegate, parentChain, cancellationToken) is not null)
         {
             var page = onlyScopeIds is { Count: 0 }
                 ? ScopeNodePages.Empty(filter)

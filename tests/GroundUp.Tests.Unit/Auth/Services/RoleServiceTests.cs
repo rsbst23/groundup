@@ -219,10 +219,10 @@ public sealed class RoleServiceTests
     public async Task AttachPolicyAsync_SystemOnlyPermissionsToATenantRole_RefusedWithTheKeys()
     {
         var policyId = Guid.NewGuid();
-        var systemOnly = PermissionKeysAuth.SystemOnly.First();
+        var systemOnly = GroundUp.Tests.Unit.Auth.Permissions.PermissionDefinitions.SystemOnlyKey;
         _policies.GetDetailAsync(policyId, Arg.Any<ScopeChain>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<PolicyDetailDto>.Ok(new PolicyDetailDto(policyId, "Platform", null,
-                [new PolicyPermissionEntryDto(Guid.NewGuid(), systemOnly, systemOnly, null, "auth", PermissionEffect.Allow)], [])));
+                [new PolicyPermissionEntryDto(Guid.NewGuid(), systemOnly, systemOnly, null, "platform", "licenses", GroundUp.Auth.Core.Enums.PermissionAccessLevel.Write, [], PermissionEffect.Allow)], [])));
 
         var result = await _sut.AttachPolicyAsync(Editor.Id, policyId);
 
@@ -606,8 +606,8 @@ public sealed class RoleServiceTests
     private static readonly PolicyDetailDto EditorsPolicy = new(
         Guid.NewGuid(), "Editors", null,
         [
-            new PolicyPermissionEntryDto(Guid.NewGuid(), "docs.read", "Read docs", null, "docs", GroundUp.Auth.Core.Enums.PermissionEffect.Allow),
-            new PolicyPermissionEntryDto(Guid.NewGuid(), "docs.write", "Write docs", null, "docs", GroundUp.Auth.Core.Enums.PermissionEffect.Allow)
+            new PolicyPermissionEntryDto(Guid.NewGuid(), "docs.read", "Read docs", null, "docs", "docs", GroundUp.Auth.Core.Enums.PermissionAccessLevel.Read, [], GroundUp.Auth.Core.Enums.PermissionEffect.Allow),
+            new PolicyPermissionEntryDto(Guid.NewGuid(), "docs.write", "Write docs", null, "docs", "docs", GroundUp.Auth.Core.Enums.PermissionAccessLevel.Write, [], GroundUp.Auth.Core.Enums.PermissionEffect.Allow)
         ],
         []);
 
@@ -808,7 +808,7 @@ public sealed class RoleServiceTests
             new RoleGrantDto("docs.read", limits, "Limits", GroundUp.Auth.Core.Enums.PermissionEffect.Deny)
         ]));
         _permissionCatalogue.GetByKeysAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
-            .Returns(OperationResult<List<PermissionDto>>.Ok([new PermissionDto(Guid.NewGuid(), "docs.read", "Read docs", null, "docs")]));
+            .Returns(OperationResult<List<PermissionDto>>.Ok([new PermissionDto(Guid.NewGuid(), "docs.read", "Read docs", null, "docs", "docs", GroundUp.Auth.Core.Enums.PermissionAccessLevel.Read, [])]));
 
         var permission = (await _sut.GetPermissionsAsync(Editor.Id)).Data!.Permissions.Single();
 
@@ -837,7 +837,7 @@ public sealed class RoleServiceTests
         ]));
         _permissionCatalogue.GetByKeysAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<PermissionDto>>.Ok(
-                [new PermissionDto(Guid.NewGuid(), "docs.read", "Read docs", null, "docs"), new PermissionDto(Guid.NewGuid(), "docs.write", "Write docs", null, "docs")]));
+                [new PermissionDto(Guid.NewGuid(), "docs.read", "Read docs", null, "docs", "docs", GroundUp.Auth.Core.Enums.PermissionAccessLevel.Read, []), new PermissionDto(Guid.NewGuid(), "docs.write", "Write docs", null, "docs", "docs", GroundUp.Auth.Core.Enums.PermissionAccessLevel.Write, [])]));
 
         var result = (await _sut.GetPermissionsAsync(Editor.Id)).Data!;
 
@@ -876,15 +876,15 @@ public sealed class RoleServiceTests
     [InlineData(nameof(IRoleService.ListAsync), PermissionKeysAuth.RolesRead)]
     [InlineData(nameof(IRoleService.GetAsync), PermissionKeysAuth.RolesRead)]
     [InlineData(nameof(IRoleService.GetDefaultAsync), PermissionKeysAuth.RolesRead)]
-    [InlineData(nameof(IRoleService.CreateAsync), PermissionKeysAuth.RolesWrite)]
-    [InlineData(nameof(IRoleService.UpdateAsync), PermissionKeysAuth.RolesWrite)]
-    [InlineData(nameof(IRoleService.SetDefaultAsync), PermissionKeysAuth.RolesWrite)]
-    [InlineData(nameof(IRoleService.ClearDefaultAsync), PermissionKeysAuth.RolesWrite)]
+    [InlineData(nameof(IRoleService.CreateAsync), PermissionKeysAuth.RolesCreate)]
+    [InlineData(nameof(IRoleService.UpdateAsync), PermissionKeysAuth.RolesUpdate)]
+    [InlineData(nameof(IRoleService.SetDefaultAsync), PermissionKeysAuth.RolesUpdate)]
+    [InlineData(nameof(IRoleService.ClearDefaultAsync), PermissionKeysAuth.RolesUpdate)]
     [InlineData(nameof(IRoleService.DeleteAsync), PermissionKeysAuth.RolesDelete)]
     [InlineData(nameof(IRoleService.GetPoliciesAsync), PermissionKeysAuth.RolesRead)]
     [InlineData(nameof(IRoleService.GetPermissionsAsync), PermissionKeysAuth.RolesRead)]
-    [InlineData(nameof(IRoleService.AttachPolicyAsync), PermissionKeysAuth.RolesWrite)]
-    [InlineData(nameof(IRoleService.DetachPolicyAsync), PermissionKeysAuth.RolesWrite)]
+    [InlineData(nameof(IRoleService.AttachPolicyAsync), PermissionKeysAuth.RolePoliciesCreate)]
+    [InlineData(nameof(IRoleService.DetachPolicyAsync), PermissionKeysAuth.RolePoliciesDelete)]
     public void Interface_MethodRequiresPermission(string method, string permission)
     {
         var attribute = typeof(IRoleService).GetMethod(method)!.GetCustomAttribute<RequiresPermissionAttribute>();
@@ -958,6 +958,6 @@ public sealed class RoleServiceTests
             _currentUser, _currentScope, GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Chains(new Dictionary<Guid, Guid> { [TenantId] = ParentId }), _roles, _tenants,
             new RoleGrantPolicy(_userRoles, GroundUp.Tests.Unit.Auth.TestHelpers.RoleRepositoryStubs.WithoutGrants(_roles), _permissions, GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Chains(new Dictionary<Guid, Guid> { [TenantId] = ParentId }), GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Registry(), rules ?? []),
             _unitOfWork, new CreateRoleDtoValidator(), new UpdateRoleDtoValidator(),
-            _policies, _permissionCatalogue, new PermissionHoldGuard(_permissions), _cacheVersions,
+            _policies, _permissionCatalogue, GroundUp.Tests.Unit.Auth.Permissions.PermissionDefinitions.CatalogWithASystemOnlyKey(), new PermissionHoldGuard(_permissions), _cacheVersions,
             NullLogger<RoleService>.Instance, withEventBus ? _eventBus : null, GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Registry());
 }

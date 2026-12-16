@@ -137,7 +137,7 @@ public sealed class SettingsTreeApiTests : AdminApiTestBase, IAsyncLifetime
         var org = await SeedOrganizationAsync();
         var caseA = await CreateTeamAsync(org, "A");
         var caseB = await CreateTeamAsync(org, "B");
-        await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.SettingsRead, PermissionKeysAuth.SettingsReadBelow);
+        await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.SettingsRead, PermissionKeysAuth.SettingsBelowRead);
 
         var children = await ChildrenAsync(org.MemberToken, org, overridesOnly: false);
 

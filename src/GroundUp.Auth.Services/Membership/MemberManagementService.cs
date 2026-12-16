@@ -1,4 +1,5 @@
 using GroundUp.Auth.Core;
+using GroundUp.Auth.Core.Permissions;
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Abstractions;
@@ -40,6 +41,7 @@ internal sealed class MemberManagementService : IMemberManagementService
     private readonly ScopeRightFinder _rightFinder;
     private readonly ILogger<MemberManagementService> _logger;
     private readonly IPermissionRepository? _permissionRepository;
+    private readonly PermissionCatalog? _catalog;
     private readonly IUserRoleService? _userRoleService;
     private readonly GroundUp.Auth.Services.Scopes.ImplicitAccess? _implicitAccess;
 
@@ -68,7 +70,8 @@ internal sealed class MemberManagementService : IMemberManagementService
         ILogger<MemberManagementService> logger,
         IPermissionRepository? permissionRepository = null,
         IUserRoleService? userRoleService = null,
-        GroundUp.Auth.Services.Scopes.ImplicitAccess? implicitAccess = null)
+        GroundUp.Auth.Services.Scopes.ImplicitAccess? implicitAccess = null,
+        PermissionCatalog? catalog = null)
     {
         _currentUser = currentUser;
         _currentScope = currentScope;
@@ -91,6 +94,7 @@ internal sealed class MemberManagementService : IMemberManagementService
         _permissionRepository = permissionRepository;
         _userRoleService = userRoleService;
         _implicitAccess = implicitAccess;
+        _catalog = catalog;
     }
 
     /// <inheritdoc />
@@ -281,7 +285,7 @@ internal sealed class MemberManagementService : IMemberManagementService
             return OperationResult<MemberRemovalDto>.NotFound("Scope not found.");
         }
 
-        if (await _rightFinder.FindAsync(_currentUser.UserId, PermissionKeysAuth.MembersManage, chain, cancellationToken) is null)
+        if (await _rightFinder.FindAsync(_currentUser.UserId, PermissionKeysAuth.MembersDelete, chain, cancellationToken) is null)
         {
             return OperationResult<MemberRemovalDto>.Forbidden("You do not have permission to remove members here.");
         }
@@ -330,7 +334,7 @@ internal sealed class MemberManagementService : IMemberManagementService
         }
 
         // Removing a member removes their roles, so the caller must be allowed to remove each of them.
-        // Without this a holder of auth.members.manage could remove an Admin.
+        // Without this a holder of auth.members.delete could remove an Admin.
         var rolesCheck = await CheckCanRemoveRolesAsync(userId, scope, cancellationToken);
         if (!rolesCheck.Success)
         {
@@ -421,7 +425,7 @@ internal sealed class MemberManagementService : IMemberManagementService
         var scopeNames = report.Chain.Nodes.ToDictionary(n => n.Scope.ScopeId, n => n.Name);
         var rows = EffectivePermissionRows.Build(
             report,
-            catalogue.Data.Where(p => !PermissionKeysAuth.SystemOnly.Contains(p.Key)),
+            catalogue.Data.Where(p => !(_catalog?.IsSystemOnly(p.Key) ?? false)),
             scopeNames);
         return OperationResult<PaginatedData<EffectivePermissionDto>>.Ok(EffectivePermissionRows.Page(rows, filterParams));
     }
@@ -561,7 +565,7 @@ internal sealed class MemberManagementService : IMemberManagementService
 
     /// <summary>
     /// Whether the caller may add members at the current scope at all: not at System nor directly under
-    /// it (D2), with <c>auth.members.manage</c> (<see cref="ScopeRightFinder"/>), and not at a level with
+    /// it (D2), with <c>auth.members.delete</c> (<see cref="ScopeRightFinder"/>), and not at a level with
     /// rule <see cref="MembershipRule.None"/> (task 13).
     /// </summary>
     private async Task<OperationResult<AddTarget>> CheckAddHereAsync(CancellationToken cancellationToken)
@@ -584,7 +588,7 @@ internal sealed class MemberManagementService : IMemberManagementService
                 "People join an organization through an invitation or a join link, not by being added directly.");
         }
 
-        if (await _rightFinder.FindAsync(_currentUser.UserId, PermissionKeysAuth.MembersManage, chain, cancellationToken) is null)
+        if (await _rightFinder.FindAsync(_currentUser.UserId, PermissionKeysAuth.MembersDelete, chain, cancellationToken) is null)
         {
             return OperationResult<AddTarget>.Forbidden("You do not have permission to add members here.");
         }

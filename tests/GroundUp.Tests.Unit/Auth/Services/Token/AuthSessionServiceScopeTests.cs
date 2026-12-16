@@ -157,7 +157,7 @@ public sealed class AuthSessionServiceScopeTests
         _scoped.GetAsync(_userId, new ScopeRef(Team.Id, _teamId), Arg.Any<CancellationToken>())
             .Returns(OperationResult<MembershipDto>.NotFound());
         _permissions.HasPermissionAtScopeAsync(
-                _userId, GroundUp.Auth.Core.PermissionKeysAuth.ScopesManageBelow, new ScopeRef(Tenant.Id, _tenantId), Arg.Any<CancellationToken>())
+                _userId, GroundUp.Auth.Core.PermissionKeysAuth.ScopesDelegate, new ScopeRef(Tenant.Id, _tenantId), Arg.Any<CancellationToken>())
             .Returns(true);
 
         var result = await _sut.SetScopeAsync(_userId, "team", _teamId, _authTime);
@@ -296,7 +296,7 @@ public sealed class AuthSessionServiceScopeTests
     public async Task ListSwitchableScopesAsync_MayManageBelowTheParent_ReturnsEveryChild()
     {
         _permissions.HasPermissionAtScopeAsync(
-                _userId, GroundUp.Auth.Core.PermissionKeysAuth.ScopesManageBelow, new ScopeRef(Tenant.Id, _tenantId), Arg.Any<CancellationToken>())
+                _userId, GroundUp.Auth.Core.PermissionKeysAuth.ScopesDelegate, new ScopeRef(Tenant.Id, _tenantId), Arg.Any<CancellationToken>())
             .Returns(true);
         var filter = new FilterParams { PageNumber = 1, PageSize = 10, SearchTerm = "case" };
         _teams.GetChildrenAsync("tenant", _tenantId, filter, null, Arg.Any<CancellationToken>())

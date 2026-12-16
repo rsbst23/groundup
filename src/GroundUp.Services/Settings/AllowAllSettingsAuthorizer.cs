@@ -28,7 +28,11 @@ public sealed class AllowAllSettingsAuthorizer : ISettingsAuthorizer
         => Task.FromResult(true);
 
     /// <inheritdoc />
-    public Task<bool> CanManageAsync(ScopeRef scope, CancellationToken cancellationToken = default)
+    public Task<bool> CanUpdateAsync(ScopeRef scope, CancellationToken cancellationToken = default)
+        => Task.FromResult(true);
+
+    /// <inheritdoc />
+    public Task<bool> CanDeleteAsync(ScopeRef scope, CancellationToken cancellationToken = default)
         => Task.FromResult(true);
 
     /// <inheritdoc />

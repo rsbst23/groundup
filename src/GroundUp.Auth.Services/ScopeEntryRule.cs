@@ -9,7 +9,7 @@ namespace GroundUp.Auth.Services;
 /// Who may make a scope their current one (GU-105 design §6), shared by the session (set-scope,
 /// set-tenant, refresh) and the scope picker (task 13): a System Admin, an Active member there, a
 /// holder of a role counted there (a parent tenant's role in a child tenant), or someone who may manage
-/// it from above (<see cref="PermissionKeysAuth.ScopesManageBelow"/> at its parent or higher). The
+/// it from above (<see cref="PermissionKeysAuth.ScopesDelegate"/> at its parent or higher). The
 /// permission checks are cached per user, so asking for several scopes of one chain is cheap.
 /// </summary>
 internal sealed class ScopeEntryRule
@@ -59,12 +59,12 @@ internal sealed class ScopeEntryRule
     }
 
     /// <summary>
-    /// Whether the user may manage the scopes below the chain's scope: <c>auth.scopes.manage-below</c>
+    /// Whether the user may manage the scopes below the chain's scope: <c>auth.scopes.delegate</c>
     /// there or above (<see cref="ScopeRightFinder"/>). System Admins and Admins hold it.
     /// </summary>
     /// <param name="userId">The user.</param>
     /// <param name="chain">The scope's chain, the scope first.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     public async Task<bool> CanManageBelowAsync(Guid userId, ScopeChain chain, CancellationToken cancellationToken = default)
-        => await _rightFinder.FindAsync(userId, PermissionKeysAuth.ScopesManageBelow, chain, cancellationToken) is not null;
+        => await _rightFinder.FindAsync(userId, PermissionKeysAuth.ScopesDelegate, chain, cancellationToken) is not null;
 }

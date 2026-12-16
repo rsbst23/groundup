@@ -13,7 +13,7 @@ public interface IPermissionRepository : IBaseRepository<PermissionDto>
 {
     /// <summary>
     /// A page of the permission catalogue a tenant policy can grant (GU-97d): System-only keys are never
-    /// listed. Sort: <c>name</c>, <c>key</c>, <c>module</c>; filter: <c>module</c>; search: name, key and
+    /// listed. Sort: <c>name</c>, <c>key</c>, <c>module</c>, <c>resource</c>, <c>accessLevel</c>; filters: <c>module</c>, <c>resource</c>, <c>accessLevel</c>, <c>key</c> (several values allowed); search: name, key and
     /// description. By module then key unless sorted. Other fields are ignored.
     /// </summary>
     /// <param name="filterParams">Paging, sorting, filters and search.</param>
@@ -25,6 +25,14 @@ public interface IPermissionRepository : IBaseRepository<PermissionDto>
     /// <summary>The modules of the catalogue (without System-only keys), sorted.</summary>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task<OperationResult<List<string>>> ListModulesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The resources of the catalogue (without System-only keys), sorted, optionally of one module: the
+    /// choices of the policy editor's Resource filter (GU-118).
+    /// </summary>
+    /// <param name="module">Only this module's resources; null or empty for all.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<OperationResult<List<string>>> ListResourcesAsync(string? module, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Retrieves a permission by its unique programmatic key.

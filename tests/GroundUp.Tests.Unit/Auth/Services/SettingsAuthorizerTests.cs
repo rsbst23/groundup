@@ -204,61 +204,84 @@ public sealed class SettingsAuthorizerTests
     }
 
     [Fact]
-    public async Task Write_ManageAtTheScope_Allowed()
+    public async Task Write_UpdateAtTheScope_Allowed()
     {
-        Decide(PermissionKeysAuth.SettingsManage, Team, EffectiveDecision.Allowed);
+        Decide(PermissionKeysAuth.SettingsUpdate, Team, EffectiveDecision.Allowed);
 
         Assert.Equal(SettingsAuthorizationResult.Allowed, await WriteAsync(Team));
     }
 
-    [Fact]
-    public async Task Write_ManageAtTheParentWithoutBelow_Forbidden()
+    [Theory]
+    [InlineData(PermissionKeysAuth.SettingsRead)]
+    [InlineData(PermissionKeysAuth.SettingsDelete)]
+    [InlineData(PermissionKeysAuth.SettingsBelowUpdate)]
+    public async Task Write_AnotherKeyAtTheScope_DoesNotAllowIt(string key)
     {
-        Decide(PermissionKeysAuth.SettingsManage, Tenant, EffectiveDecision.Allowed);
+        // One key per operation, never implied (GU-118): only settings.update sets a value
+        Decide(key, Team, EffectiveDecision.Allowed);
 
         Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Team));
     }
 
     [Fact]
-    public async Task Write_ManageBelowAtTheParent_Allowed()
+    public async Task Write_UpdateAtTheParentWithoutBelow_Forbidden()
     {
-        Decide(PermissionKeysAuth.SettingsManageBelow, Tenant, EffectiveDecision.Allowed);
+        Decide(PermissionKeysAuth.SettingsUpdate, Tenant, EffectiveDecision.Allowed);
+
+        Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Team));
+    }
+
+    [Fact]
+    public async Task Write_BelowUpdateAtTheParent_Allowed()
+    {
+        Decide(PermissionKeysAuth.SettingsBelowUpdate, Tenant, EffectiveDecision.Allowed);
 
         Assert.Equal(SettingsAuthorizationResult.Allowed, await WriteAsync(Team));
     }
 
+    [Theory]
+    [InlineData(PermissionKeysAuth.SettingsBelowRead)]
+    [InlineData(PermissionKeysAuth.SettingsBelowDelete)]
+    [InlineData(PermissionKeysAuth.SettingsUpdate)]
+    public async Task Write_AnotherKeyAtTheParent_DoesNotAllowIt(string key)
+    {
+        Decide(key, Tenant, EffectiveDecision.Allowed);
+
+        Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Team));
+    }
+
     [Fact]
-    public async Task Write_ManageBelowAtTheGrandparent_Allowed()
+    public async Task Write_BelowUpdateAtTheGrandparent_Allowed()
     {
         InScope(System);
-        Decide(PermissionKeysAuth.SettingsManageBelow, System, EffectiveDecision.Allowed);
+        Decide(PermissionKeysAuth.SettingsBelowUpdate, System, EffectiveDecision.Allowed);
 
         Assert.Equal(SettingsAuthorizationResult.Allowed, await WriteAsync(Team));
     }
 
     [Fact]
-    public async Task Write_ManageBelowAtTheScopeItself_DoesNotCount()
+    public async Task Write_BelowUpdateAtTheScopeItself_DoesNotCount()
     {
-        Decide(PermissionKeysAuth.SettingsManageBelow, Team, EffectiveDecision.Allowed);
+        Decide(PermissionKeysAuth.SettingsBelowUpdate, Team, EffectiveDecision.Allowed);
 
         Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Team));
     }
 
     [Fact]
-    public async Task Write_DenyAtTheScope_BeatsManageBelowAbove()
+    public async Task Write_DenyAtTheScope_BeatsBelowUpdateAbove()
     {
-        Decide(PermissionKeysAuth.SettingsManage, Team, EffectiveDecision.Denied);
-        Decide(PermissionKeysAuth.SettingsManageBelow, Tenant, EffectiveDecision.Allowed);
+        Decide(PermissionKeysAuth.SettingsUpdate, Team, EffectiveDecision.Denied);
+        Decide(PermissionKeysAuth.SettingsBelowUpdate, Tenant, EffectiveDecision.Allowed);
 
         Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Team));
     }
 
     [Fact]
-    public async Task Write_ManageBelowDeniedAtTheParent_RefusedEvenIfAllowedHigher()
+    public async Task Write_BelowUpdateDeniedAtTheParent_RefusedEvenIfAllowedHigher()
     {
         InScope(System);
-        Decide(PermissionKeysAuth.SettingsManageBelow, Tenant, EffectiveDecision.Denied);
-        Decide(PermissionKeysAuth.SettingsManageBelow, System, EffectiveDecision.Allowed);
+        Decide(PermissionKeysAuth.SettingsBelowUpdate, Tenant, EffectiveDecision.Denied);
+        Decide(PermissionKeysAuth.SettingsBelowUpdate, System, EffectiveDecision.Allowed);
 
         Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Team));
     }
@@ -266,7 +289,7 @@ public sealed class SettingsAuthorizerTests
     [Fact]
     public async Task Write_AboveTheRequestScopeWithPermission_Forbidden()
     {
-        Decide(PermissionKeysAuth.SettingsManage, Tenant, EffectiveDecision.Allowed);
+        Decide(PermissionKeysAuth.SettingsUpdate, Tenant, EffectiveDecision.Allowed);
 
         Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Tenant, ScopeLevelKeys.Tenant));
     }
@@ -275,7 +298,7 @@ public sealed class SettingsAuthorizerTests
     public async Task Write_NoRequestScope_Forbidden()
     {
         InScope(null);
-        Decide(PermissionKeysAuth.SettingsManage, Team, EffectiveDecision.Allowed);
+        Decide(PermissionKeysAuth.SettingsUpdate, Team, EffectiveDecision.Allowed);
 
         Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(Team));
     }
@@ -289,10 +312,35 @@ public sealed class SettingsAuthorizerTests
         Assert.Equal(SettingsAuthorizationResult.Forbidden, await WriteAsync(unknown));
     }
 
+    // -- Deletes: settings.delete, never settings.update --
+
     [Fact]
-    public async Task Delete_ManageAtTheScope_Allowed()
+    public async Task Delete_DeleteAtTheScope_Allowed()
     {
-        Decide(PermissionKeysAuth.SettingsManage, Team, EffectiveDecision.Allowed);
+        Decide(PermissionKeysAuth.SettingsDelete, Team, EffectiveDecision.Allowed);
+
+        var result = await Create().AuthorizeDeleteAsync(SessionKey, TeamLevelId, "team", Team.ScopeId);
+
+        Assert.Equal(SettingsAuthorizationResult.Allowed, result);
+    }
+
+    [Theory]
+    [InlineData(PermissionKeysAuth.SettingsRead)]
+    [InlineData(PermissionKeysAuth.SettingsUpdate)]
+    [InlineData(PermissionKeysAuth.SettingsBelowDelete)]
+    public async Task Delete_AnotherKeyAtTheScope_DoesNotAllowIt(string key)
+    {
+        Decide(key, Team, EffectiveDecision.Allowed);
+
+        var result = await Create().AuthorizeDeleteAsync(SessionKey, TeamLevelId, "team", Team.ScopeId);
+
+        Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
+    }
+
+    [Fact]
+    public async Task Delete_BelowDeleteAtTheParent_Allowed()
+    {
+        Decide(PermissionKeysAuth.SettingsBelowDelete, Tenant, EffectiveDecision.Allowed);
 
         var result = await Create().AuthorizeDeleteAsync(SessionKey, TeamLevelId, "team", Team.ScopeId);
 
@@ -300,42 +348,88 @@ public sealed class SettingsAuthorizerTests
     }
 
     [Fact]
-    public async Task CanManage_SameRulesWithoutLogging()
+    public async Task Delete_BelowUpdateAtTheParent_Forbidden()
     {
-        Decide(PermissionKeysAuth.SettingsManageBelow, Tenant, EffectiveDecision.Allowed);
+        Decide(PermissionKeysAuth.SettingsBelowUpdate, Tenant, EffectiveDecision.Allowed);
 
-        Assert.True(await Create().CanManageAsync(Team));
-        Assert.False(await Create().CanManageAsync(Tenant));
-    }
+        var result = await Create().AuthorizeDeleteAsync(SessionKey, TeamLevelId, "team", Team.ScopeId);
 
-    // ── Reads ─────────────────────────────────────────────────────
-
-    [Theory]
-    [InlineData(PermissionKeysAuth.SettingsRead)]
-    [InlineData(PermissionKeysAuth.SettingsManage)]
-    public async Task CanRead_ReadOrManageAtTheScope_True(string key)
-    {
-        Decide(key, Team, EffectiveDecision.Allowed);
-
-        Assert.True(await Create().CanReadAsync(Team));
-    }
-
-    [Theory]
-    [InlineData(PermissionKeysAuth.SettingsReadBelow)]
-    [InlineData(PermissionKeysAuth.SettingsManageBelow)]
-    public async Task CanRead_ReadOrManageBelowAbove_True(string key)
-    {
-        Decide(key, Tenant, EffectiveDecision.Allowed);
-
-        Assert.True(await Create().CanReadAsync(Team));
+        Assert.Equal(SettingsAuthorizationResult.Forbidden, result);
     }
 
     [Fact]
-    public async Task CanRead_ReadDeniedAtTheScope_BeatsReadBelowAbove()
+    public async Task CanUpdate_SameRulesWithoutLogging()
+    {
+        Decide(PermissionKeysAuth.SettingsBelowUpdate, Tenant, EffectiveDecision.Allowed);
+
+        Assert.True(await Create().CanUpdateAsync(Team));
+        Assert.False(await Create().CanUpdateAsync(Tenant));
+    }
+
+    [Fact]
+    public async Task CanDelete_SameRulesWithoutLogging()
+    {
+        Decide(PermissionKeysAuth.SettingsBelowDelete, Tenant, EffectiveDecision.Allowed);
+
+        Assert.True(await Create().CanDeleteAsync(Team));
+        Assert.False(await Create().CanDeleteAsync(Tenant));
+    }
+
+    [Fact]
+    public async Task CanUpdateAndCanDelete_AreSeparateRights()
+    {
+        Decide(PermissionKeysAuth.SettingsUpdate, Team, EffectiveDecision.Allowed);
+
+        Assert.True(await Create().CanUpdateAsync(Team));
+        Assert.False(await Create().CanDeleteAsync(Team));
+    }
+
+    // -- Reads: settings.read at the scope, settings.below.read above --
+
+    [Fact]
+    public async Task CanRead_ReadAtTheScope_True()
+    {
+        Decide(PermissionKeysAuth.SettingsRead, Team, EffectiveDecision.Allowed);
+
+        Assert.True(await Create().CanReadAsync(Team));
+    }
+
+    [Theory]
+    [InlineData(PermissionKeysAuth.SettingsUpdate)]
+    [InlineData(PermissionKeysAuth.SettingsDelete)]
+    [InlineData(PermissionKeysAuth.SettingsBelowRead)]
+    public async Task CanRead_AnotherKeyAtTheScope_DoesNotAllowIt(string key)
+    {
+        // Setting a value does not allow reading it (GU-118: nothing implied)
+        Decide(key, Team, EffectiveDecision.Allowed);
+
+        Assert.False(await Create().CanReadAsync(Team));
+    }
+
+    [Fact]
+    public async Task CanRead_BelowReadAbove_True()
+    {
+        Decide(PermissionKeysAuth.SettingsBelowRead, Tenant, EffectiveDecision.Allowed);
+
+        Assert.True(await Create().CanReadAsync(Team));
+    }
+
+    [Theory]
+    [InlineData(PermissionKeysAuth.SettingsBelowUpdate)]
+    [InlineData(PermissionKeysAuth.SettingsBelowDelete)]
+    [InlineData(PermissionKeysAuth.SettingsRead)]
+    public async Task CanRead_AnotherKeyAbove_DoesNotAllowIt(string key)
+    {
+        Decide(key, Tenant, EffectiveDecision.Allowed);
+
+        Assert.False(await Create().CanReadAsync(Team));
+    }
+
+    [Fact]
+    public async Task CanRead_ReadDeniedAtTheScope_BeatsBelowReadAbove()
     {
         Decide(PermissionKeysAuth.SettingsRead, Team, EffectiveDecision.Denied);
-        Decide(PermissionKeysAuth.SettingsManage, Team, EffectiveDecision.Allowed);
-        Decide(PermissionKeysAuth.SettingsReadBelow, Tenant, EffectiveDecision.Allowed);
+        Decide(PermissionKeysAuth.SettingsBelowRead, Tenant, EffectiveDecision.Allowed);
 
         Assert.False(await Create().CanReadAsync(Team));
     }
@@ -362,12 +456,11 @@ public sealed class SettingsAuthorizerTests
         Assert.False(await Create().CanReadAsync(Team));
     }
 
-    // ── Children in the settings tree ─────────────────────────────
+    // -- Children in the settings tree --
 
     [Theory]
-    [InlineData(PermissionKeysAuth.SettingsReadBelow)]
-    [InlineData(PermissionKeysAuth.SettingsManageBelow)]
-    [InlineData(PermissionKeysAuth.ScopesManageBelow)]
+    [InlineData(PermissionKeysAuth.SettingsBelowRead)]
+    [InlineData(PermissionKeysAuth.ScopesDelegate)]
     public async Task SeesAllChildren_BelowRightAtTheParent_True(string key)
     {
         Decide(key, Tenant, EffectiveDecision.Allowed);
@@ -375,10 +468,21 @@ public sealed class SettingsAuthorizerTests
         Assert.True(await Create().SeesAllChildrenAsync(Tenant));
     }
 
+    [Theory]
+    [InlineData(PermissionKeysAuth.SettingsBelowUpdate)]
+    [InlineData(PermissionKeysAuth.SettingsBelowDelete)]
+    public async Task SeesAllChildren_ChangingBelowWithoutReadingBelow_False(string key)
+    {
+        // Changing settings below does not let someone see which scopes are below (GU-118: nothing implied)
+        Decide(key, Tenant, EffectiveDecision.Allowed);
+
+        Assert.False(await Create().SeesAllChildrenAsync(Tenant));
+    }
+
     [Fact]
     public async Task SeesAllChildren_BelowRightAboveTheParent_True()
     {
-        Decide(PermissionKeysAuth.SettingsReadBelow, System, EffectiveDecision.Allowed);
+        Decide(PermissionKeysAuth.SettingsBelowRead, System, EffectiveDecision.Allowed);
 
         Assert.True(await Create().SeesAllChildrenAsync(Tenant));
     }
@@ -406,7 +510,6 @@ public sealed class SettingsAuthorizerTests
 
         Assert.False(await Create().SeesAllChildrenAsync(Tenant));
     }
-
     // ── Registration ──────────────────────────────────────────────
 
     [Fact]

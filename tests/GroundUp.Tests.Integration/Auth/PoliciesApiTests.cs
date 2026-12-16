@@ -1,6 +1,7 @@
 using System.Net;
 using FluentAssertions;
 using GroundUp.Auth.Core;
+using GroundUp.Tests.Host.Permissions;
 using GroundUp.Auth.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,7 +26,7 @@ public sealed class PoliciesApiTests : AdminApiTestBase
     {
         var org = await SeedOrganizationAsync();
         await EnsurePermissionAsync(PermissionKeysAuth.MembersRead);
-        foreach (var key in PermissionKeysAuth.SystemOnly)
+        foreach (var key in TestHostPermissions.SystemOnlyKeys)
         {
             await EnsurePermissionAsync(key);
         }
@@ -38,7 +39,7 @@ public sealed class PoliciesApiTests : AdminApiTestBase
         items.Select(p => p.GetProperty("module").GetString()).Should().BeInAscendingOrder(StringComparer.Ordinal);
         var keys = items.Select(p => p.GetProperty("key").GetString()).ToList();
         keys.Should().Contain(PermissionKeysAuth.MembersRead);
-        keys.Should().NotContain(PermissionKeysAuth.SystemOnly);
+        keys.Should().NotContain(TestHostPermissions.SystemOnlyKeys);
     }
 
     [Fact]
@@ -58,7 +59,7 @@ public sealed class PoliciesApiTests : AdminApiTestBase
     {
         var org = await SeedOrganizationAsync();
         await EnsurePermissionAsync(PermissionKeysAuth.MembersRead);
-        await EnsurePermissionAsync(PermissionKeysAuth.InvitationsSend);
+        await EnsurePermissionAsync(PermissionKeysAuth.InvitationsCreate);
 
         var created = await SendAsync(HttpMethod.Post, "/api/policies", org.AdminToken,
             new { name = " Member Admins ", description = "Manage members", permissionKeys = new[] { PermissionKeysAuth.MembersRead } });
@@ -75,10 +76,10 @@ public sealed class PoliciesApiTests : AdminApiTestBase
         (await DataAsync(renamed)).GetProperty("name").GetString().Should().Be("Membership");
 
         var set = await SendAsync(HttpMethod.Put, $"/api/policies/{id}/permissions", org.AdminToken,
-            new { permissionKeys = new[] { PermissionKeysAuth.InvitationsSend } });
+            new { permissionKeys = new[] { PermissionKeysAuth.InvitationsCreate } });
         set.StatusCode.Should().Be(HttpStatusCode.OK);
         (await DataAsync(set)).GetProperty("permissions").EnumerateArray().Select(p => p.GetProperty("key").GetString())
-            .Should().Equal(PermissionKeysAuth.InvitationsSend);
+            .Should().Equal(PermissionKeysAuth.InvitationsCreate);
 
         await using (var context = Fixture.CreateAuthDbContext())
         {
@@ -148,16 +149,16 @@ public sealed class PoliciesApiTests : AdminApiTestBase
     public async Task Create_UnknownAndSystemOnlyKeys_BadRequest()
     {
         var org = await SeedOrganizationAsync();
-        await EnsurePermissionAsync(PermissionKeysAuth.RolesAssignSystem);
+        await EnsurePermissionAsync(TestHostPermissions.SystemOnlyKey);
 
         var response = await SendAsync(HttpMethod.Post, "/api/policies", org.AdminToken,
-            new { name = "Bad", permissionKeys = new[] { "nope.nope.nope", PermissionKeysAuth.RolesAssignSystem } });
+            new { name = "Bad", permissionKeys = new[] { "nope.nope.nope", TestHostPermissions.SystemOnlyKey } });
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var errors = await ErrorsAsync(response);
         errors.Should().HaveCount(2);
         errors.Should().Contain(e => e.Contains("nope.nope.nope"));
-        errors.Should().Contain(e => e.Contains(PermissionKeysAuth.RolesAssignSystem));
+        errors.Should().Contain(e => e.Contains(TestHostPermissions.SystemOnlyKey));
         await using var context = Fixture.CreateAuthDbContext();
         (await context.Policies.AnyAsync(p => p.OwnerScopeId == org.TenantId && p.Name == "Bad")).Should().BeFalse();
     }
@@ -227,7 +228,7 @@ public sealed class PoliciesApiTests : AdminApiTestBase
     {
         var org = await SeedOrganizationAsync();
         await EnsurePermissionAsync(PermissionKeysAuth.MembersRead);
-        await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.PermissionsRead, PermissionKeysAuth.PermissionsWrite);
+        await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.PermissionsRead, PermissionKeysAuth.PoliciesCreate, PermissionKeysAuth.PoliciesUpdate);
         var policyId = (await DataAsync(await SendAsync(HttpMethod.Post, "/api/policies", org.MemberToken, new { name = "Member made" })))
             .GetProperty("id").GetGuid();
 
@@ -246,11 +247,11 @@ public sealed class PoliciesApiTests : AdminApiTestBase
     public async Task Create_MemberWithKeysTheyLack_PermissionNotHeld()
     {
         var org = await SeedOrganizationAsync();
-        await EnsurePermissionAsync(PermissionKeysAuth.MembersManage);
-        await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.PermissionsWrite);
+        await EnsurePermissionAsync(PermissionKeysAuth.MembersDelete);
+        await GrantPermissionsAsync(org, org.MemberId, PermissionKeysAuth.PoliciesCreate);
 
         var response = await SendAsync(HttpMethod.Post, "/api/policies", org.MemberToken,
-            new { name = "Grab", permissionKeys = new[] { PermissionKeysAuth.MembersManage } });
+            new { name = "Grab", permissionKeys = new[] { PermissionKeysAuth.MembersDelete } });
 
         (await ErrorCodeAsync(response)).Should().Be(AuthErrorCodes.PermissionNotHeld);
     }

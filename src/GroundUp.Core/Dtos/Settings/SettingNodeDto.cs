@@ -15,7 +15,8 @@ namespace GroundUp.Core.Dtos.Settings;
 /// <param name="SourceLevelKey">Where the effective value comes from; null for the definition default.</param>
 /// <param name="SourceScopeId">Where the effective value comes from; null for the definition default.</param>
 /// <param name="CanRead">Whether the caller may read settings here.</param>
-/// <param name="CanEdit">Whether the caller may change the value here.</param>
+/// <param name="CanEdit">Whether the caller may set the value here (the update right).</param>
+/// <param name="CanDelete">Whether the caller may clear the value here (the delete right; a separate right from <paramref name="CanEdit"/>).</param>
 /// <param name="LevelAllowed">Whether the setting can be set at this level at all.</param>
 /// <param name="CanHaveChildren">Whether scopes can sit under this one (the client finds an empty branch when it opens it).</param>
 /// <param name="Key">The scope's key at its level, for links to it (GU-117); null for System and levels without keys.</param>
@@ -32,6 +33,7 @@ public sealed record SettingNodeDto(
     Guid? SourceScopeId,
     bool CanRead,
     bool CanEdit,
+    bool CanDelete,
     bool LevelAllowed,
     bool CanHaveChildren,
     string? Key = null);

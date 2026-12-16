@@ -40,7 +40,7 @@ public sealed class SettingsService : ISettingsService
     private const string SecretMask = "***REDACTED***";
 
     /// <summary>The permission a refused read names (the auth module's settings.read).</summary>
-    private const string ReadPermission = "settings.read";
+    private const string ReadPermission = GroundUp.Core.Constants.SettingsPermissionKeys.Read;
 
     /// <summary>
     /// Initializes a new instance of <see cref="SettingsService"/>.

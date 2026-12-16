@@ -11,7 +11,7 @@ namespace GroundUp.Auth.Services.Roles;
 /// <item>System Admin: only a System Admin may grant or remove it.</item>
 /// <item>A level's Admin role: a System Admin, or an Admin at the scope or above it.</item>
 /// <item>Other roles: also holders of <c>auth.roles.assign</c> at the scope, or above it with
-/// <c>auth.scopes.manage-below</c>.</item>
+/// <c>auth.scopes.delegate</c>.</item>
 /// <item>Then every registered <see cref="IRoleAssignmentRule"/>.</item>
 /// </list>
 /// The tenant's last active Tenant Admin and the last active System Admin cannot lose that role.
@@ -64,7 +64,7 @@ public interface IUserRoleService
     /// <summary>
     /// The roles the current user may give at the current scope, by name (GU-105 task 13): roles
     /// visible here and given at this scope's level, that the grant rules allow the caller to give. Needs
-    /// no read permission: someone who manages members from above (auth.scopes.manage-below) sees what
+    /// no read permission: someone who manages members from above (auth.scopes.delegate) sees what
     /// they may give, nothing more. At most 100.
     /// </summary>
     /// <returns>The roles; 401 when no user is signed in; 404 when there is no current scope.</returns>

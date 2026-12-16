@@ -43,7 +43,7 @@ public interface IRoleService
     /// 201 with the role; 400 <c>VALIDATION_FAILED</c> (including a <c>System</c> role type);
     /// 409 <c>ROLE_NAME_TAKEN</c> when another role has the name, ignoring case.
     /// </returns>
-    [RequiresPermission(PermissionKeysAuth.RolesWrite)]
+    [RequiresPermission(PermissionKeysAuth.RolesCreate)]
     Task<OperationResult<TenantRoleDto>> CreateAsync(CreateRoleDto request, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -53,7 +53,7 @@ public interface IRoleService
     /// <returns>
     /// The role; 400 <c>VALIDATION_FAILED</c>; 404; 409 <c>ROLE_NAME_TAKEN</c> or <c>ROLE_IS_BUILT_IN</c>.
     /// </returns>
-    [RequiresPermission(PermissionKeysAuth.RolesWrite)]
+    [RequiresPermission(PermissionKeysAuth.RolesUpdate)]
     Task<OperationResult<TenantRoleDto>> UpdateAsync(Guid roleId, UpdateRoleDto request, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -83,14 +83,14 @@ public interface IRoleService
     /// <returns>
     /// The role; 403 when the caller may not grant it; 404; 409 <c>ROLE_IS_BUILT_IN</c>.
     /// </returns>
-    [RequiresPermission(PermissionKeysAuth.RolesWrite)]
+    [RequiresPermission(PermissionKeysAuth.RolesUpdate)]
     Task<OperationResult<TenantRoleDto>> SetDefaultAsync(Guid roleId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Clears the current tenant's default role: new members then receive no role. Succeeds when
     /// there is none.
     /// </summary>
-    [RequiresPermission(PermissionKeysAuth.RolesWrite)]
+    [RequiresPermission(PermissionKeysAuth.RolesUpdate)]
     Task<OperationResult> ClearDefaultAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -110,7 +110,7 @@ public interface IRoleService
     /// 201 with the link (200 when already attached); 403 <c>PERMISSION_NOT_HELD</c>; 404 for a role
     /// or policy not in the current tenant; 409 <c>ROLE_IS_BUILT_IN</c> for TenantAdmin.
     /// </returns>
-    [RequiresPermission(PermissionKeysAuth.RolesWrite)]
+    [RequiresPermission(PermissionKeysAuth.RolePoliciesCreate)]
     Task<OperationResult<RolePolicyDto>> AttachPolicyAsync(Guid roleId, Guid policyId, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -118,7 +118,7 @@ public interface IRoleService
     /// next request.
     /// </summary>
     /// <returns>Success; 404 when not attached; 409 <c>ROLE_IS_BUILT_IN</c> for TenantAdmin.</returns>
-    [RequiresPermission(PermissionKeysAuth.RolesWrite)]
+    [RequiresPermission(PermissionKeysAuth.RolePoliciesDelete)]
     Task<OperationResult> DetachPolicyAsync(Guid roleId, Guid policyId, CancellationToken cancellationToken = default);
 
     /// <summary>

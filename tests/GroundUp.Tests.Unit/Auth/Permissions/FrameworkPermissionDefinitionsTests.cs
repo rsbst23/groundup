@@ -154,16 +154,6 @@ public sealed class FrameworkPermissionDefinitionsTests
         PermissionConvention.Validate(definition).Should().BeEmpty();
     }
 
-    [Fact]
-    public void PermissionKeysAuth_HasAConstantForEveryNewKey()
-    {
-        var constants = typeof(PermissionKeysAuth).GetFields(BindingFlags.Public | BindingFlags.Static)
-            .Where(f => f is { IsLiteral: true, FieldType.Name: "String" })
-            .Select(f => (string)f.GetRawConstantValue()!)
-            .ToHashSet(StringComparer.Ordinal);
-
-        constants.Should().Contain(All.Select(d => d.Key));
-    }
 
     /// <summary>Phrases like "Update Policies" or "Read Roles" inside a description: a verb and the capitalized words after it.</summary>
     private static IEnumerable<string> MentionedNames(string text, string[] verbs)

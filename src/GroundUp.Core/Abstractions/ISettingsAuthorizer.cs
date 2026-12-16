@@ -56,13 +56,22 @@ public interface ISettingsAuthorizer
     Task<bool> CanReadAsync(Scopes.ScopeRef scope, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Whether the caller may change settings at <paramref name="scope"/> (GU-91), with the same rules
+    /// Whether the caller may set a value at <paramref name="scope"/> (GU-91, GU-118), with the same rules
     /// as <see cref="AuthorizeWriteAsync"/> (including "not above the request's scope") but without
     /// logging a refusal: for flags such as "can edit" on a page.
     /// </summary>
     /// <param name="scope">The scope.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    Task<bool> CanManageAsync(Scopes.ScopeRef scope, CancellationToken cancellationToken = default);
+    Task<bool> CanUpdateAsync(Scopes.ScopeRef scope, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Whether the caller may clear a value at <paramref name="scope"/> (GU-118), with the same rules
+    /// as <see cref="AuthorizeDeleteAsync"/> but without logging a refusal: for the "can clear" flag on a page.
+    /// Setting a value and clearing it are separate rights.
+    /// </summary>
+    /// <param name="scope">The scope.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<bool> CanDeleteAsync(Scopes.ScopeRef scope, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Whether the caller sees every child of <paramref name="parent"/> in the settings tree (GU-91),

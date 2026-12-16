@@ -1,6 +1,7 @@
 using FluentValidation;
 using GroundUp.Auth.Core.Abstractions;
 using GroundUp.Auth.Core.Dtos;
+using GroundUp.Auth.Core.Permissions;
 using GroundUp.Auth.Core.Validators;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services.Authorization;
@@ -107,6 +108,11 @@ public static class AuthServiceCollectionExtensions
 
         // Permission service
         services.AddScoped<IPermissionService, PermissionService>();
+        // The framework's permissions (GU-118): declared like an application's, merged into one catalogue,
+        // seeded by DefaultPermissionSeeder and checked at startup
+        services.AddPermissionDefinitions<AuthPermissionDefinitions>();
+        services.AddPermissionDefinitions<SettingsPermissionDefinitions>();
+        services.AddHostedService<PermissionCatalogStartupValidator>();
         // Per-tenant versions of cached permission sets; policy changes bump them (GU-96)
         services.AddSingleton<PermissionCacheVersions>();
 

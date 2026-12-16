@@ -68,7 +68,7 @@ public interface IPermissionDefinitionProvider
 - `AddGroundUpAuth()` registers both as singletons. An application registers its own with `services.AddPermissionDefinitions<MyPermissions>()` (an extension in `GroundUp.Auth.Services`: `TryAddEnumerable` of the provider). No module registers another module's provider.
 - `PermissionCatalog` (a plain class in **Auth.Core**, registered as a singleton) merges every provider's list once. It exposes `All`, `Find(key)` and the validation result. It lives in Core because the seeder is in Data.Postgres, which the layer rules (`LayerRulesTests`) do not let depend on Services; the startup validator (Services) and the seeder both use it.
 - **Settings key strings** are written in three places today (`PermissionKeysAuth`, and private constants in `SettingsService` and `SettingsTreeService`, which cannot reference Auth). One source: `SettingsPermissionKeys` in `GroundUp.Core` (`Read`, `Update`, `Delete`, `BelowRead`, `BelowUpdate`, `BelowDelete`); `PermissionKeysAuth.SettingsRead` and the others point at it, and the two services use it.
-- `PermissionKeysAuth` keeps the `const string` names for use in attributes (`PermissionKeysAuth.SettingsUpdate`). Its `All` and `RenamedKeys` go. `SystemOnly` stays a static set, now empty (D12): the flag, the hiding from a tenant's catalogue and the check that the set and the flags agree remain, tested with a test-only definition. Apps cannot declare System-only keys in this phase.
+- `PermissionKeysAuth` keeps the `const string` names for use in attributes (`PermissionKeysAuth.SettingsUpdate`). Its `All` and `RenamedKeys` go. The static `SystemOnly` set is gone: a definition's `SystemOnly` flag is the source, `PermissionCatalog.SystemOnlyKeys` and `IsSystemOnly(key)` expose it, and `PermissionRepository`, `PolicyService`, `RoleService` and `MemberManagementService` get the catalogue injected. No framework key is System-only (D12), so the unit tests use a test-only definition and the integration tests the test host's `TestHostPermissions` (`platform.licenses.update`), registered through `AddPermissionDefinitions` like an application's.
 
 ## 4. The 29 definitions
 
@@ -101,7 +101,7 @@ Rules for the text of each definition (R4), with two examples:
 
 ## 5. Database
 
-`Permission` gains `Resource` (string, 100), `AccessLevel` (int enum) and `Requires` (`List<string>`, a `text[]` column; configured in Data.Postgres only). `TranslatorNote` is **not** stored. One migration `PermissionMetadata` adds the three columns with defaults (`''`, `0`, `{}`), as `ImplicitRoles` did; the seeder fills them on the first start.
+`Permission` gains `Resource` (string, 100), `AccessLevel` (int enum) and `Requires` (`List<string>`, kept as JSON text through a value converter, so it is the same on every provider and the SQLite unit tests run it). `TranslatorNote` is **not** stored. One migration `PermissionMetadata` adds the three columns with defaults (`''`, `0`, `'[]'`), as `ImplicitRoles` did; the seeder fills them on the first start.
 
 `DefaultPermissionSeeder` (order 10, unchanged) now:
 1. Reads `PermissionCatalog.All`.
@@ -156,7 +156,7 @@ No behavior changes except what the table shows: a person who held `invitations.
 
 ## 7. The catalogue API
 
-`PermissionDto` and `PolicyPermissionEntryDto` gain `Resource`, `AccessLevel` (a string: `Read`, `Write`, `PermissionsManagement`) and `Requires`, a list of `{ Key, Name }` (`PermissionRefDto`) so the web needs no second lookup for the words. The repository returns the stored keys; `PolicyService` turns them into `{ Key, Name }` from the in-memory `PermissionCatalog` (no extra query; a key the catalogue does not know keeps its key as its name). `TranslatorNote` is not returned.
+`PermissionDto` and `PolicyPermissionEntryDto` gain `Resource`, `AccessLevel` (a number on the wire, 0 Read, 1 Write, 2 PermissionsManagement, like `PermissionEffect`) and `Requires`, a list of keys. Names are not added: the editor fetches the permissions it is missing with `multiValueFilters[key]` anyway (it needs their ids to add them), and that answer carries the names. `TranslatorNote` is not returned.
 
 `GET /api/permissions` (needs `auth.permissions.read`): sort fields `name`, `key`, `module`, `resource`, `accessLevel`; filters `module`, `resource`, `accessLevel`, and `key` (multi-value, for "Add these"); the search is unchanged. System-only keys stay hidden. New `GET /api/permissions/resources?module=` returns the distinct resources, sorted, for the filter. Ordering by default is module, resource, access level, key.
 
@@ -172,7 +172,7 @@ No behavior changes except what the table shows: a person who held `invitations.
 - **Available table:** new columns Resource and Access level; filters Module, Resource (the choices follow the module) and Access level; the address keeps `module`, `resource` and `level` with the other `available=` values (`toCatalogSearch`).
 - **Add all N matching:** N is the filter's total (`totalRecords`). It fetches the pages (100 each) for the current filters and adds them; above 500 it is disabled with "Narrow the filters". It replaces "Add all N shown", which added the current page.
 - **Roll-ups:** when a module is chosen, three buttons next to it: **Read only** (access level Read), **Read and write** (Read and Write), **Full access** (every level). Each fetches the module's permissions the same way and adds them as unsaved changes. All are undone by **Discard**; none is stored as such.
-- **Requires:** `workingSet.ts` gains `missingRequires(ws, byKey)`: the keys named in `requires` of every Allowed permission in the set (saved, added, minus removed, minus Denied) that are not themselves in the set as Allowed. The "In this policy" row shows **Needs: Read Settings** (tooltip with the key) and **Add these**; above Save a notice lists the missing ones, with **Add these (n)**, and says "This looks at this policy only; a role can hold other policies." **Add these** fetches the missing keys with `filters[key]=...` and adds them.
+- **Requires:** `workingSet.ts` gains `missingRequires(ws, byKey)`: the keys named in `requires` of every Allowed permission in the set (saved, added, minus removed, minus Denied) that are not themselves in the set as Allowed. The "In this policy" row shows **Needs: Read Settings** (the name comes from the fetch of the missing permissions, the key meanwhile; tooltip with the key) and **Add these**; above Save a notice lists the missing ones, with **Add these (n)**, and says "This looks at this policy only; a role can hold other policies." **Add these** fetches the missing keys with `filters[key]=...` and adds them.
 - **Summary:** the bar's "N allowed · M denied" gets a second line: "Read 4 · Write 3 · Permissions management 0", counted from the entries' access levels.
 - Read-only for someone without `policies.update`, as today.
 
