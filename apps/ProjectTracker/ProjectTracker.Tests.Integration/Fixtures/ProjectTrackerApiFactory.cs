@@ -19,7 +19,7 @@ public sealed class ProjectTrackerApiFactory : GroundUpWebApplicationFactory<Pro
 {
     /// <summary>
     /// Starts the container and migrates (the base), then runs the scope level seeder: at startup it ran
-    /// before the migration created its table, and the workspace endpoints need the levels (GU-105).
+    /// before the migration created its table, and the project endpoints need the levels (GU-105).
     /// </summary>
     public new async Task InitializeAsync()
     {
@@ -30,8 +30,8 @@ public sealed class ProjectTrackerApiFactory : GroundUpWebApplicationFactory<Pro
 
     /// <summary>
     /// These tests cover the sample's CRUD and tenant isolation against the sample's own database
-    /// only; workspace access (GU-105 scope lifecycle) needs the auth database and is covered by the
-    /// framework's integration tests. So creating and deleting a workspace is always allowed here.
+    /// only; project access (GU-105 scope lifecycle) needs the auth database and is covered by the
+    /// framework's integration tests. So creating and deleting a project is always allowed here.
     /// </summary>
     protected override void ConfigureTestServices(IServiceCollection services)
     {

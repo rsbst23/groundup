@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   createRole,
-  createWorkspace,
+  createProject,
   inviteAndAccept,
   openArea,
   openBrowser,
@@ -52,9 +52,9 @@ test.describe.serial('Part 8: each tab in its own scope', () => {
     await expect(scopePath(bob.page)).toContainText(organization);
 
     await page.goto(`${orgPath}/for-you`);
-    caseAPath = await createWorkspace(page, organization, caseA);
+    caseAPath = await createProject(page, organization, caseA);
     await page.goto(`${orgPath}/for-you`);
-    caseBPath = await createWorkspace(page, organization, caseB);
+    caseBPath = await createProject(page, organization, caseB);
   });
 
   test('8.2 Two tabs, two projects: an action in one leaves the other', async () => {

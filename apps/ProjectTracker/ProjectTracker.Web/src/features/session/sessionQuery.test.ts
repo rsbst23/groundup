@@ -102,7 +102,7 @@ describe('session queries', () => {
 });
 
 describe('session queries per scope (GU-112)', () => {
-  const caseA = 'workspace:0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+  const caseA = 'project:0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 
   it('keeps one session per scope, and the default apart', () => {
     expect(sessionQueryOptions(caseA).queryKey).toEqual(['session', 'me', caseA]);

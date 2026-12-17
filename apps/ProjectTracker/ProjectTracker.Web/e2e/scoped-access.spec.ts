@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import {
   createRole,
-  createWorkspace,
+  createProject,
   enterScope,
   escape,
   goHome,
@@ -31,7 +31,7 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..',
  */
 test.describe.serial('Part 7: scoped access', () => {
   const organization = `E2E Org ${runId}`;
-  const workspace = `Case A ${runId}`;
+  const project = `Case A ${runId}`;
   const childOrganization = `E2E Child ${runId}`;
   let alice: Person;
   let bob: Person;
@@ -92,12 +92,12 @@ test.describe.serial('Part 7: scoped access', () => {
 
   test('7.4 Alice creates a project and becomes its Admin', async () => {
     const { page } = alice;
-    const projectPath = await createWorkspace(page, organization, workspace);
-    await expect(scopePath(page)).toHaveText(`${organization} › ${workspace}`);
+    const projectPath = await createProject(page, organization, project);
+    await expect(scopePath(page)).toHaveText(`${organization} › ${project}`);
     expect(projectPath).toMatch(new RegExp(`^${escape(orgPath)}/projects/[A-Z][A-Z0-9]+$`));
 
     await openArea(page, 'Members');
-    await expect(page.getByRole('heading', { name: `Members of ${workspace}` })).toBeVisible();
+    await expect(page.getByRole('heading', { name: `Members of ${project}` })).toBeVisible();
     await expect(page.getByText(/does not inherit roles/)).toBeVisible();
     await expect(page.getByRole('row', { name: /Alice E2E/ })).toContainText('Project Admin');
   });
@@ -116,7 +116,7 @@ test.describe.serial('Part 7: scoped access', () => {
     const { page } = alice;
     await openArea(page, 'Members');
     await page.getByRole('button', { name: 'Add members' }).click();
-    const dialog = page.getByRole('dialog', { name: `Add members to ${workspace}` });
+    const dialog = page.getByRole('dialog', { name: `Add members to ${project}` });
     const bobRow = dialog.getByRole('listitem').filter({ hasText: bob.user.email });
     await expect(bobRow).toContainText(organization);
     await bobRow.getByRole('button').click();
@@ -143,7 +143,7 @@ test.describe.serial('Part 7: scoped access', () => {
   test('7.8 Bob enters the project; his organization role does not count there', async () => {
     const { page } = bob;
     await goHome(page);
-    await enterScope(page, workspace);
+    await enterScope(page, project);
     // Project settings shows Members disabled: he may not read the members here
     await page.getByRole('button', { name: 'Project settings' }).click();
     await expect(page.getByRole('menu', { name: 'Project settings' }).getByRole('menuitem', { name: 'Members', exact: true })).toHaveAttribute('aria-disabled', 'true');
@@ -151,7 +151,7 @@ test.describe.serial('Part 7: scoped access', () => {
     // Its address says why
     await page.goto(new URL(page.url()).pathname.replace(/\/issues$/, '/admin/members'));
     await expect(page.getByText('Permission needed')).toBeVisible();
-    await expect(page.getByText(`do not count in ${workspace}`)).toBeVisible();
+    await expect(page.getByText(`do not count in ${project}`)).toBeVisible();
   });
 
   test('7.9 A child organization: Alice opens its address; roles above count there', async () => {
@@ -177,7 +177,7 @@ test.describe.serial('Part 7: scoped access', () => {
   test("7.10 The sidebar's project search finds the project by name", async () => {
     const { page } = alice;
     await page.goto(`${orgPath}/for-you`);
-    await searchAndEnterScope(page, workspace);
+    await searchAndEnterScope(page, project);
     await expect(page).toHaveURL(new RegExp(`${escape(orgPath)}/projects/[A-Z][A-Z0-9]+/issues$`));
   });
 

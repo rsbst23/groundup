@@ -14,7 +14,7 @@ function role(overrides: Partial<TenantRoleDto>): TenantRoleDto {
     policyCount: 1,
     activeMemberCount: 0,
     pendingMemberCount: 0,
-    assignableLevelKey: 'workspace',
+    assignableLevelKey: 'project',
     ...overrides,
   };
 }
@@ -31,7 +31,7 @@ const implicitViewer: ImplicitRoleDto = {
 };
 
 function scope(chain: SessionScopeDto['chain']): SessionScopeDto {
-  return { levelKey: 'workspace', scopeId: 'beta', name: 'Beta', chain };
+  return { levelKey: 'project', scopeId: 'beta', name: 'Beta', chain };
 }
 
 describe('implicitRoleParent', () => {
@@ -52,11 +52,11 @@ describe('implicitRoleChoices', () => {
     const choices = implicitRoleChoices(
       [
         role({ id: 'e', name: 'Editor' }),
-        role({ id: 'a', name: 'Workspace Admin', isSystem: true }),
+        role({ id: 'a', name: 'Project Admin', isSystem: true }),
         role({ id: 't', name: 'Org Viewer', assignableLevelKey: 'tenant' }),
         role({ id: 'v', name: 'Viewer' }),
       ],
-      'workspace',
+      'project',
     );
     expect(choices.map((r) => r.id)).toEqual(['e', 'v']);
   });

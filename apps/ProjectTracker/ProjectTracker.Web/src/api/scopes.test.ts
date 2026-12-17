@@ -13,7 +13,7 @@ import {
 } from './members';
 import { getScopeTree, listScopeChildren, searchScopeTree } from './scopes';
 import { jsonResponse, mockFetch } from './testing';
-import { createWorkspace } from './workspaces';
+import { createProject } from './projects';
 
 beforeEach(() => {
   clearCsrfToken();
@@ -44,10 +44,10 @@ describe('scope endpoints (GU-105)', () => {
   });
 
   it('asks for one level of children under a parent', async () => {
-    const child = { levelKey: 'workspace', scopeId: 'w1', name: 'Case 1' };
-    mockFetch({ '/api/scopes/tenant/t1/children?pageNumber=1&pageSize=100&level=workspace': [ok(page([child]))] });
+    const child = { levelKey: 'project', scopeId: 'w1', name: 'Case 1' };
+    mockFetch({ '/api/scopes/tenant/t1/children?pageNumber=1&pageSize=100&level=project': [ok(page([child]))] });
 
-    const result = await listScopeChildren({ levelKey: 'tenant', scopeId: 't1' }, 'workspace');
+    const result = await listScopeChildren({ levelKey: 'tenant', scopeId: 't1' }, 'project');
 
     expect(result.items).toEqual([child]);
   });
@@ -55,9 +55,9 @@ describe('scope endpoints (GU-105)', () => {
   it('enters a scope with set-scope', async () => {
     const mock = mockFetch({ '/auth/csrf': [csrf], '/auth/set-scope': [() => jsonResponse(200, {})] });
 
-    await setScope({ levelKey: 'workspace', scopeId: 'w1' });
+    await setScope({ levelKey: 'project', scopeId: 'w1' });
 
-    expect(bodyOf(mock, '/auth/set-scope')).toEqual({ levelKey: 'workspace', scopeId: 'w1' });
+    expect(bodyOf(mock, '/auth/set-scope')).toEqual({ levelKey: 'project', scopeId: 'w1' });
   });
 
   it('gives a role at another scope, and manages System members', async () => {
@@ -79,15 +79,15 @@ describe('scope endpoints (GU-105)', () => {
     expect(bodyOf(mock, '/api/system/members')).toEqual({ email: 'ops@example.com' });
   });
 
-  it('creates a workspace in the session organization', async () => {
+  it('creates a project in the session organization', async () => {
     const mock = mockFetch({
       '/auth/csrf': [csrf],
-      '/api/workspaces': [() => jsonResponse(201, { data: { id: 'w1', name: 'Case 1', description: null }, success: true, statusCode: 201 })],
+      '/api/projects': [() => jsonResponse(201, { data: { id: 'w1', name: 'Case 1', description: null }, success: true, statusCode: 201 })],
     });
 
-    await expect(createWorkspace('Case 1')).resolves.toEqual({ id: 'w1', name: 'Case 1', description: null });
+    await expect(createProject('Case 1')).resolves.toEqual({ id: 'w1', name: 'Case 1', description: null });
 
-    expect(bodyOf(mock, '/api/workspaces')).toEqual({ name: 'Case 1', description: null });
+    expect(bodyOf(mock, '/api/projects')).toEqual({ name: 'Case 1', description: null });
   });
 
   it('lists the people who could be added and adds several at once', async () => {

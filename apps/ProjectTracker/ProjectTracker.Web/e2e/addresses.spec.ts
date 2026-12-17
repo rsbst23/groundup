@@ -6,7 +6,7 @@ import { signInOnKeycloak } from './support/keycloak';
 import { ensureKeycloakUser } from './support/keycloakAdmin';
 import {
   createRole,
-  createWorkspace,
+  createProject,
   escape,
   goHome,
   openArea,
@@ -59,7 +59,7 @@ test.describe.serial('Part 11: addresses and the shell', () => {
     const { page } = ann;
     await signUpWithOrganization(ann, organization);
     orgPath = await organizationPath(page, organization);
-    projectPath = await createWorkspace(page, organization, project);
+    projectPath = await createProject(page, organization, project);
     await openArea(page, 'Roles');
     await expect(page).toHaveURL(new RegExp(`${escape(projectPath)}/admin/roles$`));
 
@@ -219,6 +219,6 @@ async function ensureHostOrganization(host: Person): Promise<void> {
 /** A new project in the host organization, from its Projects page on the shared host. */
 async function createHostProject(page: Page): Promise<string> {
   await page.goto(`/${hostSlug}/for-you`);
-  return createWorkspace(page, hostOrganization, `Host Project ${runId}`);
+  return createProject(page, hostOrganization, `Host Project ${runId}`);
 }
 

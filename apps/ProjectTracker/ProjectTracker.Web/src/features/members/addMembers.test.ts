@@ -56,11 +56,11 @@ describe('bulk add (GU-105 task 13)', () => {
   });
 
   it('allows adding below an organization, from the scopes the level rule accepts', () => {
-    const workspace = { levelKey: 'workspace', scopeId: 'c', name: 'Case 1', chain: [west, acme, system] };
+    const project = { levelKey: 'project', scopeId: 'c', name: 'Case 1', chain: [west, acme, system] };
 
-    expect(addHere(workspace, [level('workspace', 0)])).toEqual({ blocked: null, sourceText: 'Acme West, Acme and System' });
-    expect(addHere(workspace, [level('workspace', 1)])).toEqual({ blocked: null, sourceText: 'Acme West' });
-    expect(addHere(workspace, [level('workspace', 2)]).blocked).toBe('People join Case 1 by invitation.');
+    expect(addHere(project, [level('project', 0)])).toEqual({ blocked: null, sourceText: 'Acme West, Acme and System' });
+    expect(addHere(project, [level('project', 1)])).toEqual({ blocked: null, sourceText: 'Acme West' });
+    expect(addHere(project, [level('project', 2)]).blocked).toBe('People join Case 1 by invitation.');
   });
 
   it('refuses adding at System and at the top level', () => {
@@ -85,10 +85,10 @@ describe('roles given here', () => {
   });
 
   it('offers only the roles given at this level (or without the field), by name', () => {
-    const roles = [role('1', 'Reviewer', 'workspace'), role('2', 'Editor', 'tenant'), role('3', 'Auditor')];
+    const roles = [role('1', 'Reviewer', 'project'), role('2', 'Editor', 'tenant'), role('3', 'Auditor')];
 
     expect(rolesGivenHere(roles, 'tenant').map((r) => r.name)).toEqual(['Auditor', 'Editor']);
-    expect(rolesGivenHere(roles, 'workspace').map((r) => r.name)).toEqual(['Auditor', 'Reviewer']);
+    expect(rolesGivenHere(roles, 'project').map((r) => r.name)).toEqual(['Auditor', 'Reviewer']);
   });
 
   it('leaves out the roles the member holds', () => {

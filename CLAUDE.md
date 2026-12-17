@@ -453,7 +453,7 @@ These flows are battle-tested from the existing GroundUp implementation and must
 
 ### Permission System Design
 
-**Hierarchy:** Permission (global, e.g., "orders.read") → Policy (tenant-scoped collection of permissions) → Role (tenant-scoped, assigned to users, linked to policies). Role types: System, Application, Workspace.
+**Hierarchy:** Permission (global, e.g., "orders.read") → Policy (tenant-scoped collection of permissions) → Role (tenant-scoped, assigned to users, linked to policies). Role types: System, Application, Custom.
 
 **Enforcement:** Permission interceptor reads `[RequiresPermission]` attributes on service interface methods. Checked at the service layer BEFORE repository calls. Supports permission-based AND role-based checks. Supports "require any" and "require all" modes. Replace Castle.DynamicProxy with a lighter approach (source-generated interceptors or middleware-based).
 

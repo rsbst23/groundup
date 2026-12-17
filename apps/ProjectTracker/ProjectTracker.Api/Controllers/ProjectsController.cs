@@ -7,17 +7,17 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ProjectTracker.Api.Controllers;
 
-public class WorkspacesController : BaseController
+public class ProjectsController : BaseController
 {
-    private readonly WorkspaceService _service;
+    private readonly ProjectService _service;
 
-    public WorkspacesController(WorkspaceService service)
+    public ProjectsController(ProjectService service)
     {
         _service = service;
     }
 
     [HttpGet]
-    public async Task<ActionResult<OperationResult<PaginatedData<WorkspaceDto>>>> GetAll(
+    public async Task<ActionResult<OperationResult<PaginatedData<ProjectDto>>>> GetAll(
         [FromQuery] FilterParams filterParams, CancellationToken ct = default)
     {
         var result = await _service.GetAllAsync(filterParams, ct);
@@ -26,14 +26,14 @@ public class WorkspacesController : BaseController
         return ToActionResult(result);
     }
 
-    /// <summary>A free key for a workspace with this name in the current organization (GU-117).</summary>
+    /// <summary>A free key for a project with this name in the current organization (GU-117).</summary>
     [HttpGet("key-suggestion")]
     public async Task<ActionResult<OperationResult<string>>> KeySuggestion(
         [FromQuery] string? name, CancellationToken ct = default)
         => ToActionResult(await _service.SuggestKeyAsync(name, ct));
 
     [HttpGet("{id}")]
-    public async Task<ActionResult<OperationResult<WorkspaceDto>>> GetById(
+    public async Task<ActionResult<OperationResult<ProjectDto>>> GetById(
         Guid id, CancellationToken ct = default)
     {
         var result = await _service.GetByIdAsync(id, ct);
@@ -41,8 +41,8 @@ public class WorkspacesController : BaseController
     }
 
     [HttpPost]
-    public async Task<ActionResult<OperationResult<WorkspaceDto>>> Create(
-        [FromBody] WorkspaceDto dto, CancellationToken ct = default)
+    public async Task<ActionResult<OperationResult<ProjectDto>>> Create(
+        [FromBody] ProjectDto dto, CancellationToken ct = default)
     {
         var result = await _service.AddAsync(dto, ct);
         if (result.Success && result.StatusCode == 201)
@@ -51,8 +51,8 @@ public class WorkspacesController : BaseController
     }
 
     [HttpPut("{id}")]
-    public async Task<ActionResult<OperationResult<WorkspaceDto>>> Update(
-        Guid id, [FromBody] WorkspaceDto dto, CancellationToken ct = default)
+    public async Task<ActionResult<OperationResult<ProjectDto>>> Update(
+        Guid id, [FromBody] ProjectDto dto, CancellationToken ct = default)
     {
         var result = await _service.UpdateAsync(id, dto, ct);
         return ToActionResult(result);

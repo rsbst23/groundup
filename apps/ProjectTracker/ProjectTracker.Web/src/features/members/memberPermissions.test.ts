@@ -140,8 +140,8 @@ describe('member permissions search', () => {
 
 describe('the explained scope (GU-105)', () => {
   it('reads the at param, or nothing for the current scope', () => {
-    expect(parseAt('workspace:0195b000-0000-7000-8000-00000000a001')).toEqual({
-      levelKey: 'workspace',
+    expect(parseAt('project:0195b000-0000-7000-8000-00000000a001')).toEqual({
+      levelKey: 'project',
       scopeId: '0195b000-0000-7000-8000-00000000a001',
     });
     expect(parseAt(undefined)).toBeUndefined();

@@ -14,7 +14,7 @@ public sealed class ProjectTrackerPermissionDefinitionsTests
     [Fact]
     public void EveryProviderOfProjectTracker_FollowsTheConventionAndHasItsTexts()
     {
-        var scan = PermissionProviderScanner.Scan([typeof(WorkspaceKeys).Assembly]);
+        var scan = PermissionProviderScanner.Scan([typeof(ProjectKeys).Assembly]);
 
         scan.Problems.Should().BeEmpty();
     }

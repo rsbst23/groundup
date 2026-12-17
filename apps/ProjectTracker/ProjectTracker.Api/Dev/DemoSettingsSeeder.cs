@@ -11,7 +11,7 @@ namespace ProjectTracker.Api.Dev;
 
 /// <summary>
 /// Development only (GU-91): a <c>demo</c> group with one setting per data type, options, several
-/// options, a secret and a read-only setting, allowed at System, Tenant and Workspace, so the settings
+/// options, a secret and a read-only setting, allowed at System, Tenant and Project, so the settings
 /// pages and every editor can be tried without SQL. Creates what is missing; never changes a setting
 /// that exists (an admin may have edited it).
 /// <para>
@@ -76,12 +76,12 @@ public sealed class DemoSettingsSeeder : IDataSeeder
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
         var levels = await _dbContext.Set<ScopeLevel>()
-            .Where(l => l.Key == ScopeLevelKeys.System || l.Key == ScopeLevelKeys.Tenant || l.Key == WorkspaceScopeHierarchy.Key)
+            .Where(l => l.Key == ScopeLevelKeys.System || l.Key == ScopeLevelKeys.Tenant || l.Key == ProjectScopeHierarchy.Key)
             .Select(l => l.Id)
             .ToListAsync(cancellationToken);
         if (levels.Count < 3)
         {
-            _logger.LogWarning("The System, Tenant and Workspace levels do not exist yet; the demo settings were not seeded");
+            _logger.LogWarning("The System, Tenant and Project levels do not exist yet; the demo settings were not seeded");
             return;
         }
 

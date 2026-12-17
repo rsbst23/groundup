@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import type { ResolvedScopeDto } from '../../api/types';
-import { createWorkspace, suggestWorkspaceKey } from '../../api/workspaces';
+import { createProject, suggestProjectKey } from '../../api/projects';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { PROJECT_LEVEL, scopeHref } from '../../routing/addresses';
 import { SEARCH_DEBOUNCE_MS, useDebouncedCallback } from '../list/debounce';
@@ -37,13 +37,13 @@ export function NewProjectForm({ organization, onDone }: NewProjectFormProps) {
       setKey('');
       return;
     }
-    suggestWorkspaceKey(value.trim())
+    suggestProjectKey(value.trim())
       .then((suggested) => setKey((current) => (keyEdited.current ? current : suggested)))
       .catch(() => undefined);
   }, SEARCH_DEBOUNCE_MS);
 
   const create = useMutation({
-    mutationFn: () => createWorkspace(name.trim(), key),
+    mutationFn: () => createProject(name.trim(), key),
     onSuccess: async (project) => {
       await queryClient.invalidateQueries({ queryKey: ['scopes'] });
       onDone?.();

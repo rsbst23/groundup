@@ -7,7 +7,7 @@ import { clearInspector } from './inspector';
 import { getRequestScope, isScopeKey, scopeHeaderApplies, setRequestScope, subscribeRequestScope } from './requestScope';
 import { emptyResponse, headersOf, jsonResponse, mockFetch } from './testing';
 
-const scope = 'workspace:0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+const scope = 'project:0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 
 beforeEach(() => {
   setRequestScope(null);
@@ -22,7 +22,7 @@ describe('isScopeKey', () => {
     expect(isScopeKey('tenant:0190A1B2-C3D4-7E5F-8A9B-0C1D2E3F4A5B')).toBe(true);
   });
 
-  it.each(['', 'workspace', 'workspace:', ':0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', 'workspace:not-a-guid', 'a b:0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'])(
+  it.each(['', 'project', 'project:', ':0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', 'project:not-a-guid', 'a b:0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'])(
     'refuses %j',
     (value) => {
       expect(isScopeKey(value)).toBe(false);

@@ -5,7 +5,7 @@ import { developerItems, organizationItems, organizationLink, projectItems, syst
 
 const system = { levelKey: 'system', scopeId: 's', name: 'System', key: null };
 const acme = { levelKey: 'tenant', scopeId: 'a', name: 'Acme', key: 'acme' };
-const web = { levelKey: 'workspace', scopeId: 'w', name: 'Web', key: 'WEB' };
+const web = { levelKey: 'project', scopeId: 'w', name: 'Web', key: 'WEB' };
 
 function me(overrides: Partial<MeDto> = {}): MeDto {
   return {

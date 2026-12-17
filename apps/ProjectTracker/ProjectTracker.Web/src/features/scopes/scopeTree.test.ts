@@ -14,8 +14,8 @@ const node = (levelKey: string, scopeId: string, name: string, parent: [string, 
 const system = node('system', 's', 'System', null, false);
 const acme = node('tenant', 'a', 'Acme', ['system', 's']);
 const west = node('tenant', 'w', 'Acme West', ['tenant', 'a']);
-const caseB = node('workspace', 'c2', 'Case B', ['tenant', 'w']);
-const caseA = node('workspace', 'c1', 'case a', ['tenant', 'w']);
+const caseB = node('project', 'c2', 'Case B', ['tenant', 'w']);
+const caseA = node('project', 'c1', 'case a', ['tenant', 'w']);
 
 const level = (id: string, key: string, parentLevelId: string | null, allowsNesting = false, displayOrder = 0): ScopeLevelDto => ({
   id,
@@ -66,25 +66,25 @@ describe('scope tree', () => {
     const nodes = mergeNodes(new Map(), [system, acme, west, caseA]);
 
     expect(ancestorKeys(nodes, scopeKey(caseA))).toEqual(['tenant:w', 'tenant:a', 'system:s']);
-    expect(ancestorKeys(nodes, 'workspace:unknown')).toEqual([]);
+    expect(ancestorKeys(nodes, 'project:unknown')).toEqual([]);
   });
 
   it('turns loaded children into enterable nodes under their parent', () => {
-    expect(childNodes(west, [{ levelKey: 'workspace', scopeId: 'c9', name: 'Case 9' }])).toEqual([
-      node('workspace', 'c9', 'Case 9', ['tenant', 'w']),
+    expect(childNodes(west, [{ levelKey: 'project', scopeId: 'c9', name: 'Case 9' }])).toEqual([
+      node('project', 'c9', 'Case 9', ['tenant', 'w']),
     ]);
   });
 
   it('finds the levels under a level, with itself when it nests, in display order', () => {
     const levels = [
       level('L0', 'system', null),
-      level('L2', 'workspace', 'L1', false, 2),
+      level('L2', 'project', 'L1', false, 2),
       level('L1', 'tenant', 'L0', true, 1),
     ];
 
     expect(childLevels(levels, 'system').map((l) => l.key)).toEqual(['tenant']);
-    expect(childLevels(levels, 'tenant').map((l) => l.key)).toEqual(['tenant', 'workspace']);
-    expect(childLevels(levels, 'workspace')).toEqual([]);
+    expect(childLevels(levels, 'tenant').map((l) => l.key)).toEqual(['tenant', 'project']);
+    expect(childLevels(levels, 'project')).toEqual([]);
     expect(childLevels(levels, 'unknown')).toEqual([]);
   });
 
@@ -95,7 +95,7 @@ describe('scope tree', () => {
       { levelKey: 'system', scopeId: 's', name: 'System' },
     ];
 
-    expect(sessionPath({ levelKey: 'workspace', scopeId: 'c1', name: 'Case 1', chain }).map((p) => p.name)).toEqual([
+    expect(sessionPath({ levelKey: 'project', scopeId: 'c1', name: 'Case 1', chain }).map((p) => p.name)).toEqual([
       'Acme',
       'Acme West',
       'Case 1',

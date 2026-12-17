@@ -23,10 +23,10 @@ describe('settings API', () => {
   });
 
   it('lists children with the parent, the level and overrides only', async () => {
-    const url = '/api/settings/demo.count/values/children?parentLevel=tenant&parentScopeId=t1&level=workspace&pageNumber=1&pageSize=25&overridesOnly=true';
+    const url = '/api/settings/demo.count/values/children?parentLevel=tenant&parentScopeId=t1&level=project&pageNumber=1&pageSize=25&overridesOnly=true';
     const fetchMock = mockFetch({ [url]: [() => jsonResponse(200, { success: true, data: page })] });
 
-    await listSettingChildren('demo.count', { levelKey: 'tenant', scopeId: 't1' }, 'workspace', { page: 1, overridesOnly: true });
+    await listSettingChildren('demo.count', { levelKey: 'tenant', scopeId: 't1' }, 'project', { page: 1, overridesOnly: true });
 
     expect(fetchMock).toHaveBeenCalledOnce();
   });

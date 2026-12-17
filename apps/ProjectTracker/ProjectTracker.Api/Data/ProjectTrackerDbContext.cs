@@ -9,7 +9,7 @@ public class ProjectTrackerDbContext : GroundUpDbContext
     public DbSet<TodoItem> TodoItems => Set<TodoItem>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Order> Orders => Set<Order>();
-    public DbSet<Workspace> Workspaces => Set<Workspace>();
+    public DbSet<Project> Projects => Set<Project>();
 
     public ProjectTrackerDbContext(DbContextOptions<ProjectTrackerDbContext> options) : base(options) { }
 
@@ -47,12 +47,12 @@ public class ProjectTrackerDbContext : GroundUpDbContext
             entity.HasIndex(e => e.TenantId);
         });
 
-        modelBuilder.Entity<Workspace>(entity =>
+        modelBuilder.Entity<Project>(entity =>
         {
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
             entity.Property(e => e.Description).HasMaxLength(1000);
-            entity.Property(e => e.Key).IsRequired().HasMaxLength(WorkspaceKeys.MaxLength);
+            entity.Property(e => e.Key).IsRequired().HasMaxLength(ProjectKeys.MaxLength);
             entity.HasIndex(e => e.TenantId);
             // GU-117: keys are stored in upper case, so a plain unique index ignores case
             entity.HasIndex(e => new { e.TenantId, e.Key }).IsUnique();

@@ -6,7 +6,7 @@ const at = (path: string) => new URL(path, 'http://acme.localhost:5173');
 
 const system = { levelKey: 'system', key: null };
 const acme = { levelKey: 'tenant', key: 'acme' };
-const web = { levelKey: 'workspace', key: 'WEB' };
+const web = { levelKey: 'project', key: 'WEB' };
 
 describe('the router rewrite (GU-117)', () => {
   afterEach(() => setHostSlug(null));

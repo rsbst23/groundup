@@ -38,6 +38,6 @@ The dev `.env` may point Keycloak at a real SMTP server (for example Gmail), and
 ## Writing a spec
 
 - One `test.describe.serial` per TESTING.md part: the steps share people and run in order.
-- `support/app.ts` has the helpers: a browser per person (`openBrowser`; a second tab is `person.context.newPage()`, signed in too), sign-up with an organization, sign-in, an organization's address (`organizationPath`), a scope from the sidebar or the profile menu (`enterScope`, `searchAndEnterScope`), a project (`createWorkspace`, returning its address), a role, an invitation accepted, a page from the gear or Project settings (`openArea`), and where the tab is (`scopePath`).
+- `support/app.ts` has the helpers: a browser per person (`openBrowser`; a second tab is `person.context.newPage()`, signed in too), sign-up with an organization, sign-in, an organization's address (`organizationPath`), a scope from the sidebar or the profile menu (`enterScope`, `searchAndEnterScope`), a project (`createProject`, returning its address), a role, an invitation accepted, a page from the gear or Project settings (`openArea`), and where the tab is (`scopePath`).
 - Find elements by role and accessible name (`getByRole`, `getByLabel`), as a person would; avoid CSS classes except for MUI parts with no role (a chip's delete icon).
 - Settings: `E2E_BASE_URL`, `E2E_KEYCLOAK_URL`, `E2E_KEYCLOAK_REALM`, `E2E_KEYCLOAK_ADMIN`, `E2E_KEYCLOAK_ADMIN_PASSWORD`.

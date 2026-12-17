@@ -7,10 +7,10 @@ using ProjectTracker.Api.Mappers;
 
 namespace ProjectTracker.Api.Repositories;
 
-public class WorkspaceRepository : BaseTenantRepository<Workspace, WorkspaceDto>
+public class ProjectRepository : BaseTenantRepository<Project, ProjectDto>
 {
-    public WorkspaceRepository(ProjectTrackerDbContext context, ITenantContext tenantContext)
-        : base(context, tenantContext, WorkspaceMapper.ToDto, WorkspaceMapper.ToEntity)
+    public ProjectRepository(ProjectTrackerDbContext context, ITenantContext tenantContext)
+        : base(context, tenantContext, ProjectMapper.ToDto, ProjectMapper.ToEntity)
     {
     }
 }

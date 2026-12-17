@@ -4,11 +4,11 @@ using System.Text.RegularExpressions;
 namespace ProjectTracker.Api.Entities;
 
 /// <summary>
-/// A workspace's key (GU-117), as Jira's project keys: 2 to 10 characters, A to Z and 0 to 9, starting
-/// with a letter, stored in upper case. The key names the workspace in its addresses
+/// A project's key (GU-117), as Jira's project keys: 2 to 10 characters, A to Z and 0 to 9, starting
+/// with a letter, stored in upper case. The key names the project in its addresses
 /// (<c>/acme/projects/WEB</c>) and, later, its issues (<c>WEB-12</c>).
 /// </summary>
-public static partial class WorkspaceKeys
+public static partial class ProjectKeys
 {
     /// <summary>The longest key.</summary>
     public const int MaxLength = 10;
@@ -34,7 +34,7 @@ public static partial class WorkspaceKeys
     /// gives <c>WS</c>), or the first four letters of a single word (<c>Marketing</c> gives <c>MARK</c>).
     /// Only A to Z and 0 to 9; it starts with a letter and has 2 to 10 characters.
     /// </summary>
-    /// <param name="name">The workspace's name.</param>
+    /// <param name="name">The project's name.</param>
     public static string Suggest(string? name)
     {
         var words = WordRegex().Matches((name ?? string.Empty).ToUpperInvariant())
