@@ -113,6 +113,8 @@ public static class AuthServiceCollectionExtensions
         services.AddPermissionDefinitions<AuthPermissionDefinitions>();
         services.AddPermissionDefinitions<SettingsPermissionDefinitions>();
         services.AddHostedService<PermissionCatalogStartupValidator>();
+        // Roles an application defines in code (GU-113): none unless it registers a provider
+        services.AddBuiltInRoleCatalog();
         // Per-tenant versions of cached permission sets; policy changes bump them (GU-96)
         services.AddSingleton<PermissionCacheVersions>();
 

@@ -18,11 +18,11 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
   - **Stop: Rob reviews PR 1 (mechanical; the grep and the green suites are the evidence). Open the PR.**
 
 ## PR 2: keys, built-in roles, create and list (113b)
-- [ ] 3. The built-in role seam (framework)
-  - [ ] 3.1 `BuiltInRoleDefinition`, `IBuiltInRoleProvider`, `BuiltInRoleScanner` and `AddBuiltInRoles<T>()` (GroundUp.Auth.Core and Services)
-  - [ ] 3.2 `BuiltInRoleSeeder` (order 30): finds or creates the role and its policy owned at System, sets the policy's permissions to the listed keys, never deletes; an unknown key or level fails startup naming it
-  - [ ] 3.3 Unit tests (new, update, idempotent, unknown key, unknown level, never deletes); a provider in `GroundUp.Tests.Host`; an integration test that the roles exist, are visible in an organization as inherited, and can be an implicit role
-  - [ ] 3.4 ARCHITECTURE.md: the section on built-in roles
+- [x] 3. The built-in role seam (framework)
+  - [x] 3.1 `BuiltInRoleDefinition`, `IBuiltInRoleProvider`, `BuiltInRoleScanner` and `AddBuiltInRoles<T>()` (GroundUp.Auth.Core and Services)
+  - [x] 3.2 `BuiltInRoleSeeder` (order 30): finds or creates the role and its policy owned at System, sets the policy's permissions to the listed keys, never deletes; an unknown key or level fails startup naming it
+  - [x] 3.3 Unit tests (new, update, idempotent, unknown key, unknown level, never deletes); a provider in `GroundUp.Tests.Host`; an integration test that the roles exist, are visible in an organization as inherited, and can be an implicit role
+  - [x] 3.4 ARCHITECTURE.md: the section on built-in roles
 - [ ] 4. Project permission keys and roles
   - [ ] 4.1 `ProjectTrackerPermissionDefinitions` (four keys, texts, `requires`); registration; `PermissionKeys` in the web; `WebPermissionKeysTests`
   - [ ] 4.2 `ProjectTrackerBuiltInRoles` (Project Viewer, Project Member); registration
