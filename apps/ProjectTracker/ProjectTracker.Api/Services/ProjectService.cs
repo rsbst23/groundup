@@ -1,5 +1,6 @@
 using GroundUp.Auth.Core;
 using GroundUp.Auth.Services;
+using GroundUp.Auth.Services.Roles;
 using GroundUp.Auth.Services.Scopes;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
@@ -30,6 +31,8 @@ public class ProjectService : BaseService
     private readonly IBaseRepository<ProjectDto> _repository;
     private readonly IScopeLifecycleService _lifecycle;
     private readonly IScopeDirectoryService _directory;
+    private readonly IScopeAccessService _access;
+    private readonly IBuiltInRoleResolver _builtInRoles;
     private readonly IPermissionService _permissions;
     private readonly ICurrentUser _currentUser;
     private readonly ITenantContext _tenantContext;
@@ -42,6 +45,8 @@ public class ProjectService : BaseService
         IServiceProvider serviceProvider,
         IScopeLifecycleService lifecycle,
         IScopeDirectoryService directory,
+        IScopeAccessService access,
+        IBuiltInRoleResolver builtInRoles,
         IPermissionService permissions,
         ICurrentUser currentUser,
         ITenantContext tenantContext,
@@ -53,6 +58,8 @@ public class ProjectService : BaseService
         _repository = repository;
         _lifecycle = lifecycle;
         _directory = directory;
+        _access = access;
+        _builtInRoles = builtInRoles;
         _permissions = permissions;
         _currentUser = currentUser;
         _tenantContext = tenantContext;
@@ -122,8 +129,7 @@ public class ProjectService : BaseService
             return Refusal<ProjectDto>(ProjectPermissionKeys.Create);
         // GU-117: the key as stored (upper case); left out, the name's suggestion
         dto.Key = ProjectKeys.Normalize(dto.Key) ?? await FreeKeyAsync(dto.Name, ct);
-        // Applied as the implicit role with the access level task (GU-113 task 7)
-        dto.AccessLevel = ProjectAccessLevel.Private;
+        var level = dto.AccessLevel ??= ProjectAccessLevel.Private;
         var error = await ValidateAsync(dto, ct);
         if (error is not null) return error;
         if (await NameTakenAsync(dto.Name, null, ct))
@@ -137,11 +143,20 @@ public class ProjectService : BaseService
         if (!result.Success || result.Data is null)
             return result;
         // The project and its access live in different contexts: undo the save if access fails
-        var access = await _lifecycle.OnScopeCreatedAsync(new ScopeRef(projectLevel.Id, result.Data.Id), _currentUser.UserId, ct);
+        var scope = new ScopeRef(projectLevel.Id, result.Data.Id);
+        var access = await _lifecycle.OnScopeCreatedAsync(scope, _currentUser.UserId, ct);
         if (!access.Success)
         {
             await _repository.DeleteAsync(result.Data.Id, ct);
             return access.AsFailure<ProjectDto>();
+        }
+        // The creator is its Project Admin now, so they may set who else in the organization can open it
+        var applied = await ApplyAccessLevelAsync(result.Data.Id, level, ct);
+        if (!applied.Success)
+        {
+            await _lifecycle.OnScopeDeletedAsync(scope, ct);
+            await _repository.DeleteAsync(result.Data.Id, ct);
+            return applied.AsFailure<ProjectDto>();
         }
         await PublishEventSafelyAsync(new EntityCreatedEvent<ProjectDto> { Entity = result.Data }, ct);
         return result;
@@ -161,13 +176,23 @@ public class ProjectService : BaseService
         if (key is not null && key != existing.Data.Key)
             return OperationResult<ProjectDto>.Fail("A project's key cannot be changed.", 400, ProjectTrackerErrorCodes.KeyCannotChange);
         dto.Key = existing.Data.Key;
-        // The level is set through its own task (GU-113 task 7)
-        dto.AccessLevel = existing.Data.AccessLevel;
+        // Left out, the access level stays
+        var before = existing.Data.AccessLevel ?? ProjectAccessLevel.Private;
+        var level = dto.AccessLevel ??= before;
         var error = await ValidateAsync(dto, ct);
         if (error is not null) return error;
         if (await NameTakenAsync(dto.Name, id, ct))
             return NameTaken(dto.Name);
+        // A changed level goes first: if the framework refuses it, nothing else changes (GU-113)
+        if (level != before)
+        {
+            var applied = await ApplyAccessLevelAsync(id, level, ct);
+            if (!applied.Success)
+                return applied.AsFailure<ProjectDto>();
+        }
         var result = await _repository.UpdateAsync(id, dto, ct);
+        if (!result.Success && level != before)
+            await ApplyAccessLevelAsync(id, before, ct);
         if (!result.Success && result.StatusCode == 409)
             return NameTaken(dto.Name);
         if (result.Success)
@@ -244,6 +269,33 @@ public class ProjectService : BaseService
         var page = await _repository.GetAllAsync(
             new FilterParams { PageSize = 100, ContainsFilters = new() { [nameof(ProjectDto.Name)] = name.Trim() } }, ct);
         return (page.Data?.Items ?? []).Any(p => p.Id != exceptId && string.Equals(p.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Makes the access level what the organization's members hold in the project (GU-113): Private none,
+    /// Limited a Project Viewer, Open a Project Member, as the project's implicit role (GU-116). Needs the
+    /// right to give that role to everyone in the project, which a Project Admin or an organization
+    /// administrator has; the framework's refusal is returned as it is.
+    /// </summary>
+    private async Task<OperationResult> ApplyAccessLevelAsync(Guid projectId, ProjectAccessLevel level, CancellationToken ct)
+    {
+        Guid? roleId = null;
+        var name = level switch
+        {
+            ProjectAccessLevel.Limited => ProjectTrackerBuiltInRoles.ViewerName,
+            ProjectAccessLevel.Open => ProjectTrackerBuiltInRoles.MemberName,
+            _ => null
+        };
+        if (name is not null)
+        {
+            var found = await _builtInRoles.FindRoleIdAsync(name, ct);
+            if (!found.Success)
+                return OperationResult.Fail($"The role {name} does not exist; it is created when the application starts.", 500);
+            roleId = found.Data;
+        }
+
+        var set = await _access.SetImplicitRoleAsync(ProjectScopeHierarchy.Key, projectId, roleId, ct);
+        return set.Success ? OperationResult.Ok() : set.AsFailure();
     }
 
     private static OperationResult<T> Refusal<T>(string key)

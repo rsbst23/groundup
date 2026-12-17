@@ -101,6 +101,17 @@ public sealed class BuiltInRoleTests : TeamAccessTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task Resolver_FindsTheSeededRoleByName_AnyCase_AndNotAnUnknownOne()
+    {
+        using var scope = Fixture.Services.CreateScope();
+        var resolver = scope.ServiceProvider.GetRequiredService<GroundUp.Auth.Services.Roles.IBuiltInRoleResolver>();
+        var (roleId, _) = await SeededAsync();
+
+        (await resolver.FindRoleIdAsync(TestHostBuiltInRoles.TeamReaderName.ToUpperInvariant())).Data.Should().Be(roleId);
+        (await resolver.FindRoleIdAsync("No such role")).StatusCode.Should().Be(404);
+    }
+
+    [Fact]
     public async Task SetImplicitRole_OfTheSeededRoleOnATeam_Succeeds()
     {
         var org = await SeedOrganizationAsync();

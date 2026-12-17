@@ -146,6 +146,14 @@ public interface IRoleRepository : IBaseRepository<RoleDto>
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The id of the role owned at System with this name (case-insensitive), for the roles an application
+    /// defines in code (GU-113). NotFound when there is none.
+    /// </summary>
+    /// <param name="name">The role name.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<OperationResult<Guid>> FindSystemRoleIdAsync(string name, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Finds a role by name (case-insensitive) in <paramref name="tenantId"/>. System-level bypass:
     /// targets the tenant explicitly, for sign-in callbacks that run before a tenant is selected.
     /// </summary>

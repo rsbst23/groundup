@@ -43,10 +43,10 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
   - **Stop: Rob reviews PR 2 and walks 13.1 to 13.3. Open the PR.**
 
 ## PR 3: access level, keys, settings and delete (113c)
-- [ ] 7. Access level
-  - [ ] 7.1 `ProjectService`: apply the level as the implicit role on create and update (Private clears, Limited Project Viewer, Open Project Member), restore the column when the framework refuses (G4)
-  - [ ] 7.2 Integration tests: Limited and Open for a member with no row, Private `404`, a change on the next request, delete clears the implicit role, a custom role without `auth.roles.assign` is refused and the level stays
-  - [ ] 7.3 The dialog's access level control and `projectAccessText.ts` (what each level gives) with a unit test
+- [x] 7. Access level
+  - [x] 7.1 `ProjectService`: apply the level as the implicit role on create and update (Private clears, Limited Project Viewer, Open Project Member), restore the column when the framework refuses (G4)
+  - [x] 7.2 Integration tests: Limited and Open for a member with no row, Private `404`, a change on the next request, delete clears the implicit role, a custom role without `auth.roles.assign` is refused and the level stays
+  - [x] 7.3 The dialog's access level control and `projectAccessText.ts` (what each level gives) with a unit test
 - [ ] 8. Key change with aliases
   - [ ] 8.1 `ProjectKey` entity and migration; backfill is not needed (dev reset); the first key row on create
   - [ ] 8.2 `ProjectScopeHierarchy.FindByKeyAsync` over `ProjectKeys`; `PUT` changes the key, keeps the old one, evicts the scope chain (G1); `KEY_CANNOT_CHANGE` removed

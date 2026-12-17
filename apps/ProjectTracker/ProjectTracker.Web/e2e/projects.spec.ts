@@ -5,6 +5,7 @@ import {
   openArea,
   openBrowser,
   organizationPath,
+  pickOption,
   scopePath,
   signUpWithOrganization,
   type Person,
@@ -52,7 +53,7 @@ test.describe.serial('Part 13: projects', () => {
 
     await page.getByRole('main').getByRole('button', { name: 'Create your first project' }).click();
     const dialog = page.getByRole('dialog', { name: 'Create project' });
-    await expect(dialog.getByLabel('Access')).toHaveValue('Private');
+    await expect(dialog.getByLabel('Access')).toHaveText('Private');
     await dialog.getByLabel('Project name').fill(first);
     await expect(dialog.getByLabel('Key', { exact: true })).not.toHaveValue('');
     await dialog.getByRole('button', { name: 'Create', exact: true }).click();
@@ -114,6 +115,34 @@ test.describe.serial('Part 13: projects', () => {
     await erin.page.goto(`${orgPath}/projects`);
     await expect(erin.page.getByRole('main').getByRole('button', { name: 'Create project' })).toBeDisabled();
     await expect(erin.page.getByRole('main').getByText('No projects yet.')).toBeVisible();
+  });
+
+  test('13.4 A Limited project is open to the organization’s members to read, not to change', async () => {
+    const limited = `Limited ${runId}`;
+    const { page } = dana;
+    await page.goto(`${orgPath}/projects`);
+    await page.getByRole('main').getByRole('button', { name: 'Create project' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Create project' });
+    await dialog.getByLabel('Project name').fill(limited);
+    await expect(dialog.getByLabel('Key', { exact: true })).not.toHaveValue('');
+    await pickOption(page, dialog, 'Access', 'Limited');
+    await expect(dialog.getByText(/Every member of the organization can open the project and read it/)).toBeVisible();
+    await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(page).toHaveURL(/\/projects\/[A-Z][A-Z0-9]{1,9}\/issues$/);
+    const projectPath = new URL(page.url()).pathname.replace(/\/issues$/, '');
+
+    // Erin has no role in it and is not listed as a member, yet she finds it and opens it
+    await erin.page.goto(`${orgPath}/projects`);
+    const projects = erin.page.getByRole('list', { name: 'Projects' });
+    const link = projects.getByRole('link', { name: new RegExp(`^${limited}`) });
+    await expect(link).toContainText('Limited');
+    await expect(projects.getByRole('link', { name: new RegExp(`^${first}`) })).toHaveCount(0);
+    await link.click();
+    await expect(scopePath(erin.page)).toContainText(limited);
+
+    // She may not change anything there
+    await erin.page.goto(`${projectPath}/admin/roles`);
+    await expect(erin.page.getByRole('main').getByText('auth.roles.read')).toBeVisible();
   });
 });
 

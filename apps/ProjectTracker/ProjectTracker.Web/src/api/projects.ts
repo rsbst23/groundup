@@ -21,6 +21,8 @@ export interface NewProject {
   name: string;
   key?: string;
   description?: string | null;
+  /** Who in the organization can open it; Private when left out. */
+  accessLevel?: ProjectAccessLevel;
 }
 
 /**
@@ -29,7 +31,12 @@ export interface NewProject {
  * or KEY_TAKEN carry the field.
  */
 export async function createProject(project: NewProject): Promise<ProjectDto> {
-  const body = { name: project.name, description: project.description ?? null, ...(project.key ? { key: project.key } : {}) };
+  const body = {
+    name: project.name,
+    description: project.description ?? null,
+    ...(project.key ? { key: project.key } : {}),
+    ...(project.accessLevel !== undefined ? { accessLevel: project.accessLevel } : {}),
+  };
   return (await apiFetch<ProjectDto>('/api/projects', { method: 'POST', body })).data;
 }
 

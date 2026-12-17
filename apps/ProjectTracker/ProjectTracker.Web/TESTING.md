@@ -694,11 +694,11 @@ Every permission key reads `module.resource.operation` (`auth.roles.update`), or
 ---
 ## Part 13: Projects (GU-113)
 
-A project is the container of a team's work inside an organization, with its own people, roles and settings, as in Jira. Its **key** (`WEB`) is in its addresses. Creating a project needs the permission `projects.projects.create` in the organization; every project starts **Private** (only people with a role in it can open it). **Scripted:** `e2e/projects.spec.ts` runs steps 13.1 to 13.3. By hand, use a new person, Dana, who founds an organization with no projects, and Erin, whom Dana invites as a plain member. The access levels, key changes, settings and delete are added to this part with the next pull requests (GU-113).
+A project is the container of a team's work inside an organization, with its own people, roles and settings, as in Jira. Its **key** (`WEB`) is in its addresses. Creating a project needs the permission `projects.projects.create` in the organization. A project's **access level** says who in the organization can open it: **Private** (only people with a role in it), **Limited** (every member of the organization is a Project Viewer: may read it), **Open** (every member is a Project Member). **Scripted:** `e2e/projects.spec.ts` runs steps 13.1 to 13.4. By hand, use a new person, Dana, who founds an organization with no projects, and Erin, whom Dana invites as a plain member. Key changes, settings and delete are added to this part with the next pull request (GU-113).
 
 ### 13.1 The first project (Dana)
 1. Dana signs up with a new organization `Tracker Org` and opens **For you**. **Expected:** "Create your first project" with a button of the same name.
-2. Click it. **Expected:** the dialog **Create project** with **Project name**, **Key**, **Description (optional)** and **Access: Private** (not editable here). Type the name `Web Store`. **Expected:** **Key** fills in with a suggestion (`WS`).
+2. Click it. **Expected:** the dialog **Create project** with **Project name**, **Key**, **Description (optional)** and **Access**, **Private** unless you choose another, with a line saying what the level gives. Type the name `Web Store`. **Expected:** **Key** fills in with a suggestion (`WS`).
 3. **Create**. **Expected:** the project's **Issues** page at `/tracker-org/projects/WS/issues`, the top bar `Tracker Org › Web Store`. Back on **For you**, the first-project card is gone.
 
 ### 13.2 More projects, the list, and refusals (Dana)
@@ -711,7 +711,12 @@ A project is the container of a team's work inside an organization, with its own
 2. As Erin, **For you**. **Expected:** "No projects yet" and no button to create one (Dana's projects are private and Erin has no role in them).
 3. **Expected:** the sidebar's **Create project** is disabled (hover: "Needs the permission projects.projects.create"), and so is **Create project** on the Projects page. **Why:** the key is only held by a Tenant Admin (or a role that includes it).
 
-**Record the result** in `.kiro/specs/phase-10r-projects/tasks.md`, task 6.
+### 13.4 Limited and Open (Dana, Erin)
+1. As Dana, **Create project** `Limited Shop`, **Access** `Limited`. **Expected:** the line under **Access** says every member of the organization can open the project and read it. **Create**.
+2. As Erin, sidebar › **View all projects**. **Expected:** `Limited Shop` is listed with **Limited**; the first project (Private) is not. Open it. **Expected:** its Issues page; the top bar `Tracker Org › Limited Shop`.
+3. Erin opens the project's **Roles** page (`…/projects/{key}/admin/roles`). **Expected:** "Permission needed", naming `auth.roles.read`: reading the project is all she has. As Dana, **Members** at the project. **Expected:** Erin is not listed (she holds the role without a row).
+
+**Record the result** in `.kiro/specs/phase-10r-projects/tasks.md`, task 6 and 7. Changing the level from the project's settings comes with the settings page (task 9).
 
 ---
 ## Parts to Come

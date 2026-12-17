@@ -11,6 +11,6 @@ public class ProjectDto
     /// <summary>The project's key (GU-117); left out on create, the suggestion from the name is used.</summary>
     public string? Key { get; set; }
 
-    /// <summary>Who in the organization can open the project (GU-113); stored now, applied as the implicit role with the access level task.</summary>
-    public ProjectAccessLevel AccessLevel { get; set; }
+    /// <summary>Who in the organization can open the project (GU-113); left out on create it is Private, left out on update it stays. Applied as the project's implicit role.</summary>
+    public ProjectAccessLevel? AccessLevel { get; set; }
 }
