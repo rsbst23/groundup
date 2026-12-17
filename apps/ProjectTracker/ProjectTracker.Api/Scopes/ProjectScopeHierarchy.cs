@@ -117,12 +117,12 @@ public sealed class ProjectScopeHierarchy : IScopeHierarchy
             return null;
         }
 
-        // Keys are stored in upper case: the (tenant, key) unique index answers
+        // Keys are stored in upper case. A key the project had before finds it too (GU-113); the answer carries its key now
         var upper = key.Trim().ToUpperInvariant();
-        var project = await _context.Projects
+        var project = await _context.ProjectKeyHistory
             .AsNoTracking()
-            .Where(p => p.TenantId == parentScopeId && p.Key == upper)
-            .Select(p => new { p.Id, p.Name, p.TenantId, p.Key })
+            .Where(k => k.TenantId == parentScopeId && k.Key == upper)
+            .Select(k => new { k.Project!.Id, k.Project.Name, k.Project.TenantId, k.Project.Key })
             .FirstOrDefaultAsync(cancellationToken);
         return project is null ? null : ToInfo(project.Id, project.Name, project.TenantId, project.Key);
     }

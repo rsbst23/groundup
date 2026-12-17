@@ -47,11 +47,11 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
   - [x] 7.1 `ProjectService`: apply the level as the implicit role on create and update (Private clears, Limited Project Viewer, Open Project Member), restore the column when the framework refuses (G4)
   - [x] 7.2 Integration tests: Limited and Open for a member with no row, Private `404`, a change on the next request, delete clears the implicit role, a custom role without `auth.roles.assign` is refused and the level stays
   - [x] 7.3 The dialog's access level control and `projectAccessText.ts` (what each level gives) with a unit test
-- [ ] 8. Key change with aliases
-  - [ ] 8.1 `ProjectKey` entity and migration; backfill is not needed (dev reset); the first key row on create
-  - [ ] 8.2 `ProjectScopeHierarchy.FindByKeyAsync` over `ProjectKeys`; `PUT` changes the key, keeps the old one, evicts the scope chain (G1); `KEY_CANNOT_CHANGE` removed
-  - [ ] 8.3 Tests: an old address resolves to the same project, an old key cannot be taken by another project, the same project can take it back, the unique index guards a race, the header shows the new key at once
-  - [ ] 8.4 Web: an address with an old key replaces itself with the current one (a test over the resolver)
+- [x] 8. Key change with aliases
+  - [x] 8.1 `ProjectKey` entity and migration; backfill is not needed (dev reset); the first key row on create
+  - [x] 8.2 `ProjectScopeHierarchy.FindByKeyAsync` over `ProjectKeys`; `PUT` changes the key, keeps the old one, evicts the scope chain (G1); `KEY_CANNOT_CHANGE` removed
+  - [x] 8.3 Tests: an old address resolves to the same project, an old key cannot be taken by another project, the same project can take it back, the unique index guards a race, the header shows the new key at once
+  - [x] 8.4 Web: an address with an old key replaces itself with the current one (a test over the resolver)
 - [ ] 9. Project header menu and settings page
   - [ ] 9.1 Header actions menu; the `/projects/{key}/admin/project` page: Details, Access (enabled by G4's rule), People (link), Delete with the typed key
   - [ ] 9.2 Delete: the integration test that members, roles, implicit role, key rows and setting values go; the web lands on Projects

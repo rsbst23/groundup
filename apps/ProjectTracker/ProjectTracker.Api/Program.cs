@@ -76,7 +76,9 @@ builder.Services.AddScoped<IBaseRepository<OrderListDto>, OrderRepository>();
 builder.Services.AddAuthorized<IOrderService, OrderService>();
 
 // Project — tenant-scoped pattern: register repository interface + concrete service
-builder.Services.AddScoped<IBaseRepository<ProjectDto>, ProjectRepository>();
+builder.Services.AddScoped<ProjectRepository>();
+builder.Services.AddScoped<IProjectRepository>(sp => sp.GetRequiredService<ProjectRepository>());
+builder.Services.AddScoped<IBaseRepository<ProjectDto>>(sp => sp.GetRequiredService<ProjectRepository>());
 builder.Services.AddScoped<ProjectService>();
 
 // ASP.NET Core services

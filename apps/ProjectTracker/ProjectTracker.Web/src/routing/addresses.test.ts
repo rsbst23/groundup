@@ -71,5 +71,7 @@ describe('withSegment', () => {
   it('replaces one segment, keeping the rest and the query', () => {
     expect(withSegment('/acme/projects/web/issues?page=2', 3, 'WEB')).toBe('/acme/projects/WEB/issues?page=2');
     expect(withSegment('/ACME/for-you', 1, 'acme')).toBe('/acme/for-you');
+    // GU-113: an address with a project's old key becomes the current key's, keeping the page and query
+    expect(withSegment('/acme/projects/OLD/admin/members?page=2', 3, 'SHOP')).toBe('/acme/projects/SHOP/admin/members?page=2');
   });
 });

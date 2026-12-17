@@ -9,7 +9,7 @@ public class Project : BaseEntity, ITenantEntity, IAuditable
 
     /// <summary>
     /// The project's key for addresses (GU-117, <c>/acme/projects/WEB</c>): 2 to 10 characters, A to Z
-    /// and 0 to 9, starting with a letter, upper case, unique in its organization, fixed once created.
+    /// and 0 to 9, starting with a letter, upper case, unique in its organization. It can change: the old key stays in <see cref="ProjectKey"/>, keeps working in addresses and cannot be taken by another project (GU-113).
     /// </summary>
     public string Key { get; set; } = string.Empty;
 

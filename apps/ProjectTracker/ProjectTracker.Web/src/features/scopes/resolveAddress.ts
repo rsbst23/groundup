@@ -4,7 +4,7 @@ import { getRequestScope, setRequestScope } from '../../api/requestScope';
 import { resetNonSessionQueries, sessionKey, sessionQueryOptions } from '../session/sessionQuery';
 
 /**
- * The scope an address names (GU-117), cached for the session: keys never change, and the answer
+ * The scope an address names (GU-117), cached for the session: a slug never changes and a project's old key still finds the project (GU-113; a changed key shows once this cache is refreshed), and the answer
  * depends on who is signed in, so it lives under the session's key and is refreshed with it on
  * sign-in, sign-out and organization switch. A lost permission still shows: the session load in the
  * scope, and every API call there, refuse as before (design §12, G4).

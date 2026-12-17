@@ -427,7 +427,7 @@ Part 5 covers invitations; Bob needs to be a member of My Test Org with any role
 
 ### 7.4 A project (Alice)
 1. Sidebar › **View all projects**. **Expected:** "Projects in My Test Org" with **Create project**.
-2. **Create project**, **Project name** `Case A`. **Expected:** the dialog shows **Access: Private**; **Key** fills in with a suggestion (for example `CA`); you may change it before creating: 2 to 10 capitals and digits, starting with a letter, unique in the organization, and fixed once created. **Create**.
+2. **Create project**, **Project name** `Case A`. **Expected:** the dialog shows **Access: Private**; **Key** fills in with a suggestion (for example `CA`); you may change it before creating: 2 to 10 capitals and digits, starting with a letter, unique in the organization. It can be changed later; the old key keeps working in addresses. **Create**.
 3. **Expected:** the project's **Issues** page at `/my-test-org/projects/CA/issues`, the top bar `My Test Org › Case A`, and the project's name, key and **Project settings** above the page.
 4. **Project settings** › **Members**. **Expected:** "Members of Case A", the notice "Project does not inherit roles: roles held in My Test Org do not count here…", and Alice with **Project Admin · Provisioning** (the creator becomes its Admin).
 5. Back on **View all projects**, create another project named `case a` (any case). **Expected:** the **Project name** field says another project of the organization is named case a (409 `PROJECT_NAME_TAKEN`). Change the name, type the key `CA`. **Expected:** the **Key** field says another project has the key CA (409 `KEY_TAKEN`). **Cancel**.

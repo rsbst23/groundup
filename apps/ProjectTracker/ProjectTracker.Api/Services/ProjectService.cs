@@ -11,6 +11,7 @@ using GroundUp.Events;
 using ProjectTracker.Api.Dtos;
 using ProjectTracker.Api.Entities;
 using ProjectTracker.Api.Permissions;
+using ProjectTracker.Api.Repositories;
 using ProjectTracker.Api.Scopes;
 using GroundUp.Services;
 
@@ -28,8 +29,9 @@ namespace ProjectTracker.Api.Services;
 /// </summary>
 public class ProjectService : BaseService
 {
-    private readonly IBaseRepository<ProjectDto> _repository;
+    private readonly IProjectRepository _repository;
     private readonly IScopeLifecycleService _lifecycle;
+    private readonly IScopeChainService _chains;
     private readonly IScopeDirectoryService _directory;
     private readonly IScopeAccessService _access;
     private readonly IBuiltInRoleResolver _builtInRoles;
@@ -40,10 +42,11 @@ public class ProjectService : BaseService
     private readonly ISettingsService _settings;
 
     public ProjectService(
-        IBaseRepository<ProjectDto> repository,
+        IProjectRepository repository,
         IEventBus eventBus,
         IServiceProvider serviceProvider,
         IScopeLifecycleService lifecycle,
+        IScopeChainService chains,
         IScopeDirectoryService directory,
         IScopeAccessService access,
         IBuiltInRoleResolver builtInRoles,
@@ -57,6 +60,7 @@ public class ProjectService : BaseService
         _settings = settings;
         _repository = repository;
         _lifecycle = lifecycle;
+        _chains = chains;
         _directory = directory;
         _access = access;
         _builtInRoles = builtInRoles;
@@ -171,11 +175,9 @@ public class ProjectService : BaseService
         var denied = await DeniedAsync<ProjectDto>(ProjectPermissionKeys.Update, id, ct);
         if (denied is not null)
             return denied;
-        // GU-117: the key is fixed once created (until GU-113 task 8); left out, it stays
-        var key = ProjectKeys.Normalize(dto.Key);
-        if (key is not null && key != existing.Data.Key)
-            return OperationResult<ProjectDto>.Fail("A project's key cannot be changed.", 400, ProjectTrackerErrorCodes.KeyCannotChange);
-        dto.Key = existing.Data.Key;
+        // A key may change (GU-113): the old one keeps working in addresses and stays the project's. Left out, it stays
+        var keyBefore = existing.Data.Key;
+        dto.Key = ProjectKeys.Normalize(dto.Key) ?? keyBefore;
         // Left out, the access level stays
         var before = existing.Data.AccessLevel ?? ProjectAccessLevel.Private;
         var level = dto.AccessLevel ??= before;
@@ -183,6 +185,9 @@ public class ProjectService : BaseService
         if (error is not null) return error;
         if (await NameTakenAsync(dto.Name, id, ct))
             return NameTaken(dto.Name);
+        var keyChanged = !string.Equals(dto.Key, keyBefore, StringComparison.Ordinal);
+        if (keyChanged && await _repository.KeyTakenAsync(dto.Key!, id, ct))
+            return KeyTaken(dto.Key);
         // A changed level goes first: if the framework refuses it, nothing else changes (GU-113)
         if (level != before)
         {
@@ -194,9 +199,20 @@ public class ProjectService : BaseService
         if (!result.Success && level != before)
             await ApplyAccessLevelAsync(id, before, ct);
         if (!result.Success && result.StatusCode == 409)
-            return NameTaken(dto.Name);
+            return await NameTakenAsync(dto.Name, id, ct) ? NameTaken(dto.Name) : KeyTaken(dto.Key);
         if (result.Success)
+        {
+            // The scope chain (name, key) is cached for 15 minutes: the header and the sidebar show the change at once
+            if (keyChanged || !string.Equals(dto.Name, existing.Data.Name, StringComparison.Ordinal))
+            {
+                var projectLevel = await _levels.GetAsync(ProjectScopeHierarchy.Key, ct);
+                if (projectLevel is not null)
+                    _chains.Evict(new ScopeRef(projectLevel.Id, id));
+            }
+
             await PublishEventSafelyAsync(new EntityUpdatedEvent<ProjectDto> { Entity = result.Data! }, ct);
+        }
+
         return result;
     }
 
@@ -241,21 +257,14 @@ public class ProjectService : BaseService
     private async Task<string> FreeKeyAsync(string? name, CancellationToken ct)
     {
         var baseKey = ProjectKeys.Suggest(name);
-
-        // One query for the keys that could collide: those starting with the base (shortened for a number)
+        // One query for the keys that could collide, current or old: those starting with the base (shortened for a number)
         var prefix = baseKey[..Math.Min(baseKey.Length, ProjectKeys.MaxLength - 3)];
-        var page = await _repository.GetAllAsync(
-            new FilterParams { PageSize = 100, StartsWithFilters = new() { [nameof(ProjectDto.Key)] = prefix } }, ct);
-        var taken = (page.Data?.Items ?? []).Select(w => w.Key ?? string.Empty).ToHashSet(StringComparer.Ordinal);
+        var taken = (await _repository.KeysStartingWithAsync(prefix, ct)).ToHashSet(StringComparer.Ordinal);
         return ProjectKeys.FirstFree(baseKey, taken);
     }
 
-    private async Task<bool> KeyTakenAsync(string? key, CancellationToken ct)
-    {
-        var page = await _repository.GetAllAsync(
-            new FilterParams { PageSize = 1, Filters = new() { [nameof(ProjectDto.Key)] = key ?? string.Empty } }, ct);
-        return page.Data is { TotalRecords: > 0 };
-    }
+    private Task<bool> KeyTakenAsync(string? key, CancellationToken ct)
+        => key is null ? Task.FromResult(false) : _repository.KeyTakenAsync(key, null, ct);
 
     private static OperationResult<ProjectDto> KeyTaken(string? key)
         => OperationResult<ProjectDto>.FieldFailure("key", $"Another project of this organization has the key {key}.", "KeyTaken", 409, ProjectTrackerErrorCodes.KeyTaken);
