@@ -5,16 +5,16 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
 
 ## PR 1: the rename (113a, no new behavior)
 - [ ] 1. Workspace becomes Project in the app
-  - [ ] 1.1 API: entity, DTO, keys, mapper, repository, service, validator, scope hierarchy, controller (`/api/projects`), `Program.cs` registration, level key `project`, `ProjectTrackerErrorCodes`; comments and XML docs
-  - [ ] 1.2 The new migration (drops `Workspaces`, creates `Projects`); the model snapshot
-  - [ ] 1.3 App unit and integration tests renamed and green (`WorkspaceKeysTests`, `WorkspaceKeyApiTests`, tenant isolation, swagger, validators)
-  - [ ] 1.4 Web: `api/projects.ts`, `ProjectDto`, `PROJECT_LEVEL`, shell, roles, members, settings code and their unit tests; no `orkspace` left in `src/`
-  - [ ] 1.5 e2e specs and helpers (`createProject`), `scripts/` and dev seed data (G9); TESTING.md Parts 7 to 11 and the framework comments that name the sample's level; ARCHITECTURE.md wording
+  - [x] 1.1 API: entity, DTO, keys, mapper, repository, service, validator, scope hierarchy, controller (`/api/projects`), `Program.cs` registration, level key `project`, `ProjectTrackerErrorCodes`; comments and XML docs
+  - [x] 1.2 The new migration (drops `Workspaces`, creates `Projects`); the model snapshot
+  - [x] 1.3 App unit and integration tests renamed and green (`WorkspaceKeysTests`, `WorkspaceKeyApiTests`, tenant isolation, swagger, validators)
+  - [x] 1.4 Web: `api/projects.ts`, `ProjectDto`, `PROJECT_LEVEL`, shell, roles, members, settings code and their unit tests; no `orkspace` left in `src/`
+  - [x] 1.5 e2e specs and helpers (`createProject`), `scripts/` and dev seed data (G9); TESTING.md Parts 7 to 11 and the framework comments that name the sample's level; ARCHITECTURE.md wording
   - [ ] 1.6 Dev reset, start the API and the web app, run all suites and e2e
-  - [ ] 1.7 `grep -ri workspace` over `apps/`, `scripts/`, `*.md` (outside history entries): empty
-- [ ] 2. The default role box at organization level only
-  - [ ] 2.1 `showsDefaultRole(levelKey)` and its use in `RolesPage`
-  - [ ] 2.2 Web unit test; TESTING.md step for it (Part 6: the box at the organization, not at a project)
+  - [x] 1.7 `grep -ri workspace` over `apps/`, `scripts/`, `*.md` (outside history entries): empty
+- [x] 2. The default role box at organization level only
+  - [x] 2.1 `showsDefaultRole(levelKey)` and its use in `RolesPage`
+  - [x] 2.2 Web unit test; TESTING.md step for it (Part 6: the box at the organization, not at a project)
   - **Stop: Rob reviews PR 1 (mechanical; the grep and the green suites are the evidence). Open the PR.**
 
 ## PR 2: keys, built-in roles, create and list (113b)
