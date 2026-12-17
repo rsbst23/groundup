@@ -33,13 +33,13 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
   - [x] 5.2 `GET /api/projects` (openable, paged, searched by name or key, sorted by name); `GET /api/projects/{id}` with `404` for not found or not allowed
   - [x] 5.3 `ProjectDto.AccessLevel` (stored, default Private; applied in PR 3), `PROJECT_NAME_TAKEN` and `PROJECT_KEY_TAKEN` with the field in `errors`; unique `(TenantId, Name)` index and the case-insensitive check
   - [x] 5.4 Unit tests (order of steps, undo) and integration tests (Tenant Admin, member without the key, custom role at the organization, the list for Private/Limited/Open as set directly, tenant isolation)
-- [ ] 6. Create dialog, first screen, Projects page, sidebar
-  - [ ] 6.1 `NewProjectForm` as a dialog: name, key (suggested), description, access level (read-only until PR 3 wires it; Private); disabled with the reason without the key
-  - [ ] 6.2 First screen: "Create your first project" or "No projects yet"
-  - [ ] 6.3 Projects page on `GET /api/projects`; sidebar recent projects (`recentProjects.ts`), the first five when there are none, View all; the shared query key family invalidated by create
-  - [ ] 6.4 Web unit tests (`recentProjects`, gating helpers)
-  - [ ] 6.5 e2e `projects.spec.ts` part 1 (first project, create from the sidebar, a member cannot create); TESTING.md Part 13 steps 13.1 to 13.3
-  - [ ] 6.6 All suites and e2e green
+- [x] 6. Create dialog, first screen, Projects page, sidebar
+  - [x] 6.1 `NewProjectForm` as a dialog: name, key (suggested), description, access level (read-only until PR 3 wires it; Private); disabled with the reason without the key
+  - [x] 6.2 First screen: "Create your first project" or "No projects yet"
+  - [x] 6.3 Projects page on `GET /api/projects`; sidebar recent projects (`recentProjects.ts`), the first five when there are none, View all; the shared query key family invalidated by create
+  - [x] 6.4 Web unit tests (`recentProjects`, gating helpers)
+  - [x] 6.5 e2e `projects.spec.ts` part 1 (first project, create from the sidebar, a member cannot create); TESTING.md Part 13 steps 13.1 to 13.3
+  - [x] 6.6 All suites and e2e green
   - **Stop: Rob reviews PR 2 and walks 13.1 to 13.3. Open the PR.**
 
 ## PR 3: access level, keys, settings and delete (113c)

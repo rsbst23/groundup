@@ -13,7 +13,7 @@ import {
 } from './members';
 import { getScopeTree, listScopeChildren, searchScopeTree } from './scopes';
 import { jsonResponse, mockFetch } from './testing';
-import { createProject } from './projects';
+import { createProject, listProjects } from './projects';
 
 beforeEach(() => {
   clearCsrfToken();
@@ -85,9 +85,28 @@ describe('scope endpoints (GU-105)', () => {
       '/api/projects': [() => jsonResponse(201, { data: { id: 'w1', name: 'Case 1', description: null }, success: true, statusCode: 201 })],
     });
 
-    await expect(createProject('Case 1')).resolves.toEqual({ id: 'w1', name: 'Case 1', description: null });
+    await expect(createProject({ name: 'Case 1' })).resolves.toEqual({ id: 'w1', name: 'Case 1', description: null });
 
     expect(bodyOf(mock, '/api/projects')).toEqual({ name: 'Case 1', description: null });
+  });
+
+  it('creates a project with a key and a description', async () => {
+    const mock = mockFetch({
+      '/auth/csrf': [csrf],
+      '/api/projects': [() => jsonResponse(201, { data: { id: 'w2', name: 'Web', description: 'Shop', key: 'WEB' }, success: true, statusCode: 201 })],
+    });
+
+    await createProject({ name: 'Web', key: 'WEB', description: 'Shop' });
+
+    expect(bodyOf(mock, '/api/projects')).toEqual({ name: 'Web', description: 'Shop', key: 'WEB' });
+  });
+
+  it('lists the projects the person may open, searched by name or key', async () => {
+    const page = { items: [{ id: 'p1', name: 'Web', description: null, key: 'WEB', accessLevel: 0 }], pageNumber: 2, pageSize: 5, totalRecords: 6, totalPages: 2 };
+    mockFetch({ '/api/projects?pageNumber=2&pageSize=5&searchTerm=we%20b': [ok(page)], '/api/projects?pageNumber=1&pageSize=25': [ok(page)] });
+
+    await expect(listProjects(2, 5, ' we b ')).resolves.toEqual(page);
+    await expect(listProjects()).resolves.toEqual(page);
   });
 
   it('lists the people who could be added and adds several at once', async () => {

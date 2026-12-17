@@ -1,24 +1,46 @@
 import { apiFetch } from './client';
+import { pagedPath, type PaginatedData } from './paging';
 import { withQuery } from './query';
 
-/** The sample app's project (a scope level below Tenant, GU-105). */
+/** Who in the organization can open a project (GU-113), as the API's ProjectAccessLevel number. */
+export const ProjectAccessLevel = { Private: 0, Limited: 1, Open: 2 } as const;
+export type ProjectAccessLevel = (typeof ProjectAccessLevel)[keyof typeof ProjectAccessLevel];
+
+/** Project Tracker's project (a scope level below Tenant, GU-105, GU-113). */
 export interface ProjectDto {
   id: string;
   name: string;
   description: string | null;
   /** The project's key (GU-117): 2 to 10 characters, A to Z and 0 to 9, starting with a letter. */
   key?: string | null;
+  accessLevel?: ProjectAccessLevel;
 }
 
+/** What a new project asks for (GU-113). Left-out keys are suggested from the name. */
+export interface NewProject {
+  name: string;
+  key?: string;
+  description?: string | null;
+}
 
 /**
- * POST /api/projects: creates a project in the session's organization. The creator becomes its
- * member with the level's Admin role (Project Admin, GU-105). Refused for someone who is not a member of the
- * organization (or a System Admin).
+ * POST /api/projects: creates a project in the session's organization. Needs projects.projects.create there
+ * (403 PERMISSION_REQUIRED otherwise). The creator becomes its Project Admin (GU-105). 409 PROJECT_NAME_TAKEN
+ * or KEY_TAKEN carry the field.
  */
-export async function createProject(name: string, key?: string): Promise<ProjectDto> {
-  const body = key ? { name, description: null, key } : { name, description: null };
+export async function createProject(project: NewProject): Promise<ProjectDto> {
+  const body = { name: project.name, description: project.description ?? null, ...(project.key ? { key: project.key } : {}) };
   return (await apiFetch<ProjectDto>('/api/projects', { method: 'POST', body })).data;
+}
+
+/**
+ * GET /api/projects (GU-113): the projects the person may open in the session's organization, by name; every
+ * project for someone who may manage below the organization. `search` matches the name or the key.
+ */
+export async function listProjects(page = 1, pageSize = 25, search?: string, signal?: AbortSignal): Promise<PaginatedData<ProjectDto>> {
+  const base = pagedPath('/api/projects', page, pageSize);
+  const term = search?.trim() ? `&searchTerm=${encodeURIComponent(search.trim())}` : '';
+  return (await apiFetch<PaginatedData<ProjectDto>>(`${base}${term}`, { signal })).data;
 }
 
 /** GET /api/projects/key-suggestion (GU-117): a free key for a project with this name in the session's organization. */

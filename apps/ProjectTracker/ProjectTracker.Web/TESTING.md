@@ -40,7 +40,7 @@ Parts 1 and 2 need a user who already exists (any user from the API guide); Part
 - **Top bar:** **Project Tracker** (to the organization's **For you** page), **Create** (disabled until issues, GU-92), where the tab is (`My Test Org › Web Store`, or `System`), the gear, the profile menu, and **Requests**.
 - **Gear** (**Administration**): the current organization's pages (**Members**, **Invitations**, **Join links**, **Roles**, **Policies**, **Settings**, **Projects**; **Access** in a child organization), the **System** pages for System Admins (**Members**, **Roles**, **Policies**, **Settings**, **Settings definitions**, **Organizations**), and **Developer** in development (**Setup**, **Diagnostics**, **Mailbox**). An item you lack the permission for is disabled; hover it to see which permission.
 - **Profile menu** (the person icon): who is signed in, **Switch organization**, **Session**, **Sign out** (this app and Keycloak). Signed out, the top bar shows **Sign in** instead.
-- **Sidebar:** work in the organization: **For you**, **Recent** and **Starred** (placeholders), and **Projects**: the projects you can open, **Find a project** (name or key), **View all**.
+- **Sidebar:** work in the organization: **For you**, **Recent** and **Starred** (placeholders), and **Projects**: the five projects you opened last (the first five you can open until you have opened one), **Find a project** (name or key), **View all projects**, and **Create project**.
 - **Project settings:** the button on every page of a project, next to its name and key: **Members**, **Access**, **Roles**, **Policies**, **Settings** of that project.
 - **Addresses:** an organization's pages are `/{slug}/…` (`/my-test-org/admin/members`), a project's `/{slug}/projects/{KEY}/…` (`/my-test-org/projects/WS/issues`), System's `/system/…`. The address is the tab's scope: two tabs can be in two projects. On an organization's own host (`my-test-org.localhost:5173`) the slug is left out.
 - **Requests panel:** the drawer opened with the **Requests** button in the top bar. It lists the app's recent API calls with headers and bodies.
@@ -426,11 +426,11 @@ Words: a **scope** is System, an organization (a tenant), a child organization, 
 Part 5 covers invitations; Bob needs to be a member of My Test Org with any role (the script invites him with Member).
 
 ### 7.4 A project (Alice)
-1. Sidebar › **View all**. **Expected:** "Projects in My Test Org" with the **New project** form.
-2. **Project name** `Case A`. **Expected:** **Key** fills in with a suggestion (for example `CA`); you may change it before creating: 2 to 10 capitals and digits, starting with a letter, unique in the organization, and fixed once created. **Create**.
+1. Sidebar › **View all projects**. **Expected:** "Projects in My Test Org" with **Create project**.
+2. **Create project**, **Project name** `Case A`. **Expected:** the dialog shows **Access: Private**; **Key** fills in with a suggestion (for example `CA`); you may change it before creating: 2 to 10 capitals and digits, starting with a letter, unique in the organization, and fixed once created. **Create**.
 3. **Expected:** the project's **Issues** page at `/my-test-org/projects/CA/issues`, the top bar `My Test Org › Case A`, and the project's name, key and **Project settings** above the page.
 4. **Project settings** › **Members**. **Expected:** "Members of Case A", the notice "Project does not inherit roles: roles held in My Test Org do not count here…", and Alice with **Project Admin · Provisioning** (the creator becomes its Admin).
-5. Back on **View all**, create another project with the key `CA`. **Expected:** "Could not create the project", HTTP 409 `KEY_TAKEN`. Leave the form.
+5. Back on **View all projects**, create another project named `case a` (any case). **Expected:** the **Project name** field says another project of the organization is named case a (409 `PROJECT_NAME_TAKEN`). Change the name, type the key `CA`. **Expected:** the **Key** field says another project has the key CA (409 `KEY_TAKEN`). **Cancel**.
 
 ### 7.5 Roles at the project (Alice)
 **Project settings** › **Roles**. **Expected:** Case Reviewer, Defined in **My Test Org**, its **Delete** disabled (hover: "Defined in My Test Org. Change it there."); Member is not listed (it is given in the organization, not in projects); the built-in Project Admin.
@@ -573,7 +573,7 @@ Admins above see every project, private ones included: Alice is Tenant Admin of 
    **Why:** the Access page offers only roles given in projects. The settings permissions make the difference visible: a Viewer can read a project's settings, an Editor can change them.
 
 ### 10.2 Three projects with three kinds of access (Alice)
-1. Sidebar › **View all** › **New project** `Alpha`. Then `Beta` and `Gamma` the same way.
+1. Sidebar › **View all projects** › **Create project** `Alpha`. Then `Beta` and `Gamma` the same way.
 2. In **Alpha**, **Project settings** › **Access** (it is in projects and child organizations, not in My Test Org itself). **Expected:** "Access to Alpha", the note "Private: only the people on Alpha's Members page, and the Admins of My Test Org and above, can open Alpha", and the choice **Members of My Test Org: No access (private)**. Leave it.
 3. In **Beta**, **Project settings** › **Access** › choose **Viewer**, **Save**. **Expected:** "Every member of My Test Org has the Viewer role in Beta, without being listed on Members."
 4. In **Gamma**, **Access** › choose **Editor**, **Save**. **Expected:** the same note with Editor.
@@ -587,7 +587,7 @@ Admins above see every project, private ones included: Alice is Tenant Admin of 
 | Gamma | Editor | nobody |
 
 ### 10.3 What Bob sees (Bob)
-1. As Bob, in My Test Org. **Expected:** the sidebar lists Alpha, Beta and Gamma. **Find a project** `Gamma`: it is found.
+1. As Bob, in My Test Org. **Expected:** the sidebar lists Alpha, Beta and Gamma (the first five projects he can open, as he has opened none). **Find a project** `Gamma`: it is found.
 2. Open **Alpha** › **Project settings** › **Settings** › **Count**. **Expected:** under **Here: Alpha** a field he can change. **Rule:** his explicit Editor role.
 3. Open **Beta** › **Settings** › **Count**. **Expected:** the value with "you cannot change it here", no field. **Rule 1:** he is not a member of Beta, but as a member of My Test Org he has Beta's Viewer role.
 4. Open **Gamma** › **Settings** › **Count**. **Expected:** a field he can change. **Rule 1**, with Gamma's Editor role.
@@ -595,7 +595,7 @@ Admins above see every project, private ones included: Alice is Tenant Admin of 
 6. As Alice, Beta › **Members**. **Expected:** Carol (and Alice, its creator), not Bob. **Rule 3:** the Members page lists explicit members only. Bob is not listed, although he can open Beta through the implicit Viewer role.
 
 ### 10.4 What Carol sees (Carol)
-1. As Carol, in My Test Org. **Expected:** the sidebar lists Beta and Gamma, not Alpha. **Find a project** `Alpha`: nothing. **Why:** Alpha is private and she was not added to it.
+1. As Carol, in My Test Org. **Expected:** the sidebar lists Beta and Gamma, not Alpha (Alpha does not show in **View all projects** either). **Find a project** `Alpha`: nothing. **Why:** Alpha is private and she was not added to it.
 2. Open **Beta** › **Project settings** › **Settings**. **Expected:** she cannot read them ("Permission needed"). **Rule 2:** as a member of My Test Org she has Viewer, which allows `settings.read`, but her Settings blocked role denies it, and a Deny wins.
 3. Open **Gamma** › **Settings** › **Count**. **Expected:** a field she can change.
 
@@ -692,13 +692,35 @@ Every permission key reads `module.resource.operation` (`auth.roles.update`), or
 **Record the result** in `.kiro/specs/phase-10q-permission-keys/tasks.md`, task 6.
 
 ---
+## Part 13: Projects (GU-113)
+
+A project is the container of a team's work inside an organization, with its own people, roles and settings, as in Jira. Its **key** (`WEB`) is in its addresses. Creating a project needs the permission `projects.projects.create` in the organization; every project starts **Private** (only people with a role in it can open it). **Scripted:** `e2e/projects.spec.ts` runs steps 13.1 to 13.3. By hand, use a new person, Dana, who founds an organization with no projects, and Erin, whom Dana invites as a plain member. The access levels, key changes, settings and delete are added to this part with the next pull requests (GU-113).
+
+### 13.1 The first project (Dana)
+1. Dana signs up with a new organization `Tracker Org` and opens **For you**. **Expected:** "Create your first project" with a button of the same name.
+2. Click it. **Expected:** the dialog **Create project** with **Project name**, **Key**, **Description (optional)** and **Access: Private** (not editable here). Type the name `Web Store`. **Expected:** **Key** fills in with a suggestion (`WS`).
+3. **Create**. **Expected:** the project's **Issues** page at `/tracker-org/projects/WS/issues`, the top bar `Tracker Org › Web Store`. Back on **For you**, the first-project card is gone.
+
+### 13.2 More projects, the list, and refusals (Dana)
+1. In the sidebar, **Create project**, name `Mobile App`. **Expected:** you land in it, and the sidebar's **Projects** shows `Mobile App` then `Web Store`: the projects you opened last, newest first (at most five).
+2. Sidebar › **View all projects**. **Expected:** "Projects in Tracker Org" listing both with their key and **Private**. **Find a project** `mob` in the sidebar finds `Mobile App` (the key `MA` finds it too).
+3. **Create project**, name `web store` (any case). **Expected:** under **Project name**: "Another project of this organization is named web store." (HTTP 409 `PROJECT_NAME_TAKEN`). Change the name and type the key `WS`. **Expected:** under **Key**: "Another project of this organization has the key WS." (409 `KEY_TAKEN`). **Cancel**.
+
+### 13.3 A member without the permission (Erin)
+1. As Dana, **Roles** › **New role** `Member` (for people in the organization), then **Invitations** › invite Erin with it, and Erin accepts.
+2. As Erin, **For you**. **Expected:** "No projects yet" and no button to create one (Dana's projects are private and Erin has no role in them).
+3. **Expected:** the sidebar's **Create project** is disabled (hover: "Needs the permission projects.projects.create"), and so is **Create project** on the Projects page. **Why:** the key is only held by a Tenant Admin (or a role that includes it).
+
+**Record the result** in `.kiro/specs/phase-10r-projects/tasks.md`, task 6.
+
+---
 ## Parts to Come
 
 | Part | Story | Page |
 |---|---|---|
 | 4 | GU-88 | Setup wizard (placeholder above) |
-| 13 | GU-92 | Sample data |
-| 14 | GU-93 | Diagnostics (health and the event log; the page exists with the checks of Part 1) |
+| 14 | GU-92 | Sample data |
+| 15 | GU-93 | Diagnostics (health and the event log; the page exists with the checks of Part 1) |
 
 ---
 

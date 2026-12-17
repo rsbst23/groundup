@@ -3,10 +3,11 @@ import Button from '@mui/material/Button';
 import Menu from '@mui/material/Menu';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ResolvedScopeDto } from '../../api/types';
 import { implicitRoleParent } from '../scopeAccess/scopeAccessQuery';
 import { useSession } from '../session/sessionQuery';
+import { recordRecentProject } from './recentProjects';
 import { ShellMenuItem } from './ShellMenuItem';
 import { projectItems } from './shellLinks';
 
@@ -25,6 +26,13 @@ export function ProjectHeader({ project }: ProjectHeaderProps) {
   const inProject = me?.scope?.scopeId === project.scope.scopeId;
   const items = projectItems(project.scope, project.chain, inProject ? me : null, inProject && implicitRoleParent(me?.scope) !== null);
   const close = () => setAnchor(null);
+  // Opening a project puts it first in the person's recent projects (GU-113)
+  const organizationId = project.chain.find((s) => s.levelKey === 'tenant')?.scopeId;
+  useEffect(() => {
+    if (me?.userId && organizationId && project.scope.key) {
+      recordRecentProject(me.userId, organizationId, { key: project.scope.key, name: project.scope.name });
+    }
+  }, [me?.userId, organizationId, project.scope.key, project.scope.name]);
 
   return (
     <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mb: 2 }}>

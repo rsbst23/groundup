@@ -137,7 +137,7 @@ function accessNote(page: Page): Locator {
 async function expectFound(page: Page, orgPath: string, name: string, found: boolean): Promise<void> {
   await page.goto(`${orgPath}/for-you`);
   const sidebar = page.getByRole('navigation', { name: 'Work' });
-  const answered = page.waitForResponse((r) => r.url().includes('/children') && r.url().includes('SearchTerm='));
+  const answered = page.waitForResponse((r) => r.url().includes('/api/projects') && r.url().includes('searchTerm='));
   await sidebar.getByLabel('Find a project').fill(name);
   await answered;
   const link = sidebar.getByRole('link', { name: new RegExp(`^${escape(name)}`) });

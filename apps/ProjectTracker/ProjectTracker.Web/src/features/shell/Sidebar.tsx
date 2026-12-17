@@ -4,16 +4,20 @@ import ListItemText from '@mui/material/ListItemText';
 import ListSubheader from '@mui/material/ListSubheader';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useState } from 'react';
-import { listScopeChildren } from '../../api/scopes';
 import type { ResolvedScopeDto } from '../../api/types';
 import { PROJECT_LEVEL, scopeHref } from '../../routing/addresses';
 import { SEARCH_DEBOUNCE_MS, useDebouncedCallback } from '../list/debounce';
+import { resolveAddressQueryOptions } from '../scopes/resolveAddress';
 import { handlePlainClick } from '../scopes/scopeHref';
+import { useSession } from '../session/sessionQuery';
+import { CreateProjectButton } from './CreateProjectButton';
+import { projectsPageQueryOptions } from './projectsQuery';
+import { MAX_RECENT_PROJECTS, useRecentProjects } from './recentProjects';
 
-/** How many projects the sidebar lists before View all. */
+/** How many projects a sidebar search lists before View all. */
 export const SIDEBAR_PROJECTS = 20;
 
 interface SidebarProps {
@@ -22,22 +26,22 @@ interface SidebarProps {
 
 /**
  * The sidebar (GU-117, D6): work, no administration. For you, Recent and Starred (placeholders until
- * their stories), and the projects the person can open in the organization, searchable by name or key.
+ * their stories), and Projects (GU-113): the ones the person opened last, as Jira's sidebar (the first
+ * five they can open until they have opened any), a search by name or key, Create project and View all.
  */
 export function Sidebar({ organization }: SidebarProps) {
   const [search, setSearch] = useState('');
   const [term, setTerm] = useState('');
   const debounced = useDebouncedCallback((value: string) => setTerm(value), SEARCH_DEBOUNCE_MS);
-  const projects = useQuery({
-    queryKey: ['scopes', 'sidebar-projects', organization.scope, term] as const,
-    queryFn: ({ signal }) => listScopeChildren(organization.scope, PROJECT_LEVEL, 1, SIDEBAR_PROJECTS, signal, term),
-    placeholderData: keepPreviousData,
-  });
+  const { me } = useSession();
+  const recent = useRecentProjects(me?.userId, organization.scope.scopeId);
+  const searching = term.trim() !== '';
+  const projects = useQuery(projectsPageQueryOptions(organization.scope.scopeId, 1, searching ? SIDEBAR_PROJECTS : MAX_RECENT_PROJECTS, term));
   const chain = [organization.scope, ...organization.chain];
   const at = (page: string) => scopeHref(organization.scope, organization.chain, page);
   const rows = projects.data?.items ?? [];
   const total = projects.data?.totalRecords ?? 0;
-
+  const showRecent = !searching && recent.length > 0;
   return (
     <List component="nav" aria-label="Work" dense>
       <SidebarLink href={at('for-you')} label="For you" />
@@ -55,19 +59,49 @@ export function Sidebar({ organization }: SidebarProps) {
         }}
         sx={{ mx: 2, mb: 1, width: 'calc(100% - 32px)' }}
       />
-      {rows.map((project) => (
-        <SidebarLink key={project.scopeId} href={scopeHref(project, chain, 'issues')} label={project.name} secondary={project.key ?? undefined} wholeProject />
-      ))}
-      {projects.isSuccess && rows.length === 0 && (
+      {showRecent
+        ? recent.map((project) => <RecentProjectLink key={project.key} organization={organization} projectKey={project.key} />)
+        : rows.map((project) => (
+            <SidebarLink
+              key={project.id}
+              href={scopeHref({ levelKey: PROJECT_LEVEL, key: project.key }, chain, 'issues')}
+              label={project.name}
+              secondary={project.key ?? undefined}
+              wholeProject
+            />
+          ))}
+      {!showRecent && projects.isSuccess && rows.length === 0 && (
         <Typography variant="body2" color="text.secondary" sx={{ px: 2 }}>
-          {term ? 'No project matches.' : 'No projects yet.'}
+          {searching ? 'No project matches.' : 'No projects yet.'}
         </Typography>
       )}
-      <SidebarLink href={at('projects')} label={total > rows.length ? `View all (${total.toLocaleString()})` : 'View all'} />
+      <SidebarLink href={at('projects')} label={total > 0 ? `View all projects (${total.toLocaleString()})` : 'View all projects'} />
+      <ListItemText sx={{ px: 2, pt: 1 }} primary={<CreateProjectButton organization={organization} size="small" variant="outlined" />} />
     </List>
   );
 }
 
+/**
+ * A recent project's link. The project is resolved first (cached): one the person can no longer open, or that
+ * was deleted, is left out, and the link shows the project's current name and key.
+ */
+function RecentProjectLink({ organization, projectKey }: { organization: ResolvedScopeDto; projectKey: string }) {
+  const resolved = useQuery(
+    resolveAddressQueryOptions({ kind: 'scope', tenant: organization.scope.key ?? null, level: PROJECT_LEVEL, key: projectKey }),
+  );
+  if (!resolved.isSuccess) {
+    return null;
+  }
+  const project = resolved.data.scope;
+  return (
+    <SidebarLink
+      href={scopeHref(project, [organization.scope, ...organization.chain], 'issues')}
+      label={project.name}
+      secondary={project.key ?? undefined}
+      wholeProject
+    />
+  );
+}
 function SidebarLink({ href, label, secondary, wholeProject = false }: { href: string | null; label: string; secondary?: string; wholeProject?: boolean }) {
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
