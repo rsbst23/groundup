@@ -4,11 +4,11 @@ Requirements and design are approved (design section 10 is the gap analysis). On
 Conventions for every task: file-scoped namespaces, XML docs on public types, `sealed` where it fits, NSubstitute for mocks, test names `Method_Scenario_Result`. Dev resets (`.\scripts\dev-reset.ps1 -Force`, start the API, `.\scripts\dev-setup.ps1`) are approved in tasks 2 and 4.
 
 ## PR 1: the people of a scope, and the old sample data retired (92A-1)
-- [ ] 1. `IScopePeopleService` (framework)
-  - [ ] 1.1 `ScopePersonDto`, `IScopePeopleService` (`ListAsync`, `FindAsync`), `ScopePeopleService` on `ScopeEntryRule` and `IMembershipRepository.ListAtAsync` (Active only, name only, the email's part before `@` when there is no name); registration
-  - [ ] 1.2 Unit tests (refusal for someone who may not enter, the name fallback, Active only)
-  - [ ] 1.3 Integration tests on the test host's teams (members only, no implicit-role holders, no email in the JSON of any answer, search and paging)
-  - [ ] 1.4 ARCHITECTURE.md: the service in the Scoped Access section
+- [x] 1. `IScopePeopleService` (framework)
+  - [x] 1.1 `ScopePersonDto`, `IScopePeopleService` (`ListAsync`, `FindAsync`), `ScopePeopleService` on `ScopeEntryRule` and `IMembershipRepository.ListAtAsync` (Active only, name only, the email's part before `@` when there is no name); registration
+  - [x] 1.2 Unit tests (refusal for someone who may not enter, the name fallback, Active only)
+  - [x] 1.3 Integration tests on the test host's teams (members only, no implicit-role holders, no email in the JSON of any answer, search and paging)
+  - [x] 1.4 ARCHITECTURE.md: the service in the Scoped Access section
 - [ ] 2. Retire Customers, Orders and TodoItems
   - [ ] 2.1 Delete their entities, DTOs, mappers, repositories, services, validators, controllers and registrations; the DbContext's configurations; a migration that drops the three tables
   - [ ] 2.2 Delete `TodoItem*Tests` and `SampleDataApiTests`; retarget `CorrelationIdTests` to `/api/projects` and `SwaggerEndpointTests` to the endpoints that remain (G4)

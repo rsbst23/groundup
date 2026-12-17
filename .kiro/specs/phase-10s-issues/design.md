@@ -25,6 +25,7 @@ public sealed record ScopePersonDto(Guid UserId, string DisplayName);
 - `ListAsync`: Active explicit memberships at the scope, sorted by display name, searched by display name, paged (the members repository's `ListAtAsync` with a `status` filter, projected to id and name; no email). `FindAsync` answers whether one user is an Active explicit member, for validation.
 - Display name falls back to the email's part before `@` when a user has none, so the email itself is never sent.
 - Registered with the other scope services. Tests on the test host's teams.
+- **Built in task 1:** also exposed over HTTP as `GET /api/scopes/{levelKey}/{scopeId}/people` (with an overload `ListAsync(levelKey, scopeId, filter)`), so the framework's integration tests use it and the web app's assignee picker calls it directly. The app's own `GET /api/projects/{projectId}/people` (R3.6) is therefore not needed and is dropped.
 
 ## 3. Data (Project Tracker)
 
@@ -63,7 +64,6 @@ Project.LastIssueNumber (int, 0)
 | `CreateAsync(projectId, dto)` | `issues.create`; validate; assignee check; reporter = current user (id, name from `ICurrentUser`); number; save; event |
 | `UpdateAsync(key, dto)` | find; `issues.update`; validate; assignee check when it changed (name refreshed then); save; event |
 | `DeleteAsync(key)` | find; `issues.delete`; soft delete; event |
-| `PeopleAsync(projectId, filter)` | `issues.read`; `IScopePeopleService.ListAsync` |
 
 Assignee check: `IScopePeopleService.FindAsync(project scope, assigneeId)`; not a member is `FieldFailure("assigneeId", …)`. The reporter's name comes from the current user's display name (or the email's part before `@`).
 
