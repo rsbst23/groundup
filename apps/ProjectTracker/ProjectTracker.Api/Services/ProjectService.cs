@@ -1,3 +1,5 @@
+using GroundUp.Auth.Core;
+using GroundUp.Auth.Services;
 using GroundUp.Auth.Services.Scopes;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
@@ -7,21 +9,28 @@ using GroundUp.Data.Abstractions;
 using GroundUp.Events;
 using ProjectTracker.Api.Dtos;
 using ProjectTracker.Api.Entities;
+using ProjectTracker.Api.Permissions;
 using ProjectTracker.Api.Scopes;
 using GroundUp.Services;
 
 namespace ProjectTracker.Api.Services;
 
 /// <summary>
-/// The sample's projects, one scope of its Project level each (GU-105). Shows how an application
-/// keeps access in step with its own scopes through <see cref="IScopeLifecycleService"/>: only a member
-/// of the tenant (or a System Admin) creates a project, the creator becomes its Project Admin, and
-/// deleting it removes its memberships, roles and policies, and its setting values, first.
+/// Project Tracker's projects, one scope of its Project level each (GU-105, GU-113). The service is the
+/// security boundary: creating needs <c>projects.projects.create</c> in the organization; reading,
+/// changing and deleting need their keys at the project (or <c>auth.scopes.delegate</c> in the
+/// organization, which could grant them anyway, as the project level does not inherit roles). Someone who
+/// may not even read a project gets the same 404 as for one that does not exist. The service keeps access
+/// in step with its own scopes through <see cref="IScopeLifecycleService"/>: the creator becomes the
+/// project's Project Admin, and deleting it removes its memberships, roles and policies, and its setting
+/// values, first.
 /// </summary>
 public class ProjectService : BaseService
 {
     private readonly IBaseRepository<ProjectDto> _repository;
     private readonly IScopeLifecycleService _lifecycle;
+    private readonly IScopeDirectoryService _directory;
+    private readonly IPermissionService _permissions;
     private readonly ICurrentUser _currentUser;
     private readonly ITenantContext _tenantContext;
     private readonly IScopeLevelRegistry _levels;
@@ -32,6 +41,8 @@ public class ProjectService : BaseService
         IEventBus eventBus,
         IServiceProvider serviceProvider,
         IScopeLifecycleService lifecycle,
+        IScopeDirectoryService directory,
+        IPermissionService permissions,
         ICurrentUser currentUser,
         ITenantContext tenantContext,
         IScopeLevelRegistry levels,
@@ -41,47 +52,90 @@ public class ProjectService : BaseService
         _settings = settings;
         _repository = repository;
         _lifecycle = lifecycle;
+        _directory = directory;
+        _permissions = permissions;
         _currentUser = currentUser;
         _tenantContext = tenantContext;
         _levels = levels;
     }
 
-    public Task<OperationResult<PaginatedData<ProjectDto>>> GetAllAsync(
+    /// <summary>
+    /// A page of the projects the caller may open (GU-113): every project for someone who may manage below
+    /// the organization, else those they are a member of and those their organization membership opens
+    /// through the project's implicit role. Searched by name or key, ordered by name.
+    /// </summary>
+    public async Task<OperationResult<PaginatedData<ProjectDto>>> GetAllAsync(
         FilterParams filterParams, CancellationToken ct = default)
-        => _repository.GetAllAsync(filterParams, ct);
+    {
+        var tenant = await ScopeAsync(ScopeLevelKeys.Tenant, _tenantContext.TenantId, ct);
+        if (tenant is null)
+            return OperationResult<PaginatedData<ProjectDto>>.Fail("A tenant must be selected to list projects.", 403, GroundUp.Core.ErrorCodes.TenantRequired);
+        var children = await _directory.ListChildrenAsync(ScopeLevelKeys.Tenant, tenant.Value.ScopeId, ProjectScopeHierarchy.Key, filterParams, null, ct);
+        if (!children.Success || children.Data is null)
+            return children.AsFailure<PaginatedData<ProjectDto>>();
+        var ids = children.Data.Items.Select(i => i.ScopeId).ToList();
+        var items = new List<ProjectDto>();
+        if (ids.Count > 0)
+        {
+            // The page's rows in one query, then in the directory's order
+            var rows = await _repository.GetAllAsync(
+                new FilterParams { PageSize = ids.Count, MultiValueFilters = new() { [nameof(ProjectDto.Id)] = ids.Select(i => i.ToString()).ToList() } }, ct);
+            if (!rows.Success || rows.Data is null)
+                return rows.AsFailure<PaginatedData<ProjectDto>>();
+            var byId = rows.Data.Items.ToDictionary(p => p.Id);
+            items = ids.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
+        }
 
-    public Task<OperationResult<ProjectDto>> GetByIdAsync(
+        return OperationResult<PaginatedData<ProjectDto>>.Ok(new PaginatedData<ProjectDto>
+        {
+            Items = items,
+            PageNumber = children.Data.PageNumber,
+            PageSize = children.Data.PageSize,
+            TotalRecords = children.Data.TotalRecords
+        });
+    }
+
+    /// <summary>One project; <c>404</c> when it does not exist, is in another organization, or the caller may not read it.</summary>
+    public async Task<OperationResult<ProjectDto>> GetByIdAsync(
         Guid id, CancellationToken ct = default)
-        => _repository.GetByIdAsync(id, ct);
+    {
+        var existing = await _repository.GetByIdAsync(id, ct);
+        if (!existing.Success || existing.Data is null)
+            return existing;
+        return await CanAsync(ProjectPermissionKeys.Read, id, ct)
+            ? existing
+            : OperationResult<ProjectDto>.NotFound();
+    }
 
     public async Task<OperationResult<ProjectDto>> AddAsync(
         ProjectDto dto, CancellationToken ct = default)
     {
-        // GU-117: the key as stored (upper case); left out, the name's suggestion
-        dto.Key = ProjectKeys.Normalize(dto.Key) ?? await FreeKeyAsync(dto.Name, ct);
-        var error = await ValidateAsync(dto, ct);
-        if (error is not null) return error;
-
-        // Who may create comes first: nothing is saved for someone outside the tenant
+        // Who may create comes first: nothing is saved for someone outside the tenant or without the key
         var tenant = await ScopeAsync(ScopeLevelKeys.Tenant, _tenantContext.TenantId, ct);
         var projectLevel = await _levels.GetAsync(ProjectScopeHierarchy.Key, ct);
         if (tenant is null || projectLevel is null)
             return OperationResult<ProjectDto>.Fail("A tenant must be selected to create a project.", 403, GroundUp.Core.ErrorCodes.TenantRequired);
-
         var allowed = await _lifecycle.CanCreateUnderAsync(tenant.Value, _currentUser.UserId, ct);
         if (!allowed.Success)
             return allowed.AsFailure<ProjectDto>();
-
+        if (!await _permissions.HasPermissionAtScopeAsync(_currentUser.UserId, ProjectPermissionKeys.Create, tenant.Value, ct))
+            return Refusal<ProjectDto>(ProjectPermissionKeys.Create);
+        // GU-117: the key as stored (upper case); left out, the name's suggestion
+        dto.Key = ProjectKeys.Normalize(dto.Key) ?? await FreeKeyAsync(dto.Name, ct);
+        // Applied as the implicit role with the access level task (GU-113 task 7)
+        dto.AccessLevel = ProjectAccessLevel.Private;
+        var error = await ValidateAsync(dto, ct);
+        if (error is not null) return error;
+        if (await NameTakenAsync(dto.Name, null, ct))
+            return NameTaken(dto.Name);
         if (await KeyTakenAsync(dto.Key, ct))
             return KeyTaken(dto.Key);
-
         var result = await _repository.AddAsync(dto, ct);
-        // The unique (tenant, key) index is the only one a new project can hit: someone took the key meanwhile
+        // The unique indexes are the only ones a new project can hit: someone took the name or key meanwhile
         if (!result.Success && result.StatusCode == 409)
-            return KeyTaken(dto.Key);
+            return await NameTakenAsync(dto.Name, null, ct) ? NameTaken(dto.Name) : KeyTaken(dto.Key);
         if (!result.Success || result.Data is null)
             return result;
-
         // The project and its access live in different contexts: undo the save if access fails
         var access = await _lifecycle.OnScopeCreatedAsync(new ScopeRef(projectLevel.Id, result.Data.Id), _currentUser.UserId, ct);
         if (!access.Success)
@@ -89,7 +143,6 @@ public class ProjectService : BaseService
             await _repository.DeleteAsync(result.Data.Id, ct);
             return access.AsFailure<ProjectDto>();
         }
-
         await PublishEventSafelyAsync(new EntityCreatedEvent<ProjectDto> { Entity = result.Data }, ct);
         return result;
     }
@@ -97,19 +150,26 @@ public class ProjectService : BaseService
     public async Task<OperationResult<ProjectDto>> UpdateAsync(
         Guid id, ProjectDto dto, CancellationToken ct = default)
     {
-        // GU-117: the key is fixed once created; left out, it stays
         var existing = await _repository.GetByIdAsync(id, ct);
         if (!existing.Success || existing.Data is null)
             return existing;
+        var denied = await DeniedAsync<ProjectDto>(ProjectPermissionKeys.Update, id, ct);
+        if (denied is not null)
+            return denied;
+        // GU-117: the key is fixed once created (until GU-113 task 8); left out, it stays
         var key = ProjectKeys.Normalize(dto.Key);
         if (key is not null && key != existing.Data.Key)
             return OperationResult<ProjectDto>.Fail("A project's key cannot be changed.", 400, ProjectTrackerErrorCodes.KeyCannotChange);
         dto.Key = existing.Data.Key;
-
+        // The level is set through its own task (GU-113 task 7)
+        dto.AccessLevel = existing.Data.AccessLevel;
         var error = await ValidateAsync(dto, ct);
         if (error is not null) return error;
-
+        if (await NameTakenAsync(dto.Name, id, ct))
+            return NameTaken(dto.Name);
         var result = await _repository.UpdateAsync(id, dto, ct);
+        if (!result.Success && result.StatusCode == 409)
+            return NameTaken(dto.Name);
         if (result.Success)
             await PublishEventSafelyAsync(new EntityUpdatedEvent<ProjectDto> { Entity = result.Data! }, ct);
         return result;
@@ -122,7 +182,9 @@ public class ProjectService : BaseService
         var existing = await _repository.GetByIdAsync(id, ct);
         if (!existing.Success)
             return existing.AsFailure();
-
+        var denied = await DeniedAsync<ProjectDto>(ProjectPermissionKeys.Delete, id, ct);
+        if (denied is not null)
+            return denied.AsFailure();
         // Its access data goes first; if that is refused the project stays
         var projectLevel = await _levels.GetAsync(ProjectScopeHierarchy.Key, ct);
         if (projectLevel is not null)
@@ -171,7 +233,50 @@ public class ProjectService : BaseService
     }
 
     private static OperationResult<ProjectDto> KeyTaken(string? key)
-        => OperationResult<ProjectDto>.Fail($"Another project of this organization has the key {key}.", 409, ProjectTrackerErrorCodes.KeyTaken);
+        => OperationResult<ProjectDto>.FieldFailure("key", $"Another project of this organization has the key {key}.", "KeyTaken", 409, ProjectTrackerErrorCodes.KeyTaken);
+
+    private static OperationResult<ProjectDto> NameTaken(string name)
+        => OperationResult<ProjectDto>.FieldFailure("name", $"Another project of this organization is named {name}.", "NameTaken", 409, ProjectTrackerErrorCodes.NameTaken);
+
+    /// <summary>Whether another project of the organization has this name, ignoring case.</summary>
+    private async Task<bool> NameTakenAsync(string name, Guid? exceptId, CancellationToken ct)
+    {
+        var page = await _repository.GetAllAsync(
+            new FilterParams { PageSize = 100, ContainsFilters = new() { [nameof(ProjectDto.Name)] = name.Trim() } }, ct);
+        return (page.Data?.Items ?? []).Any(p => p.Id != exceptId && string.Equals(p.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static OperationResult<T> Refusal<T>(string key)
+        => OperationResult<T>.Fail($"You need the permission {key}.", 403, GroundUp.Core.ErrorCodes.PermissionRequired, [key]);
+
+    /// <summary>
+    /// Whether the caller holds <paramref name="key"/> at the project, or <c>auth.scopes.delegate</c> in the
+    /// organization (who could grant themselves a role in the project anyway).
+    /// </summary>
+    private async Task<bool> CanAsync(string key, Guid projectId, CancellationToken ct)
+    {
+        var level = await _levels.GetAsync(ProjectScopeHierarchy.Key, ct);
+        if (level is null)
+            return false;
+        if (await _permissions.HasPermissionAtScopeAsync(_currentUser.UserId, key, new ScopeRef(level.Id, projectId), ct))
+            return true;
+        var tenant = await ScopeAsync(ScopeLevelKeys.Tenant, _tenantContext.TenantId, ct);
+        return tenant is not null
+            && await _permissions.HasPermissionAtScopeAsync(_currentUser.UserId, PermissionKeysAuth.ScopesDelegate, tenant.Value, ct);
+    }
+
+    /// <summary>
+    /// Null when the caller holds <paramref name="key"/> at the project; otherwise the refusal: <c>404</c>
+    /// for someone who may not read the project either, <c>403</c> naming the key for someone who may.
+    /// </summary>
+    private async Task<OperationResult<T>?> DeniedAsync<T>(string key, Guid projectId, CancellationToken ct)
+    {
+        if (await CanAsync(key, projectId, ct))
+            return null;
+        return await CanAsync(ProjectPermissionKeys.Read, projectId, ct)
+            ? Refusal<T>(key)
+            : OperationResult<T>.NotFound();
+    }
 
     private async Task<ScopeRef?> ScopeAsync(string levelKey, Guid scopeId, CancellationToken ct)
         => scopeId != Guid.Empty && await _levels.GetAsync(levelKey, ct) is { } level

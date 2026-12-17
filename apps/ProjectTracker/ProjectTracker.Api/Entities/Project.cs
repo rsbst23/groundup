@@ -13,6 +13,9 @@ public class Project : BaseEntity, ITenantEntity, IAuditable
     /// </summary>
     public string Key { get; set; } = string.Empty;
 
+    /// <summary>Who in the organization can open the project (GU-113): Private by default.</summary>
+    public ProjectAccessLevel AccessLevel { get; set; }
+
     // ITenantEntity
     public Guid TenantId { get; set; }
 

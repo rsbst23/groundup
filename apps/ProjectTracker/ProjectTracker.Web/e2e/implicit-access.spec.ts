@@ -47,7 +47,7 @@ test.describe.serial('Part 10: implicit access', () => {
     await createPolicy(page, 'Project readers', ['settings.read']);
     await openArea(page, 'Policies');
     await createPolicy(page, 'Project editors', ['settings.read', 'settings.update']);
-    await createProjectRole(page, 'Project Viewer', 'Project readers (1 allowed · 0 denied)');
+    await createProjectRole(page, 'Case Viewer', 'Project readers (1 allowed · 0 denied)');
     await createProjectRole(page, 'Project Editor', 'Project editors (2 allowed · 0 denied)');
     await openArea(page, 'Roles');
     await createRole(page, 'Member', `People in ${organization}`);
@@ -65,8 +65,8 @@ test.describe.serial('Part 10: implicit access', () => {
     await openArea(page, 'Access');
     await expect(accessNote(page)).toContainText('Private');
 
-    await setAccess(page, organization, paths.get(sharedProject)!, 'Project Viewer');
-    await expect(accessNote(page)).toContainText(`Every member of ${organization} has the Project Viewer role in ${sharedProject}`);
+    await setAccess(page, organization, paths.get(sharedProject)!, 'Case Viewer');
+    await expect(accessNote(page)).toContainText(`Every member of ${organization} has the Case Viewer role in ${sharedProject}`);
     await setAccess(page, organization, paths.get(openProject)!, 'Project Editor');
     await expect(accessNote(page)).toContainText('Project Editor');
   });
@@ -92,7 +92,7 @@ test.describe.serial('Part 10: implicit access', () => {
     // The shared project's members list: the notice names the role he has there and what it lacks
     await page.goto(`${paths.get(sharedProject)!}/admin/members`);
     await expect(page.getByText(
-      `You have the Project Viewer role in ${sharedProject} as a member of ${organization}. It does not include auth.members.read.`,
+      `You have the Case Viewer role in ${sharedProject} as a member of ${organization}. It does not include auth.members.read.`,
     )).toBeVisible();
   });
 
