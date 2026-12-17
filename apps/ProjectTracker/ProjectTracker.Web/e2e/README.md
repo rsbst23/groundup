@@ -25,6 +25,7 @@ A real browser (Chromium) clicks through the sample web app against the running 
 4. The tests, in `apps/ProjectTracker/ProjectTracker.Web`:
    ```powershell
    npm run e2e            # all specs, headless
+   $env:E2E_SLOW_MO=600; npx playwright test --headed   # watch it work: a visible browser, 600 ms between actions
    npx playwright test --headed --debug   # watch and step through
    npm run e2e:report     # the last run's report, with screenshots of failures
    npm run e2e -- --trace retain-on-failure   # also record traces (slower: a long run can time out)
