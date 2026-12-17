@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using FluentAssertions;
 using GroundUp.Auth.Core;
 using GroundUp.Auth.Core.Permissions;
+using ProjectTracker.Api.Permissions;
 
 namespace ProjectTracker.Tests.Unit.Permissions;
 
@@ -16,10 +17,12 @@ public sealed partial class WebPermissionKeysTests
     [GeneratedRegex(@"^\s*(?<name>[A-Za-z]+):\s*'(?<key>[a-z][a-z0-9.\-]*)',?\s*$", RegexOptions.Multiline)]
     private static partial Regex Entry();
 
-    private static Dictionary<string, string> WebKeys()
+    private static Dictionary<string, string> WebKeys() => WebKeys("PermissionKeys");
+
+    private static Dictionary<string, string> WebKeys(string objectName)
     {
         var text = File.ReadAllText(PermissionsFile());
-        var start = text.IndexOf("export const PermissionKeys = {", StringComparison.Ordinal);
+        var start = text.IndexOf($"export const {objectName} = {{", StringComparison.Ordinal);
         var end = text.IndexOf("} as const;", start, StringComparison.Ordinal);
         start.Should().BeGreaterThanOrEqualTo(0, "the PermissionKeys object is in permissions.ts");
         end.Should().BeGreaterThan(start);
@@ -42,6 +45,19 @@ public sealed partial class WebPermissionKeysTests
 
         WebKeys().Values.Should().BeEquivalentTo(defined);
     }
+
+    [Fact]
+    public void ProjectPermissionKeys_AreTheAppsConstantsByNameAndValue()
+    {
+        var api = typeof(ProjectPermissionKeys).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(f => f is { IsLiteral: true, FieldType.Name: "String" })
+            .ToDictionary(f => "Projects" + f.Name, f => (string)f.GetRawConstantValue()!);
+        WebKeys("ProjectPermissionKeys").Should().BeEquivalentTo(api);
+    }
+
+    [Fact]
+    public void ProjectPermissionKeys_AreEveryDefinedProjectPermission()
+        => WebKeys("ProjectPermissionKeys").Values.Should().BeEquivalentTo(new ProjectTrackerPermissionDefinitions().GetDefinitions().Select(d => d.Key));
 
     /// <summary><c>ProjectTracker.Web/src/features/access/permissions.ts</c>, found from the test's output folder.</summary>
     private static string PermissionsFile()

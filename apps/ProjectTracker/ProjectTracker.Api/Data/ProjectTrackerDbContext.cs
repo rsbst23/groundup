@@ -53,6 +53,9 @@ public class ProjectTrackerDbContext : GroundUpDbContext
             entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
             entity.Property(e => e.Description).HasMaxLength(1000);
             entity.Property(e => e.Key).IsRequired().HasMaxLength(ProjectKeys.MaxLength);
+            entity.Property(e => e.AccessLevel).HasConversion<int>().HasDefaultValue(ProjectAccessLevel.Private);
+            // GU-113: a name is unique in its organization (the service also compares without case)
+            entity.HasIndex(e => new { e.TenantId, e.Name }).IsUnique();
             entity.HasIndex(e => e.TenantId);
             // GU-117: keys are stored in upper case, so a plain unique index ignores case
             entity.HasIndex(e => new { e.TenantId, e.Key }).IsUnique();

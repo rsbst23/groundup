@@ -130,10 +130,12 @@ export async function searchAndEnterScope(page: Page, name: string): Promise<voi
 export async function createProject(page: Page, organization: string, name: string): Promise<string> {
   await page.getByRole('navigation', { name: 'Work' }).getByRole('link', { name: /^View all/ }).click();
   await expect(page.getByRole('heading', { name: `Projects in ${organization}` })).toBeVisible();
-  await page.getByLabel('Project name').fill(name);
+  await page.getByRole('main').getByRole('button', { name: 'Create project' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create project' });
+  await dialog.getByLabel('Project name').fill(name);
   // The key is suggested from the name
-  await expect(page.getByLabel('Key', { exact: true })).not.toHaveValue('');
-  await page.getByRole('form', { name: 'New project' }).getByRole('button', { name: 'Create' }).click();
+  await expect(dialog.getByLabel('Key', { exact: true })).not.toHaveValue('');
+  await dialog.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page).toHaveURL(/\/projects\/[A-Z][A-Z0-9]{1,9}\/issues$/);
   await expect(scopePath(page)).toContainText(name);
   return new URL(page.url()).pathname.replace(/\/issues$/, '');

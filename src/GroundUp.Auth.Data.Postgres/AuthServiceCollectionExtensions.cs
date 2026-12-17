@@ -138,6 +138,7 @@ public static class AuthServiceCollectionExtensions
         // Auth data seeders — discovered and run by DataSeederRunner on startup
         services.AddScoped<IDataSeeder, DefaultPermissionSeeder>();
         services.AddScoped<IDataSeeder, LevelAdminSeeder>();
+        services.AddScoped<IDataSeeder, BuiltInRoleSeeder>();
         services.AddScoped<IDataSeeder, DefaultAuthSettingsSeeder>();
 
         return services;
