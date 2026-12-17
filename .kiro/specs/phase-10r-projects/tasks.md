@@ -52,11 +52,11 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
   - [x] 8.2 `ProjectScopeHierarchy.FindByKeyAsync` over `ProjectKeys`; `PUT` changes the key, keeps the old one, evicts the scope chain (G1); `KEY_CANNOT_CHANGE` removed
   - [x] 8.3 Tests: an old address resolves to the same project, an old key cannot be taken by another project, the same project can take it back, the unique index guards a race, the header shows the new key at once
   - [x] 8.4 Web: an address with an old key replaces itself with the current one (a test over the resolver)
-- [ ] 9. Project header menu and settings page
-  - [ ] 9.1 Header actions menu; the `/projects/{key}/admin/project` page: Details, Access (enabled by G4's rule), People (link), Delete with the typed key
-  - [ ] 9.2 Delete: the integration test that members, roles, implicit role, key rows and setting values go; the web lands on Projects
-  - [ ] 9.3 Web unit tests; e2e `projects.spec.ts` part 2 (access levels with a second person, key change and the old address, delete); TESTING.md Part 13 complete with Parts 6 to 11 checked for renamed steps
-  - [ ] 9.4 All suites and e2e green; BUILD_PHASES.md entry; Jira comments
+- [x] 9. Project header menu and settings page
+  - [x] 9.1 Header actions menu; the `/projects/{key}/admin/project` page: Details, Access (enabled by G4's rule), People (link), Delete with the typed key
+  - [x] 9.2 Delete: the integration test that members, roles, implicit role, key rows and setting values go; the web lands on Projects
+  - [x] 9.3 Web unit tests; e2e `projects.spec.ts` part 2 (access levels with a second person, key change and the old address, delete); TESTING.md Part 13 complete with Parts 6 to 11 checked for renamed steps
+  - [x] 9.4 All suites and e2e green; BUILD_PHASES.md entry; Jira comments
   - **Stop: Rob walks Part 13. Open the PR.**
 
 ## After the last merge

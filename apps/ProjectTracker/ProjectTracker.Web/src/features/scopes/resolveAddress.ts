@@ -36,6 +36,11 @@ export async function enterScope(queryClient: QueryClient, scope: string): Promi
   }
 }
 
+/** Forgets every address answered so far in this session (a project's key changed): they resolve again when next needed. */
+export function resetResolvedAddresses(queryClient: QueryClient): void {
+  queryClient.removeQueries({ queryKey: [...sessionKey, 'resolve'] });
+}
+
 /** The address with one path segment replaced (a key in another case by its stored form). */
 export function withSegment(pathname: string, index: number, value: string): string {
   const parts = pathname.split('/');

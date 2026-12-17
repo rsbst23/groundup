@@ -1,6 +1,9 @@
-import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
+﻿import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 import Button from '@mui/material/Button';
+import Divider from '@mui/material/Divider';
 import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import Tooltip from '@mui/material/Tooltip';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useEffect, useState } from 'react';
@@ -8,19 +11,25 @@ import type { ResolvedScopeDto } from '../../api/types';
 import { implicitRoleParent } from '../scopeAccess/scopeAccessQuery';
 import { useSession } from '../session/sessionQuery';
 import { recordRecentProject } from './recentProjects';
+import { ProjectPermissionKeys, missingPermissionText } from '../access/permissions';
+import { DeleteProjectDialog } from './DeleteProjectDialog';
 import { ShellMenuItem } from './ShellMenuItem';
+import { useProjectCan } from './useProjectCan';
 import { projectItems } from './shellLinks';
 
 interface ProjectHeaderProps {
   project: ResolvedScopeDto;
+  organization: ResolvedScopeDto;
 }
 
 /**
  * The top of every project page (GU-117, D6): the project's name and key, and its actions menu with
  * Project settings, enabled by the person's permissions in the project.
  */
-export function ProjectHeader({ project }: ProjectHeaderProps) {
+export function ProjectHeader({ project, organization }: ProjectHeaderProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const canDelete = useProjectCan(project, organization, ProjectPermissionKeys.ProjectsDelete);
   // The tab is in the project, so the session's permissions are the project's
   const { me } = useSession();
   const inProject = me?.scope?.scopeId === project.scope.scopeId;
@@ -49,7 +58,34 @@ export function ProjectHeader({ project }: ProjectHeaderProps) {
         {items.map((item) => (
           <ShellMenuItem key={item.label} item={item} onClose={close} />
         ))}
+        <Divider />
+        {canDelete ? (
+          <MenuItem
+            dense
+            onClick={() => {
+              close();
+              setDeleting(true);
+            }}
+          >
+            Delete project…
+          </MenuItem>
+        ) : (
+          <Tooltip title={missingPermissionText(ProjectPermissionKeys.ProjectsDelete)} placement="left">
+            <span>
+              <MenuItem disabled dense>
+                Delete project…
+              </MenuItem>
+            </span>
+          </Tooltip>
+        )}
       </Menu>
+      {deleting && (
+        <DeleteProjectDialog
+          project={{ id: project.scope.scopeId, name: project.scope.name, key: project.scope.key ?? '' }}
+          organization={organization}
+          onClose={() => setDeleting(false)}
+        />
+      )}
     </Stack>
   );
 }

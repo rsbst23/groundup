@@ -50,6 +50,7 @@ import { Route as SystemAdminSettingsSettingKeyRouteImport } from './routes/syst
 import { Route as OrgAdminMembersUserIdPermissionsRouteImport } from './routes/$org/admin.members_.$userId.permissions'
 import { Route as OrgProjectsKeyAdminAccessRouteImport } from './routes/$org/projects.$key/admin.access'
 import { Route as OrgProjectsKeyAdminMembersRouteImport } from './routes/$org/projects.$key/admin.members'
+import { Route as OrgProjectsKeyAdminProjectRouteImport } from './routes/$org/projects.$key/admin.project'
 import { Route as OrgProjectsKeyAdminPoliciesIndexRouteImport } from './routes/$org/projects.$key/admin.policies.index'
 import { Route as OrgProjectsKeyAdminPoliciesPolicyIdRouteImport } from './routes/$org/projects.$key/admin.policies.$policyId'
 import { Route as OrgProjectsKeyAdminRolesIndexRouteImport } from './routes/$org/projects.$key/admin.roles.index'
@@ -274,6 +275,12 @@ const OrgProjectsKeyAdminMembersRoute =
     path: '/admin/members',
     getParentRoute: () => OrgProjectsKeyRoute,
   } as any)
+const OrgProjectsKeyAdminProjectRoute =
+  OrgProjectsKeyAdminProjectRouteImport.update({
+    id: '/admin/project',
+    path: '/admin/project',
+    getParentRoute: () => OrgProjectsKeyRoute,
+  } as any)
 const OrgProjectsKeyAdminPoliciesIndexRoute =
   OrgProjectsKeyAdminPoliciesIndexRouteImport.update({
     id: '/admin/policies/',
@@ -359,6 +366,7 @@ export interface FileRoutesByFullPath {
   '/$org/admin/members/$userId/permissions': typeof OrgAdminMembersUserIdPermissionsRoute
   '/$org/projects/$key/admin/access': typeof OrgProjectsKeyAdminAccessRoute
   '/$org/projects/$key/admin/members': typeof OrgProjectsKeyAdminMembersRoute
+  '/$org/projects/$key/admin/project': typeof OrgProjectsKeyAdminProjectRoute
   '/$org/projects/$key/admin/policies/$policyId': typeof OrgProjectsKeyAdminPoliciesPolicyIdRoute
   '/$org/projects/$key/admin/roles/$roleId': typeof OrgProjectsKeyAdminRolesRoleIdRoute
   '/$org/projects/$key/admin/settings/$settingKey': typeof OrgProjectsKeyAdminSettingsSettingKeyRoute
@@ -406,6 +414,7 @@ export interface FileRoutesByTo {
   '/$org/admin/members/$userId/permissions': typeof OrgAdminMembersUserIdPermissionsRoute
   '/$org/projects/$key/admin/access': typeof OrgProjectsKeyAdminAccessRoute
   '/$org/projects/$key/admin/members': typeof OrgProjectsKeyAdminMembersRoute
+  '/$org/projects/$key/admin/project': typeof OrgProjectsKeyAdminProjectRoute
   '/$org/projects/$key/admin/policies/$policyId': typeof OrgProjectsKeyAdminPoliciesPolicyIdRoute
   '/$org/projects/$key/admin/roles/$roleId': typeof OrgProjectsKeyAdminRolesRoleIdRoute
   '/$org/projects/$key/admin/settings/$settingKey': typeof OrgProjectsKeyAdminSettingsSettingKeyRoute
@@ -457,6 +466,7 @@ export interface FileRoutesById {
   '/$org/admin/members_/$userId/permissions': typeof OrgAdminMembersUserIdPermissionsRoute
   '/$org/projects/$key/admin/access': typeof OrgProjectsKeyAdminAccessRoute
   '/$org/projects/$key/admin/members': typeof OrgProjectsKeyAdminMembersRoute
+  '/$org/projects/$key/admin/project': typeof OrgProjectsKeyAdminProjectRoute
   '/$org/projects/$key/admin/policies/$policyId': typeof OrgProjectsKeyAdminPoliciesPolicyIdRoute
   '/$org/projects/$key/admin/roles/$roleId': typeof OrgProjectsKeyAdminRolesRoleIdRoute
   '/$org/projects/$key/admin/settings/$settingKey': typeof OrgProjectsKeyAdminSettingsSettingKeyRoute
@@ -509,6 +519,7 @@ export interface FileRouteTypes {
     | '/$org/admin/members/$userId/permissions'
     | '/$org/projects/$key/admin/access'
     | '/$org/projects/$key/admin/members'
+    | '/$org/projects/$key/admin/project'
     | '/$org/projects/$key/admin/policies/$policyId'
     | '/$org/projects/$key/admin/roles/$roleId'
     | '/$org/projects/$key/admin/settings/$settingKey'
@@ -556,6 +567,7 @@ export interface FileRouteTypes {
     | '/$org/admin/members/$userId/permissions'
     | '/$org/projects/$key/admin/access'
     | '/$org/projects/$key/admin/members'
+    | '/$org/projects/$key/admin/project'
     | '/$org/projects/$key/admin/policies/$policyId'
     | '/$org/projects/$key/admin/roles/$roleId'
     | '/$org/projects/$key/admin/settings/$settingKey'
@@ -606,6 +618,7 @@ export interface FileRouteTypes {
     | '/$org/admin/members_/$userId/permissions'
     | '/$org/projects/$key/admin/access'
     | '/$org/projects/$key/admin/members'
+    | '/$org/projects/$key/admin/project'
     | '/$org/projects/$key/admin/policies/$policyId'
     | '/$org/projects/$key/admin/roles/$roleId'
     | '/$org/projects/$key/admin/settings/$settingKey'
@@ -916,6 +929,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrgProjectsKeyAdminMembersRouteImport
       parentRoute: typeof OrgProjectsKeyRoute
     }
+    '/$org/projects/$key/admin/project': {
+      id: '/$org/projects/$key/admin/project'
+      path: '/admin/project'
+      fullPath: '/$org/projects/$key/admin/project'
+      preLoaderRoute: typeof OrgProjectsKeyAdminProjectRouteImport
+      parentRoute: typeof OrgProjectsKeyRoute
+    }
     '/$org/projects/$key/admin/policies/': {
       id: '/$org/projects/$key/admin/policies/'
       path: '/admin/policies'
@@ -973,6 +993,7 @@ interface OrgProjectsKeyRouteChildren {
   OrgProjectsKeyIndexRoute: typeof OrgProjectsKeyIndexRoute
   OrgProjectsKeyAdminAccessRoute: typeof OrgProjectsKeyAdminAccessRoute
   OrgProjectsKeyAdminMembersRoute: typeof OrgProjectsKeyAdminMembersRoute
+  OrgProjectsKeyAdminProjectRoute: typeof OrgProjectsKeyAdminProjectRoute
   OrgProjectsKeyAdminPoliciesPolicyIdRoute: typeof OrgProjectsKeyAdminPoliciesPolicyIdRoute
   OrgProjectsKeyAdminRolesRoleIdRoute: typeof OrgProjectsKeyAdminRolesRoleIdRoute
   OrgProjectsKeyAdminSettingsSettingKeyRoute: typeof OrgProjectsKeyAdminSettingsSettingKeyRoute
@@ -987,6 +1008,7 @@ const OrgProjectsKeyRouteChildren: OrgProjectsKeyRouteChildren = {
   OrgProjectsKeyIndexRoute: OrgProjectsKeyIndexRoute,
   OrgProjectsKeyAdminAccessRoute: OrgProjectsKeyAdminAccessRoute,
   OrgProjectsKeyAdminMembersRoute: OrgProjectsKeyAdminMembersRoute,
+  OrgProjectsKeyAdminProjectRoute: OrgProjectsKeyAdminProjectRoute,
   OrgProjectsKeyAdminPoliciesPolicyIdRoute:
     OrgProjectsKeyAdminPoliciesPolicyIdRoute,
   OrgProjectsKeyAdminRolesRoleIdRoute: OrgProjectsKeyAdminRolesRoleIdRoute,

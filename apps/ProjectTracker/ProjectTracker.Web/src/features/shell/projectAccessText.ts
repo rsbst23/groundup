@@ -23,3 +23,21 @@ export function projectAccessHelp(level: ProjectAccessLevel | undefined): string
       return 'Only people with a role in the project can open it.';
   }
 }
+
+/** The names of the roles the access levels give the organization's members (Project Tracker's built-in roles). */
+export const PROJECT_VIEWER_ROLE = 'Project Viewer';
+export const PROJECT_MEMBER_ROLE = 'Project Member';
+
+/**
+ * The access level an implicit role means: none is Private, Project Viewer is Limited, Project Member is Open.
+ * Any other role (someone set one through the framework's Access page) is "custom": the level is not one of the three.
+ */
+export function accessLevelOfRole(roleName: string | null | undefined): ProjectAccessLevel | 'custom' {
+  if (!roleName) {
+    return ProjectAccessLevel.Private;
+  }
+  if (roleName === PROJECT_VIEWER_ROLE) {
+    return ProjectAccessLevel.Limited;
+  }
+  return roleName === PROJECT_MEMBER_ROLE ? ProjectAccessLevel.Open : 'custom';
+}

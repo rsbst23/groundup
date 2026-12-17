@@ -41,7 +41,7 @@ Parts 1 and 2 need a user who already exists (any user from the API guide); Part
 - **Gear** (**Administration**): the current organization's pages (**Members**, **Invitations**, **Join links**, **Roles**, **Policies**, **Settings**, **Projects**; **Access** in a child organization), the **System** pages for System Admins (**Members**, **Roles**, **Policies**, **Settings**, **Settings definitions**, **Organizations**), and **Developer** in development (**Setup**, **Diagnostics**, **Mailbox**). An item you lack the permission for is disabled; hover it to see which permission.
 - **Profile menu** (the person icon): who is signed in, **Switch organization**, **Session**, **Sign out** (this app and Keycloak). Signed out, the top bar shows **Sign in** instead.
 - **Sidebar:** work in the organization: **For you**, **Recent** and **Starred** (placeholders), and **Projects**: the five projects you opened last (the first five you can open until you have opened one), **Find a project** (name or key), **View all projects**, and **Create project**.
-- **Project settings:** the button on every page of a project, next to its name and key: **Members**, **Access**, **Roles**, **Policies**, **Settings** of that project.
+- **Project settings:** the button on every page of a project, next to its name and key: **Details** (name, key, description, who can open it, delete), **Members**, **Access** (the framework's page: a role of your choice for the organization's members), **Roles**, **Policies**, **Settings** of that project, and **Delete project…**.
 - **Addresses:** an organization's pages are `/{slug}/…` (`/my-test-org/admin/members`), a project's `/{slug}/projects/{KEY}/…` (`/my-test-org/projects/WS/issues`), System's `/system/…`. The address is the tab's scope: two tabs can be in two projects. On an organization's own host (`my-test-org.localhost:5173`) the slug is left out.
 - **Requests panel:** the drawer opened with the **Requests** button in the top bar. It lists the app's recent API calls with headers and bodies.
 - **Projects** are a scope level below the organization (level key `project`). The built-in role is **Project Admin**.
@@ -694,7 +694,7 @@ Every permission key reads `module.resource.operation` (`auth.roles.update`), or
 ---
 ## Part 13: Projects (GU-113)
 
-A project is the container of a team's work inside an organization, with its own people, roles and settings, as in Jira. Its **key** (`WEB`) is in its addresses. Creating a project needs the permission `projects.projects.create` in the organization. A project's **access level** says who in the organization can open it: **Private** (only people with a role in it), **Limited** (every member of the organization is a Project Viewer: may read it), **Open** (every member is a Project Member). **Scripted:** `e2e/projects.spec.ts` runs steps 13.1 to 13.4. By hand, use a new person, Dana, who founds an organization with no projects, and Erin, whom Dana invites as a plain member. Key changes, settings and delete are added to this part with the next pull request (GU-113).
+A project is the container of a team's work inside an organization, with its own people, roles and settings, as in Jira. Its **key** (`WEB`) is in its addresses. Creating a project needs the permission `projects.projects.create` in the organization. A project's **access level** says who in the organization can open it: **Private** (only people with a role in it), **Limited** (every member of the organization is a Project Viewer: may read it), **Open** (every member is a Project Member). **Scripted:** `e2e/projects.spec.ts` runs steps 13.1 to 13.4. By hand, use a new person, Dana, who founds an organization with no projects, and Erin, whom Dana invites as a plain member. Steps 13.5 to 13.7 use the project's **Details** page: **Project settings** › **Details**.
 
 ### 13.1 The first project (Dana)
 1. Dana signs up with a new organization `Tracker Org` and opens **For you**. **Expected:** "Create your first project" with a button of the same name.
@@ -716,7 +716,22 @@ A project is the container of a team's work inside an organization, with its own
 2. As Erin, sidebar › **View all projects**. **Expected:** `Limited Shop` is listed with **Limited**; the first project (Private) is not. Open it. **Expected:** its Issues page; the top bar `Tracker Org › Limited Shop`.
 3. Erin opens the project's **Roles** page (`…/projects/{key}/admin/roles`). **Expected:** "Permission needed", naming `auth.roles.read`: reading the project is all she has. As Dana, **Members** at the project. **Expected:** Erin is not listed (she holds the role without a row).
 
-**Record the result** in `.kiro/specs/phase-10r-projects/tasks.md`, task 6 and 7. Changing the level from the project's settings comes with the settings page (task 9).
+### 13.5 Details and the key (Dana)
+1. As Dana, open `Limited Shop`, **Project settings** › **Details**. **Expected:** "Details of Limited Shop" with the sections **Details**, **Access**, **People** and **Delete project**.
+2. Change **Project name** to `Renamed Shop` and **Key** to `RS`. **Expected:** under **Key**: "Links with the old key keep working and open the project with the new one. The old key cannot be used by another project." **Save details**. **Expected:** the address changes to `…/projects/RS/admin/project` and the top bar shows `Tracker Org › Renamed Shop`.
+3. Open the old address (`…/projects/{old key}/issues`). **Expected:** it opens the project, and the address becomes `…/projects/RS/issues`.
+4. **Create project** with the old key. **Expected:** "Another project of this organization has the key {old key}" (`KEY_TAKEN`): an old key stays taken. In the details form, give a project the key of another project. **Expected:** the same refusal under **Key**.
+
+### 13.6 Who can open it (Dana, Erin)
+1. On **Details** › **Access**, choose **Private**, **Save access**. **Expected:** the button greys out (nothing left to save). As Erin, open the project's address. **Expected:** "This page does not exist, or you cannot open it".
+2. Choose **Open**, **Save access**. As Erin, reload. **Expected:** the project opens for her. On its **Details** page she can read the fields, but every field and **Save details**, **Save access** are disabled (hover: "Needs the permission projects.projects.update").
+3. In **Access**, a person with `projects.projects.update` but without `auth.roles.assign` sees the choice disabled with the note that changing who can open the project also needs `auth.roles.assign`.
+
+### 13.7 Deleting a project (Dana)
+1. **Details** › **Delete project…** (or **Project settings** › **Delete project…**). **Expected:** a dialog asking for the project's key; **Delete project** stays disabled until it matches (any case).
+2. Type the key, **Delete project**. **Expected:** you land on **Projects**; `Renamed Shop` is not listed, and Erin gets "does not exist" for its address. **Create project** with the key `RS`. **Expected:** it works: a deleted project's keys are free.
+
+**Record the result** in `.kiro/specs/phase-10r-projects/tasks.md`, tasks 6, 7, 8 and 9.
 
 ---
 ## Parts to Come

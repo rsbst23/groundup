@@ -372,6 +372,35 @@ public sealed class ProjectApiTests : OrganizationApiTestBase
     }
 
     [Fact]
+    public async Task Delete_AProject_TakesItsMembersRolesKeysSettingValuesAndImplicitRoleWithIt()
+    {
+        var org = await SeedOrganizationAsync();
+        var id = await CreateWithLevelAsync(org, 1);
+        await GiveMemberRoleAsync(org, id, ProjectTrackerBuiltInRoles.ViewerName);
+        await SendAsync(HttpMethod.Put, $"{Endpoint}/{id}", org.AdminToken, new { id, name = "Moved", key = "MOVED" });
+        var projectLevelId = await ProjectLevelIdAsync();
+        await using (var app = Fixture.CreateAppDbContext())
+        {
+            var definition = new GroundUp.Core.Entities.Settings.SettingDefinition { Key = $"test.{org.Suffix}", DisplayName = "Test", DataType = GroundUp.Core.Enums.SettingDataType.String };
+            app.Set<GroundUp.Core.Entities.Settings.SettingDefinition>().Add(definition);
+            app.Set<GroundUp.Core.Entities.Settings.SettingValue>().Add(
+                new GroundUp.Core.Entities.Settings.SettingValue { SettingDefinition = definition, LevelId = projectLevelId, ScopeId = id, Value = "x" });
+            await app.SaveChangesAsync();
+        }
+
+        var deleted = await SendAsync(HttpMethod.Delete, $"{Endpoint}/{id}", org.AdminToken);
+
+        deleted.StatusCode.Should().Be(HttpStatusCode.OK, await deleted.Content.ReadAsStringAsync());
+        await using var auth = Fixture.CreateAuthDbContext();
+        (await auth.Memberships.CountAsync(m => m.ScopeId == id)).Should().Be(0);
+        (await auth.UserRoles.CountAsync(r => r.ScopeId == id)).Should().Be(0);
+        (await auth.ScopeImplicitRoles.CountAsync(r => r.ScopeId == id)).Should().Be(0);
+        await using var check = Fixture.CreateAppDbContext();
+        (await check.ProjectKeyHistory.CountAsync(k => k.ProjectId == id)).Should().Be(0);
+        (await check.Set<GroundUp.Core.Entities.Settings.SettingValue>().CountAsync(v => v.ScopeId == id)).Should().Be(0);
+    }
+
+    [Fact]
     public async Task ChangingTheLevel_ByARoleWithoutTheRightToGiveRoles_IsRefused_AndTheLevelStays()
     {
         var org = await SeedOrganizationAsync();
