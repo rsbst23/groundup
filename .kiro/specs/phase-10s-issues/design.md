@@ -114,3 +114,20 @@ Delete the Customer, Order and TodoItem entities, DTOs, mappers, repositories, s
 3. **92C:** the web app (list, section, full page, Create, top bar), TESTING.md Part 14, e2e, docs.
 
 Each PR leaves the suites green.
+
+## 10. Gap analysis
+
+Checked against the code after the design was approved.
+
+| # | Finding | Handling |
+|---|---|---|
+| G1 | `CreatedBy` and `UpdatedBy` hold user ids, not names (`AuditableInterceptor`), so "updated by whom" needs a lookup the requirement did not plan. | The issue shows "Created by {reporter name} on {date}" and "Updated {date}". Showing who updated waits for Audit (GU-39), which records it with names. R6.3 is read that way. |
+| G2 | The number allocation uses an explicit transaction. If the app's context ever enables connection retries, an explicit transaction must run inside the execution strategy. | `AddWithNumberAsync` runs in `Database.CreateExecutionStrategy().ExecuteAsync(...)`, as `AuthDbContextUnitOfWork` does. |
+| G3 | `WebPermissionKeysTests` names web keys `"Projects" + constant name`, which would give `ProjectsIssuesRead`. | The C# constants are renamed to their web names (`ProjectsRead`, `IssuesRead`, …) and the test compares names directly. |
+| G4 | `CorrelationIdTests` calls `/api/todoitems`; `SwaggerEndpointTests` expects `/api/Customers`, `/api/Orders`, `/api/TodoItems`. | Retargeted in PR 1: the correlation test to `/api/projects` (it needs no data), Swagger to the issue routes in PR 2. |
+| G5 | `browse` is already a reserved page word (`pageWords.json`), on both hosts. | Nothing to do. |
+| G6 | Deleting a project relies on the database cascade for its issues. The cascade bypasses the soft-delete interceptor, which is what D5 wants (gone for good). | A test checks that no issue row is left. |
+| G7 | Searching for `WEB-12` matches nothing in a text column (the key is not stored). | The repository reads a search term of the form `KEY-N` or `N` as "number = N" (the prefix is ignored: the list is already one project's), and any other term as a title search. |
+| G8 | In a project's tab, `ITenantContext` is the project's organization (the request scope resolver runs it there), so `BaseTenantRepository`'s filter is the right one for issues. | A test lists issues from the project's scope and from the organization's. |
+| G9 | The issue page needs the issue to belong to the project the request names, or a request in project A could read project B's issue in the same organization if the person may read B. | The service always checks the permission at the issue's own project, whatever the request's scope (as `ProjectService` does); a test reads B's issue from A's tab and gets it only with read at B. |
+| G10 | `[RequiresPermission]` and `AddAuthorized` stay documented through the framework's own services (members, roles, policies, settings admin); the Orders sample was only one more example. | The API guide's Orders sections go; ARCHITECTURE.md needs no change. |
