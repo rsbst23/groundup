@@ -11,6 +11,7 @@ using GroundUp.Events;
 using ProjectTracker.Api.Data;
 using ProjectTracker.Api.Dev;
 using ProjectTracker.Api.Dtos;
+using ProjectTracker.Api.Permissions;
 using ProjectTracker.Api.Repositories;
 using ProjectTracker.Api.Scopes;
 using ProjectTracker.Api.Services;
@@ -41,6 +42,9 @@ builder.Services.AddGroundUpSetup(builder.Configuration);
 // GroundUp auth services
 builder.Services.AddGroundUpAuthPostgres(connectionString);
 builder.Services.AddGroundUpAuth(builder.Configuration);
+// Project Tracker's own permissions and the roles it defines in code (GU-113)
+builder.Services.AddPermissionDefinitions<ProjectTrackerPermissionDefinitions>();
+builder.Services.AddBuiltInRoles<ProjectTrackerBuiltInRoles>();
 // GU-117: no organization's slug may be one of the web app's top-level words (/acme/projects/WEB)
 builder.Services.Configure<GroundUp.Auth.Services.Configuration.AuthOptions>(o => o.ReservedSlugs.AddRange(ProjectTracker.Api.ProjectTrackerAddresses.PageWords));
 builder.Services.AddGroundUpAuthApi();

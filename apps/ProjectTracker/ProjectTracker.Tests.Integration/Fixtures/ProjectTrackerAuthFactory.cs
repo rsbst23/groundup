@@ -1,12 +1,27 @@
+﻿using GroundUp.Auth.Data.Postgres.Seeders;
 using GroundUp.Auth.Tests.Common.Fixtures;
+using GroundUp.Data.Abstractions;
+using Microsoft.Extensions.DependencyInjection;
 using ProjectTracker.Api.Data;
+using Xunit;
 
 namespace ProjectTracker.Tests.Integration.Fixtures;
 
 /// <summary>
 /// Project Tracker with GroundUp's auth module on one Postgres (GU-115): real permissions and scopes,
-/// the identity provider mocked. On GroundUp's shared auth-enabled factory.
+/// the identity provider mocked. On GroundUp's shared auth-enabled factory. After the base has started
+/// it also seeds the permission catalogue and the roles Project Tracker defines in code (GU-113), which
+/// startup would have done before the migrations existed.
 /// </summary>
-public sealed class ProjectTrackerAuthFactory : GroundUpAuthWebApplicationFactory<Program, ProjectTrackerDbContext>
+public sealed class ProjectTrackerAuthFactory : GroundUpAuthWebApplicationFactory<Program, ProjectTrackerDbContext>, IAsyncLifetime
 {
+    /// <summary>Starts the container and the host (the base), then seeds the permissions and the built-in roles.</summary>
+    public new async Task InitializeAsync()
+    {
+        await base.InitializeAsync();
+        using var scope = Services.CreateScope();
+        var seeders = scope.ServiceProvider.GetServices<IDataSeeder>().ToList();
+        await seeders.OfType<DefaultPermissionSeeder>().Single().SeedAsync();
+        await seeders.OfType<BuiltInRoleSeeder>().Single().SeedAsync();
+    }
 }

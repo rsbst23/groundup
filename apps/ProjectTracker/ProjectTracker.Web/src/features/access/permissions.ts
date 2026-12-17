@@ -39,7 +39,20 @@ export const PermissionKeys = {
   SettingsBelowDelete: 'settings.below.delete',
 } as const;
 
-export type PermissionKey = (typeof PermissionKeys)[keyof typeof PermissionKeys];
+/**
+ * Project Tracker's own keys (GU-113), as in the API's ProjectPermissionKeys. Separate from the framework's
+ * list above; a test compares both lists with their definitions.
+ */
+export const ProjectPermissionKeys = {
+  ProjectsRead: 'projects.projects.read',
+  ProjectsCreate: 'projects.projects.create',
+  ProjectsUpdate: 'projects.projects.update',
+  ProjectsDelete: 'projects.projects.delete',
+} as const;
+
+export type PermissionKey =
+  | (typeof PermissionKeys)[keyof typeof PermissionKeys]
+  | (typeof ProjectPermissionKeys)[keyof typeof ProjectPermissionKeys];
 
 /**
  * Whether the session holds the permission in its current tenant. Only for showing or disabling

@@ -23,11 +23,11 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
   - [x] 3.2 `BuiltInRoleSeeder` (order 30): finds or creates the role and its policy owned at System, sets the policy's permissions to the listed keys, never deletes; an unknown key or level fails startup naming it
   - [x] 3.3 Unit tests (new, update, idempotent, unknown key, unknown level, never deletes); a provider in `GroundUp.Tests.Host`; an integration test that the roles exist, are visible in an organization as inherited, and can be an implicit role
   - [x] 3.4 ARCHITECTURE.md: the section on built-in roles
-- [ ] 4. Project permission keys and roles
-  - [ ] 4.1 `ProjectTrackerPermissionDefinitions` (four keys, texts, `requires`); registration; `PermissionKeys` in the web; `WebPermissionKeysTests`
-  - [ ] 4.2 `ProjectTrackerBuiltInRoles` (Project Viewer, Project Member); registration
-  - [ ] 4.3 Tests: definitions follow the convention; the roles seed at startup in the app's integration host
-  - [ ] 4.4 Dev reset
+- [x] 4. Project permission keys and roles
+  - [x] 4.1 `ProjectTrackerPermissionDefinitions` (four keys, texts, `requires`); registration; `PermissionKeys` in the web; `WebPermissionKeysTests`
+  - [x] 4.2 `ProjectTrackerBuiltInRoles` (Project Viewer, Project Member); registration
+  - [x] 4.3 Tests: definitions follow the convention; the roles seed at startup in the app's integration host
+  - [x] 4.4 Dev reset
 - [ ] 5. Authorization and the list in `ProjectService`
   - [ ] 5.1 `CanAtProjectAsync` (key at the project, or `auth.scopes.delegate` at the organization); create needs `projects.projects.create` at the organization
   - [ ] 5.2 `GET /api/projects` (openable, paged, searched by name or key, sorted by name); `GET /api/projects/{id}` with `404` for not found or not allowed
