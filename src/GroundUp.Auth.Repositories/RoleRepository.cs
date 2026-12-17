@@ -366,6 +366,18 @@ public sealed class RoleRepository : TenantScopedRepository<Role, RoleDto>, IRol
     }
 
     /// <inheritdoc />
+    public async Task<OperationResult<Guid>> FindSystemRoleIdAsync(string name, CancellationToken cancellationToken = default)
+    {
+        var normalized = name.Trim().ToLower();
+        var id = await Context.Set<Role>()
+            .AsNoTracking()
+            .Where(r => r.OwnerScopeId == ScopeIds.System && r.Name.ToLower() == normalized)
+            .Select(r => (Guid?)r.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        return id is { } found ? OperationResult<Guid>.Ok(found) : OperationResult<Guid>.NotFound("Role not found.");
+    }
+
+    /// <inheritdoc />
     /// <remarks>
     /// SYSTEM BYPASS: targets <paramref name="tenantId"/> explicitly. The built-in Tenant Admin counts
     /// as one of the tenant's names, so no tenant role can take it.

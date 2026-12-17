@@ -101,6 +101,17 @@ describe('scope endpoints (GU-105)', () => {
     expect(bodyOf(mock, '/api/projects')).toEqual({ name: 'Web', description: 'Shop', key: 'WEB' });
   });
 
+  it('creates a project with an access level', async () => {
+    const mock = mockFetch({
+      '/auth/csrf': [csrf],
+      '/api/projects': [() => jsonResponse(201, { data: { id: 'w3', name: 'Open', description: null, key: 'OP', accessLevel: 2 }, success: true, statusCode: 201 })],
+    });
+
+    await createProject({ name: 'Open', accessLevel: 2 });
+
+    expect(bodyOf(mock, '/api/projects')).toEqual({ name: 'Open', description: null, accessLevel: 2 });
+  });
+
   it('lists the projects the person may open, searched by name or key', async () => {
     const page = { items: [{ id: 'p1', name: 'Web', description: null, key: 'WEB', accessLevel: 0 }], pageNumber: 2, pageSize: 5, totalRecords: 6, totalPages: 2 };
     mockFetch({ '/api/projects?pageNumber=2&pageSize=5&searchTerm=we%20b': [ok(page)], '/api/projects?pageNumber=1&pageSize=25': [ok(page)] });

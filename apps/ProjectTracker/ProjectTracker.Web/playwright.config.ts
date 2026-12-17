@@ -24,6 +24,8 @@ export default defineConfig({
     trace: 'off',
     screenshot: 'only-on-failure',
     video: 'off',
+    // To watch a run: $env:E2E_SLOW_MO=600; npx playwright test --headed (milliseconds between actions)
+    launchOptions: { slowMo: Number(process.env.E2E_SLOW_MO ?? 0) },
     // A missing element fails the step quickly instead of waiting out the whole test
     actionTimeout: 15_000,
     navigationTimeout: 30_000,

@@ -81,13 +81,14 @@ describe('Project settings (GU-117)', () => {
   it("lists the project's pages at its addresses, with Access when its parent can give a role", () => {
     const items = projectItems(web, [acme, system], me({ allPermissions: true }), true);
 
-    expect(labels(items)).toEqual(['Members', 'Access', 'Roles', 'Policies', 'Settings']);
-    expect(items[1]?.href).toBe('/acme/projects/WEB/admin/access');
+    expect(labels(items)).toEqual(['Details', 'Members', 'Access', 'Roles', 'Policies', 'Settings']);
+    expect(items[0]?.href).toBe('/acme/projects/WEB/admin/project');
+    expect(items[2]?.href).toBe('/acme/projects/WEB/admin/access');
     expect(labels(projectItems(web, [acme, system], me({ allPermissions: true }), false))).not.toContain('Access');
   });
 
   it('signed out or elsewhere, only the pages without a permission', () => {
-    expect(enabled(projectItems(web, [acme, system], null, true))).toEqual(['Access', 'Settings']);
+    expect(enabled(projectItems(web, [acme, system], null, true))).toEqual(['Details', 'Access', 'Settings']);
   });
 });
 

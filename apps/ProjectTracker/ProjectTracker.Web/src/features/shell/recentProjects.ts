@@ -94,6 +94,16 @@ export function recordRecentProject(userId: string, organizationId: string, proj
   write(storageKey, rememberProject(current, project));
 }
 
+/** Takes a project out of the person's recent list (it was deleted). */
+export function forgetRecentProject(userId: string, organizationId: string, key: string): void {
+  const storageKey = recentStorageKey(userId, organizationId);
+  const current = snapshot(storageKey);
+  const next = forgetProject(current, key);
+  if (next.length !== current.length) {
+    write(storageKey, next);
+  }
+}
+
 /** The person's recent projects in the organization, newest first. */
 export function useRecentProjects(userId: string | undefined, organizationId: string): RecentProject[] {
   const storageKey = userId ? recentStorageKey(userId, organizationId) : null;

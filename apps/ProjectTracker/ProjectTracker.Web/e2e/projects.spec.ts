@@ -5,6 +5,7 @@ import {
   openArea,
   openBrowser,
   organizationPath,
+  pickOption,
   scopePath,
   signUpWithOrganization,
   type Person,
@@ -24,6 +25,10 @@ test.describe.serial('Part 13: projects', () => {
   let dana: Person;
   let erin: Person;
   let orgPath: string;
+  let limitedPath: string;
+  const renamed = `Renamed Shop ${runId}`;
+  // A key of the letters Z and the run's digits: 2 to 10 characters, a letter first
+  const newKey = `Z${runId.slice(-8)}`;
 
   test.beforeAll(async ({ browser }) => {
     dana = await openBrowser(browser, newUser('Dana'));
@@ -52,7 +57,7 @@ test.describe.serial('Part 13: projects', () => {
 
     await page.getByRole('main').getByRole('button', { name: 'Create your first project' }).click();
     const dialog = page.getByRole('dialog', { name: 'Create project' });
-    await expect(dialog.getByLabel('Access')).toHaveValue('Private');
+    await expect(dialog.getByLabel('Access')).toHaveText('Private');
     await dialog.getByLabel('Project name').fill(first);
     await expect(dialog.getByLabel('Key', { exact: true })).not.toHaveValue('');
     await dialog.getByRole('button', { name: 'Create', exact: true }).click();
@@ -115,7 +120,107 @@ test.describe.serial('Part 13: projects', () => {
     await expect(erin.page.getByRole('main').getByRole('button', { name: 'Create project' })).toBeDisabled();
     await expect(erin.page.getByRole('main').getByText('No projects yet.')).toBeVisible();
   });
-});
+
+  test('13.4 A Limited project is open to the organization’s members to read, not to change', async () => {
+    const limited = `Limited ${runId}`;
+    const { page } = dana;
+    await page.goto(`${orgPath}/projects`);
+    await page.getByRole('main').getByRole('button', { name: 'Create project' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Create project' });
+    await dialog.getByLabel('Project name').fill(limited);
+    await expect(dialog.getByLabel('Key', { exact: true })).not.toHaveValue('');
+    await pickOption(page, dialog, 'Access', 'Limited');
+    await expect(dialog.getByText(/Every member of the organization can open the project and read it/)).toBeVisible();
+    await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(page).toHaveURL(/\/projects\/[A-Z][A-Z0-9]{1,9}\/issues$/);
+    const projectPath = new URL(page.url()).pathname.replace(/\/issues$/, '');
+    limitedPath = projectPath;
+
+    // Erin has no role in it and is not listed as a member, yet she finds it and opens it
+    await erin.page.goto(`${orgPath}/projects`);
+    const projects = erin.page.getByRole('list', { name: 'Projects' });
+    const link = projects.getByRole('link', { name: new RegExp(`^${limited}`) });
+    await expect(link).toContainText('Limited');
+    await expect(projects.getByRole('link', { name: new RegExp(`^${first}`) })).toHaveCount(0);
+    await link.click();
+    await expect(scopePath(erin.page)).toContainText(limited);
+
+    // She may not change anything there
+    await erin.page.goto(`${projectPath}/admin/roles`);
+    await expect(erin.page.getByRole('main').getByText('auth.roles.read')).toBeVisible();
+  });
+
+  test('13.5 Dana changes the details and the key; the old address still opens the project', async () => {
+    const { page } = dana;
+    const oldPath = limitedPath;
+    await page.goto(`${limitedPath}/issues`);
+    await openArea(page, 'Details');
+    await expect(page).toHaveURL(/\/admin\/project$/);
+    const details = page.getByRole('form', { name: 'Details' });
+    await details.getByLabel('Project name').fill(renamed);
+    await details.getByLabel('Key', { exact: true }).fill(newKey);
+    await expect(details.getByText(/Links with the old key keep working/)).toBeVisible();
+    await details.getByRole('button', { name: 'Save details' }).click();
+
+    // This tab goes to the address with the new key, and the header shows the new name
+    await expect(page).toHaveURL(new RegExp(`/projects/${newKey}/admin/project$`));
+    await expect(scopePath(page)).toContainText(renamed);
+    limitedPath = new URL(page.url()).pathname.replace(/\/admin\/project$/, '');
+
+    // A link with the old key opens the project, under the new key
+    await page.goto(`${oldPath}/issues`);
+    await expect(page).toHaveURL(new RegExp(`/projects/${newKey}/issues$`));
+    await expect(scopePath(page)).toContainText(renamed);
+  });
+
+  test('13.6 Dana makes it Private, and Erin cannot open it; Open, and she can', async () => {
+    const { page } = dana;
+    await page.goto(`${limitedPath}/admin/project`);
+    const access = page.getByRole('region', { name: 'Access' });
+    await pickOption(page, access, 'Who can open the project', 'Private');
+    await access.getByRole('button', { name: 'Save access' }).click();
+    await expect(access.getByRole('button', { name: 'Save access' })).toBeDisabled();
+
+    await erin.page.goto(`${limitedPath}/issues`);
+    await expect(erin.page.getByText(/does not exist, or you cannot open it/)).toBeVisible();
+
+    await pickOption(page, access, 'Who can open the project', 'Open');
+    await access.getByRole('button', { name: 'Save access' }).click();
+    await expect(access.getByRole('button', { name: 'Save access' })).toBeDisabled();
+    await erin.page.goto(`${limitedPath}/issues`);
+    await expect(scopePath(erin.page)).toContainText(renamed);
+
+    // Erin may read the settings of a project she cannot change
+    await erin.page.goto(`${limitedPath}/admin/project`);
+    await expect(erin.page.getByRole('form', { name: 'Details' }).getByLabel('Project name')).toBeDisabled();
+    await expect(erin.page.getByRole('region', { name: 'Access' }).getByRole('button', { name: 'Save access' })).toBeDisabled();
+  });
+
+  test('13.7 Dana deletes the project by typing its key', async () => {
+    const { page } = dana;
+    await page.goto(`${limitedPath}/admin/project`);
+    await page.getByRole('button', { name: 'Delete project…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Delete project' });
+    const confirm = dialog.getByRole('button', { name: 'Delete project', exact: true });
+    await expect(confirm).toBeDisabled();
+    await dialog.getByLabel('Project key').fill('NOPE');
+    await expect(confirm).toBeDisabled();
+    await dialog.getByLabel('Project key').fill(newKey.toLowerCase());
+    await confirm.click();
+
+    await expect(page).toHaveURL(/\/projects$/);
+    await expect(page.getByRole('list', { name: 'Projects' }).getByRole('link', { name: new RegExp(`^${renamed}`) })).toHaveCount(0);
+    await erin.page.goto(`${limitedPath}/issues`);
+    await expect(erin.page.getByText(/does not exist, or you cannot open it/)).toBeVisible();
+
+    // Its key is free again
+    await page.getByRole('main').getByRole('button', { name: 'Create project' }).click();
+    const create = page.getByRole('dialog', { name: 'Create project' });
+    await create.getByLabel('Project name').fill(`Again ${runId}`);
+    await create.getByLabel('Key', { exact: true }).fill(newKey);
+    await create.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/projects/${newKey}/issues$`));
+  });});
 
 /** The key shown under a project's name in the Projects page: `WEB · Private`. */
 async function keyOf(list: Locator, name: string): Promise<string> {

@@ -83,6 +83,45 @@ public sealed class ProjectApiTests : OrganizationApiTestBase
         await context.SaveChangesAsync();
     }
 
+    /// <summary>A role owned by the organization, assignable at projects, allowing the keys; given to the plain member in the project.</summary>
+    private async Task GiveMemberCustomRoleAtProjectAsync(Organization org, Guid projectId, params string[] keys)
+    {
+        var projectLevelId = await ProjectLevelIdAsync();
+        await using var context = Fixture.CreateAuthDbContext();
+        var parent = await context.Memberships.SingleAsync(m => m.UserId == org.MemberId && m.ScopeId == org.TenantId);
+        var policy = new Policy { Name = $"Project policy {org.Suffix}", OwnerLevelId = parent.LevelId, OwnerScopeId = org.TenantId };
+        var role = new Role
+        {
+            Name = $"Project role {org.Suffix}",
+            RoleType = RoleType.Custom,
+            OwnerLevelId = parent.LevelId,
+            OwnerScopeId = org.TenantId,
+            AssignableLevelId = projectLevelId
+        };
+        context.Policies.Add(policy);
+        context.Roles.Add(role);
+        foreach (var key in keys)
+        {
+            var permissionId = await context.Permissions.Where(p => p.Key == key).Select(p => p.Id).SingleAsync();
+            context.PolicyPermissions.Add(new PolicyPermission { Policy = policy, PermissionId = permissionId, Effect = PermissionEffect.Allow });
+        }
+
+        context.RolePolicies.Add(new RolePolicy { Role = role, Policy = policy });
+        context.Memberships.Add(new Membership
+        {
+            UserId = org.MemberId, LevelId = projectLevelId, ScopeId = projectId, ParentMembershipId = parent.Id, Status = MembershipStatus.Active
+        });
+        context.UserRoles.Add(new UserRole { UserId = org.MemberId, Role = role, LevelId = projectLevelId, ScopeId = projectId, Source = RoleAssignmentSource.Manual });
+        await context.SaveChangesAsync();
+    }
+
+    private async Task<Guid> CreateWithLevelAsync(Organization org, int accessLevel, string? name = null)
+    {
+        var response = await SendAsync(HttpMethod.Post, Endpoint, org.AdminToken, new { name = name ?? $"Level {Guid.NewGuid():N}", accessLevel });
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        return (await DataAsync(response)).GetProperty("id").GetGuid();
+    }
+
     private static async Task<List<string>> NamesAsync(HttpResponseMessage response)
         => (await DataAsync(response)).GetProperty("items").EnumerateArray().Select(i => i.GetProperty("name").GetString()!).ToList();
 
@@ -242,6 +281,152 @@ public sealed class ProjectApiTests : OrganizationApiTestBase
         await using var context = Fixture.CreateAuthDbContext();
         (await context.Memberships.CountAsync(m => m.ScopeId == id)).Should().Be(0);
         (await context.UserRoles.CountAsync(r => r.ScopeId == id)).Should().Be(0);
+    }
+
+    // ── access level ───────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Limited_AnOrganizationMemberWithNoRow_ReadsItAndCannotChangeIt()
+    {
+        var org = await SeedOrganizationAsync();
+        var id = await CreateWithLevelAsync(org, 1);
+
+        var read = await SendAsync(HttpMethod.Get, $"{Endpoint}/{id}", org.MemberToken);
+        var update = await SendAsync(HttpMethod.Put, $"{Endpoint}/{id}", org.MemberToken, new { id, name = "Mine now" });
+        var list = await NamesAsync(await SendAsync(HttpMethod.Get, Endpoint, org.MemberToken));
+
+        read.StatusCode.Should().Be(HttpStatusCode.OK, await read.Content.ReadAsStringAsync());
+        (await DataAsync(read)).GetProperty("accessLevel").GetInt32().Should().Be(1);
+        update.StatusCode.Should().Be(HttpStatusCode.Forbidden, await update.Content.ReadAsStringAsync());
+        list.Should().ContainSingle();
+        await using var context = Fixture.CreateAuthDbContext();
+        (await context.Memberships.CountAsync(m => m.UserId == org.MemberId && m.ScopeId == id)).Should().Be(0, "the member has the role without a row");
+    }
+
+    [Fact]
+    public async Task Open_AnOrganizationMemberWithNoRow_ReadsIt()
+    {
+        var org = await SeedOrganizationAsync();
+        var id = await CreateWithLevelAsync(org, 2);
+
+        var read = await SendAsync(HttpMethod.Get, $"{Endpoint}/{id}", org.MemberToken);
+
+        read.StatusCode.Should().Be(HttpStatusCode.OK, await read.Content.ReadAsStringAsync());
+        await using var context = Fixture.CreateAuthDbContext();
+        var implicitRole = await context.ScopeImplicitRoles.Where(r => r.ScopeId == id).Select(r => r.RoleId).SingleAsync();
+        (await context.Roles.SingleAsync(r => r.Id == implicitRole)).Name.Should().Be(ProjectTrackerBuiltInRoles.MemberName);
+    }
+
+    [Fact]
+    public async Task Private_AnOrganizationMemberWithNoRole_CannotSeeIt()
+    {
+        var org = await SeedOrganizationAsync();
+        var id = await CreateWithLevelAsync(org, 0);
+
+        (await SendAsync(HttpMethod.Get, $"{Endpoint}/{id}", org.MemberToken)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await NamesAsync(await SendAsync(HttpMethod.Get, Endpoint, org.MemberToken))).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ChangingTheLevel_AppliesOnTheNextRequest_BothWays()
+    {
+        var org = await SeedOrganizationAsync();
+        var id = await CreateWithLevelAsync(org, 0);
+        (await SendAsync(HttpMethod.Get, $"{Endpoint}/{id}", org.MemberToken)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var opened = await SendAsync(HttpMethod.Put, $"{Endpoint}/{id}", org.AdminToken, new { id, name = "Changing", accessLevel = 1 });
+        var afterOpening = await SendAsync(HttpMethod.Get, $"{Endpoint}/{id}", org.MemberToken);
+        var closed = await SendAsync(HttpMethod.Put, $"{Endpoint}/{id}", org.AdminToken, new { id, name = "Changing", accessLevel = 0 });
+        var afterClosing = await SendAsync(HttpMethod.Get, $"{Endpoint}/{id}", org.MemberToken);
+
+        opened.StatusCode.Should().Be(HttpStatusCode.OK, await opened.Content.ReadAsStringAsync());
+        afterOpening.StatusCode.Should().Be(HttpStatusCode.OK);
+        closed.StatusCode.Should().Be(HttpStatusCode.OK, await closed.Content.ReadAsStringAsync());
+        afterClosing.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Update_WithoutALevel_KeepsTheLevel()
+    {
+        var org = await SeedOrganizationAsync();
+        var id = await CreateWithLevelAsync(org, 1);
+
+        var renamed = await SendAsync(HttpMethod.Put, $"{Endpoint}/{id}", org.AdminToken, new { id, name = "Renamed" });
+
+        renamed.StatusCode.Should().Be(HttpStatusCode.OK, await renamed.Content.ReadAsStringAsync());
+        (await DataAsync(renamed)).GetProperty("accessLevel").GetInt32().Should().Be(1);
+        (await SendAsync(HttpMethod.Get, $"{Endpoint}/{id}", org.MemberToken)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Delete_ARemovedProject_LeavesNoImplicitRole()
+    {
+        var org = await SeedOrganizationAsync();
+        var id = await CreateWithLevelAsync(org, 2);
+
+        var deleted = await SendAsync(HttpMethod.Delete, $"{Endpoint}/{id}", org.AdminToken);
+
+        deleted.StatusCode.Should().Be(HttpStatusCode.OK, await deleted.Content.ReadAsStringAsync());
+        await using var context = Fixture.CreateAuthDbContext();
+        (await context.ScopeImplicitRoles.CountAsync(r => r.ScopeId == id)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Delete_AProject_TakesItsMembersRolesKeysSettingValuesAndImplicitRoleWithIt()
+    {
+        var org = await SeedOrganizationAsync();
+        var id = await CreateWithLevelAsync(org, 1);
+        await GiveMemberRoleAsync(org, id, ProjectTrackerBuiltInRoles.ViewerName);
+        await SendAsync(HttpMethod.Put, $"{Endpoint}/{id}", org.AdminToken, new { id, name = "Moved", key = "MOVED" });
+        var projectLevelId = await ProjectLevelIdAsync();
+        await using (var app = Fixture.CreateAppDbContext())
+        {
+            var definition = new GroundUp.Core.Entities.Settings.SettingDefinition { Key = $"test.{org.Suffix}", DisplayName = "Test", DataType = GroundUp.Core.Enums.SettingDataType.String };
+            app.Set<GroundUp.Core.Entities.Settings.SettingDefinition>().Add(definition);
+            app.Set<GroundUp.Core.Entities.Settings.SettingValue>().Add(
+                new GroundUp.Core.Entities.Settings.SettingValue { SettingDefinition = definition, LevelId = projectLevelId, ScopeId = id, Value = "x" });
+            await app.SaveChangesAsync();
+        }
+
+        var deleted = await SendAsync(HttpMethod.Delete, $"{Endpoint}/{id}", org.AdminToken);
+
+        deleted.StatusCode.Should().Be(HttpStatusCode.OK, await deleted.Content.ReadAsStringAsync());
+        await using var auth = Fixture.CreateAuthDbContext();
+        (await auth.Memberships.CountAsync(m => m.ScopeId == id)).Should().Be(0);
+        (await auth.UserRoles.CountAsync(r => r.ScopeId == id)).Should().Be(0);
+        (await auth.ScopeImplicitRoles.CountAsync(r => r.ScopeId == id)).Should().Be(0);
+        await using var check = Fixture.CreateAppDbContext();
+        (await check.ProjectKeyHistory.CountAsync(k => k.ProjectId == id)).Should().Be(0);
+        (await check.Set<GroundUp.Core.Entities.Settings.SettingValue>().CountAsync(v => v.ScopeId == id)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ChangingTheLevel_ByARoleWithoutTheRightToGiveRoles_IsRefused_AndTheLevelStays()
+    {
+        var org = await SeedOrganizationAsync();
+        var id = await CreateWithLevelAsync(org, 0);
+        await GiveMemberCustomRoleAtProjectAsync(org, id, ProjectPermissionKeys.Read, ProjectPermissionKeys.Update);
+
+        var refused = await SendAsync(HttpMethod.Put, $"{Endpoint}/{id}", org.MemberToken, new { id, name = "Changed too", accessLevel = 2 });
+        var admin = await SendAsync(HttpMethod.Get, $"{Endpoint}/{id}", org.AdminToken);
+
+        refused.StatusCode.Should().Be(HttpStatusCode.Forbidden, await refused.Content.ReadAsStringAsync());
+        (await DataAsync(admin)).GetProperty("accessLevel").GetInt32().Should().Be(0);
+        (await DataAsync(admin)).GetProperty("name").GetString().Should().NotBe("Changed too", "nothing else changed either");
+        await using var context = Fixture.CreateAuthDbContext();
+        (await context.ScopeImplicitRoles.CountAsync(r => r.ScopeId == id)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ChangingTheName_ByARoleThatMayUpdate_NeedsNoRightToGiveRoles()
+    {
+        var org = await SeedOrganizationAsync();
+        var id = await CreateWithLevelAsync(org, 0);
+        await GiveMemberCustomRoleAtProjectAsync(org, id, ProjectPermissionKeys.Read, ProjectPermissionKeys.Update);
+
+        var renamed = await SendAsync(HttpMethod.Put, $"{Endpoint}/{id}", org.MemberToken, new { id, name = "Only the name" });
+
+        renamed.StatusCode.Should().Be(HttpStatusCode.OK, await renamed.Content.ReadAsStringAsync());
     }
 
     // ── the list ────────────────────────────────────────────────────────────

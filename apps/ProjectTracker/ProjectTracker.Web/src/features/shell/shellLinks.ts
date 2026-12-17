@@ -38,7 +38,7 @@ const organizationPages: readonly PageDef[] = [
 ];
 
 /** A project's Project settings (D6); Access only where the parent can give its members a role (GU-116). */
-const projectPages: readonly PageDef[] = [members, { label: 'Access', page: 'admin/access' }, roles, policies, settings];
+const projectPages: readonly PageDef[] = [{ label: 'Details', page: 'admin/project' }, members, { label: 'Access', page: 'admin/access' }, roles, policies, settings];
 
 /** The gear's System section, for System Admins (who hold every permission there). */
 const systemPages: readonly PageDef[] = [

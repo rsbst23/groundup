@@ -4,23 +4,26 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import Stack from '@mui/material/Stack';
+import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { fieldErrorsFor } from '../../api/errors';
-import { createProject, suggestProjectKey } from '../../api/projects';
+import { createProject, ProjectAccessLevel, suggestProjectKey } from '../../api/projects';
 import type { ResolvedScopeDto } from '../../api/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { PROJECT_LEVEL, scopeHref } from '../../routing/addresses';
 import { SEARCH_DEBOUNCE_MS, useDebouncedCallback } from '../list/debounce';
 import { projectsKey } from './projectsQuery';
+import { projectAccessHelp, projectAccessLabel } from './projectAccessText';
 import { keyProblem } from './projectKey';
 
 /** The API's limits (ProjectDtoValidator). */
 const NAME_MAX = 200;
 const DESCRIPTION_MAX = 1000;
-const FIELDS = ['name', 'key', 'description'] as const;
+const FIELDS = ['name', 'key', 'description', 'accessLevel'] as const;
+const ACCESS_LEVELS = [ProjectAccessLevel.Private, ProjectAccessLevel.Limited, ProjectAccessLevel.Open];
 
 interface CreateProjectDialogProps {
   organization: ResolvedScopeDto;
@@ -29,9 +32,9 @@ interface CreateProjectDialogProps {
 
 /**
  * Creates a project in the organization (GU-113): a name, a key the app suggests from it (made unique in
- * the organization) that the person can change, and a description. Every project starts Private; its
- * access level is chosen in the project's settings. The creator becomes its Project Admin and the app
- * takes them to the project. Mounted only while open, so each opening starts empty.
+ * the organization) that the person can change, a description, and who in the organization can open it
+ * (Private unless chosen otherwise). The creator becomes its Project Admin and the app takes them to the
+ * project. Mounted only while open, so each opening starts empty.
  */
 export function CreateProjectDialog({ organization, onClose }: CreateProjectDialogProps) {
   const router = useRouter();
@@ -39,6 +42,7 @@ export function CreateProjectDialog({ organization, onClose }: CreateProjectDial
   const [name, setName] = useState('');
   const [key, setKey] = useState('');
   const [description, setDescription] = useState('');
+  const [accessLevel, setAccessLevel] = useState<ProjectAccessLevel>(ProjectAccessLevel.Private);
   // Once the person types a key, suggestions no longer replace it (a ref: the suggestion arrives later)
   const keyEdited = useRef(false);
   const suggest = useDebouncedCallback((value: string) => {
@@ -51,7 +55,7 @@ export function CreateProjectDialog({ organization, onClose }: CreateProjectDial
       .catch(() => undefined);
   }, SEARCH_DEBOUNCE_MS);
   const create = useMutation({
-    mutationFn: () => createProject({ name: name.trim(), key, description: description.trim() || null }),
+    mutationFn: () => createProject({ name: name.trim(), key, description: description.trim() || null, accessLevel }),
     onSuccess: async (project) => {
       await queryClient.invalidateQueries({ queryKey: projectsKey });
       await queryClient.invalidateQueries({ queryKey: ['scopes'] });
@@ -119,12 +123,20 @@ export function CreateProjectDialog({ organization, onClose }: CreateProjectDial
               slotProps={{ htmlInput: { maxLength: DESCRIPTION_MAX } }}
             />
             <TextField
+              select
               label="Access"
               size="small"
-              value="Private"
-              disabled
-              helperText="Only people with a role in the project can open it. You choose another access level in the project's settings."
-            />
+              value={String(accessLevel)}
+              onChange={(event) => setAccessLevel(Number(event.target.value) as ProjectAccessLevel)}
+              error={Boolean(byField.accessLevel)}
+              helperText={byField.accessLevel ?? projectAccessHelp(accessLevel)}
+            >
+              {ACCESS_LEVELS.map((level) => (
+                <MenuItem key={level} value={String(level)}>
+                  {projectAccessLabel(level)}
+                </MenuItem>
+              ))}
+            </TextField>
             {create.isError && <ErrorPanel error={create.error} title="Could not create the project" placedFields={FIELDS} />}
           </Stack>
         </DialogContent>

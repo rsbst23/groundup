@@ -9,6 +9,4 @@ public static class ProjectTrackerErrorCodes
     /// <summary>Another project of the organization has this name (409, GU-113).</summary>
     public const string NameTaken = "PROJECT_NAME_TAKEN";
 
-    /// <summary>An update gave a project another key; keys are fixed once created (400, GU-117).</summary>
-    public const string KeyCannotChange = "KEY_CANNOT_CHANGE";
 }

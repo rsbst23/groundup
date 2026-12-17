@@ -85,7 +85,7 @@ export function ShellLayout({ children }: { children: ReactNode }) {
       )}
       <Box component="main" sx={{ flexGrow: 1, p: 3, minWidth: 0 }}>
         <Toolbar />
-        {project && <ProjectHeader project={project} />}
+        {project && organization && <ProjectHeader project={project} organization={organization} />}
         {children}
       </Box>
       <RequestInspector open={inspectorOpen} onClose={() => setInspectorOpen(false)} />
