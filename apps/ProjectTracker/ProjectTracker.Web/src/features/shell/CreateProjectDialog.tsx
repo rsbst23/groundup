@@ -15,6 +15,7 @@ import type { ResolvedScopeDto } from '../../api/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { PROJECT_LEVEL, scopeHref } from '../../routing/addresses';
 import { SEARCH_DEBOUNCE_MS, useDebouncedCallback } from '../list/debounce';
+import { resetResolvedAddresses } from '../scopes/resolveAddress';
 import { projectsKey } from './projectsQuery';
 import { projectAccessHelp, projectAccessLabel } from './projectAccessText';
 import { keyProblem } from './projectKey';
@@ -59,6 +60,8 @@ export function CreateProjectDialog({ organization, onClose }: CreateProjectDial
     onSuccess: async (project) => {
       await queryClient.invalidateQueries({ queryKey: projectsKey });
       await queryClient.invalidateQueries({ queryKey: ['scopes'] });
+      // A key freed by a deleted project may be this one: answers kept for the old project must not be reused
+      resetResolvedAddresses(queryClient);
       onClose();
       const href = scopeHref({ levelKey: PROJECT_LEVEL, key: project.key }, [organization.scope, ...organization.chain], 'issues');
       if (href) {
@@ -88,6 +91,7 @@ export function CreateProjectDialog({ organization, onClose }: CreateProjectDial
               autoFocus
               value={name}
               onChange={(event) => {
+                create.reset();
                 setName(event.target.value);
                 if (!keyEdited.current) {
                   suggest.call(event.target.value);
@@ -102,6 +106,7 @@ export function CreateProjectDialog({ organization, onClose }: CreateProjectDial
               size="small"
               value={key}
               onChange={(event) => {
+                create.reset();
                 keyEdited.current = true;
                 setKey(event.target.value.toUpperCase());
               }}
@@ -117,7 +122,10 @@ export function CreateProjectDialog({ organization, onClose }: CreateProjectDial
               multiline
               minRows={2}
               value={description}
-              onChange={(event) => setDescription(event.target.value)}
+              onChange={(event) => {
+                create.reset();
+                setDescription(event.target.value);
+              }}
               error={Boolean(byField.description)}
               helperText={byField.description}
               slotProps={{ htmlInput: { maxLength: DESCRIPTION_MAX } }}
@@ -127,7 +135,10 @@ export function CreateProjectDialog({ organization, onClose }: CreateProjectDial
               label="Access"
               size="small"
               value={String(accessLevel)}
-              onChange={(event) => setAccessLevel(Number(event.target.value) as ProjectAccessLevel)}
+              onChange={(event) => {
+                create.reset();
+                setAccessLevel(Number(event.target.value) as ProjectAccessLevel);
+              }}
               error={Boolean(byField.accessLevel)}
               helperText={byField.accessLevel ?? projectAccessHelp(accessLevel)}
             >

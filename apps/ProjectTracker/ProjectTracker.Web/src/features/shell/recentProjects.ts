@@ -1,7 +1,12 @@
 ﻿import { useSyncExternalStore } from 'react';
 
-/** A project the person opened, as the sidebar shows it (GU-113): enough to link to it. */
+/**
+ * A project the person opened (GU-113). It is kept by **id**, which never changes, so a project that was
+ * opened under an old key is still one entry, and a key reused by another project is another. The key and name
+ * are what it was called when opened: the sidebar shows what the server says now.
+ */
 export interface RecentProject {
+  id: string;
   key: string;
   name: string;
 }
@@ -9,18 +14,17 @@ export interface RecentProject {
 /** The sidebar lists this many recent projects, as Jira's does. */
 export const MAX_RECENT_PROJECTS = 5;
 
-/** The list with `project` first: an earlier entry with the same key (in any case) is replaced; the list is cut to the most recent. */
+/** The list with `project` first: an earlier entry for the same project (same id) is replaced; the list is cut to the most recent. */
 export function rememberProject(list: readonly RecentProject[], project: RecentProject): RecentProject[] {
-  const key = project.key.toUpperCase();
-  return [project, ...list.filter((p) => p.key.toUpperCase() !== key)].slice(0, MAX_RECENT_PROJECTS);
+  return [project, ...list.filter((p) => p.id !== project.id)].slice(0, MAX_RECENT_PROJECTS);
 }
 
-/** The list without the project with this key. */
-export function forgetProject(list: readonly RecentProject[], key: string): RecentProject[] {
-  return list.filter((p) => p.key.toUpperCase() !== key.toUpperCase());
+/** The list without the project with this id. */
+export function forgetProject(list: readonly RecentProject[], id: string): RecentProject[] {
+  return list.filter((p) => p.id !== id);
 }
 
-/** The stored list; anything that is not a list of {key, name} gives an empty one. */
+/** The stored list; an entry that is not {id, key, name} (the format before ids) is dropped. */
 export function parseRecent(text: string | null): RecentProject[] {
   if (!text) {
     return [];
@@ -31,7 +35,7 @@ export function parseRecent(text: string | null): RecentProject[] {
       return [];
     }
     return value
-      .filter((p): p is RecentProject => typeof p?.key === 'string' && typeof p?.name === 'string' && p.key !== '')
+      .filter((p): p is RecentProject => typeof p?.id === 'string' && typeof p?.key === 'string' && typeof p?.name === 'string' && p.id !== '' && p.key !== '')
       .slice(0, MAX_RECENT_PROJECTS);
   } catch {
     return [];
@@ -88,17 +92,17 @@ function write(storageKey: string, list: readonly RecentProject[]): void {
 export function recordRecentProject(userId: string, organizationId: string, project: RecentProject): void {
   const storageKey = recentStorageKey(userId, organizationId);
   const current = snapshot(storageKey);
-  if (current[0]?.key === project.key && current[0].name === project.name) {
+  if (current[0]?.id === project.id && current[0].key === project.key && current[0].name === project.name) {
     return;
   }
   write(storageKey, rememberProject(current, project));
 }
 
-/** Takes a project out of the person's recent list (it was deleted). */
-export function forgetRecentProject(userId: string, organizationId: string, key: string): void {
+/** Takes a project out of the person's recent list (it was deleted, or they can no longer open it). */
+export function forgetRecentProject(userId: string, organizationId: string, id: string): void {
   const storageKey = recentStorageKey(userId, organizationId);
   const current = snapshot(storageKey);
-  const next = forgetProject(current, key);
+  const next = forgetProject(current, id);
   if (next.length !== current.length) {
     write(storageKey, next);
   }

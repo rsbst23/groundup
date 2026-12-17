@@ -47,6 +47,8 @@ export function useSession() {
     error: session.error,
     currentTenant,
     tenants: tenants.data ?? [],
+    /** True while the list of organizations has not arrived yet (it is not empty then, just unknown). */
+    tenantsLoading: me !== null && tenants.isPending,
   };
 }
 

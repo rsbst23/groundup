@@ -39,9 +39,9 @@ export function ProjectHeader({ project, organization }: ProjectHeaderProps) {
   const organizationId = project.chain.find((s) => s.levelKey === 'tenant')?.scopeId;
   useEffect(() => {
     if (me?.userId && organizationId && project.scope.key) {
-      recordRecentProject(me.userId, organizationId, { key: project.scope.key, name: project.scope.name });
+      recordRecentProject(me.userId, organizationId, { id: project.scope.scopeId, key: project.scope.key, name: project.scope.name });
     }
-  }, [me?.userId, organizationId, project.scope.key, project.scope.name]);
+  }, [me?.userId, organizationId, project.scope.scopeId, project.scope.key, project.scope.name]);
 
   return (
     <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mb: 2 }}>
