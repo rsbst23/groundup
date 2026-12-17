@@ -23,10 +23,12 @@ interface OrganizationsPanelProps {
   currentTenantId: string | null;
   /** True on the tenant picker: no current tenant and something to choose. */
   choosing: boolean;
+  /** True while the list is still being loaded: nothing to say about it yet. */
+  loading?: boolean;
 }
 
 /** The user's organizations: switch to one, or leave one. */
-export function OrganizationsPanel({ tenants, currentTenantId, choosing }: OrganizationsPanelProps) {
+export function OrganizationsPanel({ tenants, currentTenantId, choosing, loading = false }: OrganizationsPanelProps) {
   const { switchTenant, leave } = useSessionActions();
   const [leaving, setLeaving] = useState<MyTenantDto | null>(null);
 
@@ -42,7 +44,7 @@ export function OrganizationsPanel({ tenants, currentTenantId, choosing }: Organ
         {choosing ? 'Choose an organization' : 'Your organizations'}
       </Typography>
       {tenants.length === 0 ? (
-        <Typography color="text.secondary">You do not belong to any organization.</Typography>
+        <Typography color="text.secondary">{loading ? 'Loading your organizations…' : 'You do not belong to any organization.'}</Typography>
       ) : (
         <Table size="small">
           <TableHead>

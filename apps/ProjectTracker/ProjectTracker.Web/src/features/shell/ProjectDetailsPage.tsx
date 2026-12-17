@@ -20,12 +20,11 @@ import { missingPermissionText, PermissionKeys, ProjectPermissionKeys } from '..
 import { implicitRoleQueryOptions, scopeAccessKey } from '../scopeAccess/scopeAccessQuery';
 import { membersKey, rolesKey } from '../members/membersQuery';
 import { resetResolvedAddresses } from '../scopes/resolveAddress';
-import { onSessionRefreshed, useSession } from '../session/sessionQuery';
+import { onSessionRefreshed } from '../session/sessionQuery';
 import { DeleteProjectDialog } from './DeleteProjectDialog';
 import { accessLevelOfRole, projectAccessHelp, projectAccessLabel } from './projectAccessText';
 import { keyProblem } from './projectKey';
 import { projectQueryOptions, projectsKey } from './projectsQuery';
-import { forgetRecentProject } from './recentProjects';
 import { useProjectCan } from './useProjectCan';
 
 const NAME_MAX = 200;
@@ -73,7 +72,6 @@ interface SectionProps {
 function DetailsSection({ data, project, organization }: SectionProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { me } = useSession();
   const canUpdate = useProjectCan(project, organization, ProjectPermissionKeys.ProjectsUpdate);
   const [name, setName] = useState(data.name);
   const [key, setKey] = useState(data.key ?? '');
@@ -86,9 +84,6 @@ function DetailsSection({ data, project, organization }: SectionProps) {
       if (saved.key && saved.key !== data.key) {
         // The old key still finds the project, but this tab goes to the address with the new one
         resetResolvedAddresses(queryClient);
-        if (me?.userId) {
-          forgetRecentProject(me.userId, organization.scope.scopeId, data.key ?? '');
-        }
         const href = scopeHref({ levelKey: PROJECT_LEVEL, key: saved.key }, [organization.scope, ...organization.chain], 'admin/project');
         if (href) {
           await router.navigate({ href, replace: true });
@@ -121,7 +116,10 @@ function DetailsSection({ data, project, organization }: SectionProps) {
           size="small"
           value={name}
           disabled={!canUpdate}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => {
+            save.reset();
+            setName(event.target.value);
+          }}
           error={Boolean(byField.name)}
           helperText={byField.name ?? 'Unique in the organization, ignoring case.'}
           slotProps={{ htmlInput: { maxLength: NAME_MAX } }}
@@ -131,7 +129,10 @@ function DetailsSection({ data, project, organization }: SectionProps) {
           size="small"
           value={key}
           disabled={!canUpdate}
-          onChange={(event) => setKey(event.target.value.toUpperCase())}
+          onChange={(event) => {
+            save.reset();
+            setKey(event.target.value.toUpperCase());
+          }}
           error={Boolean(byField.key) || problem !== null}
           helperText={
             byField.key ??
@@ -149,7 +150,10 @@ function DetailsSection({ data, project, organization }: SectionProps) {
           minRows={2}
           value={description}
           disabled={!canUpdate}
-          onChange={(event) => setDescription(event.target.value)}
+          onChange={(event) => {
+            save.reset();
+            setDescription(event.target.value);
+          }}
           error={Boolean(byField.description)}
           helperText={byField.description}
           slotProps={{ htmlInput: { maxLength: DESCRIPTION_MAX } }}

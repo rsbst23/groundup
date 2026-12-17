@@ -111,7 +111,7 @@ dotnet ef database update --project src/GroundUp.Auth.Data.Postgres --startup-pr
 1. Gear › **Diagnostics** (the checks that were on Home), click **Call a tenant endpoint (GET /api/members)**.
 2. **Expected**, depending on the session:
    - with a current tenant and the TenantAdmin role: "GET /api/members succeeded"
-   - with no current tenant: an error panel with **HTTP 403**, the code **TENANT_REQUIRED**, a message and a correlation ID with a copy button
+   - with no current tenant: an error panel with **HTTP 403**, the code **PERMISSION_REQUIRED** ("You need the permission auth.members.read."), and a correlation ID with a copy button. Without an organization the session holds no permissions, so the permission check refuses first.
 3. For the error case: copy the correlation ID and find the same ID on the call in the Requests panel and in the sample API's log.
 
 ### 1.6 A cookie POST without manual CSRF
@@ -194,10 +194,10 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 1. On **Session**, **Create an organization**: `Second Org`. **Expected:** "Created Second Org (second-org)" with **Switch to it**; Session details still show **My Test Org** (creating does not move you). Your organizations: two, My Test Org current.
 2. Refusals: an empty name cannot be submitted; a name over 200 characters shows "At most 200 characters".
 3. Profile menu › **Sign out**. Open `/my-test-org/admin/members`, click **Sign in**, sign in as Alice.
-4. **Expected:** you land on **Members** with the **Choose an organization** dialog open, listing both. Behind it the members of My Test Org: the address names the organization.
-5. Click **Not now**. **Expected:** the dialog closes. Profile menu › **Session**: no current organization. (**Diagnostics** › **Call a tenant endpoint** shows `TENANT_REQUIRED` now: it calls without an address.)
-6. On **Session**, **Switch** to **My Test Org**. **Expected:** Session details show My Test Org and TenantAdmin. **Diagnostics** › **Call a tenant endpoint** succeeds.
-7. On **Session**, **Switch** to Second Org and back. Each time Session details and "current" follow; the sign-in time in Session details does not change.
+4. **Expected:** you land on **Members** with the **Choose an organization** dialog open, listing both, **neither marked current** (the session has no current organization yet; the dialog marks the token's own organization, not the one the address names). Behind it the members of My Test Org: the address names the organization.
+5. Click **Not now**. **Expected:** the dialog closes. Profile menu › **Session**: no current organization. (**Diagnostics** › **Call a tenant endpoint** gives `403 PERMISSION_REQUIRED` for `auth.members.read` now: without an organization you hold no permissions.)
+6. On **Session**, **Switch** to **My Test Org**. **Expected:** the tab goes to My Test Org's **For you** page (switching takes you to the organization). Open **Session** again: Session details show My Test Org and TenantAdmin. **Diagnostics** › **Call a tenant endpoint** succeeds.
+7. On **Session**, **Switch** to Second Org and back (each time the tab lands on that organization's **For you**; open **Session** again). Each time Session details and "current" follow; the sign-in time in Session details does not change.
 
 ### 3.4 The last TenantAdmin cannot leave
 1. On **Session**, **Leave** on **Second Org**, and confirm.
@@ -211,7 +211,7 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 
 ### 3.6 A member leaves (Bob)
 1. On **Session**, **Leave** on **My Test Org**, and confirm.
-2. **Expected:** Session details show no current tenant and no roles; **Your organizations** is empty. No picker opens (it only opens after a sign-in). **Diagnostics** › **Call a tenant endpoint** gives **403 TENANT_REQUIRED**.
+2. **Expected:** Session details show no current tenant and no roles; **Your organizations** is empty. No picker opens (it only opens after a sign-in). **Diagnostics** › **Call a tenant endpoint** gives **403 PERMISSION_REQUIRED** (`auth.members.read`).
 3. The API guide's 7.3 (database) and 7.4 (a saved token stops working) still need Swagger, curl and SQL; run them there if you want that check.
 
 ### 3.7 Rejoining through the default tenant (Bob)
@@ -704,7 +704,7 @@ A project is the container of a team's work inside an organization, with its own
 ### 13.2 More projects, the list, and refusals (Dana)
 1. In the sidebar, **Create project**, name `Mobile App`. **Expected:** you land in it, and the sidebar's **Projects** shows `Mobile App` then `Web Store`: the projects you opened last, newest first (at most five).
 2. Sidebar › **View all projects**. **Expected:** "Projects in Tracker Org" listing both with their key and **Private**. **Find a project** `mob` in the sidebar finds `Mobile App` (the key `MA` finds it too).
-3. **Create project**, name `web store` (any case). **Expected:** under **Project name**: "Another project of this organization is named web store." (HTTP 409 `PROJECT_NAME_TAKEN`). Change the name and type the key `WS`. **Expected:** under **Key**: "Another project of this organization has the key WS." (409 `KEY_TAKEN`). **Cancel**.
+3. **Create project**, name `web store` (any case). **Expected:** under **Project name**: "Another project of this organization is named web store." (HTTP 409 `PROJECT_NAME_TAKEN`). Change the name. **Expected:** the error under **Project name** goes at once. Type the key `WS`. **Expected:** under **Key**: "Another project of this organization has the key WS." (409 `KEY_TAKEN`). **Cancel**.
 
 ### 13.3 A member without the permission (Erin)
 1. As Dana, **Roles** › **New role** `Member` (for people in the organization), then **Invitations** › invite Erin with it, and Erin accepts.
@@ -724,12 +724,12 @@ A project is the container of a team's work inside an organization, with its own
 
 ### 13.6 Who can open it (Dana, Erin)
 1. On **Details** › **Access**, choose **Private**, **Save access**. **Expected:** the button greys out (nothing left to save). As Erin, open the project's address. **Expected:** "This page does not exist, or you cannot open it".
-2. Choose **Open**, **Save access**. As Erin, reload. **Expected:** the project opens for her. On its **Details** page she can read the fields, but every field and **Save details**, **Save access** are disabled (hover: "Needs the permission projects.projects.update").
+2. Choose **Open**, **Save access**. As Erin, reload. **Expected:** the project opens for her, and her sidebar lists it once, under its current name (she first opened it under its old name and key). On its **Details** page she can read the fields, but every field and **Save details**, **Save access** are disabled (hover: "Needs the permission projects.projects.update").
 3. In **Access**, a person with `projects.projects.update` but without `auth.roles.assign` sees the choice disabled with the note that changing who can open the project also needs `auth.roles.assign`.
 
 ### 13.7 Deleting a project (Dana)
 1. **Details** › **Delete project…** (or **Project settings** › **Delete project…**). **Expected:** a dialog asking for the project's key; **Delete project** stays disabled until it matches (any case).
-2. Type the key, **Delete project**. **Expected:** you land on **Projects**; `Renamed Shop` is not listed, and Erin gets "does not exist" for its address. **Create project** with the key `RS`. **Expected:** it works: a deleted project's keys are free.
+2. Type the key, **Delete project**. **Expected:** you land on **Projects**; `Renamed Shop` is not listed, and Erin gets "does not exist" for its address. **Create project** with the key `RS` (a new name, no reload in between). **Expected:** it works: a deleted project's keys are free. The top bar and the sidebar show the new project's name, never the deleted one's.
 
 **Record the result** in `.kiro/specs/phase-10r-projects/tasks.md`, tasks 6, 7, 8 and 9.
 

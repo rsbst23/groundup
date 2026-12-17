@@ -98,6 +98,8 @@ test.describe.serial('Part 13: projects', () => {
 
     // A key taken
     await dialog.getByLabel('Project name').fill(`Another ${runId}`);
+    // The refusal belongs to the name that was refused: changing the name clears it
+    await expect(dialog.getByText(/is named/)).toHaveCount(0);
     await dialog.getByLabel('Key', { exact: true }).fill(taken);
     await dialog.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(dialog.getByText(/has the key/).first()).toBeVisible();
@@ -189,6 +191,10 @@ test.describe.serial('Part 13: projects', () => {
     await expect(access.getByRole('button', { name: 'Save access' })).toBeDisabled();
     await erin.page.goto(`${limitedPath}/issues`);
     await expect(scopePath(erin.page)).toContainText(renamed);
+    // She opened it under its old key before: the sidebar still has one entry for it, with its name now
+    const erinSidebar = sidebar(erin);
+    await expect(erinSidebar.getByRole('link', { name: new RegExp(`^${renamed}`) })).toHaveCount(1);
+    await expect(erinSidebar.getByRole('link', { name: new RegExp(`^Limited ${runId}`) })).toHaveCount(0);
 
     // Erin may read the settings of a project she cannot change
     await erin.page.goto(`${limitedPath}/admin/project`);
@@ -213,13 +219,31 @@ test.describe.serial('Part 13: projects', () => {
     await erin.page.goto(`${limitedPath}/issues`);
     await expect(erin.page.getByText(/does not exist, or you cannot open it/)).toBeVisible();
 
-    // Its key is free again
+    // Its key is free again, and the new project is not taken for the deleted one (no reload in between)
+    const scopeHeaders: string[] = [];
+    page.on('request', (request) => {
+      const scope = request.headers()['x-groundup-scope'];
+      if (scope) {
+        scopeHeaders.push(scope);
+      }
+    });
     await page.getByRole('main').getByRole('button', { name: 'Create project' }).click();
     const create = page.getByRole('dialog', { name: 'Create project' });
     await create.getByLabel('Project name').fill(`Again ${runId}`);
     await create.getByLabel('Key', { exact: true }).fill(newKey);
+    const created = page.waitForResponse((r) => r.url().endsWith('/api/projects') && r.request().method() === 'POST');
     await create.getByRole('button', { name: 'Create', exact: true }).click();
+    const newId = ((await (await created).json()) as { data: { id: string } }).data.id;
+    const afterCreate = scopeHeaders.length;
     await expect(page).toHaveURL(new RegExp(`/projects/${newKey}/issues$`));
+    await expect(scopePath(page)).toContainText(`Again ${runId}`);
+    await expect(sidebar(dana).getByRole('link', { name: new RegExp(`^Again ${runId}`) })).toHaveCount(1);
+    await expect(sidebar(dana).getByRole('link', { name: new RegExp(`^${renamed}`) })).toHaveCount(0);
+    await page.waitForLoadState('networkidle');
+    // Everything this tab asks for after that is in the new project, never in the deleted one
+    const projectScopes = scopeHeaders.slice(afterCreate - 1).filter((scope) => scope.startsWith('project:'));
+    expect(projectScopes.length).toBeGreaterThan(0);
+    expect(projectScopes.every((scope) => scope === `project:${newId}`)).toBe(true);
   });});
 
 /** The key shown under a project's name in the Projects page: `WEB · Private`. */

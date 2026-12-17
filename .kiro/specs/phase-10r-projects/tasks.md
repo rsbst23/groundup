@@ -59,5 +59,12 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
   - [x] 9.4 All suites and e2e green; BUILD_PHASES.md entry; Jira comments
   - **Stop: Rob walks Part 13. Open the PR.**
 
+## Walkthrough (Rob, with the Claude Chrome extension, 2026-12-16, fresh reset and setup)
+Part 13 against the branch of PR 3: 13.1 pass; 13.2 pass (one small issue: the name error stayed after the name changed); 13.3 pass; 13.4 pass; 13.5 pass; 13.6 steps 1 and 2 pass, step 3 (a person with projects.projects.update but not uth.roles.assign) not run; 13.7 pass except one bug. Bugs found and fixed in the walkthrough PR (phase-10/gu-113-walkthrough-fixes):
+- **A:** after deleting a project and creating one with the same key, the app showed the deleted project (the address answer for the key was kept, and the recent list in the browser held the old name). Fixed: the kept answers are cleared after a create, a delete and a key change.
+- **B:** the sidebar listed a project twice after its key changed, for people who had opened it under the old key. Fixed: recent projects are kept by project id, show the name and key the server says now, and a project that is gone or closed is dropped.
+- **C:** the dialog's name error stayed after the name changed. Fixed (the Details form too).
+Other differences found in Parts 1 to 3 (recorded in their task files): D Recent and Starred named no story; E Diagnostics without an organization says PERMISSION_REQUIRED (manual corrected); F the organization picker marked an organization current without one; G the Session page said the user belongs to no organization while loading; H Switch takes you to For you (manual corrected). Everything is in the walkthrough PR with new unit tests and e2e checks.
+
 ## After the last merge
 - [ ] 10. Switch to main and pull; GU-113 to Done with a comment (transition id "41"); tick this list; delete merged branches; next story GU-92.

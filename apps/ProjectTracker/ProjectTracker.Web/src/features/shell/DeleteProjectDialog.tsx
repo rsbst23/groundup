@@ -13,6 +13,7 @@ import { deleteProject } from '../../api/projects';
 import type { ResolvedScopeDto } from '../../api/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { scopeHref } from '../../routing/addresses';
+import { resetResolvedAddresses } from '../scopes/resolveAddress';
 import { useSession } from '../session/sessionQuery';
 import { projectsKey } from './projectsQuery';
 import { forgetRecentProject } from './recentProjects';
@@ -38,8 +39,10 @@ export function DeleteProjectDialog({ project, organization, onClose }: DeletePr
     mutationFn: () => deleteProject(project.id),
     onSuccess: async () => {
       if (me?.userId) {
-        forgetRecentProject(me.userId, organization.scope.scopeId, project.key);
+        forgetRecentProject(me.userId, organization.scope.scopeId, project.id);
       }
+      // The key no longer names this project: a project created with it later must not be taken for it
+      resetResolvedAddresses(queryClient);
       // Leave the project first: its pages and its scope no longer exist
       const href = scopeHref(organization.scope, organization.chain, 'projects');
       if (href) {

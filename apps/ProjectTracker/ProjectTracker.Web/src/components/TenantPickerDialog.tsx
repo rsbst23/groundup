@@ -8,9 +8,10 @@ import ListItem from '@mui/material/ListItem';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
 import Typography from '@mui/material/Typography';
+import { useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import { closeTenantPicker, isTenantPickerOpen, subscribeTenantPicker } from '../features/session/pickerRequest';
-import { useSession } from '../features/session/sessionQuery';
+import { sessionQueryOptions, useSession } from '../features/session/sessionQuery';
 import { useSessionActions } from '../features/session/useSessionActions';
 import { ErrorPanel } from './ErrorPanel';
 
@@ -24,6 +25,8 @@ export function TenantPickerDialog() {
   const requested = useSyncExternalStore(subscribeTenantPicker, isTenantPickerOpen);
   const { me, tenants } = useSession();
   const { switchTenant } = useSessionActions();
+  // "Current" is the token's own organization (what a new tab starts in), not the one the address of this tab names
+  const tokenSession = useQuery({ ...sessionQueryOptions(null), enabled: me !== null });
 
   // Only meaningful while signed in with something to choose from
   const open = requested && me !== null && tenants.length > 0;
@@ -38,7 +41,7 @@ export function TenantPickerDialog() {
         <List>
           {tenants.map((tenant) => {
             const switchable = tenant.switchable && tenant.type !== 'enterprise';
-            const isCurrent = tenant.id === me?.tenantId;
+            const isCurrent = tenant.id === tokenSession.data?.tenantId;
             return switchable ? (
               <ListItemButton
                 key={tenant.id}

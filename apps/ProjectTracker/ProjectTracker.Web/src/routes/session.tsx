@@ -24,7 +24,7 @@ function SessionPage() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { me, tenants, currentTenant, isLoading } = useSession();
+  const { me, tenants, tenantsLoading, currentTenant, isLoading } = useSession();
 
   // The outcome is kept in state, so the message stays after it is removed from the address
   const [outcome] = useState(search);
@@ -60,7 +60,7 @@ function SessionPage() {
 
   const choosing = me !== null && me.tenantId === null && tenants.length > 0;
   const organizations = me && (
-    <OrganizationsPanel tenants={tenants} currentTenantId={me.tenantId} choosing={choosing} />
+    <OrganizationsPanel tenants={tenants} currentTenantId={me.tenantId} choosing={choosing} loading={tenantsLoading} />
   );
 
   return (

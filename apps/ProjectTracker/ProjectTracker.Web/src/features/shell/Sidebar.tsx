@@ -6,16 +6,16 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, useRouterState } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ResolvedScopeDto } from '../../api/types';
 import { PROJECT_LEVEL, scopeHref } from '../../routing/addresses';
 import { SEARCH_DEBOUNCE_MS, useDebouncedCallback } from '../list/debounce';
-import { resolveAddressQueryOptions } from '../scopes/resolveAddress';
+import { ApiError } from '../../api/errors';
 import { handlePlainClick } from '../scopes/scopeHref';
 import { useSession } from '../session/sessionQuery';
 import { CreateProjectButton } from './CreateProjectButton';
-import { projectsPageQueryOptions } from './projectsQuery';
-import { MAX_RECENT_PROJECTS, useRecentProjects } from './recentProjects';
+import { projectQueryOptions, projectsPageQueryOptions } from './projectsQuery';
+import { forgetRecentProject, MAX_RECENT_PROJECTS, useRecentProjects, type RecentProject } from './recentProjects';
 
 /** How many projects a sidebar search lists before View all. */
 export const SIDEBAR_PROJECTS = 20;
@@ -60,7 +60,7 @@ export function Sidebar({ organization }: SidebarProps) {
         sx={{ mx: 2, mb: 1, width: 'calc(100% - 32px)' }}
       />
       {showRecent
-        ? recent.map((project) => <RecentProjectLink key={project.key} organization={organization} projectKey={project.key} />)
+        ? recent.map((project) => <RecentProjectLink key={project.id} organization={organization} recent={project} userId={me?.userId} />)
         : rows.map((project) => (
             <SidebarLink
               key={project.id}
@@ -82,22 +82,28 @@ export function Sidebar({ organization }: SidebarProps) {
 }
 
 /**
- * A recent project's link. The project is resolved first (cached): one the person can no longer open, or that
- * was deleted, is left out, and the link shows the project's current name and key.
+ * A recent project's link (GU-113). The project is asked for by its id, so a key changed or reused since is
+ * no problem: the link shows the name and key the server says now. One the person can no longer open, or that
+ * was deleted (404), is left out and forgotten.
  */
-function RecentProjectLink({ organization, projectKey }: { organization: ResolvedScopeDto; projectKey: string }) {
-  const resolved = useQuery(
-    resolveAddressQueryOptions({ kind: 'scope', tenant: organization.scope.key ?? null, level: PROJECT_LEVEL, key: projectKey }),
-  );
-  if (!resolved.isSuccess) {
+function RecentProjectLink({ organization, recent, userId }: { organization: ResolvedScopeDto; recent: RecentProject; userId: string | undefined }) {
+  const project = useQuery(projectQueryOptions(recent.id));
+  const gone = project.error instanceof ApiError && project.error.status === 404;
+  useEffect(() => {
+    if (gone && userId) {
+      forgetRecentProject(userId, organization.scope.scopeId, recent.id);
+    }
+  }, [gone, userId, organization.scope.scopeId, recent.id]);
+  if (gone) {
     return null;
   }
-  const project = resolved.data.scope;
+  // While it loads, the name and key it had when opened
+  const key = project.data?.key ?? recent.key;
   return (
     <SidebarLink
-      href={scopeHref(project, [organization.scope, ...organization.chain], 'issues')}
-      label={project.name}
-      secondary={project.key ?? undefined}
+      href={scopeHref({ levelKey: PROJECT_LEVEL, key }, [organization.scope, ...organization.chain], 'issues')}
+      label={project.data?.name ?? recent.name}
+      secondary={key}
       wholeProject
     />
   );
