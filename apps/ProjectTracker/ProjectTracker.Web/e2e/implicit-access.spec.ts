@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   createPolicy,
   createRole,
-  createWorkspace,
+  createProject,
   escape,
   inviteAndAccept,
   openArea,
@@ -21,9 +21,9 @@ import { newUser, runId } from './support/users';
  */
 test.describe.serial('Part 10: implicit access', () => {
   const organization = `E2E Access ${runId}`;
-  const privateWorkspace = `Private ${runId}`;
-  const sharedWorkspace = `Shared ${runId}`;
-  const openWorkspace = `Open ${runId}`;
+  const privateProject = `Private ${runId}`;
+  const sharedProject = `Shared ${runId}`;
+  const openProject = `Open ${runId}`;
   let ann: Person;
   let ben: Person;
   const paths = new Map<string, string>();
@@ -44,11 +44,11 @@ test.describe.serial('Part 10: implicit access', () => {
     await signUpWithOrganization(ann, organization);
     orgPath = await organizationPath(page, organization);
     await openArea(page, 'Policies');
-    await createPolicy(page, 'Workspace readers', ['settings.read']);
+    await createPolicy(page, 'Project readers', ['settings.read']);
     await openArea(page, 'Policies');
-    await createPolicy(page, 'Workspace editors', ['settings.read', 'settings.update']);
-    await createWorkspaceRole(page, 'Workspace Viewer', 'Workspace readers (1 allowed · 0 denied)');
-    await createWorkspaceRole(page, 'Workspace Editor', 'Workspace editors (2 allowed · 0 denied)');
+    await createPolicy(page, 'Project editors', ['settings.read', 'settings.update']);
+    await createProjectRole(page, 'Project Viewer', 'Project readers (1 allowed · 0 denied)');
+    await createProjectRole(page, 'Project Editor', 'Project editors (2 allowed · 0 denied)');
     await openArea(page, 'Roles');
     await createRole(page, 'Member', `People in ${organization}`);
     await inviteAndAccept(ann, ben, 'Member');
@@ -56,57 +56,57 @@ test.describe.serial('Part 10: implicit access', () => {
 
   test('10.2 Ann creates three projects and opens two of them to the organization', async () => {
     const { page } = ann;
-    for (const name of [privateWorkspace, sharedWorkspace, openWorkspace]) {
+    for (const name of [privateProject, sharedProject, openProject]) {
       await page.goto(`${orgPath}/for-you`);
-      paths.set(name, await createWorkspace(page, organization, name));
+      paths.set(name, await createProject(page, organization, name));
     }
 
-    await page.goto(paths.get(privateWorkspace)!);
+    await page.goto(paths.get(privateProject)!);
     await openArea(page, 'Access');
     await expect(accessNote(page)).toContainText('Private');
 
-    await setAccess(page, organization, paths.get(sharedWorkspace)!, 'Workspace Viewer');
-    await expect(accessNote(page)).toContainText(`Every member of ${organization} has the Workspace Viewer role in ${sharedWorkspace}`);
-    await setAccess(page, organization, paths.get(openWorkspace)!, 'Workspace Editor');
-    await expect(accessNote(page)).toContainText('Workspace Editor');
+    await setAccess(page, organization, paths.get(sharedProject)!, 'Project Viewer');
+    await expect(accessNote(page)).toContainText(`Every member of ${organization} has the Project Viewer role in ${sharedProject}`);
+    await setAccess(page, organization, paths.get(openProject)!, 'Project Editor');
+    await expect(accessNote(page)).toContainText('Project Editor');
   });
 
   test('10.3 Ben finds the shared and open projects, not the private one', async () => {
     const { page } = ben;
-    await expectFound(page, orgPath, privateWorkspace, false);
-    await expectFound(page, orgPath, sharedWorkspace, true);
-    await expectFound(page, orgPath, openWorkspace, true);
+    await expectFound(page, orgPath, privateProject, false);
+    await expectFound(page, orgPath, sharedProject, true);
+    await expectFound(page, orgPath, openProject, true);
   });
 
   test('10.4 Ben reads the shared project and changes the open one', async () => {
     const { page } = ben;
-    await page.goto(`${paths.get(sharedWorkspace)!}/admin/settings/demo.count`);
-    const shared = scopeRow(page, sharedWorkspace);
+    await page.goto(`${paths.get(sharedProject)!}/admin/settings/demo.count`);
+    const shared = scopeRow(page, sharedProject);
     await expect(shared).toContainText('you cannot change it here');
     await expect(shared.getByLabel('Count')).toHaveCount(0);
 
     // The open project's own row is editable for him
-    await page.goto(`${paths.get(openWorkspace)!}/admin/settings/demo.count`);
-    await expect(scopeRow(page, openWorkspace).getByLabel('Count')).toBeVisible();
+    await page.goto(`${paths.get(openProject)!}/admin/settings/demo.count`);
+    await expect(scopeRow(page, openProject).getByLabel('Count')).toBeVisible();
 
     // The shared project's members list: the notice names the role he has there and what it lacks
-    await page.goto(`${paths.get(sharedWorkspace)!}/admin/members`);
+    await page.goto(`${paths.get(sharedProject)!}/admin/members`);
     await expect(page.getByText(
-      `You have the Workspace Viewer role in ${sharedWorkspace} as a member of ${organization}. It does not include auth.members.read.`,
+      `You have the Project Viewer role in ${sharedProject} as a member of ${organization}. It does not include auth.members.read.`,
     )).toBeVisible();
   });
 
   test('10.5 Ann makes the shared project private; Ben loses it on his next page', async () => {
-    await setAccess(ann.page, organization, paths.get(sharedWorkspace)!, 'No access (private)');
+    await setAccess(ann.page, organization, paths.get(sharedProject)!, 'No access (private)');
     await expect(accessNote(ann.page)).toContainText('Private');
 
-    await ben.page.goto(`${paths.get(sharedWorkspace)!}/admin/settings/demo.count`);
-    await expect(scopeRow(ben.page, sharedWorkspace)).toHaveCount(0);
-    await expectFound(ben.page, orgPath, sharedWorkspace, false);
+    await ben.page.goto(`${paths.get(sharedProject)!}/admin/settings/demo.count`);
+    await expect(scopeRow(ben.page, sharedProject)).toHaveCount(0);
+    await expectFound(ben.page, orgPath, sharedProject, false);
   });
 
   /** A role owned by the organization, given in each project, with one policy. */
-  async function createWorkspaceRole(page: Page, name: string, policy: string): Promise<void> {
+  async function createProjectRole(page: Page, name: string, policy: string): Promise<void> {
     await openArea(page, 'Roles');
     await createRole(page, name, new RegExp(`^People in each project under ${escape(organization)}`));
     await page.getByRole('button', { name: 'Attach policy' }).click();
@@ -118,8 +118,8 @@ test.describe.serial('Part 10: implicit access', () => {
 });
 
 /** Sets a project's Access to a role (or "No access (private)"), from its Access page. */
-async function setAccess(page: Page, organization: string, workspacePath: string, choice: string): Promise<void> {
-  await page.goto(workspacePath);
+async function setAccess(page: Page, organization: string, projectPath: string, choice: string): Promise<void> {
+  await page.goto(projectPath);
   await openArea(page, 'Access');
   await pickOption(page, page.getByRole('main'), `Members of ${organization}`, choice);
   await page.getByRole('button', { name: 'Save' }).click();
@@ -149,5 +149,5 @@ async function expectFound(page: Page, orgPath: string, name: string, found: boo
 }
 /** A scope's row on a setting's page, by its name. */
 function scopeRow(page: Page, name: string): Locator {
-  return page.getByRole('group', { name: `${name} (workspace)`, exact: true });
+  return page.getByRole('group', { name: `${name} (project)`, exact: true });
 }

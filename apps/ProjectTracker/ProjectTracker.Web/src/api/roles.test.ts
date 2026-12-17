@@ -73,11 +73,11 @@ describe('roles API', () => {
     });
 
     expect((await getRole('r/1')).name).toBe('Member');
-    await createRole({ name: 'Member', description: null, assignableLevelKey: 'workspace' });
+    await createRole({ name: 'Member', description: null, assignableLevelKey: 'project' });
     expect((await updateRole('r/1', { name: 'Members', description: 'All' })).name).toBe('Members');
     await deleteRole('r/1');
 
-    expect(callTo(mock, '/api/roles', 'POST').body).toBe('{"name":"Member","description":null,"assignableLevelKey":"workspace"}');
+    expect(callTo(mock, '/api/roles', 'POST').body).toBe('{"name":"Member","description":null,"assignableLevelKey":"project"}');
     expect(callTo(mock, '/api/roles/r%2F1', 'PUT').body).toBe('{"name":"Members","description":"All"}');
     callTo(mock, '/api/roles/r%2F1', 'DELETE');
   });

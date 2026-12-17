@@ -44,7 +44,7 @@ Parts 1 and 2 need a user who already exists (any user from the API guide); Part
 - **Project settings:** the button on every page of a project, next to its name and key: **Members**, **Access**, **Roles**, **Policies**, **Settings** of that project.
 - **Addresses:** an organization's pages are `/{slug}/…` (`/my-test-org/admin/members`), a project's `/{slug}/projects/{KEY}/…` (`/my-test-org/projects/WS/issues`), System's `/system/…`. The address is the tab's scope: two tabs can be in two projects. On an organization's own host (`my-test-org.localhost:5173`) the slug is left out.
 - **Requests panel:** the drawer opened with the **Requests** button in the top bar. It lists the app's recent API calls with headers and bodies.
-- **Projects** are the scopes GroundUp calls workspaces (the level key stays `workspace` until GU-113). The built-in role is **Project Admin**.
+- **Projects** are a scope level below the organization (level key `project`). The built-in role is **Project Admin**.
 
 "Open **Members**" means the gear's **Members** in an organization, and **Project settings** › **Members** on a project's page.
 
@@ -351,7 +351,7 @@ The roles and policies pages replace the API guide's 15.1 steps 1 and 2. Start a
 ### 6.1 Roles and the default role (Alice)
 1. Open **Roles**. **Expected:** TenantAdmin with **built-in**, type **Built-in**, policies **All**, **Active** 1 (Alice) and **Pending** 0, no **Delete**. The box above the table says "No default role. New members who join by signing in get no role." (unless one was set earlier).
 2. **New role**: name `Member`, description `Regular member`, type Application. **Expected:** the Member role's page opens with no policies, "None." under Effective permissions and "Nobody holds this role." under Members. If Member exists already, the dialog shows **409 ROLE_NAME_TAKEN** (try `member` too: names ignore case).
-3. **‹ Roles**, then **Set** (or **Change**) in the default role box and pick Member. **Expected:** "Default role: Member…", and Member has the **default** chip.
+3. **‹ Roles**, then **Set** (or **Change**) in the default role box and pick Member. **Expected:** "Default role: Member…", and Member has the **default** chip. The box is offered at an organization only: when you open a project's **Roles** page in Part 7, it is not there (a project is never joined by signing in, so a default role would never be granted).
 4. Open **TenantAdmin**. **Expected:** "TenantAdmin has all permissions in this organization", no policy section, the button reads **Edit description** and the name cannot be changed; **Members** lists Alice.
 
 ### 6.2 A policy for Members (Alice)

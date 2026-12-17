@@ -17,8 +17,8 @@ export const HOST_PAGE_WORDS: readonly string[] = pageWords.hostPages;
 /** The pages outside any organization (`/session`, `/system/…`). */
 export const TOP_LEVEL_WORDS: readonly string[] = pageWords.topLevel;
 
-/** The level whose scopes are projects (until GU-113 renames it). */
-export const PROJECT_LEVEL = 'workspace';
+/** The level whose scopes are projects. */
+export const PROJECT_LEVEL = 'project';
 
 let hostSlug: string | null = null;
 

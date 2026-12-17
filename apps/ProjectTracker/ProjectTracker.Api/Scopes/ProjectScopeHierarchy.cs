@@ -7,26 +7,26 @@ using Microsoft.EntityFrameworkCore;
 namespace ProjectTracker.Api.Scopes;
 
 /// <summary>
-/// The sample's Workspace level (GU-105): each <c>Workspace</c> is a workspace whose parent is its
-/// tenant. Workspaces do not nest. Shows how an application adds a level below Tenant:
+/// The sample's Project level (GU-105): each <c>Project</c> is a project whose parent is its
+/// tenant. Projects do not nest. Shows how an application adds a level below Tenant:
 /// <code>
-/// services.AddGroundUpScopes(l => l.AddLevel(WorkspaceScopeHierarchy.Key, "Workspace", ScopeLevelKeys.Tenant, inheritsRoles: false));
-/// services.AddScopeHierarchy&lt;WorkspaceScopeHierarchy&gt;();
+/// services.AddGroundUpScopes(l => l.AddLevel(ProjectScopeHierarchy.Key, "Project", ScopeLevelKeys.Tenant, inheritsRoles: false));
+/// services.AddScopeHierarchy&lt;ProjectScopeHierarchy&gt;();
 /// </code>
 /// Reads go straight to the context (no tenant filter): the hierarchy answers structure, callers check access.
 /// </summary>
-public sealed class WorkspaceScopeHierarchy : IScopeHierarchy
+public sealed class ProjectScopeHierarchy : IScopeHierarchy
 {
-    /// <summary>The Workspace level's key.</summary>
-    public const string Key = "workspace";
+    /// <summary>The Project level's key.</summary>
+    public const string Key = "project";
 
     private readonly ProjectTrackerDbContext _context;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="WorkspaceScopeHierarchy"/> class.
+    /// Initializes a new instance of the <see cref="ProjectScopeHierarchy"/> class.
     /// </summary>
     /// <param name="context">The sample's context.</param>
-    public WorkspaceScopeHierarchy(ProjectTrackerDbContext context)
+    public ProjectScopeHierarchy(ProjectTrackerDbContext context)
     {
         _context = context;
     }
@@ -47,13 +47,13 @@ public sealed class WorkspaceScopeHierarchy : IScopeHierarchy
             return [];
         }
 
-        var workspaces = await _context.Workspaces
+        var projects = await _context.Projects
             .AsNoTracking()
             .Where(p => ids.Contains(p.Id))
             .Select(p => new { p.Id, p.Name, p.TenantId, p.Key })
             .ToListAsync(cancellationToken);
 
-        return workspaces.Select(p => ToInfo(p.Id, p.Name, p.TenantId, p.Key)).ToList();
+        return projects.Select(p => ToInfo(p.Id, p.Name, p.TenantId, p.Key)).ToList();
     }
 
     /// <inheritdoc />
@@ -66,7 +66,7 @@ public sealed class WorkspaceScopeHierarchy : IScopeHierarchy
             return ScopeNodePages.Empty(filter);
         }
 
-        var query = _context.Workspaces.AsNoTracking().Where(p => p.TenantId == parentScopeId);
+        var query = _context.Projects.AsNoTracking().Where(p => p.TenantId == parentScopeId);
         if (onlyScopeIds is not null)
         {
             query = query.Where(p => onlyScopeIds.Contains(p.Id));
@@ -98,7 +98,7 @@ public sealed class WorkspaceScopeHierarchy : IScopeHierarchy
             return [];
         }
         var lower = term.Trim().ToLower();
-        var workspaces = await _context.Workspaces
+        var projects = await _context.Projects
             .AsNoTracking()
             .Where(p => p.Name.ToLower().Contains(lower) || p.Key.ToLower().Contains(lower))
             .OrderBy(p => p.Name)
@@ -106,7 +106,7 @@ public sealed class WorkspaceScopeHierarchy : IScopeHierarchy
             .Take(limit)
             .Select(p => new { p.Id, p.Name, p.TenantId, p.Key })
             .ToListAsync(cancellationToken);
-        return workspaces.Select(p => ToInfo(p.Id, p.Name, p.TenantId, p.Key)).ToList();
+        return projects.Select(p => ToInfo(p.Id, p.Name, p.TenantId, p.Key)).ToList();
     }
 
     /// <inheritdoc />
@@ -119,12 +119,12 @@ public sealed class WorkspaceScopeHierarchy : IScopeHierarchy
 
         // Keys are stored in upper case: the (tenant, key) unique index answers
         var upper = key.Trim().ToUpperInvariant();
-        var workspace = await _context.Workspaces
+        var project = await _context.Projects
             .AsNoTracking()
             .Where(p => p.TenantId == parentScopeId && p.Key == upper)
             .Select(p => new { p.Id, p.Name, p.TenantId, p.Key })
             .FirstOrDefaultAsync(cancellationToken);
-        return workspace is null ? null : ToInfo(workspace.Id, workspace.Name, workspace.TenantId, workspace.Key);
+        return project is null ? null : ToInfo(project.Id, project.Name, project.TenantId, project.Key);
     }
 
     private static ScopeNodeInfo ToInfo(Guid id, string name, Guid tenantId, string key)

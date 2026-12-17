@@ -7,14 +7,14 @@ using ProjectTracker.Tests.Integration.Fixtures;
 namespace ProjectTracker.Tests.Integration.Http;
 
 /// <summary>
-/// GU-117 task 5: a workspace's key (<c>/acme/projects/WEB</c>): stored in upper case, unique in its
+/// GU-117 task 5: a project's key (<c>/acme/projects/WEB</c>): stored in upper case, unique in its
 /// organization, fixed once created, suggested from the name, found by the scope APIs, and the web
 /// app's page words reserved as organization slugs.
 /// </summary>
 [Collection("Auth")]
-public sealed class WorkspaceKeyApiTests : OrganizationApiTestBase
+public sealed class ProjectKeyApiTests : OrganizationApiTestBase
 {
-    public WorkspaceKeyApiTests(ProjectTrackerAuthFactory fixture) : base(fixture)
+    public ProjectKeyApiTests(ProjectTrackerAuthFactory fixture) : base(fixture)
     {
     }
 
@@ -76,8 +76,8 @@ public sealed class WorkspaceKeyApiTests : OrganizationApiTestBase
         var created = await DataAsync(await CreateAsync(org, "Fixed", "FIX"));
         var id = created.GetProperty("id").GetGuid();
 
-        var changed = await SendAsync(HttpMethod.Put, $"/api/workspaces/{id}", org.AdminToken, new { id, name = "Fixed", key = "NEW" });
-        var renamed = await SendAsync(HttpMethod.Put, $"/api/workspaces/{id}", org.AdminToken, new { id, name = "Renamed" });
+        var changed = await SendAsync(HttpMethod.Put, $"/api/projects/{id}", org.AdminToken, new { id, name = "Fixed", key = "NEW" });
+        var renamed = await SendAsync(HttpMethod.Put, $"/api/projects/{id}", org.AdminToken, new { id, name = "Renamed" });
 
         changed.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ErrorCodeAsync(changed)).Should().Be(ProjectTrackerErrorCodes.KeyCannotChange);
@@ -92,20 +92,20 @@ public sealed class WorkspaceKeyApiTests : OrganizationApiTestBase
         (await CreateAsync(org, "Web Store", "WS")).StatusCode.Should().Be(HttpStatusCode.Created);
         (await CreateAsync(org, "Web Shop", "WS2")).StatusCode.Should().Be(HttpStatusCode.Created);
 
-        var response = await SendAsync(HttpMethod.Get, "/api/workspaces/key-suggestion?name=Web%20Site", org.AdminToken);
+        var response = await SendAsync(HttpMethod.Get, "/api/projects/key-suggestion?name=Web%20Site", org.AdminToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         (await DataAsync(response)).GetString().Should().Be("WS3");
     }
 
     [Fact]
-    public async Task Scopes_AWorkspaceFoundByItsKey_InTheChildrenSearchAndByResolve()
+    public async Task Scopes_AProjectFoundByItsKey_InTheChildrenSearchAndByResolve()
     {
         var org = await SeedOrganizationAsync();
         var id = (await DataAsync(await CreateAsync(org, $"Findable {org.Suffix}", "FINDME"))).GetProperty("id").GetGuid();
 
-        var children = await SendAsync(HttpMethod.Get, $"/api/scopes/tenant/{org.TenantId}/children?level=workspace&SearchTerm=findme", org.AdminToken);
-        var resolved = await SendAsync(HttpMethod.Get, $"/api/scopes/resolve?tenant=org-{org.Suffix}&level=workspace&key=findme", org.AdminToken);
+        var children = await SendAsync(HttpMethod.Get, $"/api/scopes/tenant/{org.TenantId}/children?level=project&SearchTerm=findme", org.AdminToken);
+        var resolved = await SendAsync(HttpMethod.Get, $"/api/scopes/resolve?tenant=org-{org.Suffix}&level=project&key=findme", org.AdminToken);
 
         children.StatusCode.Should().Be(HttpStatusCode.OK, await children.Content.ReadAsStringAsync());
         var item = (await DataAsync(children)).GetProperty("items").EnumerateArray().Single();
@@ -127,5 +127,5 @@ public sealed class WorkspaceKeyApiTests : OrganizationApiTestBase
     }
 
     private Task<HttpResponseMessage> CreateAsync(Organization org, string name, string? key)
-        => SendAsync(HttpMethod.Post, "/api/workspaces", org.AdminToken, new { name, key });
+        => SendAsync(HttpMethod.Post, "/api/projects", org.AdminToken, new { name, key });
 }

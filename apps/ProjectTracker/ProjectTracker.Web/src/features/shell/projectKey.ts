@@ -1,4 +1,4 @@
-/** The form of a project key, as the API checks it (Project Tracker's WorkspaceKeys.Pattern, GU-117). */
+/** The form of a project key, as the API checks it (Project Tracker's ProjectKeys.Pattern, GU-117). */
 export const KEY_PATTERN = /^[A-Z][A-Z0-9]{1,9}$/;
 
 /** What the key field says about the key typed (null when it is fine). */

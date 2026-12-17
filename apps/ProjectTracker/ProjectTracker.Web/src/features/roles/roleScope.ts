@@ -9,6 +9,14 @@ export const DEFINED_IN_HELP =
 export const FOR_HELP =
   'Who can be given the role: people in this scope, or people in each scope of a level below it (defined once, given out in each).';
 
+/**
+ * Whether the Roles page offers the default role (GU-95): only at an organization. It is granted when someone signs in
+ * and joins the organization; a project is never joined that way (GU-113).
+ */
+export function showsDefaultRole(levelKey: string): boolean {
+  return levelKey === 'tenant';
+}
+
 /** What the "Defined in" and "For" texts need to know about a role or policy. */
 interface Owned {
   isInherited?: boolean;
@@ -25,7 +33,7 @@ export function inheritedReason(item: Owned): string | null {
   return item.isInherited ? `Defined in ${item.ownerName ?? 'a scope above'}. Change it there.` : null;
 }
 
-/** A level's name in lower case, for "Each workspace". */
+/** A level's name in lower case, for "Each project". */
 function levelNoun(levels: readonly ScopeLevelDto[], key: string): string {
   return (levels.find((l) => l.key === key)?.name ?? key).toLowerCase();
 }

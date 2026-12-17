@@ -80,7 +80,7 @@ export function roleChipLabel(role: MemberRoleDto): string {
 
 /**
  * The roles that can be given at a scope of `levelKey` (GU-105: a role is given at its assignable
- * level; a role for each workspace is not offered in the tenant). A role without the field (an older
+ * level; a role for each project is not offered in the tenant). A role without the field (an older
  * server) is offered.
  */
 export function rolesGivenHere(roles: TenantRoleDto[], levelKey: string | null | undefined): TenantRoleDto[] {

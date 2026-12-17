@@ -22,7 +22,7 @@ import { useSession } from '../session/sessionQuery';
 import { CreateRoleDialog } from './CreateRoleDialog';
 import { DefaultRoleBox } from './DefaultRoleBox';
 import { policiesText } from './roleText';
-import { DEFINED_IN_HELP, definedInText, FOR_HELP, forText, inheritedReason, roleTargetChoices } from './roleScope';
+import { DEFINED_IN_HELP, definedInText, FOR_HELP, forText, inheritedReason, roleTargetChoices, showsDefaultRole } from './roleScope';
 import { rolePageQueryOptions, useRoleActions } from './rolesQuery';
 
 /**
@@ -126,7 +126,7 @@ function RolesTable() {
         above this scope can be given out here but are changed where they are defined.
       </Typography>
 
-      <DefaultRoleBox tenantId={tenantId} />
+      {showsDefaultRole(scope.levelKey) && <DefaultRoleBox tenantId={tenantId} />}
 
       {actionError && (
         <Stack sx={{ my: 2 }}>

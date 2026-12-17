@@ -127,7 +127,7 @@ export async function searchAndEnterScope(page: Page, name: string): Promise<voi
  * Creates a project from the organization's Projects page (the sidebar's View all) with the suggested
  * key; ends on it. Returns its address (`/{slug}/projects/{KEY}`); its pages are below it.
  */
-export async function createWorkspace(page: Page, organization: string, name: string): Promise<string> {
+export async function createProject(page: Page, organization: string, name: string): Promise<string> {
   await page.getByRole('navigation', { name: 'Work' }).getByRole('link', { name: /^View all/ }).click();
   await expect(page.getByRole('heading', { name: `Projects in ${organization}` })).toBeVisible();
   await page.getByLabel('Project name').fill(name);

@@ -90,23 +90,23 @@ public sealed class ValidatorsTests
     public void TodoItem_LongDescription_MaximumLength()
         => ShouldFail(new TodoItemDtoValidator(), new TodoItemDto { Title = "x", Description = new string('d', 1001) }, "description", "MaximumLengthValidator");
 
-    // Workspaces
+    // Projects
 
     [Fact]
-    public void Workspace_Valid_NoErrors()
-        => Errors(new WorkspaceDtoValidator(), new WorkspaceDto { Name = "Case A" }).Should().BeEmpty();
+    public void Project_Valid_NoErrors()
+        => Errors(new ProjectDtoValidator(), new ProjectDto { Name = "Case A" }).Should().BeEmpty();
 
     [Fact]
-    public void Workspace_NoName_NotEmpty()
-        => ShouldFail(new WorkspaceDtoValidator(), new WorkspaceDto { Name = "" }, "name", "NotEmptyValidator");
+    public void Project_NoName_NotEmpty()
+        => ShouldFail(new ProjectDtoValidator(), new ProjectDto { Name = "" }, "name", "NotEmptyValidator");
 
     [Fact]
-    public void Workspace_LongName_MaximumLength()
-        => ShouldFail(new WorkspaceDtoValidator(), new WorkspaceDto { Name = new string('w', 201) }, "name", "MaximumLengthValidator");
+    public void Project_LongName_MaximumLength()
+        => ShouldFail(new ProjectDtoValidator(), new ProjectDto { Name = new string('w', 201) }, "name", "MaximumLengthValidator");
 
     [Fact]
-    public void Workspace_LongDescription_MaximumLength()
-        => ShouldFail(new WorkspaceDtoValidator(), new WorkspaceDto { Name = "x", Description = new string('d', 1001) }, "description", "MaximumLengthValidator");
+    public void Project_LongDescription_MaximumLength()
+        => ShouldFail(new ProjectDtoValidator(), new ProjectDto { Name = "x", Description = new string('d', 1001) }, "description", "MaximumLengthValidator");
 
     // New orders
 

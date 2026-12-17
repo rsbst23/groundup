@@ -23,20 +23,20 @@ const viewer = {
   parentScopeId: 'acme',
   parentName: 'Acme',
 };
-const beta = { levelKey: 'workspace', scopeId: 'b/1' };
+const beta = { levelKey: 'project', scopeId: 'b/1' };
 
 describe('scope access (GU-116)', () => {
   it('reads the implicit role, or null', async () => {
-    mockFetch({ '/api/scopes/workspace/b%2F1/implicit-role': [ok(viewer), ok(null)] });
+    mockFetch({ '/api/scopes/project/b%2F1/implicit-role': [ok(viewer), ok(null)] });
     expect(await getImplicitRole(beta)).toEqual(viewer);
     expect(await getImplicitRole(beta)).toBeNull();
   });
 
   it('sets and clears it with PUT and the CSRF token', async () => {
-    const mock = mockFetch({ '/auth/csrf': [csrf], '/api/scopes/workspace/b%2F1/implicit-role': [ok(viewer), ok(null)] });
+    const mock = mockFetch({ '/auth/csrf': [csrf], '/api/scopes/project/b%2F1/implicit-role': [ok(viewer), ok(null)] });
     expect(await setImplicitRole(beta, 'r1')).toEqual(viewer);
     expect(await setImplicitRole(beta, null)).toBeNull();
-    const puts = mock.mock.calls.filter((c) => String(c[0]) === '/api/scopes/workspace/b%2F1/implicit-role');
+    const puts = mock.mock.calls.filter((c) => String(c[0]) === '/api/scopes/project/b%2F1/implicit-role');
     expect(puts.map((c) => (c[1] as RequestInit).method)).toEqual(['PUT', 'PUT']);
     expect(puts.map((c) => JSON.parse(String((c[1] as RequestInit).body)))).toEqual([{ roleId: 'r1' }, { roleId: null }]);
   });

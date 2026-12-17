@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   createPolicy,
   createRole,
-  createWorkspace,
+  createProject,
   escape,
   inviteAndAccept,
   openArea,
@@ -23,13 +23,13 @@ import { newUser, runId, sam } from './support/users';
  */
 test.describe.serial('Part 9: settings', () => {
   const organization = `E2E Settings Org ${runId}`;
-  const workspace = `Settings Case ${runId}`;
+  const project = `Settings Case ${runId}`;
   // demo.text takes letters and spaces only: the run's id, spelled with letters
   const systemText = `Run ${runId.replace(/\d/g, (d) => 'abcdefghij'[Number(d)]!)}`;
   let alice: Person;
   let bob: Person;
   let orgPath: string;
-  let workspacePath: string;
+  let projectPath: string;
 
   test.beforeAll(async ({ browser }) => {
     alice = await openBrowser(browser, newUser('Alice'));
@@ -45,7 +45,7 @@ test.describe.serial('Part 9: settings', () => {
     const { page } = alice;
     await signUpWithOrganization(alice, organization);
     orgPath = await organizationPath(page, organization);
-    workspacePath = await createWorkspace(page, organization, workspace);
+    projectPath = await createProject(page, organization, project);
     await page.goto(`${orgPath}/for-you`);
     await openArea(page, 'Settings');
     await expect(page).toHaveURL(new RegExp(`${escape(orgPath)}/admin/settings$`));
@@ -58,7 +58,7 @@ test.describe.serial('Part 9: settings', () => {
     await here.getByLabel('Count').fill('25');
     await here.getByRole('button', { name: 'Save' }).click();
     await expect(here.getByRole('button', { name: 'Clear' })).toBeVisible();
-    await expect(scopeRow(page, workspace, 'workspace')).toContainText(new RegExp(`Inherits\\s*25\\s*from ${escape(organization)}`));
+    await expect(scopeRow(page, project, 'project')).toContainText(new RegExp(`Inherits\\s*25\\s*from ${escape(organization)}`));
 
     // Out of range: the server refuses, and the value stays
     await here.getByLabel('Count').fill('500');
@@ -71,7 +71,7 @@ test.describe.serial('Part 9: settings', () => {
 
   test('9.2 Alice overrides it in the project, from the organization page', async () => {
     const { page } = alice;
-    const row = scopeRow(page, workspace, 'workspace');
+    const row = scopeRow(page, project, 'project');
     await expect(row).toContainText(`from ${organization}`);
     await row.getByRole('button', { name: 'Set' }).click();
     await row.getByLabel('Count').fill('40');
@@ -84,15 +84,15 @@ test.describe.serial('Part 9: settings', () => {
     await expect(row).toBeVisible();
     await page.reload();
     await expect(page.getByLabel('Only show overrides')).toBeChecked();
-    await expect(scopeRow(page, workspace, 'workspace')).toContainText('set here');
+    await expect(scopeRow(page, project, 'project')).toContainText('set here');
   });
 
   test('9.3 Two tabs show each scope\u2019s value', async () => {
     const orgTab = alice.page;
-    const workspaceTab = await alice.context.newPage();
-    await workspaceTab.goto(`${workspacePath}/admin/settings/demo.count`);
-    await expect(scopeRow(workspaceTab, workspace, 'workspace').getByLabel('Count')).toHaveValue('40');
-    const above = scopeRow(workspaceTab, organization, 'tenant');
+    const projectTab = await alice.context.newPage();
+    await projectTab.goto(`${projectPath}/admin/settings/demo.count`);
+    await expect(scopeRow(projectTab, project, 'project').getByLabel('Count')).toHaveValue('40');
+    const above = scopeRow(projectTab, organization, 'tenant');
     await expect(above).toContainText('25');
     await expect(above.getByRole('link', { name: `Open ${organization}` })).toBeVisible();
 
@@ -100,12 +100,12 @@ test.describe.serial('Part 9: settings', () => {
     await expect(scopeRow(orgTab, organization, 'tenant').getByLabel('Count')).toHaveValue('25');
 
     // Clearing the project's value: it inherits the organization's again
-    await scopeRow(workspaceTab, workspace, 'workspace').getByRole('button', { name: 'Clear' }).click();
-    await expect(scopeRow(workspaceTab, workspace, 'workspace')).toContainText(`from ${organization}`);
-    await scopeRow(workspaceTab, workspace, 'workspace').getByLabel('Count').fill('40');
-    await scopeRow(workspaceTab, workspace, 'workspace').getByRole('button', { name: 'Save' }).click();
-    await expect(scopeRow(workspaceTab, workspace, 'workspace').getByRole('button', { name: 'Clear' })).toBeVisible();
-    await workspaceTab.close();
+    await scopeRow(projectTab, project, 'project').getByRole('button', { name: 'Clear' }).click();
+    await expect(scopeRow(projectTab, project, 'project')).toContainText(`from ${organization}`);
+    await scopeRow(projectTab, project, 'project').getByLabel('Count').fill('40');
+    await scopeRow(projectTab, project, 'project').getByRole('button', { name: 'Save' }).click();
+    await expect(scopeRow(projectTab, project, 'project').getByRole('button', { name: 'Clear' })).toBeVisible();
+    await projectTab.close();
   });
 
   test('9.4 Bob may read the settings below but not change them', async () => {
@@ -127,7 +127,7 @@ test.describe.serial('Part 9: settings', () => {
     await expect(here).toContainText('25');
     await expect(here).toContainText('you cannot change it here');
     await expect(here.getByLabel('Count')).toHaveCount(0);
-    const below = scopeRow(bobs, workspace, 'workspace');
+    const below = scopeRow(bobs, project, 'project');
     await expect(below).toContainText('40');
     await expect(below).toContainText('you cannot change it here');
     await expect(below.getByRole('button', { name: 'Set' })).toHaveCount(0);
