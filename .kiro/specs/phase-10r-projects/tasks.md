@@ -4,13 +4,13 @@ Requirements and design are approved (design section 11 is the gap analysis). On
 Conventions for every task: file-scoped namespaces, XML docs on public types, `sealed` where it fits, NSubstitute for mocks, test names `Method_Scenario_Result`. Dev resets (`.\scripts\dev-reset.ps1 -Force`, start the API, `.\scripts\dev-setup.ps1`) are approved in tasks 1 and 4. Decision recorded: the built-in roles live at System, supplied through `IBuiltInRoleProvider` (framework seam, app data).
 
 ## PR 1: the rename (113a, no new behavior)
-- [ ] 1. Workspace becomes Project in the app
+- [x] 1. Workspace becomes Project in the app
   - [x] 1.1 API: entity, DTO, keys, mapper, repository, service, validator, scope hierarchy, controller (`/api/projects`), `Program.cs` registration, level key `project`, `ProjectTrackerErrorCodes`; comments and XML docs
   - [x] 1.2 The new migration (drops `Workspaces`, creates `Projects`); the model snapshot
   - [x] 1.3 App unit and integration tests renamed and green (`WorkspaceKeysTests`, `WorkspaceKeyApiTests`, tenant isolation, swagger, validators)
   - [x] 1.4 Web: `api/projects.ts`, `ProjectDto`, `PROJECT_LEVEL`, shell, roles, members, settings code and their unit tests; no `orkspace` left in `src/`
   - [x] 1.5 e2e specs and helpers (`createProject`), `scripts/` and dev seed data (G9); TESTING.md Parts 7 to 11 and the framework comments that name the sample's level; ARCHITECTURE.md wording
-  - [ ] 1.6 Dev reset, start the API and the web app, run all suites and e2e
+  - [x] 1.6 Dev reset, start the API and the web app, run all suites and e2e
   - [x] 1.7 `grep -ri workspace` over `apps/`, `scripts/`, `*.md` (outside history entries): empty
 - [x] 2. The default role box at organization level only
   - [x] 2.1 `showsDefaultRole(levelKey)` and its use in `RolesPage`
