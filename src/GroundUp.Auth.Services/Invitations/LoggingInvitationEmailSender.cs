@@ -28,14 +28,14 @@ public sealed class LoggingInvitationEmailSender : IInvitationEmailSender
         if (_environment.IsDevelopment())
         {
             _logger.LogInformation(
-                "Invitation {InvitationId} for {Recipient} (not sent: no email sender registered). Accept link: {AcceptUrl}",
-                email.InvitationId, email.To, email.AcceptUrl);
+                "Invitation {InvitationId} (not sent: no email sender registered). Accept link: {AcceptUrl}",
+                email.InvitationId, email.AcceptUrl);
         }
         else
         {
             _logger.LogWarning(
-                "Invitation {InvitationId} for {Recipient} was not emailed: no IInvitationEmailSender is registered",
-                email.InvitationId, email.To);
+                "Invitation {InvitationId} was not emailed: no IInvitationEmailSender is registered",
+                email.InvitationId);
         }
 
         return Task.CompletedTask;

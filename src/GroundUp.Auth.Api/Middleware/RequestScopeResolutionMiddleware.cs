@@ -1,8 +1,11 @@
+using System.Diagnostics;
 using System.Security.Claims;
 using GroundUp.Auth.Services.Configuration;
 using GroundUp.Auth.Services.Identity;
 using GroundUp.Auth.Services.Token;
 using GroundUp.Core;
+using GroundUp.Core.Diagnostics;
+using GroundUp.Core.Scopes;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -56,34 +59,83 @@ public sealed class RequestScopeResolutionMiddleware
             tenantContext.TenantId = defaultTenant;
         }
 
+        var userId = signedIn && Guid.TryParse(user.FindFirst(options.UserIdClaimType)?.Value ?? user.FindFirst("sub")?.Value, out var id) ? id : Guid.Empty;
+
+        // The token's default scope, unless the request names one that is allowed
+        var scopeKey = TokenScopeKey(user, tokenTenant);
+        RequestScopeResult? refused = null;
         var header = context.Request.Headers[HeaderName].ToString();
-        if (!signedIn || string.IsNullOrWhiteSpace(header) || !AppliesTo(context.Request))
+        if (signedIn && !string.IsNullOrWhiteSpace(header) && AppliesTo(context.Request))
         {
-            await _next(context);
-            return;
+            var token = new RequestTokenFacts(tokenTenant, ReadUnixTime(user, "iat") ?? DateTimeOffset.MinValue, ReadUnixTime(user, "auth_time"));
+            var resolver = context.RequestServices.GetRequiredService<IRequestScopeResolver>();
+            var result = await resolver.ResolveAsync(userId, header, token, context.RequestAborted);
+            if (result.Allowed)
+            {
+                var requestScope = context.RequestServices.GetRequiredService<RequestScope>();
+                ScopeClaim.TryParse(header.Trim(), out var levelKey, out _);
+                requestScope.Set(result.Scope!.Value, levelKey, result.TenantId);
+                tenantContext.TenantId = result.TenantId;
+                scopeKey = header.Trim();
+            }
+            else
+            {
+                refused = result;
+            }
         }
 
-        var userId = Guid.TryParse(user.FindFirst(options.UserIdClaimType)?.Value ?? user.FindFirst("sub")?.Value, out var id) ? id : Guid.Empty;
-        var token = new RequestTokenFacts(tokenTenant, ReadUnixTime(user, "iat") ?? DateTimeOffset.MinValue, ReadUnixTime(user, "auth_time"));
-        var resolver = context.RequestServices.GetRequiredService<IRequestScopeResolver>();
-        var result = await resolver.ResolveAsync(userId, header, token, context.RequestAborted);
-        if (!result.Allowed)
+        // GU-123: who and where, on every log line and the span of the rest of the request (two tabs, two scopes)
+        using var requestContext = BeginRequestContext(userId, tenantContext.TenantId, scopeKey);
+        if (refused is not null)
         {
             _logger.LogInformation(
-                "Request scope {Scope} refused for user {UserId}: {ErrorCode}", header, userId, result.ErrorCode);
-            await WriteRefusalAsync(context, result);
+                "Request scope {Scope} refused for user {UserId}: {ErrorCode}", header.Trim(), userId, refused.ErrorCode);
+            await WriteRefusalAsync(context, refused);
             return;
         }
 
-        var requestScope = context.RequestServices.GetRequiredService<RequestScope>();
-        ScopeClaim.TryParse(header.Trim(), out var levelKey, out _);
-        requestScope.Set(result.Scope!.Value, levelKey, result.TenantId);
-        tenantContext.TenantId = result.TenantId;
+        await _next(context);
+    }
 
-        using (_logger.BeginScope(new Dictionary<string, object> { ["ScopeKey"] = header.Trim(), ["TenantId"] = result.TenantId }))
+    /// <summary>
+    /// Opens the request's log scope with the fields that are known (unknown ones are left out, not empty) and puts the
+    /// same values on the request's span. Null when nothing is known (signed out).
+    /// </summary>
+    private IDisposable? BeginRequestContext(Guid userId, Guid tenantId, string? scopeKey)
+    {
+        var fields = new Dictionary<string, object>();
+        var span = Activity.Current;
+        if (userId != Guid.Empty)
         {
-            await _next(context);
+            fields[GroundUpTelemetry.Properties.UserId] = userId;
+            span?.SetTag(GroundUpTelemetry.Tags.UserId, userId.ToString());
         }
+
+        if (tenantId != Guid.Empty)
+        {
+            fields[GroundUpTelemetry.Properties.TenantId] = tenantId;
+            span?.SetTag(GroundUpTelemetry.Tags.TenantId, tenantId.ToString());
+        }
+
+        if (!string.IsNullOrWhiteSpace(scopeKey))
+        {
+            fields[GroundUpTelemetry.Properties.ScopeKey] = scopeKey;
+            span?.SetTag(GroundUpTelemetry.Tags.ScopeKey, scopeKey);
+        }
+
+        return fields.Count == 0 ? null : _logger.BeginScope(fields);
+    }
+
+    /// <summary>The token's default scope: its <c>scp</c> claim, else its organization, else none.</summary>
+    private static string? TokenScopeKey(ClaimsPrincipal user, Guid? tokenTenant)
+    {
+        var claim = user.FindFirst(ScopeClaim.Type)?.Value;
+        if (ScopeClaim.TryParse(claim, out var levelKey, out var scopeId))
+        {
+            return ScopeClaim.Format(levelKey, scopeId);
+        }
+
+        return tokenTenant is { } tenant ? ScopeClaim.Format(ScopeLevelKeys.Tenant, tenant) : null;
     }
 
     /// <summary>

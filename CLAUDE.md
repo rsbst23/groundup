@@ -232,7 +232,7 @@ Each maps to a specific HTTP status code in ExceptionHandlingMiddleware. Use the
 
 **ErrorCodes:** Static class with string constants for standardized error codes.
 
-**ICorrelationContext:** Provides the current request's correlation ID. Every request gets a unique correlation ID that flows through all layers — controllers, services, repositories, event handlers, and logs. Critical for production debugging.
+**ICorrelationContext:** Provides the current request's correlation ID. Every request gets a unique correlation ID that flows through all layers — controllers, services, repositories, event handlers, and logs. Critical for production debugging. Outside a request, a background run starts its own.
 
 **ICurrentUser / ITenantContext:** Abstractions for the currently authenticated user and tenant context. Defined here in Core so all layers can reference them without depending on the authentication module.
 
@@ -770,9 +770,8 @@ Each module's extension method registers ONLY its own services. No module regist
 
 ### Logging
 
-- Serilog for structured logging
-- ILoggingService abstraction provided by GroundUp (wraps Serilog)
-- Correlation ID automatically included in every log entry
+- Structured logging through `ILogger<T>` (Microsoft.Extensions.Logging). Serilog is the provider, configured only in `GroundUp.Observability`, so it can be swapped there without code changes. GroundUp has no logging wrapper of its own (GU-123)
+- The correlation ID, trace ID, tenant, user and scope are added to every log entry automatically
 - Log meaningful events, not noise. Don't log "Entity added successfully" on every CRUD operation in production.
 - Use structured logging: `_logger.LogInformation("User {UserId} joined tenant {TenantId}", userId, tenantId)` — NOT string interpolation
 - Never log sensitive data (passwords, tokens, connection strings, PII)

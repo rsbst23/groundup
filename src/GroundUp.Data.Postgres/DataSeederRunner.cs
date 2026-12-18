@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using GroundUp.Core.Diagnostics;
 using GroundUp.Data.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -33,6 +35,8 @@ public sealed class DataSeederRunner : IHostedService
     /// </summary>
     public async Task StartAsync(CancellationToken cancellationToken)
     {
+        // GU-123: the seeding is one background run (its own correlation ID and span), with a span per seeder
+        using var run = BackgroundRun.Start(_logger, "Data seeding");
         using var scope = _serviceProvider.CreateScope();
         var seeders = scope.ServiceProvider
             .GetServices<IDataSeeder>()
@@ -40,6 +44,7 @@ public sealed class DataSeederRunner : IHostedService
 
         foreach (var seeder in seeders)
         {
+            using var seed = GroundUpTelemetry.Background.StartActivity($"seed {GroundUpTelemetry.DisplayName(seeder.GetType())}", ActivityKind.Internal);
             try
             {
                 _logger.LogInformation(
@@ -51,6 +56,8 @@ public sealed class DataSeederRunner : IHostedService
             }
             catch (Exception ex)
             {
+                seed?.SetStatus(ActivityStatusCode.Error, ex.Message);
+                seed?.SetTag(GroundUpTelemetry.Tags.ErrorType, ex.GetType().FullName);
                 _logger.LogError(
                     ex,
                     "Data seeder {SeederType} failed",

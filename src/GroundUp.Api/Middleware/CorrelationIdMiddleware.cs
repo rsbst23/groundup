@@ -1,10 +1,16 @@
+using System.Diagnostics;
+using GroundUp.Core;
+using GroundUp.Core.Diagnostics;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 
 namespace GroundUp.Api.Middleware;
 
 /// <summary>
 /// Middleware that reads or generates a correlation ID per request,
 /// stores it in <see cref="HttpContext.Items"/>, and adds it to response headers.
+/// For the rest of the request it is also the <see cref="CorrelationContext"/>, a log scope property and a tag on the
+/// request's span (GU-123).
 /// Must be registered before <see cref="ExceptionHandlingMiddleware"/> so the
 /// correlation ID is available when exceptions are caught.
 /// </summary>
@@ -16,14 +22,17 @@ public sealed class CorrelationIdMiddleware
     public const string HeaderName = "X-Correlation-Id";
 
     private readonly RequestDelegate _next;
+    private readonly ILogger<CorrelationIdMiddleware> _logger;
 
     /// <summary>
     /// Initializes a new instance of <see cref="CorrelationIdMiddleware"/>.
     /// </summary>
     /// <param name="next">The next middleware in the pipeline.</param>
-    public CorrelationIdMiddleware(RequestDelegate next)
+    /// <param name="logger">Opens the request's log scope with its correlation ID.</param>
+    public CorrelationIdMiddleware(RequestDelegate next, ILogger<CorrelationIdMiddleware> logger)
     {
         _next = next;
+        _logger = logger;
     }
 
     /// <summary>
@@ -80,6 +89,11 @@ public sealed class CorrelationIdMiddleware
             return Task.CompletedTask;
         });
 
+        // GU-123: the ID reaches every layer (ICorrelationContext), every log line of the request (a scope, read by any
+        // provider that reads scopes) and the request's span, so a log line and its trace find each other
+        using var correlation = CorrelationContext.Begin(correlationId);
+        Activity.Current?.SetTag(GroundUpTelemetry.Tags.CorrelationId, correlationId);
+        using var scope = _logger.BeginScope(new Dictionary<string, object> { [GroundUpTelemetry.Properties.CorrelationId] = correlationId });
         await _next(context);
     }
 }

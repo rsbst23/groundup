@@ -134,7 +134,7 @@ Events → Core only
 - All suites must pass with no known failures or skips; they will be a CI merge gate (GitHub Actions, Linux). Tests must run on a clean runner with only Docker and the .NET SDK: pinned container images, no dependence on test order or on data left by other tests, no fixed host ports, no machine-specific paths, and no sleeps to wait for background work (a short fixed wait is acceptable only to cross a clock boundary, such as a token's issued-at second)
 
 ### Logging
-- Serilog structured logging with correlation ID in every entry
+- Structured logging through `ILogger<T>`, Serilog as the provider (swappable in `GroundUp.Observability`), with the correlation ID in every entry
 - Never log sensitive data (passwords, tokens, PII)
 
 ## Anti-Patterns (NEVER DO)

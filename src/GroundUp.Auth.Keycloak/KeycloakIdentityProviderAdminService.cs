@@ -521,23 +521,23 @@ internal sealed class KeycloakIdentityProviderAdminService : IIdentityProviderAd
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             return OperationResult<ProvisionedUserDto>.Fail(
-                $"User with email '{request.Email}' already exists in realm '{realmName}'", 409, ErrorCodes.Conflict);
+                $"A user with this email already exists in realm '{realmName}'", 409, ErrorCodes.Conflict);
         }
 
         if (!response.IsSuccessStatusCode)
         {
             _logger.LogWarning(
-                "ProvisionUserAsync failed with status {StatusCode} for email {Email} in realm {RealmName}",
-                (int)response.StatusCode, request.Email, realmName);
+                "ProvisionUserAsync failed with status {StatusCode} in realm {RealmName}",
+                (int)response.StatusCode, realmName);
             return OperationResult<ProvisionedUserDto>.Fail(
-                $"Failed to provision user '{request.Email}'", (int)response.StatusCode);
+                "Failed to provision the user", (int)response.StatusCode);
         }
 
         // Extract userId from Location header (last segment)
         var userId = ExtractUserIdFromLocationHeader(response);
         if (userId is null)
         {
-            _logger.LogError("ProvisionUserAsync: Location header missing or malformed for user {Email}", request.Email);
+            _logger.LogError("ProvisionUserAsync: Location header missing or malformed for a new user in realm {RealmName}", realmName);
             return OperationResult<ProvisionedUserDto>.Fail(
                 "User created but failed to extract user ID from response", 500);
         }

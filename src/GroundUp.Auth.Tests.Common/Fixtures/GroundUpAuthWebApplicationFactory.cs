@@ -10,12 +10,14 @@ using GroundUp.Core.Results;
 using GroundUp.Data.Abstractions;
 using GroundUp.Data.Postgres;
 using GroundUp.Data.Postgres.Interceptors;
+using GroundUp.Tests.Common.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.IdentityModel.Tokens;
 using NSubstitute;
@@ -107,6 +109,9 @@ public abstract class GroundUpAuthWebApplicationFactory<TEntryPoint, TContext> :
     /// </summary>
     protected virtual Task SeedBeforeHostStartAsync() => Task.CompletedTask;
 
+    /// <summary>Every log line the host writes, with its scopes (GU-123). Look lines up by correlation ID: test classes share the host.</summary>
+    public CapturingLoggerProvider Logs { get; } = new();
+
     /// <summary>Adds or replaces services after the factory's own replacements.</summary>
     protected virtual void ConfigureTestServices(IServiceCollection services)
     {
@@ -173,6 +178,11 @@ public abstract class GroundUpAuthWebApplicationFactory<TEntryPoint, TContext> :
 
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(TimeProvider);
+
+            // GU-123: what reaches the logs, with the scopes around each line (Logs), from Information up whatever the
+            // host's own levels (a rule for this provider wins over the general ones)
+            services.AddSingleton<ILoggerProvider>(Logs);
+            services.Configure<LoggerFilterOptions>(o => o.AddFilter<CapturingLoggerProvider>(null, LogLevel.Information));
 
             ConfigureTestServices(services);
         });

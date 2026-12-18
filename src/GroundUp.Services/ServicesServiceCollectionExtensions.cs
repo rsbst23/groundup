@@ -1,6 +1,9 @@
 using System.Reflection;
 using FluentValidation;
+using GroundUp.Core;
+using GroundUp.Core.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace GroundUp.Services;
 
@@ -22,6 +25,8 @@ public static class ServicesServiceCollectionExtensions
         Assembly assembly)
     {
         services.AddValidatorsFromAssembly(assembly, ServiceLifetime.Scoped);
+        // GU-123: services read the correlation ID without the API module (SDK use)
+        services.TryAddSingleton<ICorrelationContext, CorrelationContext>();
         return services;
     }
 }

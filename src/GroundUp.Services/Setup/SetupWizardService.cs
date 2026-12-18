@@ -427,8 +427,8 @@ internal sealed class SetupWizardService : ISetupWizardService
                 // User already exists in Keycloak — check if display name matches
                 // The IIdentityProviderAdminService should return the existing user info on 409
                 _logger.LogWarning(
-                    "Keycloak user with email {Email} already exists. Message: {Message}",
-                    email, provisionResult.Message);
+                    "Keycloak already has a user with the first admin's email (setup transaction {TransactionLogId})",
+                    txLogId);
 
                 return OperationResult<FirstAdminResultDto>.Fail(
                     "A different user already exists with that email in Keycloak; resolve manually before retrying.",
@@ -475,8 +475,8 @@ internal sealed class SetupWizardService : ISetupWizardService
             if (!dbResult.Success)
             {
                 _logger.LogError(
-                    "Database provisioning failed for first admin {Email}: {Message}",
-                    email, dbResult.Message);
+                    "Database provisioning failed for the first admin (setup transaction {TransactionLogId}): {Message}",
+                    txLogId, dbResult.Message);
 
                 return OperationResult<FirstAdminResultDto>.Fail(
                     "Failed to complete System Admin creation; partial state recorded for recovery.", 500);
@@ -486,15 +486,15 @@ internal sealed class SetupWizardService : ISetupWizardService
             await _transactionLogRepository.UpdateStageAsync(txLogId, "completed", cancellationToken: ct);
 
             _logger.LogInformation(
-                "First admin step completed: email={Email}, userId={UserId}",
-                email, dbResult.Data!.UserId);
+                "First admin step completed: userId={UserId}",
+                dbResult.Data!.UserId);
 
             return OperationResult<FirstAdminResultDto>.Ok(
                 new FirstAdminResultDto("first-admin", true, dbResult.Data.UserId, email));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogError(ex, "Database provisioning failed for first admin {Email}", email);
+            _logger.LogError(ex, "Database provisioning failed for the first admin (setup transaction {TransactionLogId})", txLogId);
 
             // Leave log at db-pending for recovery
             return OperationResult<FirstAdminResultDto>.Fail(
