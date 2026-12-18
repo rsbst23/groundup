@@ -108,6 +108,22 @@ public sealed class InvitationFlowHandlerTests
     }
 
     [Fact]
+    public async Task Callback_FirstAdminInvitation_SkipsTheCreatorReCheck()
+    {
+        // GU-69: a first admin's creator (a System Admin or a self-service creator) is not a member, so the run that
+        // stops at the creator re-check for a member's invitation goes past it
+        _invitations.GetByIdAnyTenantAsync(_invitation.Id, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<InvitationDto>.Ok(_invitation with { Kind = InvitationKind.FirstAdmin }));
+        GivenRequireVerified(false);
+        GivenUserInfo(verified: true);
+
+        var result = await _sut.HandleCallbackAsync(Context());
+
+        // The creator re-check refuses with 403; this run gets past it (and stops later, at the acceptance this test does not set up)
+        result.HttpStatus.Should().NotBe(403);
+    }
+
+    [Fact]
     public async Task Callback_SettingCannotBeRead_RequiresVerification()
     {
         _settings.GetAsync<bool>(InvitationSettingKeys.RequireVerifiedEmail, Arg.Any<CancellationToken>())

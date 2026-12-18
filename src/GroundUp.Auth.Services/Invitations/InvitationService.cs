@@ -416,27 +416,11 @@ internal sealed class InvitationService : IInvitationService
         return memberships.Success ? memberships.Data?.FirstOrDefault(m => m.TenantId == tenantId) : null;
     }
 
-    private async Task<string?> GetAcceptUrlTemplateAsync(CancellationToken cancellationToken)
-    {
-        var result = await _settingsService.GetAsync<string>(InvitationSettingKeys.AcceptUrl, cancellationToken);
-        var template = result is { Success: true } ? result.Data?.Trim() : null;
-        return string.IsNullOrEmpty(template) || !template.Contains(InvitationSettingKeys.TokenPlaceholder, StringComparison.Ordinal)
-            ? null
-            : template;
-    }
+    private Task<string?> GetAcceptUrlTemplateAsync(CancellationToken cancellationToken)
+        => InvitationLinks.GetAcceptUrlTemplateAsync(_settingsService, cancellationToken);
 
-    /// <summary>
-    /// Now plus the lifetime setting (clamped to its limits), or the requested expiry when that is earlier.
-    /// </summary>
-    private async Task<DateTime> ComputeExpiryAsync(DateTime? requested, CancellationToken cancellationToken)
-    {
-        var result = await _settingsService.GetAsync<int>(InvitationSettingKeys.LifetimeHours, cancellationToken);
-        var hours = result is { Success: true } && result.Data > 0 ? result.Data : InvitationSettingKeys.LifetimeHoursDefault;
-        hours = Math.Clamp(hours, InvitationSettingKeys.LifetimeHoursMin, InvitationSettingKeys.LifetimeHoursMax);
-
-        var latest = DateTime.UtcNow.AddHours(hours);
-        return requested is { } value && value.ToUniversalTime() < latest ? value.ToUniversalTime() : latest;
-    }
+    private Task<DateTime> ComputeExpiryAsync(DateTime? requested, CancellationToken cancellationToken)
+        => InvitationLinks.ComputeExpiryAsync(_settingsService, requested, cancellationToken);
 
     /// <summary>
     /// Builds the link and hands it to the email sender. A send failure is logged; the invitation
@@ -444,9 +428,7 @@ internal sealed class InvitationService : IInvitationService
     /// </summary>
     private async Task SendAsync(InvitationDto invitation, TenantDto tenant, string token, string template, CancellationToken cancellationToken)
     {
-        var acceptUrl = template
-            .Replace(InvitationSettingKeys.TokenPlaceholder, Uri.EscapeDataString(token), StringComparison.Ordinal)
-            .Replace(InvitationSettingKeys.TenantSlugPlaceholder, Uri.EscapeDataString(tenant.Slug), StringComparison.Ordinal);
+        var acceptUrl = InvitationLinks.Build(template, token, tenant.Slug);
 
         try
         {

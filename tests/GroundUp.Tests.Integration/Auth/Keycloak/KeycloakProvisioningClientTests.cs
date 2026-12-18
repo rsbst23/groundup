@@ -162,7 +162,7 @@ public sealed class KeycloakProvisioningClientTests
         options.ProvisioningClientSecret = secret;
         var monitor = Substitute.For<IOptionsMonitor<KeycloakOptions>>();
         monitor.CurrentValue.Returns(options);
-        monitor.OnChange(Arg.Any<Action<KeycloakOptions, string>>()).Returns(Substitute.For<IDisposable>());
+        monitor.OnChange(Arg.Any<Action<KeycloakOptions, string?>>()).Returns(Substitute.For<IDisposable>());
         return new ProvisioningTokenCache(_fixture.CreateHttpClientFactory(), monitor, NullLogger<AdminTokenCache>.Instance);
     }
 
