@@ -1,0 +1,167 @@
+using System.Linq.Expressions;
+using GroundUp.Core;
+using GroundUp.Core.Abstractions;
+using GroundUp.Core.Models;
+using GroundUp.Core.Results;
+using GroundUp.Repositories;
+using Microsoft.EntityFrameworkCore;
+using ProjectTracker.Api.Data;
+using ProjectTracker.Api.Dtos;
+using ProjectTracker.Api.Entities;
+using ProjectTracker.Api.Mappers;
+
+namespace ProjectTracker.Api.Repositories;
+
+/// <inheritdoc cref="IIssueRepository" />
+public sealed class IssueRepository : BaseTenantRepository<Issue, IssueDto>, IIssueRepository
+{
+    /// <summary>The row of every read: the mapped fields plus the key from the project's current key.</summary>
+    private static readonly Expression<Func<Issue, IssueDto>> Row = i => new IssueDto
+    {
+        Id = i.Id,
+        ProjectId = i.ProjectId,
+        Number = i.Number,
+        Key = i.Project!.Key + "-" + i.Number.ToString(),
+        Title = i.Title,
+        Description = i.Description,
+        Type = i.Type,
+        Status = i.Status,
+        Priority = i.Priority,
+        AssigneeId = i.AssigneeId,
+        AssigneeName = i.AssigneeName,
+        ReporterId = i.ReporterId,
+        ReporterName = i.ReporterName,
+        EstimateHours = i.EstimateHours,
+        StoryPoints = i.StoryPoints,
+        DueDate = i.DueDate,
+        IsFlagged = i.IsFlagged,
+        CreatedAt = i.CreatedAt,
+        UpdatedAt = i.UpdatedAt
+    };
+
+    /// <summary>The list's fields by their DTO names (design section 5); the key sorts by number.</summary>
+    private static readonly ListQueryOptions<Issue> ListOptions = new()
+    {
+        Fields = new ListFieldMap<Issue>()
+            .Sort("key", i => i.Number)
+            .Sort("title", i => i.Title)
+            .SortAndFilter("type", i => i.Type)
+            .SortAndFilter("status", i => i.Status)
+            .SortAndFilter("priority", i => i.Priority)
+            .Sort("assigneeName", i => i.AssigneeName)
+            .Filter("assigneeId", i => i.AssigneeId)
+            .Filter("isFlagged", i => i.IsFlagged)
+            .SortAndFilter("updatedAt", i => i.UpdatedAt)
+            .SortAndFilter("createdAt", i => i.CreatedAt)
+            .SortAndFilter("dueDate", i => i.DueDate)
+            .Search(i => i.Title),
+        DefaultOrder = q => q.OrderByDescending(i => i.CreatedAt),
+        TieBreaker = i => i.Id
+    };
+
+    private readonly ProjectTrackerDbContext _context;
+
+    public IssueRepository(ProjectTrackerDbContext context, ITenantContext tenantContext)
+        : base(context, tenantContext, IssueMapper.ToDto, IssueMapper.ToEntity)
+    {
+        _context = context;
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<PaginatedData<IssueDto>>> ListAsync(Guid projectId, FilterParams filter, CancellationToken cancellationToken = default)
+    {
+        // G7: the key is not stored, so a key-shaped search is a number; other text goes to the title search
+        var number = IssueKeys.SearchedNumber(filter.SearchTerm);
+        var filters = number is null ? filter : filter with { SearchTerm = null };
+        return await GetAllAsync(
+            filters,
+            q => number is null ? q.Where(i => i.ProjectId == projectId) : q.Where(i => i.ProjectId == projectId && i.Number == number),
+            Row,
+            ListOptions,
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<IssueDto>> FindByKeyAsync(string projectKey, int number, CancellationToken cancellationToken = default)
+    {
+        if (!HasTenant)
+            return TenantRequired<IssueDto>();
+        var tenantId = TenantContext.TenantId;
+        // The project's old keys are rows of the key history too, so OLD-12 finds the issue now shown as WEB-12
+        var row = await DbSet.AsNoTracking()
+            .Where(i => i.TenantId == tenantId && i.Number == number
+                && _context.ProjectKeyHistory.Any(k => k.TenantId == tenantId && k.Key == projectKey && k.ProjectId == i.ProjectId))
+            .Select(Row)
+            .FirstOrDefaultAsync(cancellationToken);
+        return row is null ? OperationResult<IssueDto>.NotFound() : OperationResult<IssueDto>.Ok(row);
+    }
+
+    /// <inheritdoc />
+    public override async Task<OperationResult<IssueDto>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        if (!HasTenant)
+            return TenantRequired<IssueDto>();
+        var tenantId = TenantContext.TenantId;
+        var row = await DbSet.AsNoTracking().Where(i => i.TenantId == tenantId && i.Id == id).Select(Row).FirstOrDefaultAsync(cancellationToken);
+        return row is null ? OperationResult<IssueDto>.NotFound() : OperationResult<IssueDto>.Ok(row);
+    }
+
+    /// <summary>
+    /// Creates the issue in <see cref="IssueDto.ProjectId"/> with the project's next number (D1, R1.1, R1.2). In one
+    /// transaction the project's counter goes up by one, which locks its row until the commit so that concurrent
+    /// creates in the project wait their turn; then the issue is inserted with the new value. Run in the execution
+    /// strategy (G2), so it stays correct if the context ever retries connections. The unique (project, number)
+    /// index is the safety net. 404 when the project is not in the current organization.
+    /// </summary>
+    public override async Task<OperationResult<IssueDto>> AddAsync(IssueDto dto, CancellationToken cancellationToken = default)
+    {
+        if (!HasTenant)
+            return TenantRequired<IssueDto>();
+        var tenantId = TenantContext.TenantId;
+        var projectId = dto.ProjectId;
+
+        var strategy = _context.Database.CreateExecutionStrategy();
+        var created = await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+            var counted = await _context.Projects
+                .Where(p => p.Id == projectId && p.TenantId == tenantId)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.LastIssueNumber, p => p.LastIssueNumber + 1), cancellationToken);
+            if (counted == 0)
+                return OperationResult<Guid>.NotFound();
+            var number = await _context.Projects.AsNoTracking()
+                .Where(p => p.Id == projectId)
+                .Select(p => p.LastIssueNumber)
+                .SingleAsync(cancellationToken);
+
+            var entity = MapToEntity(dto);
+            entity.TenantId = tenantId;
+            entity.Number = number;
+            DbSet.Add(entity);
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                DiscardRejectedChanges(entity);
+                return OperationResult<Guid>.Fail("A conflict occurred while saving the issue.", 409, ErrorCodes.Conflict);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            return OperationResult<Guid>.Ok(entity.Id);
+        });
+
+        if (!created.Success)
+            return created.AsFailure<IssueDto>();
+        var read = await GetByIdAsync(created.Data, cancellationToken);
+        return read.Success ? OperationResult<IssueDto>.Ok(read.Data, "Created", 201) : read;
+    }
+
+    /// <summary>Saves the issue's fields and returns it with its key.</summary>
+    public override async Task<OperationResult<IssueDto>> UpdateAsync(Guid id, IssueDto dto, CancellationToken cancellationToken = default)
+    {
+        var saved = await base.UpdateAsync(id, dto, cancellationToken);
+        return saved.Success ? await GetByIdAsync(id, cancellationToken) : saved;
+    }
+}

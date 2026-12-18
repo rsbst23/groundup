@@ -17,17 +17,17 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
   - **Stop: Rob reviews PR 1. Open the PR.**
 
 ## PR 2: the Issue and its API (92A-2)
-- [ ] 3. Keys, roles and the shared access check
-  - [ ] 3.1 `ProjectPermissionKeys` constants renamed to the web names (G3) and `IssuesRead`, `IssuesCreate`, `IssuesUpdate`, `IssuesDelete` with their definitions; the web's `ProjectPermissionKeys`; `WebPermissionKeysTests` compares names directly
-  - [ ] 3.2 `ProjectTrackerBuiltInRoles`: Viewer and Member get the issue keys (D6)
-  - [ ] 3.3 `ProjectAccess` (`CanAsync`, `DeniedAsync`) and `ProjectService` on it; its tests unchanged and green
-- [ ] 4. The Issue
-  - [ ] 4.1 `Issue`, the three enums, `IssueDto`, mapper, Fluent API configuration (indexes, the cascade), `Project.LastIssueNumber`; migration `Issues`
-  - [ ] 4.2 `IIssueRepository`/`IssueRepository`: `AddWithNumberAsync` in the execution strategy (G2), `FindByNumberAsync`, the list with its `ListFieldMap` and the key search (G7); key parsing helper
-  - [ ] 4.3 `IssueDtoValidator`; `IssueService` (design section 5, the checks at the issue's own project, G9); `IssuesController`; registrations
-  - [ ] 4.4 Unit tests: key parsing, validator, service steps and refusals
-  - [ ] 4.5 Integration tests (design section 8): numbers and concurrency, aliases, who may do what, assignee rules, soft delete, events, list (filters, sort by number, search by key, paging, the 100 cap, headers), the project's delete (G6), the tenant context in a project's tab (G8), `SwaggerEndpointTests` lists the issue routes
-  - [ ] 4.6 Dev reset; all suites green
+- [x] 3. Keys, roles and the shared access check
+  - [x] 3.1 `ProjectPermissionKeys` constants renamed to the web names (G3) and `IssuesRead`, `IssuesCreate`, `IssuesUpdate`, `IssuesDelete` with their definitions; the web's `ProjectPermissionKeys`; `WebPermissionKeysTests` compares names directly
+  - [x] 3.2 `ProjectTrackerBuiltInRoles`: Viewer and Member get the issue keys (D6)
+  - [x] 3.3 `ProjectAccess` (`CanAsync`, `DeniedAsync`) and `ProjectService` on it; its tests unchanged and green
+- [x] 4. The Issue
+  - [x] 4.1 `Issue`, the three enums, `IssueDto`, mapper, Fluent API configuration (indexes, the cascade), `Project.LastIssueNumber`; migration `Issues`
+  - [x] 4.2 `IIssueRepository`/`IssueRepository`: `AddAsync` numbers the issue in the execution strategy (G2; overriding the base method, so no create can skip the numbering), `FindByKeyAsync` (the project key, old keys included, and the number), the list with its `ListFieldMap` and the key search (G7); key parsing helper
+  - [x] 4.3 `IssueDtoValidator`; `IssueService` (design section 5, the checks at the issue's own project, G9); `IssuesController`; registrations
+  - [x] 4.4 Unit tests: key parsing, validator, service steps and refusals
+  - [x] 4.5 Integration tests (design section 8): numbers and concurrency, aliases, who may do what, assignee rules, soft delete, events, list (filters, sort by number, search by key, paging, the 100 cap, headers), the project's delete (G6), the tenant context in a project's tab (G8), `SwaggerEndpointTests` lists the issue routes
+  - [x] 4.6 Dev reset; all suites green
   - **Stop: Rob reviews PR 2. Open the PR.**
 
 ## PR 3: working with issues in the web app (92C)

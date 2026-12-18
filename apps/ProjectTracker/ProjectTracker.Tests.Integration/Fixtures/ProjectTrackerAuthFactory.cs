@@ -1,8 +1,10 @@
 ﻿using GroundUp.Auth.Data.Postgres.Seeders;
 using GroundUp.Auth.Tests.Common.Fixtures;
 using GroundUp.Data.Abstractions;
+using GroundUp.Events;
 using Microsoft.Extensions.DependencyInjection;
 using ProjectTracker.Api.Data;
+using ProjectTracker.Api.Dtos;
 using Xunit;
 
 namespace ProjectTracker.Tests.Integration.Fixtures;
@@ -23,5 +25,18 @@ public sealed class ProjectTrackerAuthFactory : GroundUpAuthWebApplicationFactor
         var seeders = scope.ServiceProvider.GetServices<IDataSeeder>().ToList();
         await seeders.OfType<DefaultPermissionSeeder>().Single().SeedAsync();
         await seeders.OfType<BuiltInRoleSeeder>().Single().SeedAsync();
+    }
+
+    /// <summary>The issue events the host publishes (GU-92).</summary>
+    public IssueEventRecorder IssueEvents { get; } = new();
+
+    /// <inheritdoc />
+    protected override void ConfigureTestServices(IServiceCollection services)
+    {
+        services.AddSingleton(IssueEvents);
+        services.AddScoped<IssueEventRecorder.Handler>();
+        services.AddScoped<IEventHandler<EntityCreatedEvent<IssueDto>>>(sp => sp.GetRequiredService<IssueEventRecorder.Handler>());
+        services.AddScoped<IEventHandler<EntityUpdatedEvent<IssueDto>>>(sp => sp.GetRequiredService<IssueEventRecorder.Handler>());
+        services.AddScoped<IEventHandler<EntityDeletedEvent<IssueDto>>>(sp => sp.GetRequiredService<IssueEventRecorder.Handler>());
     }
 }

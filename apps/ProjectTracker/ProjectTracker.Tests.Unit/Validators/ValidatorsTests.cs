@@ -34,4 +34,79 @@ public sealed class ValidatorsTests
     [Fact]
     public void Project_LongDescription_MaximumLength()
         => ShouldFail(new ProjectDtoValidator(), new ProjectDto { Name = "x", Description = new string('d', 1001) }, "description", "MaximumLengthValidator");
+
+    // Issues (R1.3)
+
+    private static IssueDto Issue() => new() { Title = "Fix the login", Type = IssueType.Bug, Status = IssueStatus.ToDo, Priority = IssuePriority.High };
+
+    [Fact]
+    public void Issue_Valid_NoErrors()
+    {
+        var issue = Issue();
+        issue.Title = new string('t', 255);
+        issue.Description = new string('d', 10_000);
+        issue.EstimateHours = 10_000m;
+        issue.StoryPoints = 1_000;
+        Errors(new IssueDtoValidator(), issue).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Issue_NoTitle_NotEmpty()
+    {
+        var issue = Issue();
+        issue.Title = "";
+        ShouldFail(new IssueDtoValidator(), issue, "title", "NotEmptyValidator");
+    }
+
+    [Fact]
+    public void Issue_LongTitle_MaximumLength()
+    {
+        var issue = Issue();
+        issue.Title = new string('t', 256);
+        ShouldFail(new IssueDtoValidator(), issue, "title", "MaximumLengthValidator");
+    }
+
+    [Fact]
+    public void Issue_LongDescription_MaximumLength()
+    {
+        var issue = Issue();
+        issue.Description = new string('d', 10_001);
+        ShouldFail(new IssueDtoValidator(), issue, "description", "MaximumLengthValidator");
+    }
+
+    [Fact]
+    public void Issue_UnknownPriority_IsInEnum()
+    {
+        var issue = Issue();
+        issue.Priority = (IssuePriority)9;
+        ShouldFail(new IssueDtoValidator(), issue, "priority", "EnumValidator");
+    }
+
+    [Theory]
+    [InlineData(-0.1)]
+    [InlineData(10_000.1)]
+    public void Issue_EstimateOutOfRange_InclusiveBetween(double hours)
+    {
+        var issue = Issue();
+        issue.EstimateHours = (decimal)hours;
+        ShouldFail(new IssueDtoValidator(), issue, "estimateHours", "InclusiveBetweenValidator");
+    }
+
+    [Fact]
+    public void Issue_EstimateWithTwoDecimals_PrecisionScale()
+    {
+        var issue = Issue();
+        issue.EstimateHours = 1.25m;
+        ShouldFail(new IssueDtoValidator(), issue, "estimateHours", "ScalePrecisionValidator");
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1_001)]
+    public void Issue_StoryPointsOutOfRange_InclusiveBetween(int points)
+    {
+        var issue = Issue();
+        issue.StoryPoints = points;
+        ShouldFail(new IssueDtoValidator(), issue, "storyPoints", "InclusiveBetweenValidator");
+    }
 }

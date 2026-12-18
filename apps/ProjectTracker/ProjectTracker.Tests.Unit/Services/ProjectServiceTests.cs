@@ -68,11 +68,11 @@ public sealed class ProjectServiceTests
             .Returns(call => OperationResult<ProjectDto>.Ok(call.Arg<ProjectDto>(), statusCode: 201));
         return new ProjectService(
             _repository, Substitute.For<IEventBus>(), services.BuildServiceProvider(), _lifecycle, _chains, _directory, _access, _builtInRoles, _permissions,
-            currentUser, tenantContext, levels, Substitute.For<ISettingsService>());
+            new ProjectAccess(_permissions, currentUser, tenantContext, levels), currentUser, tenantContext, levels, Substitute.For<ISettingsService>());
     }
 
     private void GivenCreateAllowed(bool allowed)
-        => _permissions.HasPermissionAtScopeAsync(_userId, ProjectPermissionKeys.Create, Arg.Any<ScopeRef>(), Arg.Any<CancellationToken>()).Returns(allowed);
+        => _permissions.HasPermissionAtScopeAsync(_userId, ProjectPermissionKeys.ProjectsCreate, Arg.Any<ScopeRef>(), Arg.Any<CancellationToken>()).Returns(allowed);
 
     [Fact]
     public async Task AddAsync_WithoutTheCreateKey_IsRefusedNamingIt_AndSavesNothing()
@@ -84,7 +84,7 @@ public sealed class ProjectServiceTests
         result.Success.Should().BeFalse();
         result.StatusCode.Should().Be(403);
         result.ErrorCode.Should().Be("PERMISSION_REQUIRED");
-        result.Errors.Should().Equal(ProjectPermissionKeys.Create);
+        result.Errors.Should().Equal(ProjectPermissionKeys.ProjectsCreate);
         await _repository.DidNotReceive().AddAsync(Arg.Any<ProjectDto>(), Arg.Any<CancellationToken>());
     }
 
@@ -194,7 +194,7 @@ public sealed class ProjectServiceTests
             .Returns(OperationResult<ProjectDto>.Ok(new ProjectDto { Id = ProjectId, Name = name, Key = key, AccessLevel = ProjectAccessLevel.Private }));
         _repository.UpdateAsync(ProjectId, Arg.Any<ProjectDto>(), Arg.Any<CancellationToken>())
             .Returns(call => OperationResult<ProjectDto>.Ok(call.Arg<ProjectDto>()));
-        _permissions.HasPermissionAtScopeAsync(_userId, ProjectPermissionKeys.Update, Arg.Any<ScopeRef>(), Arg.Any<CancellationToken>()).Returns(true);
+        _permissions.HasPermissionAtScopeAsync(_userId, ProjectPermissionKeys.ProjectsUpdate, Arg.Any<ScopeRef>(), Arg.Any<CancellationToken>()).Returns(true);
         return sut;
     }
 

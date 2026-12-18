@@ -1,0 +1,58 @@
+using GroundUp.Api.Controllers;
+using GroundUp.Core.Models;
+using GroundUp.Core.Results;
+using Microsoft.AspNetCore.Mvc;
+using ProjectTracker.Api.Dtos;
+using ProjectTracker.Api.Services;
+
+namespace ProjectTracker.Api.Controllers;
+
+/// <summary>
+/// Issues over HTTP (GU-92, R3): a project's list and create under the project, one issue by its key
+/// (<c>WEB-12</c>). The assignee choices are the framework's <c>GET /api/scopes/project/{projectId}/people</c>.
+/// </summary>
+[Route("api")]
+public sealed class IssuesController : BaseController
+{
+    private readonly IssueService _service;
+
+    public IssuesController(IssueService service)
+    {
+        _service = service;
+    }
+
+    [HttpGet("projects/{projectId:guid}/issues")]
+    public async Task<ActionResult<OperationResult<PaginatedData<IssueDto>>>> List(
+        Guid projectId, [FromQuery] FilterParams filterParams, CancellationToken ct = default)
+    {
+        var result = await _service.ListAsync(projectId, filterParams, ct);
+        if (result.Success && result.Data is not null)
+            AddPaginationHeaders(result.Data);
+        return ToActionResult(result);
+    }
+
+    [HttpPost("projects/{projectId:guid}/issues")]
+    public async Task<ActionResult<OperationResult<IssueDto>>> Create(
+        Guid projectId, [FromBody] IssueDto dto, CancellationToken ct = default)
+    {
+        var result = await _service.CreateAsync(projectId, dto, ct);
+        if (result.Success && result.StatusCode == 201)
+            return CreatedAtAction(nameof(Get), new { key = result.Data!.Key }, result);
+        return ToActionResult(result);
+    }
+
+    [HttpGet("issues/{key}")]
+    public async Task<ActionResult<OperationResult<IssueDto>>> Get(
+        string key, CancellationToken ct = default)
+        => ToActionResult(await _service.GetAsync(key, ct));
+
+    [HttpPut("issues/{key}")]
+    public async Task<ActionResult<OperationResult<IssueDto>>> Update(
+        string key, [FromBody] IssueDto dto, CancellationToken ct = default)
+        => ToActionResult(await _service.UpdateAsync(key, dto, ct));
+
+    [HttpDelete("issues/{key}")]
+    public async Task<ActionResult<OperationResult>> Delete(
+        string key, CancellationToken ct = default)
+        => ToActionResult(await _service.DeleteAsync(key, ct));
+}
