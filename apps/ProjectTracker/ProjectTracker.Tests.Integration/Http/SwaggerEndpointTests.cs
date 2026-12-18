@@ -54,6 +54,8 @@ public sealed class SwaggerEndpointTests
         var paths = doc.RootElement.GetProperty("paths");
         paths.TryGetProperty("/api/Projects", out _).Should().BeTrue("Projects endpoint should exist");
         paths.TryGetProperty("/api/Projects/{id}", out _).Should().BeTrue("Projects item endpoint should exist");
+        paths.TryGetProperty("/api/projects/{projectId}/issues", out _).Should().BeTrue("a project's issues endpoint should exist");
+        paths.TryGetProperty("/api/issues/{key}", out _).Should().BeTrue("the issue by key endpoint should exist");
     }
 
     [Theory]

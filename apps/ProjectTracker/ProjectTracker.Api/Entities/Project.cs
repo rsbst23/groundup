@@ -16,6 +16,9 @@ public class Project : BaseEntity, ITenantEntity, IAuditable
     /// <summary>Who in the organization can open the project (GU-113): Private by default.</summary>
     public ProjectAccessLevel AccessLevel { get; set; }
 
+    /// <summary>The highest issue number the project has given (GU-92); the next issue gets one more. Never goes down.</summary>
+    public int LastIssueNumber { get; set; }
+
     // ITenantEntity
     public Guid TenantId { get; set; }
 

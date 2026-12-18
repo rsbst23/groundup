@@ -1,0 +1,367 @@
+using FluentAssertions;
+using FluentValidation;
+using GroundUp.Auth.Core.Dtos;
+using GroundUp.Auth.Services;
+using GroundUp.Auth.Services.Scopes;
+using GroundUp.Core.Abstractions;
+using GroundUp.Core.Dtos.Scopes;
+using GroundUp.Core.Models;
+using GroundUp.Core.Results;
+using GroundUp.Core.Scopes;
+using GroundUp.Events;
+using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
+using ProjectTracker.Api.Dtos;
+using ProjectTracker.Api.Entities;
+using ProjectTracker.Api.Permissions;
+using ProjectTracker.Api.Repositories;
+using ProjectTracker.Api.Scopes;
+using ProjectTracker.Api.Services;
+using ProjectTracker.Api.Validators;
+
+namespace ProjectTracker.Tests.Unit.Services;
+
+/// <summary>
+/// <see cref="IssueService"/> (GU-92): the order of its steps, what the server sets, and the refusals. Real
+/// permissions and the database are covered by the integration tests; here the collaborators are substitutes.
+/// </summary>
+public sealed class IssueServiceTests
+{
+    private static readonly ScopeLevelDto TenantLevel = new(Guid.NewGuid(), "tenant", "Tenant", null, null, true, true, 1);
+    private static readonly ScopeLevelDto ProjectLevel = new(Guid.NewGuid(), ProjectScopeHierarchy.Key, "Project", null, TenantLevel.Id, false, false, 2);
+
+    private readonly Guid _userId = Guid.NewGuid();
+    private readonly Guid _projectId = Guid.NewGuid();
+    private readonly Guid _assigneeId = Guid.NewGuid();
+    private readonly IIssueRepository _repository = Substitute.For<IIssueRepository>();
+    private readonly IProjectRepository _projects = Substitute.For<IProjectRepository>();
+    private readonly IPermissionService _permissions = Substitute.For<IPermissionService>();
+    private readonly IScopePeopleService _people = Substitute.For<IScopePeopleService>();
+    private readonly IEventBus _events = Substitute.For<IEventBus>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+
+    public IssueServiceTests()
+    {
+        _currentUser.UserId.Returns(_userId);
+        _currentUser.DisplayName.Returns("Rob Reporter");
+        _projects.GetByIdAsync(_projectId, Arg.Any<CancellationToken>()).Returns(OperationResult<ProjectDto>.Ok(new ProjectDto { Id = _projectId, Name = "Web", Key = "WEB" }));
+        _repository.AddAsync(Arg.Any<IssueDto>(), Arg.Any<CancellationToken>())
+            .Returns(call => OperationResult<IssueDto>.Ok(call.Arg<IssueDto>(), statusCode: 201));
+        _repository.UpdateAsync(Arg.Any<Guid>(), Arg.Any<IssueDto>(), Arg.Any<CancellationToken>())
+            .Returns(call => OperationResult<IssueDto>.Ok(call.Arg<IssueDto>()));
+        _repository.DeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult.Ok());
+        _people.FindAsync(Arg.Any<ScopeRef>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<ScopePersonDto?>.Ok(null));
+        _people.FindAsync(Arg.Any<ScopeRef>(), _assigneeId, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<ScopePersonDto?>.Ok(new ScopePersonDto(_assigneeId, "Ada Assignee")));
+    }
+
+    private IssueService CreateSut()
+    {
+        var tenantContext = Substitute.For<ITenantContext>();
+        tenantContext.TenantId.Returns(Guid.NewGuid());
+        var levels = Substitute.For<IScopeLevelRegistry>();
+        levels.GetAsync(ScopeLevelKeys.Tenant, Arg.Any<CancellationToken>()).Returns(TenantLevel);
+        levels.GetAsync(ProjectScopeHierarchy.Key, Arg.Any<CancellationToken>()).Returns(ProjectLevel);
+        var services = new ServiceCollection();
+        services.AddSingleton<IValidator<IssueDto>, IssueDtoValidator>();
+        return new IssueService(
+            _repository, _projects, _events, services.BuildServiceProvider(),
+            new ProjectAccess(_permissions, _currentUser, tenantContext, levels), _people, _currentUser);
+    }
+
+    /// <summary>The caller holds these keys at the project.</summary>
+    private void GivenKeys(params string[] keys)
+    {
+        foreach (var key in keys)
+            _permissions.HasPermissionAtScopeAsync(_userId, key, new ScopeRef(ProjectLevel.Id, _projectId), Arg.Any<CancellationToken>()).Returns(true);
+    }
+
+    private IssueDto Existing(Guid? assigneeId = null) => new()
+    {
+        Id = Guid.NewGuid(),
+        ProjectId = _projectId,
+        Number = 12,
+        Key = "WEB-12",
+        Title = "Old title",
+        Type = IssueType.Bug,
+        Status = IssueStatus.InProgress,
+        Priority = IssuePriority.High,
+        AssigneeId = assigneeId,
+        AssigneeName = assigneeId is null ? null : "Name when assigned",
+        ReporterId = Guid.NewGuid(),
+        ReporterName = "First reporter",
+        CreatedAt = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc)
+    };
+
+    private void GivenStored(IssueDto issue)
+        => _repository.FindByKeyAsync("WEB", issue.Number, Arg.Any<CancellationToken>()).Returns(OperationResult<IssueDto>.Ok(issue));
+
+    // ── list and get ────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task ListAsync_WithoutRead_IsNotFound_AndListsNothing()
+    {
+        var result = await CreateSut().ListAsync(_projectId, new FilterParams());
+
+        result.StatusCode.Should().Be(404);
+        await _repository.DidNotReceive().ListAsync(Arg.Any<Guid>(), Arg.Any<FilterParams>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ListAsync_AProjectNotInTheOrganization_IsNotFound_BeforeAnyPermissionCheck()
+    {
+        var other = Guid.NewGuid();
+        _projects.GetByIdAsync(other, Arg.Any<CancellationToken>()).Returns(OperationResult<ProjectDto>.NotFound());
+
+        var result = await CreateSut().ListAsync(other, new FilterParams());
+
+        result.StatusCode.Should().Be(404);
+        await _permissions.DidNotReceive().HasPermissionAtScopeAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<ScopeRef>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ListAsync_WithRead_ListsTheProject()
+    {
+        GivenKeys(ProjectPermissionKeys.IssuesRead);
+        var filter = new FilterParams { SearchTerm = "WEB-3" };
+        _repository.ListAsync(_projectId, filter, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<PaginatedData<IssueDto>>.Ok(new PaginatedData<IssueDto> { Items = [], PageNumber = 1, PageSize = 10, TotalRecords = 0 }));
+
+        var result = await CreateSut().ListAsync(_projectId, filter);
+
+        result.Success.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task GetAsync_NotAKey_IsNotFound_WithoutLookingItUp()
+    {
+        var result = await CreateSut().GetAsync("not a key");
+
+        result.StatusCode.Should().Be(404);
+        await _repository.DidNotReceive().FindByKeyAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GetAsync_LooksUpTheKeyInUpperCase_AndChecksReadAtTheIssuesOwnProject()
+    {
+        GivenStored(Existing());
+        GivenKeys(ProjectPermissionKeys.IssuesRead);
+
+        var result = await CreateSut().GetAsync("web-12");
+
+        result.Success.Should().BeTrue();
+        await _permissions.Received().HasPermissionAtScopeAsync(_userId, ProjectPermissionKeys.IssuesRead, new ScopeRef(ProjectLevel.Id, _projectId), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GetAsync_WithoutRead_IsNotFound()
+    {
+        GivenStored(Existing());
+
+        (await CreateSut().GetAsync("WEB-12")).StatusCode.Should().Be(404);
+    }
+
+    // ── create ──────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task CreateAsync_WithReadButNotCreate_IsRefusedNamingTheKey_AndSavesNothing()
+    {
+        GivenKeys(ProjectPermissionKeys.IssuesRead);
+
+        var result = await CreateSut().CreateAsync(_projectId, new IssueDto { Title = "New" });
+
+        result.StatusCode.Should().Be(403);
+        result.ErrorCode.Should().Be("PERMISSION_REQUIRED");
+        result.Errors.Should().Equal(ProjectPermissionKeys.IssuesCreate);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<IssueDto>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithoutRead_IsNotFound()
+    {
+        (await CreateSut().CreateAsync(_projectId, new IssueDto { Title = "New" })).StatusCode.Should().Be(404);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<IssueDto>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateAsync_SetsTheDefaults_TheReporter_AndTheProject_IgnoringTheRequestsValuesForThem()
+    {
+        GivenKeys(ProjectPermissionKeys.IssuesRead, ProjectPermissionKeys.IssuesCreate);
+        var request = new IssueDto
+        {
+            Title = "  Fix the login  ",
+            ProjectId = Guid.NewGuid(),
+            Number = 99,
+            ReporterId = Guid.NewGuid(),
+            ReporterName = "Someone else",
+            AssigneeName = "Made up"
+        };
+
+        var result = await CreateSut().CreateAsync(_projectId, request);
+
+        result.StatusCode.Should().Be(201);
+        await _repository.Received(1).AddAsync(Arg.Is<IssueDto>(i =>
+            i.Title == "Fix the login" && i.ProjectId == _projectId && i.Number == 0
+            && i.Type == IssueType.Task && i.Status == IssueStatus.ToDo && i.Priority == IssuePriority.Medium
+            && i.ReporterId == _userId && i.ReporterName == "Rob Reporter"
+            && i.AssigneeId == null && i.AssigneeName == null), Arg.Any<CancellationToken>());
+        await _events.Received(1).PublishAsync(Arg.Any<EntityCreatedEvent<IssueDto>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateAsync_ACallerWithoutADisplayName_IsReportedByTheirEmailsNamePart()
+    {
+        GivenKeys(ProjectPermissionKeys.IssuesRead, ProjectPermissionKeys.IssuesCreate);
+        _currentUser.DisplayName.Returns((string?)null);
+        _currentUser.Email.Returns("ada.lovelace@example.com");
+
+        await CreateSut().CreateAsync(_projectId, new IssueDto { Title = "New" });
+
+        await _repository.Received(1).AddAsync(Arg.Is<IssueDto>(i => i.ReporterName == "ada.lovelace"), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateAsync_AnInvalidIssue_FailsValidation_BeforeTheAssigneeIsChecked()
+    {
+        GivenKeys(ProjectPermissionKeys.IssuesRead, ProjectPermissionKeys.IssuesCreate);
+
+        var result = await CreateSut().CreateAsync(_projectId, new IssueDto { Title = "   ", AssigneeId = _assigneeId });
+
+        result.StatusCode.Should().Be(400);
+        result.FieldErrors.Should().ContainSingle(f => f.Field == "title");
+        await _people.DidNotReceive().FindAsync(Arg.Any<ScopeRef>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().AddAsync(Arg.Any<IssueDto>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateAsync_AnAssigneeWhoIsNotAMember_IsAFieldError_AndSavesNothing()
+    {
+        GivenKeys(ProjectPermissionKeys.IssuesRead, ProjectPermissionKeys.IssuesCreate);
+
+        var result = await CreateSut().CreateAsync(_projectId, new IssueDto { Title = "New", AssigneeId = Guid.NewGuid() });
+
+        result.StatusCode.Should().Be(400);
+        result.FieldErrors.Should().ContainSingle(f => f.Field == "assigneeId");
+        await _repository.DidNotReceive().AddAsync(Arg.Any<IssueDto>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateAsync_AMemberAsAssignee_StoresTheirName_LookedUpInTheProject()
+    {
+        GivenKeys(ProjectPermissionKeys.IssuesRead, ProjectPermissionKeys.IssuesCreate);
+
+        await CreateSut().CreateAsync(_projectId, new IssueDto { Title = "New", AssigneeId = _assigneeId });
+
+        await _people.Received(1).FindAsync(new ScopeRef(ProjectLevel.Id, _projectId), _assigneeId, Arg.Any<CancellationToken>());
+        await _repository.Received(1).AddAsync(Arg.Is<IssueDto>(i => i.AssigneeId == _assigneeId && i.AssigneeName == "Ada Assignee"), Arg.Any<CancellationToken>());
+    }
+
+    // ── update ──────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task UpdateAsync_ByAViewer_IsRefusedNamingTheKey()
+    {
+        GivenStored(Existing());
+        GivenKeys(ProjectPermissionKeys.IssuesRead);
+
+        var result = await CreateSut().UpdateAsync("WEB-12", new IssueDto { Title = "Changed" });
+
+        result.StatusCode.Should().Be(403);
+        result.Errors.Should().Equal(ProjectPermissionKeys.IssuesUpdate);
+        await _repository.DidNotReceive().UpdateAsync(Arg.Any<Guid>(), Arg.Any<IssueDto>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_KeepsWhatTheServerOwns_AndWhatWasLeftOut()
+    {
+        var existing = Existing();
+        GivenStored(existing);
+        GivenKeys(ProjectPermissionKeys.IssuesRead, ProjectPermissionKeys.IssuesUpdate);
+
+        var result = await CreateSut().UpdateAsync("WEB-12", new IssueDto
+        {
+            Title = "Changed",
+            Status = IssueStatus.Done,
+            ProjectId = Guid.NewGuid(),
+            Number = 1,
+            ReporterId = Guid.NewGuid(),
+            ReporterName = "Not me",
+            IsFlagged = true
+        });
+
+        result.Success.Should().BeTrue();
+        await _repository.Received(1).UpdateAsync(existing.Id, Arg.Is<IssueDto>(i =>
+            i.Title == "Changed" && i.Status == IssueStatus.Done && i.IsFlagged
+            && i.Type == IssueType.Bug && i.Priority == IssuePriority.High
+            && i.ProjectId == _projectId && i.Number == 12
+            && i.ReporterId == existing.ReporterId && i.ReporterName == "First reporter"
+            && i.CreatedAt == existing.CreatedAt), Arg.Any<CancellationToken>());
+        await _events.Received(1).PublishAsync(Arg.Any<EntityUpdatedEvent<IssueDto>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_TheSameAssignee_IsNotCheckedAgain_AndKeepsTheirName()
+    {
+        var formerMember = Guid.NewGuid();
+        GivenStored(Existing(formerMember));
+        GivenKeys(ProjectPermissionKeys.IssuesRead, ProjectPermissionKeys.IssuesUpdate);
+
+        var result = await CreateSut().UpdateAsync("WEB-12", new IssueDto { Title = "Changed", AssigneeId = formerMember });
+
+        result.Success.Should().BeTrue();
+        await _people.DidNotReceive().FindAsync(Arg.Any<ScopeRef>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _repository.Received(1).UpdateAsync(Arg.Any<Guid>(), Arg.Is<IssueDto>(i => i.AssigneeName == "Name when assigned"), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_RemovingTheAssignee_ClearsTheName()
+    {
+        GivenStored(Existing(_assigneeId));
+        GivenKeys(ProjectPermissionKeys.IssuesRead, ProjectPermissionKeys.IssuesUpdate);
+
+        await CreateSut().UpdateAsync("WEB-12", new IssueDto { Title = "Changed", AssigneeId = null });
+
+        await _repository.Received(1).UpdateAsync(Arg.Any<Guid>(), Arg.Is<IssueDto>(i => i.AssigneeId == null && i.AssigneeName == null), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ANewAssigneeWhoIsNotAMember_IsAFieldError()
+    {
+        GivenStored(Existing());
+        GivenKeys(ProjectPermissionKeys.IssuesRead, ProjectPermissionKeys.IssuesUpdate);
+
+        var result = await CreateSut().UpdateAsync("WEB-12", new IssueDto { Title = "Changed", AssigneeId = Guid.NewGuid() });
+
+        result.FieldErrors.Should().ContainSingle(f => f.Field == "assigneeId");
+        await _repository.DidNotReceive().UpdateAsync(Arg.Any<Guid>(), Arg.Any<IssueDto>(), Arg.Any<CancellationToken>());
+    }
+
+    // ── delete ──────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task DeleteAsync_ByAMember_IsRefusedNamingTheKey()
+    {
+        GivenStored(Existing());
+        GivenKeys(ProjectPermissionKeys.IssuesRead, ProjectPermissionKeys.IssuesCreate, ProjectPermissionKeys.IssuesUpdate);
+
+        var result = await CreateSut().DeleteAsync("WEB-12");
+
+        result.StatusCode.Should().Be(403);
+        result.Errors.Should().Equal(ProjectPermissionKeys.IssuesDelete);
+        await _repository.DidNotReceive().DeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task DeleteAsync_WithDelete_DeletesIt_AndPublishesTheEvent()
+    {
+        var existing = Existing();
+        GivenStored(existing);
+        GivenKeys(ProjectPermissionKeys.IssuesRead, ProjectPermissionKeys.IssuesDelete);
+
+        var result = await CreateSut().DeleteAsync("WEB-12");
+
+        result.Success.Should().BeTrue();
+        await _repository.Received(1).DeleteAsync(existing.Id, Arg.Any<CancellationToken>());
+        await _events.Received(1).PublishAsync(Arg.Is<EntityDeletedEvent<IssueDto>>(e => e.EntityId == existing.Id), Arg.Any<CancellationToken>());
+    }
+}

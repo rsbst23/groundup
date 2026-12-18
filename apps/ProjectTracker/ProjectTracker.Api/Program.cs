@@ -68,6 +68,10 @@ builder.Services.AddScoped<ProjectRepository>();
 builder.Services.AddScoped<IProjectRepository>(sp => sp.GetRequiredService<ProjectRepository>());
 builder.Services.AddScoped<IBaseRepository<ProjectDto>>(sp => sp.GetRequiredService<ProjectRepository>());
 builder.Services.AddScoped<ProjectService>();
+// Issue (GU-92): its repository numbers new issues per project; the service checks access at the issue's project
+builder.Services.AddScoped<IssueRepository>();
+builder.Services.AddScoped<IIssueRepository>(sp => sp.GetRequiredService<IssueRepository>());
+builder.Services.AddScoped<IssueService>();
 
 // ASP.NET Core services
 builder.Services.AddControllers();
