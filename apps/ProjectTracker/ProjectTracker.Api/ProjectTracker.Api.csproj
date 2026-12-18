@@ -25,6 +25,7 @@
     <ProjectReference Include="..\..\..\src\GroundUp.Auth.Services\GroundUp.Auth.Services.csproj" />
     <ProjectReference Include="..\..\..\src\GroundUp.Auth.Api\GroundUp.Auth.Api.csproj" />
     <ProjectReference Include="..\..\..\src\GroundUp.Auth.Keycloak\GroundUp.Auth.Keycloak.csproj" />
+    <ProjectReference Include="..\..\..\src\GroundUp.Observability\GroundUp.Observability.csproj" />
   </ItemGroup>
 
 </Project>

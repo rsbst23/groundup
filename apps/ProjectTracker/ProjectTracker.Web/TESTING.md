@@ -34,6 +34,7 @@ Parts 1 and 2 need a user who already exists (any user from the API guide); Part
 | 9 | Settings: values at each scope, overrides, reading below, System values, the definitions (GU-91; scripted in e2e/) | Sam, at System |
 | 10 | Implicit access: private and open projects, who sees what and why (GU-116; partly scripted in e2e/) | Alice, in My Test Org |
 | 11 | Addresses and the shell: links in new tabs, project keys, an organization on its own host, System on any host (GU-117; scripted in e2e/) | Alice, in My Test Org |
+| 15 | Logs and traces: a request by its correlation ID in the dashboard and the log file, a sign-in's trace through Postgres and Keycloak, two tabs' scopes (GU-123) | the founder, in Log Org |
 
 ### Running one part on its own
 
@@ -78,7 +79,7 @@ Keycloak and Mailpit need no manual setup: the realm, both clients, the redirect
    ```powershell
    .\scripts\dev-reset.ps1
    ```
-   It asks first, then deletes the Postgres and Keycloak volumes (every organization, user and setting, and the Keycloak users), starts fresh containers (Postgres, Keycloak, Mailpit), waits for Postgres and applies both migrations. Add `-Force` to skip the question.
+   It asks first, then deletes the Postgres and Keycloak volumes (every organization, user and setting, and the Keycloak users), starts fresh containers (Postgres, Keycloak, Mailpit and the Aspire Dashboard), waits for Postgres and applies both migrations. Add `-Force` to skip the question. The dashboard (http://localhost:18888) shows the API's logs and traces; the same log lines go to `apps/ProjectTracker/logs/` (Part 15).
 2. **Start the API and the web app.** In Kiro, pick **API + Web app** in the Run and Debug dropdown and press F5. The browser opens http://localhost:5173. If it opens before the API is ready, reload once. After a reset, the console reports Keycloak validation errors until step 3 has run; that is expected.
 3. **Setup**, after a reset:
    ```powershell
@@ -136,7 +137,7 @@ dotnet ef database update --project src/GroundUp.Auth.Data.Postgres --startup-pr
 2. **Expected**, depending on the session:
    - with a current tenant and the TenantAdmin role: "GET /api/members succeeded"
    - with no current tenant: an error panel with **HTTP 403**, the code **PERMISSION_REQUIRED** ("You need the permission auth.members.read."), and a correlation ID with a copy button. Without an organization the session holds no permissions, so the permission check refuses first.
-3. For the error case: copy the correlation ID and find the same ID on the call in the Requests panel and in the sample API's log.
+3. For the error case: copy the correlation ID and find the same ID on the call in the Requests panel and in the sample API's log (the console, the dashboard or the log file: Part 15).
 
 ### 1.6 A cookie POST without manual CSRF
 1. On **Diagnostics**, click **Send a cookie POST (POST /auth/refresh)**. **Expected:** "POST /auth/refresh succeeded (the CSRF token was sent)".
@@ -863,13 +864,47 @@ An issue is a piece of work in a project. Its key is the project's key and a num
 **Record the result** in `.kiro/specs/phase-10s-issues/tasks.md`, task 7.
 
 ---
+## Part 15: Logs and Traces (GU-123)
+
+The API logs through `ILogger<T>` with Serilog underneath. Each request gives one line, `HTTP GET /api/... responded 200 in 12 ms`, carrying the request's correlation ID (the one an error panel shows), its trace ID and, when signed in, its `UserId`, `TenantId` and `ScopeKey`. In development the API sends its logs, traces and metrics to the Aspire Dashboard (http://localhost:18888, a container started with Postgres) and writes the same lines as JSON to `apps/ProjectTracker/logs/project-tracker-{date}.json` (git-ignored; one file a day, the last three kept). Logs hold IDs, never email addresses, names or tokens, and neither logs nor traces hold query strings. Not scripted: the integration tests cover the content (`ObservabilityApiTests`, `RequestContextTelemetryTests`).
+
+**Prerequisites**
+- **Setup:** S0 (the dashboard comes up with the containers: **Check:** http://localhost:18888 opens). S1 as any founder with `Log Org`; S3 `Alpha` with key `AL` and S3 `Beta` with key `BE`.
+- **Starting mid-part:** 15.1 and 15.2 stand alone; 15.3 uses the issue `AL-1` from 15.1 only to have a page to open.
+
+**You end:** the founder, in Log Org.
+
+### 15.1 From an error panel to its log lines
+1. Open `Alpha`, **Create issue**, title `First`, **Create**. In the section, **Story points** `2000`, **Save**. **Expected:** the field error under **Story points** and an error panel with **HTTP 400**, **VALIDATION_FAILED** and a correlation ID. Copy the ID.
+2. In the dashboard, **Structured logs**, select **project-tracker-api** if asked, and filter on `CorrelationId` equals the copied ID (the filter button next to the search box). **Expected:** the line `HTTP PUT /api/issues/AL-1 responded 400 in … ms`. Open it. **Expected:** `CorrelationId`, `UserId`, `TenantId` and `ScopeKey` (`project:{Alpha's id}`), no email address.
+3. In a terminal, from the repo root:
+   ```powershell
+   Select-String -Path apps/ProjectTracker/logs/*.json -Pattern '{the copied ID}'
+   ```
+   **Expected:** the same line, as JSON, with `"StatusCode":400` and `"@tr"` (its trace ID).
+4. The API's console shows the line too, with the ID after the level: `[12:34:56 INF] {ID} HTTP …`.
+
+### 15.2 A sign-in, through Postgres and Keycloak
+1. Profile menu › **Sign out**, then **Sign in** as the founder.
+2. In the dashboard, **Traces**. **Expected:** a trace `project-tracker-api: GET auth/callback` from a moment ago. Open it. **Expected:** under the request span, database spans (Npgsql, `project_tracker`) and `HTTP POST` and `GET` spans to `localhost:8080` (the code exchanged for tokens at Keycloak).
+3. Select the Keycloak `POST` span. **Expected:** its `url.full` ends at the path: no `?`, so no code or email in it. Select the request span. **Expected:** no `url.query` attribute.
+4. Back in **Structured logs**, the lines of that sign-in have a link to this trace (the **Trace** column).
+
+### 15.3 Two tabs, two scopes
+1. Open `Alpha`'s Issues page, then Ctrl-click `Beta` in the sidebar so it opens in a new tab. Reload each tab once.
+2. In each tab, open the **Requests** panel and note the `X-GroundUp-Scope` header of the issue list's call (`project:{id}`; the ids differ).
+3. In the dashboard's **Structured logs**, search `issues`. **Expected:** the request lines of the two lists, each with the `ScopeKey` of its own tab's header, and the same `UserId`. Two tabs never mix their context.
+
+**Record the result** in `.kiro/specs/phase-10u-observability/tasks.md`, task 6.
+
+---
 ## Parts to Come
 
 | Part | Story | Page |
 |---|---|---|
 | 4 | GU-88 | Setup wizard (placeholder above) |
-| 15 | (none yet) | Sample data: demo projects and issues for the walkthrough (GU-92 retired the old Customers, Orders and to-do items) |
-| 16 | GU-93 | Diagnostics (health and the event log; the page exists with the checks of Part 1) |
+| 16 | (none yet) | Sample data: demo projects and issues for the walkthrough (GU-92 retired the old Customers, Orders and to-do items) |
+| 17 | GU-93 | Diagnostics (health and the event log; the page exists with the checks of Part 1) |
 
 ---
 

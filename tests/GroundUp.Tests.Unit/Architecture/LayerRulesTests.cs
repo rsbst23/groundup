@@ -32,6 +32,7 @@ public sealed class LayerRulesTests
         ["GroundUp.Auth.Services"] = Layer.Services,
         ["GroundUp.Auth.Api"] = Layer.Api,
         ["GroundUp.Auth.Keycloak"] = Layer.IdentityProvider,
+        ["GroundUp.Observability"] = Layer.Observability,
     };
 
     private static readonly string[] NotProduction = ["GroundUp.Tests.Common", "GroundUp.Auth.Tests.Common"];
@@ -46,7 +47,8 @@ public sealed class LayerRulesTests
         DataProvider,
         Services,
         Api,
-        IdentityProvider
+        IdentityProvider,
+        Observability
     }
 
     /// <summary>The rule that makes <paramref name="used"/> forbidden for an assembly in <paramref name="layer"/>, or null.</summary>
@@ -57,9 +59,19 @@ public sealed class LayerRulesTests
         var isNpgsql = used == "Npgsql" || used.StartsWith("Npgsql.", StringComparison.Ordinal);
         var isDataAbstractions = isGroundUp && used.EndsWith(".Data.Abstractions", StringComparison.Ordinal);
         var isDataProvider = isGroundUp && used.EndsWith(".Data.Postgres", StringComparison.Ordinal);
+        // GU-123: the logging provider and the exporters are chosen in one package, so replacing them is one change
+        var isLoggingProvider = used == "Serilog" || used.StartsWith("Serilog.", StringComparison.Ordinal)
+            || used.StartsWith("OpenTelemetry.Exporter.", StringComparison.Ordinal);
+
+        if (isLoggingProvider && layer != Layer.Observability)
+        {
+            return "Only GroundUp.Observability references Serilog or an OpenTelemetry exporter: log through ILogger<T>";
+        }
 
         return layer switch
         {
+            Layer.Observability when isGroundUp && used != "GroundUp.Core" =>
+                "GroundUp.Observability depends on GroundUp.Core only",
             Layer.FrameworkCore when isGroundUp =>
                 "GroundUp.Core has no dependencies on other GroundUp projects",
             Layer.Events when isGroundUp && used != "GroundUp.Core" =>

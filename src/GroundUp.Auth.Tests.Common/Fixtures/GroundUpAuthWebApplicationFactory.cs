@@ -135,6 +135,10 @@ public abstract class GroundUpAuthWebApplicationFactory<TEntryPoint, TContext> :
         builder.UseSetting("GroundUp:Auth:StateCookieName", "AuthState");
         builder.UseSetting("GroundUp:Auth:CallbackPath", "/auth/callback");
         builder.UseSetting("GroundUp:Setup:Keycloak:AdminClientId", TestAdminClientId);
+        // GU-123: a test host runs as Development, so it would load the app's development settings: no export to a local
+        // dashboard and no log files from tests (GroundUp.Observability reads these keys)
+        builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", "");
+        builder.UseSetting("GroundUp:Observability:LogFile", "");
 
         builder.ConfigureTestServices(services =>
         {

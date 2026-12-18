@@ -17,5 +17,16 @@ services:
       interval: 5s
       retries: 5
 
+  # GU-123: logs, traces and metrics in development. The API sends them over OTLP (gRPC) to localhost:4317; open the
+  # dashboard at http://localhost:18888. Anonymous access, so it is published on 127.0.0.1 only. Telemetry is kept in
+  # memory: a restart of the container empties it.
+  aspire-dashboard:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:13.6.5
+    environment:
+      ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
+    ports:
+      - "127.0.0.1:18888:18888"
+      - "127.0.0.1:4317:18889"
+
 volumes:
   pgdata:

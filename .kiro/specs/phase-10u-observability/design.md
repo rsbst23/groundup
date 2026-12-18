@@ -18,7 +18,7 @@ Requirements: `requirements.md` (approved). The framework adds context and spans
 | GroundUp.Api | the correlation middleware opens the log scope and tags the request span | as today |
 | GroundUp.Auth.Api | the request scope middleware opens the request's user, tenant and scope context | as today |
 | GroundUp.Events | spans for publish and each handler | as today |
-| **GroundUp.Observability** (new) | `AddGroundUpObservability`, `UseGroundUpRequestLogging`, Serilog and OpenTelemetry setup | GroundUp.Core; Serilog.AspNetCore, Serilog.Sinks.OpenTelemetry; OpenTelemetry.Extensions.Hosting, .Instrumentation.AspNetCore, .Instrumentation.Http, .Instrumentation.Runtime, .Exporter.OpenTelemetryProtocol (floating minor versions, as the repo's other packages) |
+| **GroundUp.Observability** (new) | `AddGroundUpObservability`, `UseGroundUpRequestLogging`, Serilog and OpenTelemetry setup | GroundUp.Core; Serilog.AspNetCore, Serilog.Sinks.OpenTelemetry; OpenTelemetry.Extensions.Hosting, .Instrumentation.AspNetCore, .Instrumentation.Http, .Instrumentation.Runtime, .Exporter.OpenTelemetryProtocol (OpenTelemetry pinned to 1.15.x, task 4: floating 1.* resolved 1.22, which pulls Microsoft.Extensions 11 over the .NET 8 framework's; 1.15.3 also fixes GHSA-4625-4j76-fww9, open in 1.9) |
 
 `LayerRulesTests` gets the layer **Observability** (GroundUp.Core only, like Events), and a new rule: no other production assembly references `Serilog*` or `OpenTelemetry.Exporter.*`. Npgsql's spans need no package: the source "Npgsql" is added by name.
 
@@ -88,7 +88,7 @@ public sealed class GroundUpObservabilityOptions
 - File: when `GroundUp:Observability:LogFile` is set, compact JSON to that path (relative to the content root), rolling daily, 3 files kept. The sample sets it in Development only.
 - OTLP: when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, logs go there too (Serilog.Sinks.OpenTelemetry, with the trace and span ids, so the dashboard links a line to its trace).
 
-**Request logging** (`UseSerilogRequestLogging`): one line per request, `HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0} ms`. `RequestPath` is the path without the query string. `/health` (and `/ready` where an app maps it) at Verbose (below the minimum: not written). The diagnostic context adds `CorrelationId`, `UserId`, `TenantId` and `ScopeKey` from the request's services at the end of the request (the scopes of §4 are closed by then).
+**Request logging** (`UseSerilogRequestLogging`): one line per request, `HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0} ms`. `RequestPath` is the path without the query string. `/health` (and `/ready` where an app maps it) at Verbose (below the minimum: not written). The diagnostic context adds `UserId`, `TenantId` and `ScopeKey` at the end of the request (the scopes of §4 are closed by then) from `RequestLogContext` (Core, scoped; added in task 4), which the request scope middleware fills with the values of its log scope; the correlation enricher adds `CorrelationId`.
 
 **OpenTelemetry** (`builder.Services.AddOpenTelemetry()`):
 - Resource: the service name.
@@ -108,6 +108,14 @@ The statements that log an email address change to the user's or invitation's id
 - `appsettings.Development.json`: `OTEL_EXPORTER_OTLP_ENDPOINT` `http://localhost:4317`, `GroundUp:Observability:LogFile` `../logs/project-tracker-.json` (that is `apps/ProjectTracker/logs/`), git-ignored.
 - `docker-compose.yml`: `aspire-dashboard` (`mcr.microsoft.com/dotnet/aspire-dashboard`, a pinned tag), UI on `127.0.0.1:18888`, OTLP gRPC on `127.0.0.1:4317`, anonymous access (local only, bound to 127.0.0.1). The reset script already brings up that file; its "Next" text names the dashboard's address.
 - The integration test hosts set no OTLP endpoint and no log file.
+
+**Found while building (task 5):**
+- The dashboard tag is `13.6.5`.
+- Serilog is added per host with `preserveStaticLogger: true`, and the request logging takes that host's `Serilog.ILogger`. With the static `Log.Logger`, test hosts running in parallel wrote into each other's sinks.
+- `RequestLogContext` (Core, scoped): the auth middleware fills it and the request logging reads it, because the request line is written after the auth module's log scope has closed.
+- The request template uses `:l` on method and path (`HTTP {RequestMethod:l} {RequestPath:l} ...`); without it the rendered JSON quoted them.
+- The email-in-logs tests (invitation, sign-in) are in the framework's `RequestContextTelemetryTests`: the sample has no invitation accept URL setting, so its invitation create returns 422.
+- The bootstrap admin token handler is the only ASP.NET Core authentication scheme in the sample, so ASP.NET Core makes it the default and runs it on every request. Without a bearer token it now returns no result instead of failing, which removes an Information line and a setup state lookup per request. The Keycloak admin token cache logs its invalidation at Debug: options change notifications arrive several times per reload.
 
 ## 10. Tests
 

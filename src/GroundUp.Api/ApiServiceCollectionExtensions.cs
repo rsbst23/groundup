@@ -1,5 +1,6 @@
 using GroundUp.Core;
 using GroundUp.Core.Abstractions;
+using GroundUp.Core.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -26,8 +27,10 @@ public static class ApiServiceCollectionExtensions
 
         services.AddHttpContextAccessor();
 
-        // GU-123: the current unit of work's correlation ID, for any layer
+        // GU-123: the current unit of work's correlation ID, for any layer, and the request's user, tenant and scope
+        // for what is written about it after its log scope has closed
         services.TryAddSingleton<ICorrelationContext, CorrelationContext>();
+        services.TryAddScoped<RequestLogContext>();
 
         return services;
     }

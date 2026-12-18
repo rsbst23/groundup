@@ -52,3 +52,6 @@ apps/ProjectTracker/ProjectTracker.Web/e2e/.results/
 apps/ProjectTracker/ProjectTracker.Web/e2e/.report/
 .env
 *.local
+
+# Project Tracker's development log files (GU-123)
+apps/ProjectTracker/logs/

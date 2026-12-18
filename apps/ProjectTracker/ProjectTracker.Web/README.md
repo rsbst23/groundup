@@ -8,7 +8,7 @@ Development only. It is not part of `groundup.sln` and is never packed.
 
 ## Run it
 
-1. Start Docker (Postgres and Keycloak) from `apps/ProjectTracker`:
+1. Start Docker (Postgres, Keycloak, Mailpit and the Aspire Dashboard for the API's logs and traces, http://localhost:18888) from `apps/ProjectTracker`:
    ```powershell
    docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d
    ```
@@ -66,7 +66,7 @@ Tests sit next to the code as `*.test.ts`; `src/api/testing.ts` has the fetch mo
 ## Rules
 
 - **Pages never call `fetch`.** They call endpoint functions in `src/api/` through TanStack Query (`useQuery`, `useMutation`), which go through `apiFetch`.
-- **Errors are shown with `ErrorPanel`.** It shows the status, message, error code, details and correlation ID for any failed call.
+- **Errors are shown with `ErrorPanel`.** It shows the status, message, error code, details and correlation ID for any failed call. The correlation ID finds the request's log lines and trace in the dashboard and in `apps/ProjectTracker/logs/` (TESTING.md Part 15).
 - **No app route may start with a proxied prefix** (`/api`, `/auth`, `/setup`, `/health`, `/swagger`, also as a plain prefix, so not `/authors` either), or the dev server sends the page to the API. That is why the setup page is `/wizard`. `src/routes/routes.test.ts` fails on a clash.
 - **New API paths** the app calls must have their prefix in `src/proxiedPrefixes.ts`.
 - **Search parameters are typed.** A route that reads the query string declares a zod schema in `validateSearch`.

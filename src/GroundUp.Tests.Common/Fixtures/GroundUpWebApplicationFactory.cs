@@ -78,6 +78,10 @@ public abstract class GroundUpWebApplicationFactory<TEntryPoint, TContext>
         builder.UseSetting("GroundUp:Auth:CleanupIntervalMinutes", "60");
         // The application names its Keycloak admin client (GU-115); a neutral one for tests
         builder.UseSetting("GroundUp:Setup:Keycloak:AdminClientId", "test-admin");
+        // GU-123: a test host runs as Development, so it would load the app's development settings: no export to a local
+        // dashboard and no log files from tests (GroundUp.Observability reads these keys)
+        builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", "");
+        builder.UseSetting("GroundUp:Observability:LogFile", "");
 
         builder.ConfigureTestServices(services =>
         {
