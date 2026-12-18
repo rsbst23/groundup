@@ -31,11 +31,11 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
   - **Stop: Rob reviews PR 2. Open the PR.**
 
 ## PR 3: working with issues in the web app (92C)
-- [ ] 5. The list and the section
-  - [ ] 5.1 `api/issues.ts`, `IssueDto`, `issueLabels.ts`; the list page on `ListTable` with the view and `selectedIssue` in the address; **Create issue**
-  - [ ] 5.2 `IssueDetail` (form with Save and Cancel, field errors, created and updated as in G1, Delete with confirmation, disabled fields with the reason)
-  - [ ] 5.3 The slide-out section (D11): two columns, 40 % with a slide, full width under `md`, close keeps history
-  - [ ] 5.4 Web unit tests (labels, the search round trip, the form's changes)
+- [x] 5. The list and the section
+  - [x] 5.1 `api/issues.ts`, `IssueDto`, `issueLabels.ts`; the list page on `ListTable` with the view and `selectedIssue` in the address (the list's **Create issue** comes with its dialog in 6.2)
+  - [x] 5.2 `IssueDetail` (form with Save and Cancel, field errors, created and updated as in G1, Delete with confirmation, disabled fields with the reason)
+  - [x] 5.3 The slide-out section (D11): two columns, 40 % with a slide, full width under `md`, close keeps history
+  - [x] 5.4 Web unit tests (labels, the search round trip, the form's changes)
 - [ ] 6. The full page and Create
   - [ ] 6.1 Route `/$org/browse/$issueKey` (resolve the project from the key, old keys replaced, not found)
   - [ ] 6.2 The Create dialog (project, title, type, priority, assignee with the people search, description); the top bar's **Create** enabled; after creating, the list with the new issue open
