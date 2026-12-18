@@ -27,6 +27,15 @@ So users get a realm now:
 - The `ExternalUserId` unique index stays for part 1 (Keycloak subjects are UUIDs). Part 2 moves it to (`RealmName`, `ExternalUserId`) when enterprise sign-ins arrive.
 - The pending first admin is always a new user with the enterprise realm's name, never an existing one (D4: one GroundUp user per realm account).
 
+## 2a. A person in several organizations
+
+- **Several standard organizations:** one shared-realm account, one GroundUp user, a membership in each, the picker and two tabs as today.
+- **An enterprise organization:** its people have an account in its realm, created when they register there or sign in through their company's identity provider. In GroundUp that account is its own user (D4). Jane with a personal account in "Side Project" (shared realm) and a work account at BigCo (BigCo's realm) is two users with two sign-ins: one on the shared host, one on `bigco.example.com`.
+- **Two enterprise customers:** a contractor working for BigCo and Acme has an account in each realm, so two more users. Neither customer can see the other's account, which is the isolation D1 asks for.
+- **Never across realms:** a user belongs to one realm and only joins organizations of that realm. A shared-realm user cannot join an enterprise organization, and an enterprise user cannot join a standard organization or another enterprise organization (the realm-scoped lookups of §2, and part 2's checks at sign-in and invitation).
+- **Seeing everything in one place:** the shared host's picker lists the shared-realm account's organizations; an enterprise organization is reached on its own host. Linking a person's accounts so one picker shows all of them is a later story, and each customer would have to allow it.
+- **Part 2 note:** GroundUp's auth cookie is shared across subdomains of the default domain today. An enterprise host's session must use a cookie of its own (host-only) so that signing in at `bigco.example.com` neither replaces nor reads the shared host's session. Part 2's design covers it.
+
 ## 3. Data model and migration
 
 One `AuthDbContext` migration:
@@ -59,12 +68,14 @@ public interface IIdentityProviderProvisioner
     bool IsConfigured { get; }
     Task<OperationResult> CreateRealmAsync(EnterpriseRealmSpec spec, CancellationToken ct = default);
     Task<OperationResult> CreateAppClientAsync(string realmName, AppClientSpec spec, CancellationToken ct = default);
+    Task<OperationResult> UpdateRealmSessionAsync(string realmName, RealmSessionSpec spec, CancellationToken ct = default);
+    Task<OperationResult<RealmSessionSpec>> GetRealmSessionAsync(string realmName, CancellationToken ct = default);
     Task<OperationResult> DeleteRealmAsync(string realmName, CancellationToken ct = default);   // 404 counts as done
     Task<OperationResult<bool>> RealmExistsAsync(string realmName, CancellationToken ct = default);
 }
 
-public sealed record EnterpriseRealmSpec(string RealmName, string DisplayName, int PasswordMinLength,
-    int SsoSessionIdleSeconds, int SsoSessionMaxSeconds, int AccessTokenSeconds);
+public sealed record RealmSessionSpec(int SsoSessionIdleSeconds, int SsoSessionMaxSeconds, int AccessTokenSeconds);
+public sealed record EnterpriseRealmSpec(string RealmName, string DisplayName, int PasswordMinLength, RealmSessionSpec Session);
 public sealed record AppClientSpec(string ClientId, IReadOnlyList<string> RedirectUris,
     IReadOnlyList<string> PostLogoutRedirectUris, IReadOnlyList<string> WebOrigins);
 ```
@@ -107,7 +118,7 @@ No `[RequiresSystemAdmin]` attribute: who may create depends on a setting, so th
    - Count enterprise tenants (any state, not deleted); at the cap, 422 `ENTERPRISE_LIMIT_REACHED`.
    - Insert the tenant: Enterprise, `IsActive = false`, `ProvisioningStartedAt = now`, `RealmName = "org-" + id` (the id's 32 hex digits; a UUID v7 starts with its timestamp, so the full id avoids collisions), `OnboardingMode = InviteOnly`. A unique-slug violation is 409 `SLUG_COLLISION` (no retry: the slug is the host).
    - Commit. The loser of two same-slug requests stops here, before any realm exists (Requirement 6.6).
-5. **Realm:** `CreateRealmAsync` with the display name, `auth.enterprise.password-min-length`, the organization's resolved `auth.session.absolute-lifetime-minutes` and `auth.session.token-lifetime-minutes`, and the idle timeout (Q1).
+5. **Realm:** `CreateRealmAsync` with the display name, `auth.enterprise.password-min-length`, and the organization's resolved session settings: SSO idle = `auth.session.token-lifetime-minutes` (GroundUp's own idle rule, "a user who makes no request for this long must sign in again"), SSO maximum = `auth.session.absolute-lifetime-minutes`, access token lifespan = the token lifetime. Kept in step afterwards by §9a.
 6. **Client:** `CreateAppClientAsync` with the addresses of §6.
 7. **First admin, one transaction:** a new pending user (`RealmName` = the realm, `ExternalUserId` null, email and display name the email); a pending membership; the Tenant level's Admin role granted with source `Invitation` (events deferred); the `FirstAdmin` invitation (`CreatedByUserId` = the caller). Then the deferred events, then the email (`IInvitationEmailSender`, the link of §6).
 8. **Active:** `IsActive = true`, `ProvisioningStartedAt = null`.
@@ -126,6 +137,16 @@ No `[RequiresSystemAdmin]` attribute: who may create depends on a setting, so th
 ## 9. The sweep
 
 `EnterpriseProvisioningSweeper` (hosted, like `AuthFlowStateCleanupSweeper`): every `AuthOptions.EnterpriseProvisioningSweepInterval` (default 5 minutes) it finds tenants with `ProvisioningStartedAt` older than `EnterpriseProvisioningTimeout` (default 10 minutes, Requirement 6.4) and, for each: deletes the realm (`DeleteRealmAsync`, 404 is done), deletes the first-admin rows and the tenant (hard). Each run is a `BackgroundRun`. Several instances may sweep at once: every step is idempotent and the tenant delete is conditional on `ProvisioningStartedAt` still being set, so a creation finishing at that moment is not swept. The timeout is far above a creation's duration (a realm takes about half a second).
+
+## 9a. Realm session times follow the settings
+
+`auth.session.token-lifetime-minutes` and `auth.session.absolute-lifetime-minutes` can change at System or at an organization after its realm exists. `EnterpriseRealmSessionSync`, an `IEventHandler<SettingChangedEvent>` for those two keys:
+
+- A change at an enterprise organization updates its realm (`UpdateRealmSessionAsync` on the provisioner: SSO idle, SSO maximum, access token lifespan from the organization's newly resolved values).
+- A change at System updates every enterprise realm (each with its own resolved values, so an organization's own value still wins), in pages, as a `BackgroundRun`.
+- A failed update is logged with the tenant id and realm name and retried by the sweep (§9), which also compares each Active enterprise realm's session times with the resolved settings once a day and fixes any difference. Keycloak stays in step even if an event was missed (the in-process bus does not persist events until GU-125).
+
+GroundUp's own token lifetime and the realm's SSO idle are the same value, so the rule holds in both places: GroundUp signs a person out after that long without a request, and Keycloak's session for the realm ends after that long too, so signing in again asks for credentials.
 
 ## 10. Seeing enterprise organizations
 
@@ -149,7 +170,7 @@ New codes in `AuthErrorCodes`: `ENTERPRISE_NOT_CONFIGURED`, `ENTERPRISE_LIMIT_RE
 
 ## 12. Settings
 
-Seeded by `DefaultAuthSettingsSeeder` (System level, System Admins edit): `auth.enterprise.creation` (`system-admins` | `verified-users`), `auth.enterprise.max-organizations` (50), `auth.enterprise.password-min-length` (15), `auth.enterprise.sso-session-idle-minutes` (Q1), `auth.application.public-url` (empty). Project Tracker's `DevSettingsSeeder` (Development only): `public-url` `http://localhost:5173`, password length 8.
+Seeded by `DefaultAuthSettingsSeeder` (System level, System Admins edit): `auth.enterprise.creation` (`system-admins` | `verified-users`), `auth.enterprise.max-organizations` (50), `auth.enterprise.password-min-length` (15), `auth.application.public-url` (empty). The realms' session times come from the existing `auth.session.*` settings (System and Tenant levels), not new ones. Project Tracker's `DevSettingsSeeder` (Development only): `public-url` `http://localhost:5173`, password length 8, and `auth.session.token-lifetime-minutes` 120 at System, the setting's maximum (2 hours without a request before signing in again, for the whole dev app; the maximum stays, because a revoked token is honored by other instances until it expires).
 
 ## 13. Project Tracker
 
@@ -182,11 +203,11 @@ Provisioning runs under the request's correlation ID; each step logs at Informat
 
 | # | Question | Recommendation |
 |---|---|---|
-| Q1 | The enterprise realms' SSO idle timeout (Keycloak signs a person out of the realm after this long without activity). FedRAMP Moderate's session lock (AC-11) is 15 minutes. | `auth.enterprise.sso-session-idle-minutes`, default 15; the dev seeder sets 480 (a working day), so dev sessions do not expire while you work. |
-| Q2 | Users get a realm in part 1 (§2), a migration and a parameter on three repository methods, to close the claim and reuse paths before an enterprise pending user exists. | Yes, in part 1. |
+| Q1 | The enterprise realms' SSO idle timeout. FedRAMP Moderate's session lock (AC-11) is 15 minutes. | **Answered:** 15 by default, settable at System and Tenant: the existing `auth.session.token-lifetime-minutes` (default 15, a tenant value no longer than System's), applied to the realm and kept in step (§9a); 120 in dev, the setting's maximum. |
+| Q2 | Users get a realm in part 1 (§2), a migration and a parameter on three repository methods, to close the claim and reuse paths before an enterprise pending user exists. | Yes, in part 1. People in several organizations: §2a. |
 
 ## 18. Pull requests
 
 1. **The realm and the credential:** the migration (§3), realm-scoped user lookups (§2), the provisioning credential (§4), the provisioner (§5), the Keycloak integration tests. About 15 files.
-2. **Creating an enterprise organization:** settings (§12), addresses (§6), the service with undo (§7), the first-admin invitation (§8), the sweep (§9), scope tags (§10), the API (§11), unit and API tests. About 15 files.
+2. **Creating an enterprise organization:** settings (§12), addresses (§6), the service with undo (§7), the first-admin invitation (§8), the sweep (§9), the session sync (§9a), scope tags (§10), the API (§11), unit and API tests. About 15 files.
 3. **Project Tracker:** the dialog, the Session entry, tags in lists, the first-admin panel, dev settings, TESTING.md Part 16 "Enterprise organizations" up to the invitation in the Mailbox (Sample data and Diagnostics become 17 and 18), ARCHITECTURE.md, Jira.
