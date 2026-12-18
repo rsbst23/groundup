@@ -120,13 +120,13 @@ No `[RequiresSystemAdmin]` attribute: who may create depends on a setting, so th
    - Commit. The loser of two same-slug requests stops here, before any realm exists (Requirement 6.6).
 5. **Realm:** `CreateRealmAsync` with the display name, `auth.enterprise.password-min-length`, and the organization's resolved session settings: SSO idle = `auth.session.token-lifetime-minutes` (GroundUp's own idle rule, "a user who makes no request for this long must sign in again"), SSO maximum = `auth.session.absolute-lifetime-minutes`, access token lifespan = the token lifetime. Kept in step afterwards by §9a.
 6. **Client:** `CreateAppClientAsync` with the addresses of §6.
-7. **First admin, one transaction:** a new pending user (`RealmName` = the realm, `ExternalUserId` null, email and display name the email); a pending membership; the Tenant level's Admin role granted with source `Invitation` (events deferred); the `FirstAdmin` invitation (`CreatedByUserId` = the caller). Then the deferred events, then the email (`IInvitationEmailSender`, the link of §6).
-8. **Active:** `IsActive = true`, `ProvisioningStartedAt = null`.
+7. **First admin, one transaction:** a new pending user (`RealmName` = the realm, `ExternalUserId` null, email and display name the email); a pending membership; the Tenant level's Admin role granted with source `Invitation` (events deferred); the `FirstAdmin` invitation (`CreatedByUserId` = the caller).
+8. **Active:** `IsActive = true`, `ProvisioningStartedAt = null`. Then the deferred role-grant events, then the email (`IInvitationEmailSender`, the link of §6) (G1).
 9. 201 with `EnterpriseOrganizationDto` (id, name, slug, `Enterprise`, `Active`, the host address, `firstAdminInvitationSent`).
 
 **Undo** (Requirement 6.2): an `UndoStack` in the service records each finished step's undo (delete the invitation, the role grant, the membership and the pending user; delete the realm, which removes its client; hard-delete the tenant so its slug is free). On a failure it runs them newest first and returns the original failure (`IDP_ERROR` 502 for the provisioner, the result as it is otherwise). An undo that fails is logged with the tenant id and realm name and left to the sweep (Requirement 6.3); the next undo still runs. Cancellation of the request does not cancel the undo (it runs with `CancellationToken.None`).
 
-**The email** is sent after step 7 commits and is not undone: a send failure is logged and the organization stays (the System Admin resends, Requirement 7.5), as for other invitations.
+**The email** is sent after step 8 and is not undone: a send failure is logged and the organization stays (the System Admin resends, Requirement 7.5), as for other invitations.
 
 ## 8. The first-admin invitation
 
@@ -206,7 +206,25 @@ Provisioning runs under the request's correlation ID; each step logs at Informat
 | Q1 | The enterprise realms' SSO idle timeout. FedRAMP Moderate's session lock (AC-11) is 15 minutes. | **Answered:** 15 by default, settable at System and Tenant: the existing `auth.session.token-lifetime-minutes` (default 15, a tenant value no longer than System's), applied to the realm and kept in step (§9a); 120 in dev, the setting's maximum. |
 | Q2 | Users get a realm in part 1 (§2), a migration and a parameter on three repository methods, to close the claim and reuse paths before an enterprise pending user exists. | Yes, in part 1. People in several organizations: §2a. |
 
-## 18. Pull requests
+## 18. Gap analysis
+
+Checked against the code after the design was approved. Each finding changes the design as stated; the sections above are read with these applied.
+
+| # | Finding | Handling |
+|---|---|---|
+| G1 | **The email went out before the organization was Active** (§7 step 7 then 8). If step 8 failed, the undo deleted the invitation and the first admin had a dead link. | The email is sent after step 8, and the deferred role-grant events are published after step 8 too. A failure before that sends nothing and publishes nothing. |
+| G2 | **Keycloak hides the SMTP password** when a realm is read (it returns `**********`), so copying the shared realm's SMTP settings (§5) breaks authenticated SMTP. | The provisioner copies host, port, from, display name, TLS and user from the shared realm. When `auth` is on, the password comes from a new secret System setting, `auth.enterprise.smtp-password`; when that is empty, the realm is created without the password, with a Warning in the log and an entry in TESTING.md's troubleshooting. Dev uses Mailpit without authentication. GU-107 later sets SMTP for every realm from the wizard. |
+| G3 | **A slug can be 100 characters** (`CreateTenantDtoValidator`), but a host label is at most 63 (DNS). | The enterprise validator limits the slug to 63. Standard organizations also get hosts (GU-117), so their limit is noted for a follow-up rather than changed here (existing slugs would break). |
+| G4 | **Retries can turn success into a conflict.** `KeycloakRetryPolicy` may retry the realm POST after Keycloak created the realm but the response was lost; the retry then gets 409. | The realm name is unique to the organization (from its id), so 409 on `CreateRealmAsync` means this request created it: the provisioner treats it as success after confirming the realm exists. The same for the client (409 then GET by client id). |
+| G5 | **A failed create can still leave a realm** (Keycloak created it and then the request timed out). | The realm's undo is recorded *before* the create call and deletes only if the realm exists, so a create that failed still triggers the check. |
+| G6 | **One person could fill the cap.** With self-service on, a single user could create organizations until `max-organizations` is reached, blocking everyone. | New System setting `auth.enterprise.max-per-creator` (default 1): the most enterprise organizations one non-System-Admin may have created (counted by `Tenant.CreatedBy`, any state, not deleted). 422 `ENTERPRISE_LIMIT_REACHED` names which limit. System Admins are bound only by the deployment cap. |
+| G7 | **Password length changes did not reach existing realms;** §9a synced only session times. | §9a also handles `auth.enterprise.password-min-length` (a System change updates every enterprise realm's policy; Keycloak applies it at each person's next password change). The setting's range is 8 to 128 (NIST's minimum is 8). |
+| G8 | **The provisioning secret is valuable:** its client administers every enterprise realm it created. | Stored encrypted, never logged or returned (Requirement 2.5); used only by the provisioner. GU-143 also moves this client to `private_key_jwt`, so no secret exists at all; noted on GU-143. Rotation: re-running the wizard step after regenerating the secret in Keycloak (documented). |
+| G9 | **Hard-deleting the tenant** (undo, sweep) must remove what references it. | Only rows the creation wrote exist (the pending membership, its role grant, the invitation, the pending user); the undo deletes them in that order, then the tenant, in one transaction. A test checks no row with the tenant's id remains. |
+| G10 | **The System tenant lock** (§7 step 4) must not set `UpdatedAt` to a new value on every creation (noise in the audit fields). | `ExecuteUpdate` sets `UpdatedAt = UpdatedAt` (a no-op write that still takes the row lock); `ExecuteUpdate` bypasses the audit interceptor. |
+| G11 | **Who sees the tags.** `Tags` on `ScopeNodeInfo` reach every scope list, including members' own lists. | Only `enterprise` is shown to members (it is not secret to them); `provisioning` never reaches a member, since nobody is a member of a Provisioning tenant. |
+
+## 19. Pull requests
 
 1. **The realm and the credential:** the migration (§3), realm-scoped user lookups (§2), the provisioning credential (§4), the provisioner (§5), the Keycloak integration tests. About 15 files.
 2. **Creating an enterprise organization:** settings (§12), addresses (§6), the service with undo (§7), the first-admin invitation (§8), the sweep (§9), the session sync (§9a), scope tags (§10), the API (§11), unit and API tests. About 15 files.
