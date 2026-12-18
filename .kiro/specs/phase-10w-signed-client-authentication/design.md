@@ -62,7 +62,9 @@ Following the layering rules (`LayerRulesTests`):
 | `Status` | int | `New`, `Active`, `Retiring`, `Retired` |
 | `Origin` | int | `Generated`, `Imported` |
 | `RotationDueAt` | timestamptz | created + `rotation-days` |
+| `Thumbprint` | varchar(64) | RFC 7638 thumbprint of the public key; unique among keys that are not Retired (G8) |
 | `PublishedAt` | timestamptz, null | when every client was verified to have it (§6) |
+| `LastVerifiedAt`, `TargetsBehind` | timestamptz, int | on the Active key: the last verify pass and how many clients were behind (G11) |
 | `ActivatedAt`, `RetiringAt`, `RetiredAt` | timestamptz, null | the status changes |
 | `CreatedAt`, `CreatedBy`, `UpdatedAt`, `UpdatedBy` | | `IAuditable` |
 
@@ -101,7 +103,7 @@ public sealed record ProviderKey(string ProviderReference, JsonWebKeyDto PublicJ
 
 `ClientAssertionSigner.CreateAsync(ClientKeyPurpose purpose, string clientId, string audience)`:
 1. Gets the Active key of the purpose from `ActiveClientKeyCache` (or `CLIENT_KEY_UNAVAILABLE`).
-2. Builds the JWS by hand (header `{alg, kid, typ: "JWT"}`; claims `{iss: clientId, sub: clientId, aud: audience, jti: <random>, iat, exp: iat + 60}`), base64url, and asks the key's provider to sign `header.payload`.
+2. Builds the JWS by hand (header `{alg, kid, typ: "JWT"}`; claims `{iss: clientId, sub: clientId, aud: audience, jti: <random>, iat: now - 5 s, exp: iat + 60}`, G7; every call signs a new one, G6), base64url, and asks the key's provider to sign `header.payload`.
 3. Returns the compact JWS.
 
 It is built by hand rather than with `JwtSecurityTokenHandler` because the provider signs raw bytes (a key service never hands out the key).
@@ -155,7 +157,7 @@ public interface IClientKeyPublisher
 | A rotation is due (Active generated key past `RotationDueAt`), or requested, and no New key | **(a)** create a New key with the provider and algorithm settings (insert; the unique index rejects a second one: another instance won, carry on with its key). |
 | A New key with `PublishedAt` null | **(b)** publish the set to every target, then **verify**: list the targets afresh and read each one's kids. When every target has the New key, set `PublishedAt`. Otherwise stop; the next run retries. |
 | A New key with `PublishedAt` set | **(c)** in one transaction: Active → Retiring (`RetiringAt` now), New → Active (`ActivatedAt` now). |
-| A Retiring key whose `RetiringAt` is older than the grace period (or `immediately`) | **(d)** publish the set without it, verify every target no longer has it, then Retiring → Retired, `ProviderReference` erased (`EraseAsync` for key services). |
+| A Retiring key whose `RetiringAt` is older than the grace period (or `immediately`) | **(d)** publish the set without it, verify every target no longer has it, then Retiring → Retired, `ProviderReference` erased (`EraseAsync` for key services). For the Provisioning purpose only the erase happens; the next wizard run removes it from the client and marks it Retired (G10). |
 | A purpose with no key at all (KeycloakClients) | create and activate a key at once (first start, or after a reset); publishing follows in (b) of the next rotation and in the daily check. Normally the setup wizard does this (§9). |
 
 **Grace period** (`AuthOptions.ClientKeyRetiringGraceMinutes`, default 15): longer than the cache reload (60 s) plus an assertion's life (60 s) plus clock skew, so no instance is still signing with a key that is about to be removed.
@@ -169,6 +171,7 @@ No step holds a lock across Keycloak calls:
 ### 6.5 The background run
 
 `ClientKeyRotationSweeper` (hosted service, like `EnterpriseProvisioningSweeper`), every 5 minutes (`AuthOptions.ClientKeyRotationIntervalMinutes`), as a `BackgroundRun`:
+0. Does nothing before `keycloak-bootstrap` is complete or when no `IClientKeyPublisher` is registered (G1, G17). Publishes to at most 4 clients at a time (`AuthOptions.ClientKeyPublishConcurrency`, G5).
 1. `AdvanceAsync(KeycloakClients)` until it stops making progress.
 2. Once a day (`EnterpriseRealmCheckIntervalHours`, shared with GU-69's realm check): publish and verify the current set on every target, even with no rotation in progress (a realm created while Keycloak was down, a client changed by hand).
 3. Warnings (Requirement 5.6) for imported keys and the provisioning key within `warning-days` of `RotationDueAt`: one Warning per key per day.
@@ -271,3 +274,29 @@ The `request_uri` lives 60 seconds at Keycloak and is used once, so a person who
 | 4 | 8–10 | The admin API, the health check, the System › Sign-in keys page, TESTING.md, ARCHITECTURE.md, Jira | none |
 
 PR 2 needs a dev reset and setup (the clients change). Each PR stays near 10 to 15 files; PR 1 may split in two if the rotator grows.
+
+## 13. Gap analysis (2026-12-18)
+
+Spike on Keycloak 26.3 for this analysis: after `jwks.string` changes, a newly published key works at once and a **removed key is refused at once** (Keycloak does not keep using removed keys from a cache), so step (d) and `immediately` take effect immediately; `alg: none` is refused; **an assertion used twice is refused** ("Token reuse detected"); a 10-minute assertion is accepted (Keycloak sets no maximum by default, so the 60 seconds are ours).
+
+| # | Gap | Resolution |
+|---|---|---|
+| G1 | **Before setup** there is no Keycloak configuration and no key; the background run and the signer would fail noisily. | The sweeper does nothing until `keycloak-bootstrap` is complete (`SetupPreconditions`), and does nothing when no `IClientKeyPublisher` is registered (apps or tests without the Keycloak module). The signer returns `CLIENT_KEY_UNAVAILABLE` quietly before setup. |
+| G2 | **Keys out of step with Keycloak** (the Active key is not on the admin client): the admin token cannot be fetched, so the API cannot publish its way out (it needs that token to publish). Causes: a database restored from an older backup, Keycloak restored, a client changed by hand. | The way out is the setup wizard's `keycloak-bootstrap` step, which signs in with the master admin and republishes everything (it is idempotent). The health check reports unhealthy with "keys out of step with Keycloak: run keycloak-bootstrap again", and TESTING.md and ARCHITECTURE.md say so. |
+| G3 | **The master key changes or is lost:** encrypted private keys cannot be decrypted, so there is no usable Active key (and G2 follows). | `ActiveClientKeyCache` reports a decryption failure as `CLIENT_KEY_UNAVAILABLE` with a clear Error log. `ISetupClientKeys.PrepareAsync` treats an Active key it cannot decrypt as missing: it creates a new generated key and activates it at once, and the wizard publishes it with the master admin token. The old row is marked Retired. |
+| G4 | **Backups** hold the encrypted private keys. | They are useless without the master key, which must never be stored with the database or its backups (ARCHITECTURE.md, with the master key notes). |
+| G5 | **Hundreds of enterprise realms:** each publish is a read and a write per client, plus a read to verify. | At most 4 clients at a time (`AuthOptions.ClientKeyPublishConcurrency`), with a timeout per call. 300 realms take well under a minute per step, every 90 days and once a day for the check. |
+| G6 | **Retries reuse an assertion** (Keycloak refuses reuse). | Every attempt, including the retry after `invalid_client` (§5), signs a new assertion with a new `jti`. Tested. |
+| G7 | **Clock skew** between the API and Keycloak: an `iat` in Keycloak's future or an `exp` already past. | `iat` is set 5 seconds in the past and `exp` 60 seconds after `iat`. Deployments run NTP (documented); a skew error is logged with Keycloak's message. |
+| G8 | **Imported key duplicates:** the same key imported twice, or the Active key imported again. | Refused (`CLIENT_KEY_INVALID`, "this key is already in use"), by comparing the RFC 7638 thumbprint of the public key with every key that is not Retired. A `Thumbprint` column (unique among non-Retired keys) holds it. |
+| G9 | **Import formats:** encrypted PKCS#8 (`ENCRYPTED PRIVATE KEY`) and SEC1 (`EC PRIVATE KEY`) are common. | Refused with a message that says how to convert (`openssl pkcs8 -topk8 -nocrypt`). The body is limited to 16 KB. |
+| G10 | **The provisioning key's old entry** stays on the provisioning client (the API cannot remove it, D10), so step (d) cannot "verify it is gone" for that purpose. | For the Provisioning purpose, step (d) only erases the private key after the grace period; the row stays Retiring (erased) until the next wizard run removes it from the client and marks it Retired. The overview shows it as "on the provisioning client until the next setup run". |
+| G11 | **The health check is polled often** (`/ready`); it must not call Keycloak. | It reads the table only. The result of the last verify pass is stored on the Active key row (`LastVerifiedAt`, `TargetsBehind`), so every instance sees it. |
+| G12 | **An enterprise realm deleted by hand** would make every verify pass fail and stall rotation forever. | A target whose realm does not exist is skipped with a Warning (the organization is broken anyway; GU-126 and the GU-69 sweep deal with realms). Only "realm exists, client missing or behind" blocks a step, and a Provisioning organization's client appears within its 10-minute window or the sweep removes the organization. |
+| G13 | **A PAR failure after the sign-in flow state is written** leaves an unused state row. | Harmless: the AuthFlowState sweeper removes expired rows. If the state is written after the URL today, it stays that way. |
+| G14 | **Changing settings that do not exist as providers** (`auth.client-keys.provider` = `aws-kms` without the package). | Already in Requirement 1.1: the rotation stops at (a) with a Warning and the health check degraded; the Active key keeps working. |
+| G15 | **FIPS:** where the cryptography runs. | ES256 and PS256 use .NET's `ECDsa` and `RSA`, which call the operating system's library (OpenSSL on Linux, CNG on Windows): FIPS-validated when the host runs in FIPS mode (GU-144). Random values (`kid`, `jti`) come from `RandomNumberGenerator`. |
+| G16 | **The secret settings after the upgrade** on a deployment that has them. | The auth seeder deletes the two definitions and their values (Requirement 1.6); Keycloak's clients keep an unused secret internally until the wizard switches them, after which Keycloak no longer accepts a secret for them (tested: a `client_secret` is refused). |
+| G17 | **Integration tests without Keycloak** register no publisher, but the auth factory starts the hosted services. | G1's rule (no publisher, no sweep). The factory's tests that need keys get one created and activated by a test helper. |
+
+Changes to the design from this table: `Thumbprint`, `LastVerifiedAt` and `TargetsBehind` columns (§3); `iat` 5 seconds in the past (§5); `ClientKeyPublishConcurrency` (§6.5); Provisioning step (d) (§6.3); the health check message for G2 (§8); `PrepareAsync` for an undecryptable key (§9).
