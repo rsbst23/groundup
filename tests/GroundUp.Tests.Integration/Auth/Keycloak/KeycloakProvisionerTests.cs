@@ -81,7 +81,7 @@ public sealed class KeycloakProvisionerTests : IAsyncLifetime
         };
         var monitor = Substitute.For<IOptionsMonitor<KeycloakOptions>>();
         monitor.CurrentValue.Returns(options);
-        monitor.OnChange(Arg.Any<Action<KeycloakOptions, string>>()).Returns(Substitute.For<IDisposable>());
+        monitor.OnChange(Arg.Any<Action<KeycloakOptions, string?>>()).Returns(Substitute.For<IDisposable>());
 
         var factory = _fixture.CreateHttpClientFactory();
         _provisioningCache = new ProvisioningTokenCache(factory, monitor, NullLogger<AdminTokenCache>.Instance);

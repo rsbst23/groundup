@@ -20,23 +20,23 @@ Requirements and design approved (2026-12-18), with the gap analysis (design §1
 
 ## PR 2: creating an enterprise organization
 
-- [ ] 4. Settings, addresses, the request
-  - [ ] 4.1 Seeded definitions: `auth.enterprise.creation`, `max-organizations` (50), `max-per-creator` (1, G6), `password-min-length` (15, 8 to 128), `smtp-password` (secret), `auth.application.public-url` (design §12)
-  - [ ] 4.2 `OrganizationAddress` (origin, callback, post-logout, the first-admin link) (design §6); `CreateEnterpriseOrganizationDto` and its validator (slug at most 63, G3); `ENTERPRISE_NOT_CONFIGURED`, `ENTERPRISE_LIMIT_REACHED`
-  - [ ] 4.3 Unit tests
-- [ ] 5. `EnterpriseOrganizationService`
-  - [ ] 5.1 Creation options; `CreateAsync`: who, configured, validation, the System-row lock and both caps, the Provisioning tenant, realm, client, first admin, Active, then events and email (design §7, G1, G5, G9, G10); the undo stack
-  - [ ] 5.2 `InvitationKind.FirstAdmin`: `InvitationFlowHandler` skips the creator check for it; resend, revoke and a new first-admin invitation for System Admins (design §8)
-  - [ ] 5.3 Unit tests: every refusal, every undo path, a failing undo, the email only after Active
-- [ ] 6. The sweep, the session sync, tags
-  - [ ] 6.1 `EnterpriseProvisioningSweeper` (design §9), with the daily comparison of realm session times and password policy
-  - [ ] 6.2 `EnterpriseRealmSessionSync` for the session settings and the password length (design §9a, G7)
-  - [ ] 6.3 `ScopeNodeInfo.Tags`; `TenantScopeHierarchy` sets `enterprise` and `provisioning` (design §10, G11)
-  - [ ] 6.4 Unit tests
-- [ ] 7. The API
-  - [ ] 7.1 `EnterpriseOrganizationsController` (design §11)
-  - [ ] 7.2 API integration (substitute provisioner): status codes and bodies, self-service on and off, both caps, two same-slug requests, a failed client step leaves no row, Provisioning not resolved by host or address; one wiring test through Project Tracker
-  - [ ] 7.3 All suites green
+- [x] 4. Settings, addresses, the request
+  - [x] 4.1 Seeded definitions: `auth.enterprise.creation`, `max-organizations` (50), `max-per-creator` (1, G6), `password-min-length` (15, 8 to 128), `smtp-password` (secret), `auth.application.public-url` (design §12)
+  - [x] 4.2 `OrganizationAddress` (origin, callback, post-logout, the first-admin link) (design §6); `CreateEnterpriseOrganizationDto` and its validator (slug at most 63, G3); `ENTERPRISE_NOT_CONFIGURED`, `ENTERPRISE_LIMIT_REACHED`
+  - [x] 4.3 Unit tests
+- [x] 5. `EnterpriseOrganizationService`
+  - [x] 5.1 Creation options; `CreateAsync`: who, configured, validation, the System-row lock and both caps, the Provisioning tenant, realm, client, first admin, Active, then events and email (design §7, G1, G5, G9, G10); the undo stack
+  - [x] 5.2 `InvitationKind.FirstAdmin`: `InvitationFlowHandler` skips the creator check for it; resend, revoke and a new first-admin invitation for System Admins (design §8)
+  - [x] 5.3 Unit tests: every refusal, every undo path, a failing undo, the email only after Active
+- [x] 6. The sweep, the session sync, tags
+  - [x] 6.1 `EnterpriseProvisioningSweeper` (design §9), with the daily comparison of realm session times and password policy
+  - [x] 6.2 `EnterpriseRealmSessionSync` for the session settings and the password length (design §9a, G7)
+  - [x] 6.3 `ScopeNodeInfo.Tags`; `TenantScopeHierarchy` sets `enterprise` and `provisioning` (design §10, G11)
+  - [x] 6.4 Unit tests
+- [x] 7. The API
+  - [x] 7.1 `EnterpriseOrganizationsController` (design §11)
+  - [x] 7.2 API integration (substitute provisioner): status codes and bodies, self-service on and off, both caps, two same-slug requests, a failed client step leaves no row, Provisioning not resolved by host or address; one wiring test through Project Tracker
+  - [x] 7.3 All suites green
   - **Stop: Rob reviews PR 2. Open the PR.**
 
 ## PR 3: Project Tracker and the walkthrough

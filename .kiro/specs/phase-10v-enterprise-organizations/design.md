@@ -127,6 +127,8 @@ No `[RequiresSystemAdmin]` attribute: who may create depends on a setting, so th
 
 **Undo** (Requirement 6.2): an `UndoStack` in the service records each finished step's undo (delete the invitation, the role grant, the membership and the pending user; delete the realm, which removes its client; hard-delete the tenant so its slug is free). On a failure it runs them newest first and returns the original failure (`IDP_ERROR` 502 for the provisioner, the result as it is otherwise). An undo that fails is logged with the tenant id and realm name and left to the sweep (Requirement 6.3); the next undo still runs. Cancellation of the request does not cancel the undo (it runs with `CancellationToken.None`).
 
+**As built (task 5):** the data steps that need SQL are in `IEnterpriseOrganizationRepository` (`GroundUp.Auth.Data.Abstractions`): the lock, the counts, `AddProvisioningAsync` (the realm name comes from the id EF generates on add), `ActivateAsync`, and `RemoveProvisioningAsync`, one undo for every row (invitations, role assignments, memberships, the realm's pending users, the tenant; hard deletes) that refuses an Active tenant. The first admin's rows are written by `FirstAdminInvitations`; link building and expiry moved from `InvitationService` to `InvitationLinks`, which both use. A System Admin can also read the latest first-admin invitation (`GetFirstAdminInvitationAsync`) for the panel of §13.
+
 **The email** is sent after step 8 and is not undone: a send failure is logged and the organization stays (the System Admin resends, Requirement 7.5), as for other invitations.
 
 ## 8. The first-admin invitation
@@ -165,7 +167,8 @@ GroundUp's own token lifetime and the realm's SSO idle are the same value, so th
 | `POST /api/organizations/enterprise` | `CreateAsync` |
 | `POST /api/organizations/enterprise/{tenantId}/first-admin-invitation` (body: email) | `CreateFirstAdminInvitationAsync` |
 | `POST /api/organizations/enterprise/{tenantId}/first-admin-invitation/resend` | `ResendFirstAdminInvitationAsync` |
-| `DELETE /api/organizations/enterprise/{tenantId}/first-admin-invitation` | `RevokeFirstAdminInvitationAsync` |
+| `GET /api/organizations/enterprise/{tenantId}/first-admin-invitation` | `GetFirstAdminInvitationAsync` |
+| `POST /api/organizations/enterprise/{tenantId}/first-admin-invitation/revoke` (as the other revoke endpoints, not `DELETE`) | `RevokeFirstAdminInvitationAsync` |
 
 New codes in `AuthErrorCodes`: `ENTERPRISE_NOT_CONFIGURED`, `ENTERPRISE_LIMIT_REACHED`. Existing: `SLUG_COLLISION`, `IDP_ERROR`, `SYSTEM_ADMIN_REQUIRED`, `EMAIL_NOT_VERIFIED`, `INVITATION_URL_NOT_CONFIGURED`. CSRF applies as to every cookie POST.
 

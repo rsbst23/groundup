@@ -49,7 +49,8 @@ public sealed class InvitationRepository : IInvitationRepository
             CreatedByUserId = invitation.CreatedByUserId,
             TokenHash = tokenHash,
             ExpiresAt = invitation.ExpiresAt,
-            Status = InvitationStatus.Pending
+            Status = InvitationStatus.Pending,
+            Kind = invitation.Kind
         };
         Invitations.Add(entity);
 
@@ -231,6 +232,7 @@ public sealed class InvitationRepository : IInvitationRepository
             i.AcceptedByUserId,
             i.AcceptedAt,
             i.RevokedAt,
-            i.CreatedAt);
+            i.CreatedAt,
+            i.Kind);
     }
 }

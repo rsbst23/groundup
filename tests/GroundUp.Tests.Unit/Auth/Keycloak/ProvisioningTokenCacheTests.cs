@@ -91,7 +91,7 @@ public sealed class ProvisioningTokenCacheTests
     {
         var monitor = Substitute.For<IOptionsMonitor<KeycloakOptions>>();
         monitor.CurrentValue.Returns(_options);
-        monitor.OnChange(Arg.Any<Action<KeycloakOptions, string>>()).Returns(Substitute.For<IDisposable>());
+        monitor.OnChange(Arg.Any<Action<KeycloakOptions, string?>>()).Returns(Substitute.For<IDisposable>());
         return monitor;
     }
 

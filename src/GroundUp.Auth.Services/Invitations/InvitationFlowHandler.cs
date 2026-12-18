@@ -159,11 +159,14 @@ internal sealed class InvitationFlowHandler : IFlowHandler
             return await SignInAsync(state.Id, user.Id, tenantId, authTime, tokenResponse.IdToken, alreadyMember: true);
         }
 
-        // 7. The creator must still be allowed to grant the role
+        // 7. The creator must still be allowed to grant the role. Not for a first admin (GU-69): its creator, a System
+        // Admin or a self-service creator, is not a member of the organization, and the organization made the grant itself
         var role = await _rolePolicy.FindAssignableInTenantAsync(invitation.RoleId, invitation.TenantId);
-        var grantCheck = role.Success && role.Data is not null
-            ? await _rolePolicy.CheckAsync(invitation.CreatedByUserId, user.Id, role.Data, RoleChange.Assign, RoleAssignmentSource.Invitation)
-            : OperationResult.NotFound();
+        var grantCheck = invitation.Kind == InvitationKind.FirstAdmin
+            ? OperationResult.Ok()
+            : role.Success && role.Data is not null
+                ? await _rolePolicy.CheckAsync(invitation.CreatedByUserId, user.Id, role.Data, RoleChange.Assign, RoleAssignmentSource.Invitation)
+                : OperationResult.NotFound();
         if (!grantCheck.Success)
         {
             _logger.LogInformation(

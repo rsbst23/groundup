@@ -71,6 +71,36 @@ public abstract class GroundUpAuthWebApplicationFactory<TEntryPoint, TContext> :
     /// </summary>
     public IIdentityProviderAdminService MockIdentityProviderAdminService { get; } = CreateAdminServiceMock();
 
+    /// <summary>
+    /// The identity provider's realm provisioner (GU-69): configured, and every call succeeds unless a test sets
+    /// otherwise. Shared by the tests of one fixture; a test that changes it resets it with <see cref="ResetProvisioner"/>.
+    /// </summary>
+    public IIdentityProviderProvisioner MockProvisioner { get; } = CreateProvisionerMock();
+
+    /// <summary>Puts <see cref="MockProvisioner"/> back to configured, every call succeeding, no calls recorded.</summary>
+    public void ResetProvisioner()
+    {
+        MockProvisioner.ClearReceivedCalls();
+        ConfigureProvisionerMock(MockProvisioner);
+    }
+
+    private static IIdentityProviderProvisioner CreateProvisionerMock()
+    {
+        var mock = Substitute.For<IIdentityProviderProvisioner>();
+        ConfigureProvisionerMock(mock);
+        return mock;
+    }
+
+    private static void ConfigureProvisionerMock(IIdentityProviderProvisioner mock)
+    {
+        mock.IsConfigured.Returns(true);
+        mock.CreateRealmAsync(default!, default).ReturnsForAnyArgs(OperationResult.Ok());
+        mock.CreateAppClientAsync(default!, default!, default).ReturnsForAnyArgs(OperationResult.Ok());
+        mock.DeleteRealmAsync(default!, default).ReturnsForAnyArgs(OperationResult.Ok());
+        mock.RealmExistsAsync(default!, default).ReturnsForAnyArgs(OperationResult<bool>.Ok(false));
+        mock.UpdateRealmSettingsAsync(default!, default!, default).ReturnsForAnyArgs(OperationResult.Ok());
+    }
+
     /// <summary>The Postgres connection string, for direct database access in assertions.</summary>
     public string ConnectionString => _container.GetConnectionString();
 
@@ -166,6 +196,9 @@ public abstract class GroundUpAuthWebApplicationFactory<TEntryPoint, TContext> :
             services.AddSingleton(MockIdentityProviderAdminService);
             services.RemoveAll<IIdTokenValidator>();
             services.AddSingleton<IIdTokenValidator, TestIdTokenValidator>();
+            // GU-69: enterprise realms are created by a substitute; tests that need a real Keycloak use its own fixture
+            services.RemoveAll<IIdentityProviderProvisioner>();
+            services.AddSingleton(MockProvisioner);
 
             // The production unit of work over AuthDbContext (real transactions)
             services.RemoveAll<IUnitOfWork>();

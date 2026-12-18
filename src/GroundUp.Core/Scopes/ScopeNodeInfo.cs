@@ -12,4 +12,9 @@ namespace GroundUp.Core.Scopes;
 /// The scope's key at its level, for addresses (GU-117): an organization's slug, an application
 /// level's key such as a project key; null for System and for levels without keys.
 /// </param>
-public sealed record ScopeNodeInfo(Guid ScopeId, string Name, string? ParentLevelKey, Guid? ParentScopeId, string? Key = null);
+/// <param name="Tags">
+/// Short labels the hierarchy gives the scope, which scope lists show beside its name (GU-69: an organization's
+/// <c>enterprise</c>, or <c>provisioning</c> while it is being created); null for none.
+/// </param>
+public sealed record ScopeNodeInfo(
+    Guid ScopeId, string Name, string? ParentLevelKey, Guid? ParentScopeId, string? Key = null, IReadOnlyList<string>? Tags = null);

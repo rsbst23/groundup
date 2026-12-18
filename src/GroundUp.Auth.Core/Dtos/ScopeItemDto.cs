@@ -10,4 +10,5 @@ namespace GroundUp.Auth.Core.Dtos;
 /// The scope's key at its level, for addresses (GU-117): an organization's slug, a project's key; null
 /// for System and for levels without keys.
 /// </param>
-public record ScopeItemDto(string LevelKey, Guid ScopeId, string Name, string? Key = null);
+/// <param name="Tags">Labels shown beside the name (GU-69: <c>enterprise</c>, <c>provisioning</c>); null for none.</param>
+public record ScopeItemDto(string LevelKey, Guid ScopeId, string Name, string? Key = null, IReadOnlyList<string>? Tags = null);

@@ -94,6 +94,12 @@ public static class AuthServiceCollectionExtensions
         services.AddScoped<IJoinLinkRepository>(sp =>
             new JoinLinkRepository(sp.GetRequiredService<AuthDbContext>()));
 
+        // Enterprise organizations (GU-69): the creation lock, the Provisioning tenant and its cleanup
+        services.AddScoped<IEnterpriseOrganizationRepository>(sp =>
+            new EnterpriseOrganizationRepository(
+                sp.GetRequiredService<AuthDbContext>(),
+                sp.GetRequiredService<IUniqueConstraintDetector>()));
+
         // AuthFlowState repository (not tenant-scoped)
         services.AddScoped<IAuthFlowStateRepository>(sp =>
             new AuthFlowStateRepository(sp.GetRequiredService<AuthDbContext>()));
