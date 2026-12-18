@@ -18,7 +18,7 @@ Requirements: `requirements.md` (approved). The framework adds context and spans
 | GroundUp.Api | the correlation middleware opens the log scope and tags the request span | as today |
 | GroundUp.Auth.Api | the request scope middleware opens the request's user, tenant and scope context | as today |
 | GroundUp.Events | spans for publish and each handler | as today |
-| **GroundUp.Observability** (new) | `AddGroundUpObservability`, `UseGroundUpRequestLogging`, Serilog and OpenTelemetry setup | GroundUp.Core; Serilog.AspNetCore, Serilog.Sinks.OpenTelemetry; OpenTelemetry.Extensions.Hosting, .Instrumentation.AspNetCore, .Instrumentation.Http, .Instrumentation.Runtime, .Exporter.OpenTelemetryProtocol (floating minor versions, as the repo's other packages) |
+| **GroundUp.Observability** (new) | `AddGroundUpObservability`, `UseGroundUpRequestLogging`, Serilog and OpenTelemetry setup | GroundUp.Core; Serilog.AspNetCore, Serilog.Sinks.OpenTelemetry; OpenTelemetry.Extensions.Hosting, .Instrumentation.AspNetCore, .Instrumentation.Http, .Instrumentation.Runtime, .Exporter.OpenTelemetryProtocol (OpenTelemetry pinned to 1.15.x, task 4: floating 1.* resolved 1.22, which pulls Microsoft.Extensions 11 over the .NET 8 framework's; 1.15.3 also fixes GHSA-4625-4j76-fww9, open in 1.9) |
 
 `LayerRulesTests` gets the layer **Observability** (GroundUp.Core only, like Events), and a new rule: no other production assembly references `Serilog*` or `OpenTelemetry.Exporter.*`. Npgsql's spans need no package: the source "Npgsql" is added by name.
 
@@ -88,7 +88,7 @@ public sealed class GroundUpObservabilityOptions
 - File: when `GroundUp:Observability:LogFile` is set, compact JSON to that path (relative to the content root), rolling daily, 3 files kept. The sample sets it in Development only.
 - OTLP: when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, logs go there too (Serilog.Sinks.OpenTelemetry, with the trace and span ids, so the dashboard links a line to its trace).
 
-**Request logging** (`UseSerilogRequestLogging`): one line per request, `HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0} ms`. `RequestPath` is the path without the query string. `/health` (and `/ready` where an app maps it) at Verbose (below the minimum: not written). The diagnostic context adds `CorrelationId`, `UserId`, `TenantId` and `ScopeKey` from the request's services at the end of the request (the scopes of §4 are closed by then).
+**Request logging** (`UseSerilogRequestLogging`): one line per request, `HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0} ms`. `RequestPath` is the path without the query string. `/health` (and `/ready` where an app maps it) at Verbose (below the minimum: not written). The diagnostic context adds `UserId`, `TenantId` and `ScopeKey` at the end of the request (the scopes of §4 are closed by then) from `RequestLogContext` (Core, scoped; added in task 4), which the request scope middleware fills with the values of its log scope; the correlation enricher adds `CorrelationId`.
 
 **OpenTelemetry** (`builder.Services.AddOpenTelemetry()`):
 - Resource: the service name.

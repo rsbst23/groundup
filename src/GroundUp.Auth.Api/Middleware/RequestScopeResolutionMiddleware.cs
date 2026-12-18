@@ -85,7 +85,7 @@ public sealed class RequestScopeResolutionMiddleware
         }
 
         // GU-123: who and where, on every log line and the span of the rest of the request (two tabs, two scopes)
-        using var requestContext = BeginRequestContext(userId, tenantContext.TenantId, scopeKey);
+        using var requestContext = BeginRequestContext(context, userId, tenantContext.TenantId, scopeKey);
         if (refused is not null)
         {
             _logger.LogInformation(
@@ -101,10 +101,17 @@ public sealed class RequestScopeResolutionMiddleware
     /// Opens the request's log scope with the fields that are known (unknown ones are left out, not empty) and puts the
     /// same values on the request's span. Null when nothing is known (signed out).
     /// </summary>
-    private IDisposable? BeginRequestContext(Guid userId, Guid tenantId, string? scopeKey)
+    private IDisposable? BeginRequestContext(HttpContext context, Guid userId, Guid tenantId, string? scopeKey)
     {
         var fields = new Dictionary<string, object>();
         var span = Activity.Current;
+        if (context.RequestServices.GetService<RequestLogContext>() is { } logContext)
+        {
+            logContext.UserId = userId == Guid.Empty ? null : userId;
+            logContext.TenantId = tenantId == Guid.Empty ? null : tenantId;
+            logContext.ScopeKey = string.IsNullOrWhiteSpace(scopeKey) ? null : scopeKey;
+        }
+
         if (userId != Guid.Empty)
         {
             fields[GroundUpTelemetry.Properties.UserId] = userId;

@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Description>GroundUp's logging and telemetry setup (GU-123): Serilog as the provider under ILogger, OpenTelemetry traces and metrics, OTLP export. Optional: GroundUp's other packages log and trace without it.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- OpenTelemetry 1.15 (1.15.3 has the fix for GHSA-4625-4j76-fww9): on net8.0 it needs only the 8.0 Microsoft.Extensions packages. Floating 1.* resolved 1.22, which pulls Microsoft.Extensions 11 over the .NET 8 framework's -->
+    <!-- The only GroundUp package that references Serilog or an OpenTelemetry exporter (LayerRulesTests checks it) -->
+    <PackageReference Include="Serilog.AspNetCore" Version="8.*" />
+    <PackageReference Include="Serilog.Sinks.OpenTelemetry" Version="4.*" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.15.*" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.15.*" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.15.*" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" Version="1.15.*" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.15.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GroundUp.Core\GroundUp.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="GroundUp.Tests.Unit" />
+  </ItemGroup>
+
+</Project>
