@@ -1,1 +1,46 @@
-# End-to-end tests (Playwright)| `permission-keys.spec.ts` || `permission-keys.spec.ts` |A real browser (Chromium) clicks through the sample web app against the running dev stack. Each spec scripts a part of [TESTING.md](../TESTING.md); the manual stays the readable version of the same steps.| `permission-keys.spec.ts` || `permission-keys.spec.ts` || Spec | TESTING.md || `permission-keys.spec.ts` ||---|---|| `permission-keys.spec.ts` || `scoped-access.spec.ts` | Part 7: Scoped access (GU-105) || `permission-keys.spec.ts` || `scope-per-tab.spec.ts` | Part 8: Each tab in its own scope (GU-112) || `permission-keys.spec.ts` || `settings.spec.ts` | Part 9: Settings (GU-91) || `permission-keys.spec.ts` || `implicit-access.spec.ts` | Part 10: Implicit access (GU-116), a short version || `permission-keys.spec.ts` || `projects.spec.ts` | Part 13: Projects (GU-113): the first project, the sidebar and list, refusals, a member without the key || `permission-keys.spec.ts` || `issues.spec.ts` | Part 14: Issues (GU-92): create from the list and the top bar, the section and the full page, a field error, a new project key, a viewer and a member, delete | Part 12: Permission keys and the policy editor (GU-118, GU-110) || `permission-keys.spec.ts` || `addresses.spec.ts` | Part 11: Addresses and the shell (GU-117), with the organization `E2E Host` on `e2e-host.localhost:5173` || `permission-keys.spec.ts` || `permission-keys.spec.ts` |## Running them| `permission-keys.spec.ts` || `permission-keys.spec.ts` |1. The dev stack, set up once after a reset (see TESTING.md, Before You Start):| `permission-keys.spec.ts` |   ```powershell| `permission-keys.spec.ts` |   .\scripts\dev-reset.ps1 -Force     # only for a fresh environment| `permission-keys.spec.ts` |   # start the API (F5, or: dotnet run --project apps/ProjectTracker/ProjectTracker.Api --urls http://localhost:5000)| `permission-keys.spec.ts` |   .\scripts\dev-setup.ps1            # then restart the API| `permission-keys.spec.ts` |   ```| `permission-keys.spec.ts` |2. The web app's dev server, in `apps/ProjectTracker/ProjectTracker.Web`: `npm run dev` (http://localhost:5173).| `permission-keys.spec.ts` |3. The browser, once per machine: `npx playwright install chromium`.| `permission-keys.spec.ts` |4. The tests, in `apps/ProjectTracker/ProjectTracker.Web`:| `permission-keys.spec.ts` |   ```powershell| `permission-keys.spec.ts` |   npm run e2e            # all specs, headless| `permission-keys.spec.ts` |   $env:E2E_SLOW_MO=600; npx playwright test --headed   # watch it work: a visible browser, 600 ms between actions| `permission-keys.spec.ts` |   npx playwright test --headed --debug   # watch and step through| `permission-keys.spec.ts` |   npm run e2e:report     # the last run's report, with screenshots of failures| `permission-keys.spec.ts` |   npm run e2e -- --trace retain-on-failure   # also record traces (slower: a long run can time out)| `permission-keys.spec.ts` |   ```| `permission-keys.spec.ts` || `permission-keys.spec.ts` |The tests start no servers. Every run creates new people and organizations named with the run's id (`e2e-alice-251208153012@example.com`, `E2E Org 251208153012`), so runs need no reset in between and do not collide; a reset clears them.| `permission-keys.spec.ts` || `permission-keys.spec.ts` |## No email is sent| `permission-keys.spec.ts` || `permission-keys.spec.ts` |The dev `.env` may point Keycloak at a real SMTP server (for example Gmail), and Keycloak verifies email addresses on sign-up. So the tests never register through Keycloak's form: they create each account through Keycloak's admin API with the email already verified (`support/keycloakAdmin.ts`, the master login `admin` / `admin`), then sign in. Invitations go to the sample API's development mailbox (`/api/dev/invitation-emails`), not to SMTP.| `permission-keys.spec.ts` || `permission-keys.spec.ts` |## Writing a spec| `permission-keys.spec.ts` || `permission-keys.spec.ts` |- One `test.describe.serial` per TESTING.md part: the steps share people and run in order.| `permission-keys.spec.ts` |- `support/app.ts` has the helpers: a browser per person (`openBrowser`; a second tab is `person.context.newPage()`, signed in too), sign-up with an organization, sign-in, an organization's address (`organizationPath`), a scope from the sidebar or the profile menu (`enterScope`, `searchAndEnterScope`), a project (`createProject`, returning its address), a role, an invitation accepted, a page from the gear or Project settings (`openArea`), and where the tab is (`scopePath`).| `permission-keys.spec.ts` |- Find elements by role and accessible name (`getByRole`, `getByLabel`), as a person would; avoid CSS classes except for MUI parts with no role (a chip's delete icon).| `permission-keys.spec.ts` |- Settings: `E2E_BASE_URL`, `E2E_KEYCLOAK_URL`, `E2E_KEYCLOAK_REALM`, `E2E_KEYCLOAK_ADMIN`, `E2E_KEYCLOAK_ADMIN_PASSWORD`.| `permission-keys.spec.ts` |
+# End-to-end tests (Playwright)
+
+A real browser (Chromium) clicks through the sample web app against the running dev stack. Each spec scripts a part of [TESTING.md](../TESTING.md); the manual stays the readable version of the same steps.
+
+| Spec | TESTING.md |
+|---|---|
+| `scoped-access.spec.ts` | Part 7: Scoped access (GU-105) |
+| `scope-per-tab.spec.ts` | Part 8: Each tab in its own scope (GU-112) |
+| `settings.spec.ts` | Part 9: Settings (GU-91) |
+| `implicit-access.spec.ts` | Part 10: Implicit access (GU-116), a short version |
+| `projects.spec.ts` | Part 13: Projects (GU-113): the first project, the sidebar and list, refusals, a member without the key |
+| `issues.spec.ts` | Part 14: Issues (GU-92): create from the list and the top bar, the section and the full page, a field error, a new project key, a viewer and a member, delete |
+| `permission-keys.spec.ts` | Part 12: Permission keys and the policy editor (GU-118, GU-110) |
+| `addresses.spec.ts` | Part 11: Addresses and the shell (GU-117), with the organization `E2E Host` on `e2e-host.localhost:5173` |
+
+## Running them
+
+1. The dev stack, set up once after a reset (see TESTING.md, Before You Start):
+   ```powershell
+   .\scripts\dev-reset.ps1 -Force     # only for a fresh environment
+   # start the API (F5, or: dotnet run --project apps/ProjectTracker/ProjectTracker.Api --urls http://localhost:5000)
+   .\scripts\dev-setup.ps1            # then restart the API
+   ```
+2. The web app's dev server, in `apps/ProjectTracker/ProjectTracker.Web`: `npm run dev` (http://localhost:5173).
+3. The browser, once per machine: `npx playwright install chromium`.
+4. The tests, in `apps/ProjectTracker/ProjectTracker.Web`:
+   ```powershell
+   npm run e2e            # all specs, headless
+   $env:E2E_SLOW_MO=600; npx playwright test --headed   # watch it work: a visible browser, 600 ms between actions
+   npx playwright test --headed --debug   # watch and step through
+   npm run e2e:report     # the last run's report, with screenshots of failures
+   npm run e2e -- --trace retain-on-failure   # also record traces (slower: a long run can time out)
+   ```
+
+The tests start no servers. Every run creates new people and organizations named with the run's id (`e2e-alice-251208153012@example.com`, `E2E Org 251208153012`), so runs need no reset in between and do not collide; a reset clears them.
+
+## No email is sent
+
+The dev `.env` may point Keycloak at a real SMTP server (for example Gmail), and Keycloak verifies email addresses on sign-up. So the tests never register through Keycloak's form: they create each account through Keycloak's admin API with the email already verified (`support/keycloakAdmin.ts`, the master login `admin` / `admin`), then sign in. Invitations go to the sample API's development mailbox (`/api/dev/invitation-emails`), not to SMTP.
+
+## Writing a spec
+
+- One `test.describe.serial` per TESTING.md part: the steps share people and run in order.
+- `support/app.ts` has the helpers: a browser per person (`openBrowser`; a second tab is `person.context.newPage()`, signed in too), sign-up with an organization, sign-in, an organization's address (`organizationPath`), a scope from the sidebar or the profile menu (`enterScope`, `searchAndEnterScope`), a project (`createProject`, returning its address), a role, an invitation accepted, a page from the gear or Project settings (`openArea`), and where the tab is (`scopePath`).
+- Find elements by role and accessible name (`getByRole`, `getByLabel`), as a person would; avoid CSS classes except for MUI parts with no role (a chip's delete icon).
+- Settings: `E2E_BASE_URL`, `E2E_KEYCLOAK_URL`, `E2E_KEYCLOAK_REALM`, `E2E_KEYCLOAK_ADMIN`, `E2E_KEYCLOAK_ADMIN_PASSWORD`.
