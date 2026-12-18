@@ -45,6 +45,12 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
   - [x] 7.2 ARCHITECTURE.md (Project Tracker's data), BUILD_PHASES.md; Jira comment on GU-92
   - [x] 7.3 All suites and e2e green
   - **Stop: Rob walks Part 14. Open the PR.**
+  - **Result (2026-12-17, a Claude run from the Prerequisites recipes after a reset, and Rob's resize):** 14.1 to 14.8 pass. Not confirmed: 14.2 step 3's new tab, which showed "Loading WS-1…" when read. Fixed after the run:
+    - The assignee list offered the current assignee whatever was typed; now it is shown only when its name matches.
+    - The sidebar's **Create project** (and other buttons that check the organization's session) showed as refused for a Tenant Admin while a project page loaded; the project and issue routes now load the organization's session with the project's.
+    - An organization's invitation and join link dialogs offered roles given only in projects (the API refused them); they offer the roles given at the scope's level.
+    - Below a 1200 px window the list and the section overlapped; now the section takes the whole width there, and a table wider than its share scrolls inside its card.
+  - The slow "does not exist" (14.5 step 3) is not a retry: the issue query never retries a 404, and the wait is the route resolving the project and entering its scope first.
 
 ## After the last merge
 - [ ] 8. Switch to main and pull; GU-92 stays In Progress (92B and 92D follow after GU-69) with a comment; tick this list; delete merged branches; next: GU-123 (logging and telemetry).
