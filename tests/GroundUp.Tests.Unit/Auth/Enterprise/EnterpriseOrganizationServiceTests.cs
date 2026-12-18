@@ -115,7 +115,7 @@ public sealed class EnterpriseOrganizationServiceTests
             NullLogger<FirstAdminInvitations>.Instance);
         _sut = new EnterpriseOrganizationService(
             _currentUser, _permissions, _users, _idpAdmin, _provisioner, _repository, _invitations, _memberships, firstAdmins, _grants,
-            FlowHandlerTestDoubles.AccessRevoker(), _sessions, _settings, _unitOfWork, new CreateEnterpriseOrganizationDtoValidator(),
+            FlowHandlerTestDoubles.AccessRevoker(), new EnterpriseRealmSettingsResolver(_sessions, _settings), _settings, _unitOfWork, new CreateEnterpriseOrganizationDtoValidator(),
             new ReservedSlugs(applicationSlugs: ["projects"]), keycloak, Options.Create(new AuthOptions()),
             NullLogger<EnterpriseOrganizationService>.Instance);
     }

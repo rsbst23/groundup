@@ -235,6 +235,11 @@ public static class AuthServiceCollectionExtensions
         services.AddScoped<IValidator<CreateEnterpriseOrganizationDto>, CreateEnterpriseOrganizationDtoValidator>();
         services.AddScoped<FirstAdminInvitations>();
         services.AddScoped<IEnterpriseOrganizationService, EnterpriseOrganizationService>();
+        services.AddScoped<EnterpriseRealmSettingsResolver>();
+        services.AddScoped<EnterpriseRealmMaintenance>();
+        // Unfinished creations removed and realms kept in step with the settings (design §9, §9a)
+        services.AddHostedService<EnterpriseProvisioningSweeper>();
+        services.AddScoped<IEventHandler<SettingChangedEvent>, EnterpriseRealmSettingsSync>();
         // Join links (GU-68): admin service behind the proxy, public start, callback
         services.AddScoped<IValidator<CreateJoinLinkDto>, CreateJoinLinkDtoValidator>();
         services.AddAuthorized<IJoinLinkService, JoinLinkService>();

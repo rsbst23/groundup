@@ -1,4 +1,5 @@
 using GroundUp.Auth.Core;
+using GroundUp.Auth.Core.Enums;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
 using GroundUp.Core.Scopes;
@@ -80,10 +81,10 @@ public sealed class TenantScopeHierarchy : IScopeHierarchy
         var tenants = await _context.Tenants
             .AsNoTracking()
             .Where(t => ids.Contains(t.Id))
-            .Select(t => new { t.Id, t.Name, t.Slug, t.ParentTenantId })
+            .Select(t => new { t.Id, t.Name, t.Slug, t.ParentTenantId, t.TenantType, t.ProvisioningStartedAt })
             .ToListAsync(cancellationToken);
 
-        return tenants.Select(t => ToInfo(t.Id, t.Name, t.Slug, t.ParentTenantId)).ToList();
+        return tenants.Select(t => ToInfo(t.Id, t.Name, t.Slug, t.ParentTenantId, TagsOf(t.TenantType, t.ProvisioningStartedAt))).ToList();
     }
 
     /// <inheritdoc />
@@ -122,10 +123,11 @@ public sealed class TenantScopeHierarchy : IScopeHierarchy
             .ThenBy(t => t.Id)
             .Skip((filter.PageNumber - 1) * filter.PageSize)
             .Take(filter.PageSize)
-            .Select(t => new { t.Id, t.Name, t.Slug, t.ParentTenantId })
+            .Select(t => new { t.Id, t.Name, t.Slug, t.ParentTenantId, t.TenantType, t.ProvisioningStartedAt })
             .ToListAsync(cancellationToken);
 
-        return ScopeNodePages.From(page.Select(t => ToInfo(t.Id, t.Name, t.Slug, t.ParentTenantId)).ToList(), total, filter);
+        return ScopeNodePages.From(
+            page.Select(t => ToInfo(t.Id, t.Name, t.Slug, t.ParentTenantId, TagsOf(t.TenantType, t.ProvisioningStartedAt))).ToList(), total, filter);
     }
 
     /// <inheritdoc />
@@ -142,9 +144,9 @@ public sealed class TenantScopeHierarchy : IScopeHierarchy
             .OrderBy(t => t.Name)
             .ThenBy(t => t.Id)
             .Take(limit)
-            .Select(t => new { t.Id, t.Name, t.Slug, t.ParentTenantId })
+            .Select(t => new { t.Id, t.Name, t.Slug, t.ParentTenantId, t.TenantType, t.ProvisioningStartedAt })
             .ToListAsync(cancellationToken);
-        return tenants.Select(t => ToInfo(t.Id, t.Name, t.Slug, t.ParentTenantId)).ToList();
+        return tenants.Select(t => ToInfo(t.Id, t.Name, t.Slug, t.ParentTenantId, TagsOf(t.TenantType, t.ProvisioningStartedAt))).ToList();
     }
 
     /// <inheritdoc />
@@ -168,10 +170,21 @@ public sealed class TenantScopeHierarchy : IScopeHierarchy
         return tenant is null ? null : ToInfo(tenant.Id, tenant.Name, tenant.Slug, tenant.ParentTenantId);
     }
 
-    private static ScopeNodeInfo ToInfo(Guid id, string name, string slug, Guid? parentTenantId)
+    private static ScopeNodeInfo ToInfo(Guid id, string name, string slug, Guid? parentTenantId, IReadOnlyList<string>? tags = null)
         => parentTenantId is { } parent && parent != AuthRoleNames.SystemTenantId
-            ? new ScopeNodeInfo(id, name, ScopeLevelKeys.Tenant, parent, slug)
-            : new ScopeNodeInfo(id, name, ScopeLevelKeys.System, ScopeIds.System, slug);
+            ? new ScopeNodeInfo(id, name, ScopeLevelKeys.Tenant, parent, slug, tags)
+            : new ScopeNodeInfo(id, name, ScopeLevelKeys.System, ScopeIds.System, slug, tags);
+
+    /// <summary>
+    /// An enterprise organization's labels (GU-69): <c>enterprise</c>, and <c>provisioning</c> while it is being
+    /// created. Only System-level lists show a Provisioning organization: nobody is a member of one yet.
+    /// </summary>
+    private static IReadOnlyList<string>? TagsOf(TenantType type, DateTime? provisioningStartedAt)
+        => type != TenantType.Enterprise
+            ? null
+            : provisioningStartedAt is null
+                ? [TenantTags.Enterprise]
+                : [TenantTags.Enterprise, TenantTags.Provisioning];
 
     private static string EscapeLike(string value)
         => value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");

@@ -45,4 +45,10 @@ public interface IEnterpriseOrganizationRepository
 
     /// <summary>Whether the tenant has an Active member (an admin, once the first admin accepted).</summary>
     Task<bool> HasActiveMemberAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
+    /// <summary>Tenants still in Provisioning that started before <paramref name="startedBefore"/> (the sweep, design §9).</summary>
+    Task<IReadOnlyList<TenantDto>> ListStaleProvisioningAsync(DateTime startedBefore, CancellationToken cancellationToken = default);
+
+    /// <summary>Active enterprise tenants, for keeping their realms in step with the settings (design §9a).</summary>
+    Task<IReadOnlyList<TenantDto>> ListActiveAsync(CancellationToken cancellationToken = default);
 }

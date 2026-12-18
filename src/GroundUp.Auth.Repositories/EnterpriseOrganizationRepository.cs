@@ -160,6 +160,22 @@ public sealed class EnterpriseOrganizationRepository : IEnterpriseOrganizationRe
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<TenantDto>> ListStaleProvisioningAsync(DateTime startedBefore, CancellationToken cancellationToken = default)
+        => (await EnterpriseTenants.AsNoTracking()
+                .Where(t => t.ProvisioningStartedAt != null && t.ProvisioningStartedAt < startedBefore)
+                .OrderBy(t => t.ProvisioningStartedAt)
+                .ToListAsync(cancellationToken))
+            .Select(AuthTenantMapper.ToDto).ToList();
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<TenantDto>> ListActiveAsync(CancellationToken cancellationToken = default)
+        => (await EnterpriseTenants.AsNoTracking()
+                .Where(t => t.IsActive && t.ProvisioningStartedAt == null && t.RealmName != null)
+                .OrderBy(t => t.Id)
+                .ToListAsync(cancellationToken))
+            .Select(AuthTenantMapper.ToDto).ToList();
+
+    /// <inheritdoc />
     public Task<bool> HasActiveMemberAsync(Guid tenantId, CancellationToken cancellationToken = default)
         => _context.Set<Membership>().AnyAsync(m => m.ScopeId == tenantId && m.Status == MembershipStatus.Active, cancellationToken);
 }

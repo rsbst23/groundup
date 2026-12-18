@@ -107,6 +107,23 @@ public sealed class AuthOptions
     public int CleanupIntervalMinutes { get; set; } = 5;
 
     /// <summary>
+    /// How often the enterprise provisioning sweep runs, in minutes (GU-69). Default: 5.
+    /// </summary>
+    public int EnterpriseSweepIntervalMinutes { get; set; } = 5;
+
+    /// <summary>
+    /// How long an enterprise organization may stay in Provisioning before the sweep removes it and its realm, in
+    /// minutes (GU-69). Far above a creation's duration (seconds). Default: 10.
+    /// </summary>
+    public int EnterpriseProvisioningTimeoutMinutes { get; set; } = 10;
+
+    /// <summary>
+    /// How often the sweep compares every enterprise realm's session times and password length with the settings
+    /// and fixes differences, in hours (GU-69: a missed settings event still reaches Keycloak). Default: 24.
+    /// </summary>
+    public int EnterpriseRealmCheckIntervalHours { get; set; } = 24;
+
+    /// <summary>
     /// Number of days to retain terminal AuthFlowState rows before hard deletion. Default: 7.
     /// Must be 0 or greater; validated on startup. 0 = delete immediately after termination.
     /// </summary>

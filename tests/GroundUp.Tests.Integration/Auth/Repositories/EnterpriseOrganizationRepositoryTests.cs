@@ -125,6 +125,27 @@ public sealed class EnterpriseOrganizationRepositoryTests : AuthIntegrationTestB
         result.Data.Status.Should().Be(InvitationStatus.Pending);
     }
 
+    [Fact]
+    public async Task TenantScopeHierarchy_LabelsEnterpriseOrganizations_AndThoseBeingCreated()
+    {
+        // GU-69 design §10: scope lists show the labels beside the name
+        var repository = CreateRepository();
+        var provisioning = (await repository.AddProvisioningAsync("Being made", $"tag-p-{Guid.NewGuid():N}"[..20], DateTime.UtcNow)).Data!;
+        var active = (await repository.AddProvisioningAsync("Ready", $"tag-a-{Guid.NewGuid():N}"[..20], DateTime.UtcNow)).Data!;
+        await repository.ActivateAsync(active.Id);
+        var standard = await SeedTenantAsync("Standard", $"tag-s-{Guid.NewGuid():N}"[..20]);
+        var hierarchy = new GroundUp.Auth.Data.Postgres.Scopes.TenantScopeHierarchy(Fixture.CreateContext());
+
+        var page = await hierarchy.GetChildrenAsync(
+            GroundUp.Core.Scopes.ScopeLevelKeys.System, GroundUp.Core.Scopes.ScopeIds.System,
+            new GroundUp.Core.Models.FilterParams { PageNumber = 1, PageSize = 10 }, [provisioning.Id, active.Id, standard]);
+
+        var tags = page.Items.ToDictionary(i => i.ScopeId, i => i.Tags);
+        tags[provisioning.Id].Should().Equal(TenantTags.Enterprise, TenantTags.Provisioning);
+        tags[active.Id].Should().Equal(TenantTags.Enterprise);
+        tags[standard].Should().BeNull();
+    }
+
     /// <summary>What step 7 writes: a pending user of the realm, its pending membership, the Admin role, the invitation; plus a shared-realm user with the same email.</summary>
     private async Task<(Guid PendingId, Guid SharedUserId)> SeedFirstAdminAsync(Guid tenantId, string realmName)
     {

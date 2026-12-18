@@ -8,7 +8,6 @@ using GroundUp.Auth.Services.Configuration;
 using GroundUp.Auth.Services.Invitations;
 using GroundUp.Auth.Services.Membership;
 using GroundUp.Auth.Services.Roles;
-using GroundUp.Auth.Services.Session;
 using GroundUp.Auth.Services.Token;
 using GroundUp.Core;
 using GroundUp.Core.Abstractions;
@@ -41,7 +40,7 @@ internal sealed class EnterpriseOrganizationService : IEnterpriseOrganizationSer
     private readonly FirstAdminInvitations _firstAdmins;
     private readonly IRoleGrantWriter _grants;
     private readonly ScopeAccessRevoker _accessRevoker;
-    private readonly ISessionPolicyProvider _sessions;
+    private readonly EnterpriseRealmSettingsResolver _realmSettings;
     private readonly ISettingsService _settings;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IValidator<CreateEnterpriseOrganizationDto> _validator;
@@ -62,7 +61,7 @@ internal sealed class EnterpriseOrganizationService : IEnterpriseOrganizationSer
         FirstAdminInvitations firstAdmins,
         IRoleGrantWriter grants,
         ScopeAccessRevoker accessRevoker,
-        ISessionPolicyProvider sessions,
+        EnterpriseRealmSettingsResolver realmSettings,
         ISettingsService settings,
         IUnitOfWork unitOfWork,
         IValidator<CreateEnterpriseOrganizationDto> validator,
@@ -82,7 +81,7 @@ internal sealed class EnterpriseOrganizationService : IEnterpriseOrganizationSer
         _firstAdmins = firstAdmins;
         _grants = grants;
         _accessRevoker = accessRevoker;
-        _sessions = sessions;
+        _realmSettings = realmSettings;
         _settings = settings;
         _unitOfWork = unitOfWork;
         _validator = validator;
@@ -164,7 +163,7 @@ internal sealed class EnterpriseOrganizationService : IEnterpriseOrganizationSer
             // 5. The realm; its undo is recorded first, so a create that failed after Keycloak made the realm still removes it (G5)
             undo.Push("delete the realm", ct => _provisioner.DeleteRealmAsync(realmName, ct));
             var realm = await _provisioner.CreateRealmAsync(
-                new EnterpriseRealmSpec(realmName, name, await RealmSettingsAsync(tenant.Id, cancellationToken),
+                new EnterpriseRealmSpec(realmName, name, await _realmSettings.GetAsync(tenant.Id, cancellationToken),
                     await GetStringAsync(EnterpriseSettingKeys.SmtpPassword, cancellationToken)),
                 cancellationToken);
             if (!realm.Success)
@@ -416,17 +415,6 @@ internal sealed class EnterpriseOrganizationService : IEnterpriseOrganizationSer
 
         _logger.LogInformation("Enterprise organization {TenantId}: Provisioning, realm {RealmName}", tenant.Id, tenant.RealmName);
         return OperationResult<TenantDto>.Ok(tenant);
-    }
-
-    private async Task<EnterpriseRealmSettings> RealmSettingsAsync(Guid tenantId, CancellationToken cancellationToken)
-    {
-        var policy = await _sessions.GetPolicyForTenantAsync(tenantId, cancellationToken);
-        var tokenSeconds = (int)policy.TokenLifetime.TotalSeconds;
-        var passwordLength = Math.Clamp(
-            await GetIntAsync(EnterpriseSettingKeys.PasswordMinLength, EnterpriseSettingKeys.PasswordMinLengthDefault, cancellationToken),
-            EnterpriseSettingKeys.PasswordMinLengthMin, EnterpriseSettingKeys.PasswordMinLengthMax);
-        return new EnterpriseRealmSettings(passwordLength,
-            new RealmSessionSpec(tokenSeconds, (int)policy.AbsoluteLifetime.TotalSeconds, tokenSeconds));
     }
 
     // ── Checks ────────────────────────────────────────────────────
