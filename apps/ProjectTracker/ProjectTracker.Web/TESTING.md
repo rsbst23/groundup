@@ -37,7 +37,7 @@ Parts 1 and 2 need a user who already exists (any user from the API guide); Part
 
 ### Words used
 
-- **Top bar:** **Project Tracker** (to the organization's **For you** page), **Create** (disabled until issues, GU-92), where the tab is (`My Test Org › Web Store`, or `System`), the gear, the profile menu, and **Requests**.
+- **Top bar:** **Project Tracker** (to the organization's **For you** page), **Create** (a new issue, GU-92; disabled outside an organization), where the tab is (`My Test Org › Web Store`, or `System`), the gear, the profile menu, and **Requests**.
 - **Gear** (**Administration**): the current organization's pages (**Members**, **Invitations**, **Join links**, **Roles**, **Policies**, **Settings**, **Projects**; **Access** in a child organization), the **System** pages for System Admins (**Members**, **Roles**, **Policies**, **Settings**, **Settings definitions**, **Organizations**), and **Developer** in development (**Setup**, **Diagnostics**, **Mailbox**). An item you lack the permission for is disabled; hover it to see which permission.
 - **Profile menu** (the person icon): who is signed in, **Switch organization**, **Session**, **Sign out** (this app and Keycloak). Signed out, the top bar shows **Sign in** instead.
 - **Sidebar:** work in the organization: **For you**, **Recent** and **Starred** (placeholders), and **Projects**: the five projects you opened last (the first five you can open until you have opened one), **Find a project** (name or key), **View all projects**, and **Create project**.
@@ -734,13 +734,64 @@ A project is the container of a team's work inside an organization, with its own
 **Record the result** in `.kiro/specs/phase-10r-projects/tasks.md`, tasks 6, 7, 8 and 9.
 
 ---
+
+## Part 14: Issues (GU-92)
+
+An issue is a piece of work in a project. Its key is the project's key and a number that counts up per project: `WS-1`, `WS-2`. A number is never given again, even after a delete, and when the project's key changes, its issues show the new key while their old addresses keep working. A project's **Issues** page lists them; clicking one opens it in a section to the right of the list, which narrows, as in Jira. Each issue also has a page of its own, `/{slug}/browse/WS-1`. Reading issues needs `projects.issues.read` in the project, creating `create`, changing `update`, deleting `delete`: a **Project Viewer** reads, a **Project Member** also creates and changes, the **Project Admin** also deletes. **Scripted:** `e2e/issues.spec.ts` runs steps 14.1 to 14.8. By hand, use Dana's `Tracker Org` from Part 13 and its project `Web Store` (`WS`, Private); Erin is the plain member Dana invited in 13.3.
+
+### 14.1 An issue from the list (Dana)
+1. As Dana, open `Web Store`. **Expected:** its **Issues** page: "No issues yet." and a **Create issue** button.
+2. **Create issue**. **Expected:** the dialog **Create issue**, with **Project** set to `Web Store (WS)`, **Title**, **Type** (Task), **Priority** (Medium), **Assignee** and **Description (optional)**.
+3. Title `Login fails on Safari`, Type **Bug**, Priority **High**. In **Assignee**, type `Da`. **Expected:** Dana is offered: the project's members are (Dana created it, so she is its Project Admin). **Create**.
+4. **Expected:** the address `…/projects/WS/issues?selectedIssue=WS-1`. The list shows `WS-1`, Bug, High, Dana, with its row highlighted, and the issue is open in a section to the right; the list stays visible beside it. Under the form: "Created by Dana on {date}".
+
+### 14.2 The section (Dana)
+1. Set **Status** to **In Progress**. **Expected:** **Save** and **Cancel** become enabled. **Cancel**. **Expected:** the status is To Do again and both buttons are disabled.
+2. **In Progress** again, **Save**. **Expected:** the row shows In Progress, and a line "Updated {date}" appears under "Created by". (Who updated is not shown: that comes with the audit trail, GU-39.)
+3. Close the section (**×**). **Expected:** the address loses `?selectedIssue=WS-1` and the list takes the whole width. Press the browser's **Back**. **Expected:** the issue opens again. Copy the address into a new tab. **Expected:** the same list with the same issue open.
+4. Make the window narrower than about 900 pixels. **Expected:** the section takes the whole width and the list is hidden; closing it shows the list.
+
+### 14.3 A field error (Dana)
+1. In the section, **Story points** `2000` and **Estimate (hours)** `1.25`, **Save**. **Expected:** under **Story points**: "'Story Points' must be between 0 and 1000. You entered 2000."; under **Estimate (hours)**: "At most one decimal place." (HTTP 400 `VALIDATION_FAILED`, with the correlation ID in the panel above **Save**).
+2. **Cancel**. **Expected:** both fields are empty again.
+
+### 14.4 From the top bar; search, filter and sort (Dana)
+1. Open **For you**, then the top bar's **Create**. **Expected:** the same dialog, with **Project** set to `Web Store`, the project you opened last. Title `Checkout button misaligned`, **Create**. **Expected:** you land on Web Store's list with `WS-2` open beside it.
+2. In **Search title or key**, type `WS-1`. **Expected:** only `WS-1` (the key is not stored, so `WS-1` and `1` both mean "number 1"). Type `checkout`. **Expected:** only `WS-2` (other text searches the title). Clear the search. **Expected:** `WS-2` then `WS-1`: newest first.
+3. **Status** **In Progress**. **Expected:** only `WS-1`. **All**, then click the **Key** column. **Expected:** `WS-1`, `WS-2` (by number: `WS-10` would come after `WS-9`). Click again. **Expected:** the other way round.
+
+### 14.5 The issue on its own page (Dana)
+1. In the section, **Open in full page** (the arrows next to **×**). **Expected:** `/tracker-org/browse/WS-2`, the project's header, Web Store highlighted in the sidebar, and the same form.
+2. Type the address with the key in lower case, `/tracker-org/browse/ws-2`. **Expected:** it opens, and the address becomes `…/browse/WS-2`.
+3. `/tracker-org/browse/WS-99`. **Expected:** "WS-99 does not exist, or you cannot open it." `/tracker-org/browse/nonsense`. **Expected:** "This page does not exist, or you cannot open it".
+4. Back on `WS-2`'s page, **All issues of Web Store**. **Expected:** the project's list.
+
+### 14.6 A new project key (Dana)
+1. **Project settings** › **Details**, **Key** `WEB`, **Save details**.
+2. Open `/tracker-org/browse/WS-1`. **Expected:** the issue opens and the address becomes `…/browse/WEB-1`.
+3. The project's list. **Expected:** `WEB-2` and `WEB-1`. **Create issue**, title `Third`. **Expected:** `WEB-3`: the numbers go on.
+
+### 14.7 A viewer and a member (Dana, Erin)
+1. As Dana, **Details** › **Access**: **Limited**, **Save access**. As Erin, open the project's list and `WEB-1`. **Expected:** she sees the issues; **Create issue** is disabled (hover: "Needs the permission projects.issues.create"); the section says "You can read this issue. Needs the permission projects.issues.update to change it." with every field disabled, and **Delete issue…** disabled.
+2. As Erin, the top bar's **Create**. **Expected:** under **Project**: "Needs the permission projects.issues.create in this project.", and **Create** disabled. **Cancel**.
+3. As Dana, **Access** **Open**, **Save access**. As Erin, reload. **Expected:** the fields are enabled; set **Priority** **Lowest** and **Save**. **Expected:** the row shows Lowest. **Delete issue…** stays disabled (hover: "Needs the permission projects.issues.delete").
+4. As Erin, type `Eri` in **Assignee**. **Expected:** Erin is not offered: she opens the project through its access level and is not on its **Members** page. Only people listed there can be assigned.
+
+### 14.8 Deleting an issue (Dana)
+1. Open `WEB-3`, **Delete issue…**. **Expected:** "Delete WEB-3?", saying its number is not given to another issue. **Delete**. **Expected:** the section closes and the list shows `WEB-2`, `WEB-1`.
+2. `/tracker-org/browse/WEB-3`. **Expected:** "WEB-3 does not exist, or you cannot open it."
+3. **Create issue**, title `Fourth`. **Expected:** `WEB-4`, not `WEB-3`.
+
+**Record the result** in `.kiro/specs/phase-10s-issues/tasks.md`, task 7.
+
+---
 ## Parts to Come
 
 | Part | Story | Page |
 |---|---|---|
 | 4 | GU-88 | Setup wizard (placeholder above) |
-| 14 | GU-92 | Sample data |
-| 15 | GU-93 | Diagnostics (health and the event log; the page exists with the checks of Part 1) |
+| 15 | (none yet) | Sample data: demo projects and issues for the walkthrough (GU-92 retired the old Customers, Orders and to-do items) |
+| 16 | GU-93 | Diagnostics (health and the event log; the page exists with the checks of Part 1) |
 
 ---
 

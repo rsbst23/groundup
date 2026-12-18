@@ -83,7 +83,7 @@ Base controllers, middleware (exception handling, correlation ID), health checks
 
 ### ProjectTracker.Api
 
-Project Tracker's API (GU-114), an ASP.NET Core application built on all framework modules. It is the reference for how applications use GroundUp. Its migrations (`Data/Migrations`) and its dev names (database `project_tracker`, realm `project-tracker`) are its own.
+Project Tracker's API (GU-114), an ASP.NET Core application built on all framework modules. It is the reference for how applications use GroundUp. Its migrations (`Data/Migrations`) and its dev names (database `project_tracker`, realm `project-tracker`) are its own. Its data is projects (the scopes of its Project level, with their keys and old keys, GU-113) and issues (GU-92): tenant-scoped, audited and soft-deleted, with a number per project that is allocated in one transaction (`ExecuteUpdate` on the project's counter) and never given again, and checked by its own service at the issue's project. The earlier sample data (customers, orders, to-do items) is gone; the framework's tests keep their own entities on the test host.
 
 ### ProjectTracker.Web
 

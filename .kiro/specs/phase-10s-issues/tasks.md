@@ -40,10 +40,10 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
   - [x] 6.1 Route `/$org/browse/$issueKey` (resolve the project from the key, old keys replaced, not found)
   - [x] 6.2 The Create dialog (project, title, type, priority, assignee with the people search, description); the top bar's **Create** enabled; after creating, the list with the new issue open
   - [x] 6.3 Web unit tests (key splitting, the dialog's project default)
-- [ ] 7. Walkthrough material
-  - [ ] 7.1 TESTING.md Part 14 "Issues" (Sample data and Diagnostics renumbered 15 and 16); e2e `issues.spec.ts`; the e2e README
-  - [ ] 7.2 ARCHITECTURE.md (Project Tracker's data), BUILD_PHASES.md; Jira comment on GU-92
-  - [ ] 7.3 All suites and e2e green
+- [x] 7. Walkthrough material
+  - [x] 7.1 TESTING.md Part 14 "Issues" (Sample data and Diagnostics renumbered 15 and 16); e2e `issues.spec.ts`; the e2e README
+  - [x] 7.2 ARCHITECTURE.md (Project Tracker's data), BUILD_PHASES.md; Jira comment on GU-92
+  - [x] 7.3 All suites and e2e green
   - **Stop: Rob walks Part 14. Open the PR.**
 
 ## After the last merge
