@@ -51,8 +51,9 @@ public sealed class IdentityBootstrapRepository : IIdentityBootstrapRepository
     /// <inheritdoc />
     public async Task<UserDto?> FindUserByEmailAsync(string email, CancellationToken cancellationToken = default)
         => await _context.Set<User>().AsNoTracking()
-            .Where(u => u.Email == email)
-            .Select(u => new UserDto(u.Id, u.ExternalUserId, u.Email, u.DisplayName, u.IsActive, u.MergedIntoUserId))
+            // The first System Admin is a shared-realm account (GU-69)
+            .Where(u => u.RealmName == null && u.Email == email)
+            .Select(u => new UserDto(u.Id, u.ExternalUserId, u.Email, u.DisplayName, u.IsActive, u.MergedIntoUserId, u.RealmName))
             .FirstOrDefaultAsync(cancellationToken);
 
     /// <inheritdoc />

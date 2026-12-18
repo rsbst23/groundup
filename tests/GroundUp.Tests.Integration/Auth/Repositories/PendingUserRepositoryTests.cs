@@ -24,9 +24,28 @@ public sealed class PendingUserRepositoryTests : AuthIntegrationTestBase
         var mergedId = await SeedPendingUserAsync(email.ToUpperInvariant());
         await DbContext.Users.Where(u => u.Id == mergedId).ExecuteUpdateAsync(s => s.SetProperty(u => u.MergedIntoUserId, Guid.NewGuid()));
 
-        var result = await CreateUserRepository().GetUnlinkedByEmailAsync(email.ToUpperInvariant());
+        var result = await CreateUserRepository().GetUnlinkedByEmailAsync(email.ToUpperInvariant(), realmName: null);
 
         result.Data.Should().ContainSingle().Which.Id.Should().Be(pendingId);
+    }
+
+    [Fact]
+    public async Task EmailLookups_SearchOneRealmOnly()
+    {
+        // GU-69: the same email in the shared realm and in an enterprise realm is two users
+        var email = $"realm-{Guid.NewGuid():N}@example.com";
+        var realm = $"org-{Guid.NewGuid():N}";
+        var sharedId = await SeedPendingUserAsync(email);
+        var enterpriseId = await SeedPendingUserAsync(email);
+        await DbContext.Users.Where(u => u.Id == enterpriseId).ExecuteUpdateAsync(s => s.SetProperty(u => u.RealmName, realm));
+        var repository = CreateUserRepository();
+
+        (await repository.GetUnlinkedByEmailAsync(email, realmName: null)).Data.Should().ContainSingle().Which.Id.Should().Be(sharedId);
+        (await repository.GetUnlinkedByEmailAsync(email, realm)).Data.Should().ContainSingle().Which.Id.Should().Be(enterpriseId);
+        (await repository.GetAllByEmailAsync(email, realmName: null)).Data.Should().ContainSingle().Which.Id.Should().Be(sharedId);
+        (await repository.GetAllByEmailAsync(email, realm)).Data.Should().ContainSingle().Which.RealmName.Should().Be(realm);
+        (await repository.GetByEmailAsync(email, realm)).Data!.Id.Should().Be(enterpriseId);
+        (await repository.GetByEmailAsync(email, "org-other")).StatusCode.Should().Be(404);
     }
 
     [Fact]

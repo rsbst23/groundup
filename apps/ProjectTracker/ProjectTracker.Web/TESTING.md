@@ -35,6 +35,7 @@ Parts 1 and 2 need a user who already exists (any user from the API guide); Part
 | 10 | Implicit access: private and open projects, who sees what and why (GU-116; partly scripted in e2e/) | Alice, in My Test Org |
 | 11 | Addresses and the shell: links in new tabs, project keys, an organization on its own host, System on any host (GU-117; scripted in e2e/) | Alice, in My Test Org |
 | 15 | Logs and traces: a request by its correlation ID in the dashboard and the log file, a sign-in's trace through Postgres and Keycloak, two tabs' scopes (GU-123) | the founder, in Log Org |
+| 16 | Enterprise organizations: one with its own realm, its first admin's invitation on its host, Resend, Revoke, Invite (GU-69 part 1; scripted in e2e/) | Sam, at System |
 
 ### Running one part on its own
 
@@ -898,13 +899,56 @@ The API logs through `ILogger<T>` with Serilog underneath. Each request gives on
 **Record the result** in `.kiro/specs/phase-10u-observability/tasks.md`, task 6.
 
 ---
+## Part 16: Enterprise Organizations (GU-69, Part 1)
+
+An enterprise organization is for a company that manages its own accounts. It gets its own Keycloak realm (`org-{its id}`), so its users, passwords, sessions, signing keys and login rules are separate from every other organization's, and offboarding it deletes the realm. A System Admin creates it (or, with `auth.enterprise.creation` set to `verified-users`, any person with a verified email, from the Session page) and does not become a member: its first admin is invited by email, with a link on the organization's own host (`acme.localhost:5173`). The realm is created with the API's provisioning client (`project-tracker-provisioning`, made by the setup wizard, allowed only to create realms), and takes its password length and session times from the settings. Signing in on the organization's host, and the first admin accepting, are part 2 (not yet built): this part ends at the invitation. Scripted in `e2e/enterprise.spec.ts`.
+
+**Prerequisites**
+- **Setup:** S0. The dev seeder sets, at System, `auth.application.public-url` to `http://localhost:5173` (the organization's address is made from it), `auth.enterprise.password-min-length` to `8` (so `!Password1` works in the realm; the default is 15) and `auth.session.token-lifetime-minutes` to `120`. **Check:** as Sam, gear › System **Settings**, **Search name or key** `enterprise`: **Enterprise Realm Minimum Password Length** is 8.
+- **Data:** none. Use a new name each run (`Acme`, then `Acme 2`): a slug can be used once, and the dev limit `auth.enterprise.max-organizations` is 50.
+- **Starting mid-part:** 16.3 to 16.5 need the organization from 16.1; 16.6 needs any enterprise organization.
+
+**You end:** Sam, at System.
+
+### 16.1 Sam creates one
+1. Sign in as Sam. Gear › System **Organizations**. **Expected:** a **New enterprise organization** button above the list.
+2. **New enterprise organization**, **Organization name** `Acme`. **Expected:** **Slug** fills in as `acme`, with "Its address: http://acme.localhost:5173" under it. Change the slug and the address follows; typing more of the name no longer replaces a slug you changed.
+3. **First admin's email** `first-admin@example.com`, **Create**. **Expected:** "Enterprise organization Acme created. An invitation was sent to its first admin, first-admin@example.com." and its address. **Done**.
+4. **Expected:** `Acme` in the list with an **Enterprise** chip and a **First admin** button. Sam is not a member: Acme is not under the profile menu's **Switch organization**.
+
+### 16.2 Its realm
+1. Open the Keycloak console (http://localhost:8080, `admin` / `admin`), the realm list (top left). **Expected:** a realm `org-…` with the display name `Acme`, next to `project-tracker`.
+2. In it, **Authentication** › **Policies** › **Password policy**. **Expected:** minimum length 8, not username, not email, password history 5. **Realm settings** › **Sessions**: **SSO Session Idle** 2 hours (the token lifetime of 120 minutes). **Clients**: `project-tracker-app`, its redirect URI `http://acme.localhost:5173/auth/callback`.
+3. **Users**. **Expected:** none. The shared realm's people (Alice, Sam) have no account here.
+
+### 16.3 The invitation
+1. Gear › Developer › **Mailbox**. **Expected:** an email to `first-admin@example.com` for `Acme`, role **Tenant Admin**. Hover **Open the invitation**: the link starts `http://acme.localhost:5173/invite/`. Do not open it: accepting is part 2.
+2. Back on **Organizations**, **First admin** on Acme's row. **Expected:** `first-admin@example.com · Pending`, when it was invited and when the link expires.
+
+### 16.4 Resend and revoke
+1. **Resend**. **Expected:** "The invitation was sent again with a new link." The Mailbox has a second email with a different link; the first link no longer works.
+2. **Revoke**. **Expected:** "The invitation was revoked; its link no longer works.", the status **Revoked**, and **Resend** and **Revoke** gone.
+3. **First admin's email** `second-admin@example.com`, **Invite**. **Expected:** "An invitation was sent to second-admin@example.com.", status **Pending**, and the email in the Mailbox, its link on `acme.localhost:5173`. **Close**.
+
+### 16.5 Refusals
+1. **New enterprise organization**, name `Acme Again`, **Slug** `acme`, any email, **Create**. **Expected:** "An organization already uses this slug." The slug is the organization's host, so the API never picks a free one for you. **Cancel**.
+2. In a private window, sign in as Alice and open **Session**. **Expected:** no **Create an enterprise organization** panel: with the default `auth.enterprise.creation` (`system-admins`) only System Admins create them, and the API refuses Alice too (`GET /api/organizations/enterprise/creation` says `SYSTEM_ADMIN_REQUIRED`).
+
+### 16.6 Optional: people who create their own
+1. As Sam, gear › System **Settings**, **Who May Create Enterprise Organizations** (`auth.enterprise.creation`), set System to `verified-users`.
+2. As Alice (verified email), reload **Session**. **Expected:** a **Create an enterprise organization** panel; its button opens the same dialog. **Enterprise Organizations per Person** (`auth.enterprise.max-per-creator`, 1) limits how many one person may create: a second **Create** says "You have reached your limit of enterprise organizations."
+3. Set `auth.enterprise.creation` back to `system-admins`.
+
+**Record the result** in `.kiro/specs/phase-10v-enterprise-organizations/tasks.md`, task 9.
+
+---
 ## Parts to Come
 
 | Part | Story | Page |
 |---|---|---|
 | 4 | GU-88 | Setup wizard (placeholder above) |
-| 16 | (none yet) | Sample data: demo projects and issues for the walkthrough (GU-92 retired the old Customers, Orders and to-do items) |
-| 17 | GU-93 | Diagnostics (health and the event log; the page exists with the checks of Part 1) |
+| 17 | (none yet) | Sample data: demo projects and issues for the walkthrough (GU-92 retired the old Customers, Orders and to-do items) |
+| 18 | GU-93 | Diagnostics (health and the event log; the page exists with the checks of Part 1) |
 
 ---
 
@@ -919,4 +963,5 @@ The API logs through `ILogger<T>` with Serilog underneath. Each request gives on
 | The browser opened before the API was ready, and the page says the API is not reachable | Reload once the API's console shows "Now listening on" |
 | `npm run dev` fails with "Port 5173 is in use" | Another dev server is running. Stop it; the port is fixed because Keycloak only accepts that address |
 | After signing in, the top bar still shows **Sign in** | You signed in through Swagger on port 5000. Use Swagger on port 5173 (step 1.3.1) so the cookie is set for the web app |
+| An enterprise organization's realm sends no email, and the API logged "The shared realm's SMTP server needs a password" | Keycloak never returns an SMTP password, so a new realm copies the shared realm's SMTP settings without it. Set the secret System setting `auth.enterprise.smtp-password` to the SMTP password before creating the organization; for a realm that already exists, enter the password in its **Realm settings** › **Email** in the Keycloak console. The dev Mailpit needs no password |
 | A page you added goes to the API instead of the app | Its path starts with a proxied prefix; see the rules in README.md |

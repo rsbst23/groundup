@@ -171,6 +171,94 @@ public sealed class DefaultAuthSettingsSeeder : IDataSeeder
             MaxValue: SessionSettingKeys.AbsoluteLifetimeMax.ToString(CultureInfo.InvariantCulture)),
             cancellationToken);
 
+        await SeedEnterpriseDefinitionsAsync(cancellationToken);
+
         _logger.LogInformation("Auth settings definitions seeded successfully");
+    }
+
+    /// <summary>The enterprise organization settings (GU-69), all at System level.</summary>
+    private async Task SeedEnterpriseDefinitionsAsync(CancellationToken cancellationToken)
+    {
+        await _settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
+            Key: EnterpriseSettingKeys.PublicUrl,
+            DataType: SettingDataType.String,
+            DefaultValue: "",
+            DisplayName: "Public URL",
+            Description: "The shared host's address as people type it, for example https://example.com. An organization's own address adds its slug before the host (https://acme.example.com). Required for enterprise organizations; its host must be the default domain.",
+            Category: "Application",
+            GroupKey: "auth.application",
+            GroupDisplayName: "Auth Application",
+            AllowedLevelKeys: ["system"],
+            RegexPattern: @"^$|^https?://[a-z0-9.-]+(:[0-9]{1,5})?/?$",
+            ValidationMessage: "An address such as https://example.com: a scheme and a lower-case host, with no path."),
+            cancellationToken);
+
+        await _settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
+            Key: EnterpriseSettingKeys.Creation,
+            DataType: SettingDataType.String,
+            DefaultValue: EnterpriseSettingKeys.CreationSystemAdmins,
+            DisplayName: "Who May Create Enterprise Organizations",
+            Description: $"'{EnterpriseSettingKeys.CreationSystemAdmins}': System Admins only. '{EnterpriseSettingKeys.CreationVerifiedUsers}': anyone signed in whose email the identity provider verified (self-service). Each enterprise organization gets its own identity provider realm.",
+            Category: "Enterprise",
+            GroupKey: "auth.enterprise",
+            GroupDisplayName: "Enterprise Organizations",
+            AllowedLevelKeys: ["system"],
+            RegexPattern: $"^({EnterpriseSettingKeys.CreationSystemAdmins}|{EnterpriseSettingKeys.CreationVerifiedUsers})$",
+            ValidationMessage: $"'{EnterpriseSettingKeys.CreationSystemAdmins}' or '{EnterpriseSettingKeys.CreationVerifiedUsers}'."),
+            cancellationToken);
+
+        await _settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
+            Key: EnterpriseSettingKeys.MaxOrganizations,
+            DataType: SettingDataType.Int,
+            DefaultValue: EnterpriseSettingKeys.MaxOrganizationsDefault.ToString(CultureInfo.InvariantCulture),
+            DisplayName: "Maximum Enterprise Organizations",
+            Description: "The most enterprise organizations this deployment holds, counting those being created. Each has its own realm; a Keycloak cluster handles a few hundred.",
+            Category: "Enterprise",
+            GroupKey: "auth.enterprise",
+            GroupDisplayName: "Enterprise Organizations",
+            AllowedLevelKeys: ["system"],
+            MinValue: "0"),
+            cancellationToken);
+
+        await _settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
+            Key: EnterpriseSettingKeys.MaxPerCreator,
+            DataType: SettingDataType.Int,
+            DefaultValue: EnterpriseSettingKeys.MaxPerCreatorDefault.ToString(CultureInfo.InvariantCulture),
+            DisplayName: "Enterprise Organizations per Person",
+            Description: "The most enterprise organizations one person who is not a System Admin may have created, so self-service cannot fill the deployment's limit.",
+            Category: "Enterprise",
+            GroupKey: "auth.enterprise",
+            GroupDisplayName: "Enterprise Organizations",
+            AllowedLevelKeys: ["system"],
+            MinValue: "0"),
+            cancellationToken);
+
+        await _settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
+            Key: EnterpriseSettingKeys.PasswordMinLength,
+            DataType: SettingDataType.Int,
+            DefaultValue: EnterpriseSettingKeys.PasswordMinLengthDefault.ToString(CultureInfo.InvariantCulture),
+            DisplayName: "Enterprise Realm Minimum Password Length",
+            Description: "The shortest password enterprise realms accept. 15 follows NIST SP 800-63B for a password used alone; there are no composition rules. A change reaches existing realms and applies at each person's next password change.",
+            Category: "Enterprise",
+            GroupKey: "auth.enterprise",
+            GroupDisplayName: "Enterprise Organizations",
+            AllowedLevelKeys: ["system"],
+            MinValue: EnterpriseSettingKeys.PasswordMinLengthMin.ToString(CultureInfo.InvariantCulture),
+            MaxValue: EnterpriseSettingKeys.PasswordMinLengthMax.ToString(CultureInfo.InvariantCulture)),
+            cancellationToken);
+
+        await _settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
+            Key: EnterpriseSettingKeys.SmtpPassword,
+            DataType: SettingDataType.String,
+            DefaultValue: "",
+            DisplayName: "Enterprise Realm SMTP Password",
+            Description: "The SMTP password enterprise realms use when the shared realm's SMTP server needs one. Keycloak never returns the shared realm's password, so it is set here. Encrypted at rest.",
+            Category: "Enterprise",
+            GroupKey: "auth.enterprise",
+            GroupDisplayName: "Enterprise Organizations",
+            AllowedLevelKeys: ["system"],
+            IsSecret: true,
+            IsEncrypted: true),
+            cancellationToken);
     }
 }

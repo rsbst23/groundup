@@ -1,3 +1,4 @@
+using GroundUp.Auth.Services.Enterprise;
 using FluentValidation;
 using GroundUp.Auth.Core.Abstractions;
 using GroundUp.Auth.Core.Dtos;
@@ -228,6 +229,17 @@ public static class AuthServiceCollectionExtensions
         // Accepting invitations: the public start (the token is the credential) and the callback
         services.AddScoped<IInvitationAcceptanceService, InvitationAcceptanceService>();
         services.AddScoped<IFlowHandler, InvitationFlowHandler>();
+
+        // Enterprise organizations (GU-69): a realm each, the first admin invited by email. The service checks who
+        // may create one itself (a setting decides), so it is not wrapped by AddAuthorized
+        services.AddScoped<IValidator<CreateEnterpriseOrganizationDto>, CreateEnterpriseOrganizationDtoValidator>();
+        services.AddScoped<FirstAdminInvitations>();
+        services.AddScoped<IEnterpriseOrganizationService, EnterpriseOrganizationService>();
+        services.AddScoped<EnterpriseRealmSettingsResolver>();
+        services.AddScoped<EnterpriseRealmMaintenance>();
+        // Unfinished creations removed and realms kept in step with the settings (design §9, §9a)
+        services.AddHostedService<EnterpriseProvisioningSweeper>();
+        services.AddScoped<IEventHandler<SettingChangedEvent>, EnterpriseRealmSettingsSync>();
         // Join links (GU-68): admin service behind the proxy, public start, callback
         services.AddScoped<IValidator<CreateJoinLinkDto>, CreateJoinLinkDtoValidator>();
         services.AddAuthorized<IJoinLinkService, JoinLinkService>();

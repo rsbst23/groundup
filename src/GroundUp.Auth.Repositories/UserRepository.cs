@@ -42,12 +42,13 @@ public sealed class UserRepository : BaseRepository<User, UserDto>, IUserReposit
     /// <inheritdoc />
     public async Task<OperationResult<UserDto>> GetByEmailAsync(
         string email,
+        string? realmName,
         CancellationToken cancellationToken = default)
     {
         var normalizedEmail = email.ToLower();
 
         var entity = await DbSet.AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Email.ToLower() == normalizedEmail, cancellationToken);
+            .FirstOrDefaultAsync(u => u.RealmName == realmName && u.Email.ToLower() == normalizedEmail, cancellationToken);
 
         if (entity is null)
             return OperationResult<UserDto>.NotFound();
@@ -58,12 +59,13 @@ public sealed class UserRepository : BaseRepository<User, UserDto>, IUserReposit
     /// <inheritdoc />
     public async Task<OperationResult<List<UserDto>>> GetAllByEmailAsync(
         string email,
+        string? realmName,
         CancellationToken cancellationToken = default)
     {
         var normalizedEmail = email.Trim().ToLower();
 
         var entities = await DbSet.AsNoTracking()
-            .Where(u => u.MergedIntoUserId == null && u.Email.ToLower() == normalizedEmail)
+            .Where(u => u.RealmName == realmName && u.MergedIntoUserId == null && u.Email.ToLower() == normalizedEmail)
             .OrderBy(u => u.CreatedAt)
             .ToListAsync(cancellationToken);
 
@@ -73,13 +75,15 @@ public sealed class UserRepository : BaseRepository<User, UserDto>, IUserReposit
     /// <inheritdoc />
     public async Task<OperationResult<List<UserDto>>> GetUnlinkedByEmailAsync(
         string email,
+        string? realmName,
         CancellationToken cancellationToken = default)
     {
-        // lower() matches the IX_AuthUsers_Email_Lower expression index
+        // ("RealmName", lower("Email")) matches the IX_AuthUsers_RealmName_Email_Lower expression index
         var normalizedEmail = email.Trim().ToLower();
 
         var entities = await DbSet.AsNoTracking()
-            .Where(u => u.ExternalUserId == null
+            .Where(u => u.RealmName == realmName
+                && u.ExternalUserId == null
                 && u.MergedIntoUserId == null
                 && u.Email.ToLower() == normalizedEmail)
             .OrderBy(u => u.CreatedAt)

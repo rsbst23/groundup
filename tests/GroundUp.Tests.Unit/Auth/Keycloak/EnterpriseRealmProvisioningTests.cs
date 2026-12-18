@@ -1,0 +1,89 @@
+using System.Text.Json.Nodes;
+using FluentAssertions;
+using GroundUp.Auth.Core;
+using GroundUp.Auth.Core.Dtos;
+using GroundUp.Auth.Keycloak;
+using GroundUp.Services.Setup.Keycloak;
+
+namespace GroundUp.Tests.Unit.Auth.Keycloak;
+
+/// <summary>
+/// GU-69: enterprise realm names, and the representations the provisioner sends (the Keycloak integration tests
+/// read them back from a real Keycloak).
+/// </summary>
+public sealed class EnterpriseRealmProvisioningTests
+{
+    private static readonly EnterpriseRealmSettings Settings = new(15, new RealmSessionSpec(900, 28800, 900));
+
+    [Fact]
+    public void For_IsOrgAndTheIdInHex_AndIsAnEnterpriseRealm()
+    {
+        var id = Guid.Parse("01a28774-f0a0-704a-a21f-1dc9fc58cf7f");
+
+        var name = EnterpriseRealmNames.For(id);
+
+        name.Should().Be("org-01a28774f0a0704aa21f1dc9fc58cf7f");
+        EnterpriseRealmNames.IsEnterpriseRealm(name).Should().BeTrue();
+    }
+
+    [Fact]
+    public void For_ItsAdminClientInMaster_IsOneTheWizardKeepsRolesFor()
+    {
+        // The wizard step keeps the provisioning client's roles on these clients only; the two rules must agree
+        var name = EnterpriseRealmNames.For(Guid.NewGuid());
+
+        KeycloakAdminHttpClient.IsEnterpriseRealmAdminClient($"{name}-realm").Should().BeTrue();
+        KeycloakAdminHttpClient.IsEnterpriseRealmAdminClient("project-tracker-realm").Should().BeFalse();
+        KeycloakAdminHttpClient.IsEnterpriseRealmAdminClient("master-realm").Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("master")]
+    [InlineData("project-tracker")]
+    [InlineData("org-acme")]
+    [InlineData("org-01A28774F0A0704AA21F1DC9FC58CF7F")]
+    [InlineData("org-01a28774f0a0704aa21f1dc9fc58cf7")]
+    [InlineData(null)]
+    public void IsEnterpriseRealm_AnythingElse_IsNot(string? realmName)
+        => EnterpriseRealmNames.IsEnterpriseRealm(realmName).Should().BeFalse();
+
+    [Fact]
+    public void PasswordPolicy_LengthNoUsernameNoEmailNoReuse_NoCompositionRules()
+        => KeycloakIdentityProviderProvisioner.PasswordPolicy(8)
+            .Should().Be("length(8) and notUsername and notEmail and passwordHistory(5)");
+
+    [Fact]
+    public void BuildRealm_SmtpPasswordGiven_IsSet()
+    {
+        var realm = KeycloakIdentityProviderProvisioner.BuildRealm(
+            new EnterpriseRealmSpec(EnterpriseRealmNames.For(Guid.NewGuid()), "Acme", Settings, SmtpPassword: "pw"),
+            new JsonObject { ["host"] = "smtp.example.test", ["auth"] = "true" });
+
+        realm["smtpServer"]!["password"]!.GetValue<string>().Should().Be("pw");
+        realm["registrationAllowed"]!.GetValue<bool>().Should().BeTrue();
+        realm["verifyEmail"]!.GetValue<bool>().Should().BeTrue();
+        realm["ssoSessionMaxLifespan"]!.GetValue<int>().Should().Be(28800, "Keycloak's field name, not ssoSessionMaxLifetime");
+    }
+
+    [Fact]
+    public void BuildRealm_NoSmtp_HasNoSmtpServer()
+    {
+        var realm = KeycloakIdentityProviderProvisioner.BuildRealm(
+            new EnterpriseRealmSpec(EnterpriseRealmNames.For(Guid.NewGuid()), "Acme", Settings, SmtpPassword: "pw"), smtpServer: null);
+
+        realm.ContainsKey("smtpServer").Should().BeFalse();
+    }
+
+    [Fact]
+    public void BuildAppClient_PublicPkceStandardFlowOnly_ExactAddresses()
+    {
+        var client = KeycloakIdentityProviderProvisioner.BuildAppClient(new AppClientSpec(
+            "app", ["http://acme.localhost:5173/auth/callback"], ["http://acme.localhost:5173/"], ["http://acme.localhost:5173"]));
+
+        client["standardFlowEnabled"]!.GetValue<bool>().Should().BeTrue();
+        client["implicitFlowEnabled"]!.GetValue<bool>().Should().BeFalse();
+        client["directAccessGrantsEnabled"]!.GetValue<bool>().Should().BeFalse();
+        client["attributes"]!["pkce.code.challenge.method"]!.GetValue<string>().Should().Be("S256");
+        client["redirectUris"]!.AsArray().Select(u => u!.GetValue<string>()).Should().Equal("http://acme.localhost:5173/auth/callback");
+    }
+}

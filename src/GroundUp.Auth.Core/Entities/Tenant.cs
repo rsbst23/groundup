@@ -55,6 +55,13 @@ public sealed class Tenant : BaseEntity, IAuditable, ISoftDeletable
     public bool IsActive { get; set; } = true;
 
     /// <summary>
+    /// Set while an enterprise organization is being created (GU-69): its realm, client and first admin
+    /// are not all in place yet. Such a tenant is also inactive, so its host and address do not resolve.
+    /// Null once it is Active. The provisioning sweep removes tenants left with an old value.
+    /// </summary>
+    public DateTime? ProvisioningStartedAt { get; set; }
+
+    /// <summary>
     /// The role given to people who join this tenant through the default-tenant sign-in or
     /// sign-up (GU-95). Stored by id, so renaming the role does not affect it. Null for none.
     /// Never a built-in role.

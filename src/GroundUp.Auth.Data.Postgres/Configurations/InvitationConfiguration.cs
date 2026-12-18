@@ -19,6 +19,7 @@ public class InvitationConfiguration : IEntityTypeConfiguration<Invitation>
         builder.Property(e => e.NormalizedEmail).IsRequired().HasMaxLength(320);
         builder.Property(e => e.TokenHash).IsRequired().HasMaxLength(64);
         builder.Property(e => e.Status).HasConversion<int>();
+        builder.Property(e => e.Kind).HasConversion<int>().HasDefaultValue(InvitationKind.Member);
 
         // The token is looked up by its hash
         builder.HasIndex(e => e.TokenHash).IsUnique();
@@ -29,6 +30,13 @@ public class InvitationConfiguration : IEntityTypeConfiguration<Invitation>
             .IsUnique()
             .HasFilter($"\"Status\" = {(int)InvitationStatus.Pending} AND NOT \"IsDeleted\"")
             .HasDatabaseName("IX_AuthInvitations_TenantId_NormalizedEmail_Pending");
+
+        // At most one first-admin invitation pending or accepted per organization (GU-69). A revoked one
+        // can be replaced while the organization has no admin.
+        builder.HasIndex(e => e.TenantId)
+            .IsUnique()
+            .HasFilter($"\"Kind\" = {(int)InvitationKind.FirstAdmin} AND \"Status\" IN ({(int)InvitationStatus.Pending}, {(int)InvitationStatus.Accepted}) AND NOT \"IsDeleted\"")
+            .HasDatabaseName("IX_AuthInvitations_TenantId_FirstAdmin");
 
         builder.HasIndex(e => new { e.TenantId, e.UserId });
 

@@ -43,3 +43,38 @@ export async function ensureKeycloakUser(user: TestUser): Promise<void> {
     throw new Error(`Creating ${user.email} in Keycloak failed: ${response.status} ${await response.text()}`);
   }
 }
+
+/** A realm as Keycloak's admin API returns it (the fields the tests read), or null when it does not exist. */
+export interface KeycloakRealm {
+  realm: string;
+  enabled: boolean;
+  displayName?: string;
+  passwordPolicy?: string;
+  ssoSessionIdleTimeout?: number;
+  registrationAllowed?: boolean;
+}
+
+export async function getRealm(name: string): Promise<KeycloakRealm | null> {
+  const token = await adminToken();
+  const response = await fetch(`${KEYCLOAK}/admin/realms/${encodeURIComponent(name)}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (response.status === 404) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error(`Reading realm ${name} failed: ${response.status}`);
+  }
+  return (await response.json()) as KeycloakRealm;
+}
+
+/** Deletes a realm a test created (an enterprise organization's); one that is already gone is fine. */
+export async function deleteRealm(name: string): Promise<void> {
+  // Only an enterprise organization's realm: never the shared realm or master
+  if (!/^org-[0-9a-f]{32}$/.test(name)) {
+    throw new Error(`Refusing to delete realm ${name}: not an enterprise organization's realm`);
+  }
+  const token = await adminToken();
+  const response = await fetch(`${KEYCLOAK}/admin/realms/${name}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+  if (!response.ok && response.status !== 404) {
+    throw new Error(`Deleting realm ${name} failed: ${response.status}`);
+  }
+}

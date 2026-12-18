@@ -18,6 +18,7 @@ namespace GroundUp.Auth.Core.Dtos;
 /// <param name="AcceptedAt">When it was accepted.</param>
 /// <param name="RevokedAt">When it was revoked.</param>
 /// <param name="CreatedAt">When it was created.</param>
+/// <param name="Kind">A member's invitation, or an enterprise organization's first admin's (GU-69).</param>
 public sealed record InvitationDto(
     Guid Id,
     Guid TenantId,
@@ -31,4 +32,5 @@ public sealed record InvitationDto(
     Guid? AcceptedByUserId,
     DateTime? AcceptedAt,
     DateTime? RevokedAt,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    InvitationKind Kind = InvitationKind.Member);

@@ -144,6 +144,32 @@ public sealed class DevToolsTests
         await RemoveValueAsync(db, definitionId, levelId);
     }
 
+    [Theory]
+    [InlineData(EnterpriseSettingKeys.PublicUrl, DevSettingsSeeder.PublicUrl)]
+    [InlineData(EnterpriseSettingKeys.PasswordMinLength, "8")]
+    [InlineData(SessionSettingKeys.TokenLifetimeMinutes, "120")]
+    public async Task Seeder_SetsTheEnterpriseDevValues_WhenMissing(string key, string expected)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProjectTrackerDbContext>();
+        var (definitionId, levelId) = await EnsureDefinitionAndSystemLevelAsync(db, key);
+        var seeder = new DevSettingsSeeder(db, NullLogger<DevSettingsSeeder>.Instance);
+        var before = await ValueAsync(db, definitionId, levelId);
+
+        await RemoveValueAsync(db, definitionId, levelId);
+        await seeder.SeedAsync();
+
+        (await ValueAsync(db, definitionId, levelId)).Should().Be(expected);
+        if (before is not null)
+        {
+            await SetValueAsync(db, definitionId, levelId, before);
+        }
+        else
+        {
+            await RemoveValueAsync(db, definitionId, levelId);
+        }
+    }
+
     // ── Helpers ───────────────────────────────────────────────────
 
     private static DevEmail Email(string to) =>
@@ -171,7 +197,7 @@ public sealed class DevToolsTests
     }
 
     /// <summary>The setting definition and the System level, created when the host's seeders have not.</summary>
-    private static async Task<(Guid DefinitionId, Guid LevelId)> EnsureDefinitionAndSystemLevelAsync(ProjectTrackerDbContext db)
+    private static async Task<(Guid DefinitionId, Guid LevelId)> EnsureDefinitionAndSystemLevelAsync(ProjectTrackerDbContext db, string key = InvitationSettingKeys.AcceptUrl)
     {
         var level = await db.Set<ScopeLevel>().FirstOrDefaultAsync(l => l.Key == ScopeLevelKeys.System);
         if (level is null)
@@ -180,15 +206,15 @@ public sealed class DevToolsTests
             db.Set<ScopeLevel>().Add(level);
         }
 
-        var definition = await db.Set<SettingDefinition>().FirstOrDefaultAsync(d => d.Key == InvitationSettingKeys.AcceptUrl);
+        var definition = await db.Set<SettingDefinition>().FirstOrDefaultAsync(d => d.Key == key);
         if (definition is null)
         {
             definition = new SettingDefinition
             {
-                Key = InvitationSettingKeys.AcceptUrl,
+                Key = key,
                 DataType = GroundUp.Core.Enums.SettingDataType.String,
                 DefaultValue = "",
-                DisplayName = "Invitation Accept URL",
+                DisplayName = key,
                 IsVisible = true
             };
             db.Set<SettingDefinition>().Add(definition);
