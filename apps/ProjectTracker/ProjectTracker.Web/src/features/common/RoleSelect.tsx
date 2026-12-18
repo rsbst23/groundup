@@ -2,7 +2,7 @@ import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import { useQuery } from '@tanstack/react-query';
 import { can, missingPermissionText, PermissionKeys } from '../access/permissions';
-import { rolesQueryOptions } from '../members/membersQuery';
+import { rolesGivenHere, rolesQueryOptions } from '../members/membersQuery';
 import { useSession } from '../session/sessionQuery';
 
 interface RoleSelectProps {
@@ -17,7 +17,8 @@ export function RoleSelect({ value, onChange, disabled, helperText }: RoleSelect
   const { me } = useSession();
   const canRead = can(me, PermissionKeys.RolesRead);
   const roles = useQuery(rolesQueryOptions(me?.tenantId ?? '', canRead && Boolean(me?.tenantId)));
-  const sorted = [...(roles.data ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+  // Only the roles given at this scope's level: an organization's invitation or join link cannot give a role for each project
+  const sorted = rolesGivenHere(roles.data ?? [], me?.scope?.levelKey ?? 'tenant');
 
   const problem = !canRead
     ? missingPermissionText(PermissionKeys.RolesRead)

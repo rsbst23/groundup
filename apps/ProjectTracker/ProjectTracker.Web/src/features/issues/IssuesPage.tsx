@@ -1,46 +1,34 @@
-import CloseIcon from "@mui/icons-material/Close";
-import OpenInFullIcon from "@mui/icons-material/OpenInFull";
-import Button from "@mui/material/Button";
-import FlagIcon from "@mui/icons-material/Flag";
-import Box from "@mui/material/Box";
-import IconButton from "@mui/material/IconButton";
-import Paper from "@mui/material/Paper";
-import Stack from "@mui/material/Stack";
-import Tooltip from "@mui/material/Tooltip";
-import Typography from "@mui/material/Typography";
-import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "@tanstack/react-router";
-import { useState } from "react";
-import type { IssueDto } from "../../api/issues";
-import type { ResolvedScopeDto } from "../../api/types";
-import { ErrorPanel } from "../../components/ErrorPanel";
-import {
-  missingPermissionText,
-  ProjectPermissionKeys,
-} from "../access/permissions";
-import type { ListSearch } from "../list/listSearch";
-import { ListTable, type ListColumn } from "../list/ListTable";
-import { useListView, usePageBack } from "../list/useListView";
-import { handlePlainClick } from "../scopes/scopeHref";
-import { useProjectCan } from "../shell/useProjectCan";
-import { CreateIssueDialog } from "./CreateIssueDialog";
-import { IssueDetail } from "./IssueDetail";
-import { issuePageHref } from "./issueKeys";
-import {
-  issuePriorityLabel,
-  issueStatusLabel,
-  issueStatusOptions,
-  issueTypeLabel,
-} from "./issueLabels";
-import {
-  withListView,
-  withSelectedIssue,
-  type IssueListSearch,
-} from "./issueSearch";
-import { issuesQueryOptions } from "./issuesQuery";
+import CloseIcon from '@mui/icons-material/Close';
+import OpenInFullIcon from '@mui/icons-material/OpenInFull';
+import Button from '@mui/material/Button';
+import FlagIcon from '@mui/icons-material/Flag';
+import Box from '@mui/material/Box';
+import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
+import { useQuery } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
+import { useState } from 'react';
+import type { IssueDto } from '../../api/issues';
+import type { ResolvedScopeDto } from '../../api/types';
+import { ErrorPanel } from '../../components/ErrorPanel';
+import { missingPermissionText, ProjectPermissionKeys } from '../access/permissions';
+import type { ListSearch } from '../list/listSearch';
+import { ListTable, type ListColumn } from '../list/ListTable';
+import { useListView, usePageBack } from '../list/useListView';
+import { handlePlainClick } from '../scopes/scopeHref';
+import { useProjectCan } from '../shell/useProjectCan';
+import { CreateIssueDialog } from './CreateIssueDialog';
+import { IssueDetail } from './IssueDetail';
+import { issuePageHref } from './issueKeys';
+import { issuePriorityLabel, issueStatusLabel, issueStatusOptions, issueTypeLabel } from './issueLabels';
+import { withListView, withSelectedIssue, type IssueListSearch } from './issueSearch';
+import { issuesQueryOptions } from './issuesQuery';
 
-/** The section's share of the page beside the list (D11); under `md` it takes the whole width. */
-const SECTION_WIDTH = "40%";
+/** The section's share of the page beside the list (D11); under `lg` it takes the whole width, as the table needs the room. */
+const SECTION_WIDTH = '40%';
 
 interface IssuesPageProps {
   project: ResolvedScopeDto;
@@ -52,40 +40,38 @@ interface IssuesPageProps {
 
 const columns: ListColumn<IssueDto>[] = [
   {
-    label: "Key",
-    sortField: "key",
+    label: 'Key',
+    sortField: 'key',
     render: (issue) => (
       <Typography variant="body2" noWrap>
         {issue.key}
       </Typography>
     ),
   },
-  { label: "Type", render: (issue) => issueTypeLabel(issue.type) },
+  { label: 'Type', render: (issue) => issueTypeLabel(issue.type) },
   {
-    label: "Title",
-    sortField: "title",
+    label: 'Title',
+    sortField: 'title',
     render: (issue) => (
-      <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
-        {issue.isFlagged && (
-          <FlagIcon fontSize="inherit" color="error" aria-label="Flagged" />
-        )}
+      <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+        {issue.isFlagged && <FlagIcon fontSize="inherit" color="error" aria-label="Flagged" />}
         <span>{issue.title}</span>
       </Stack>
     ),
   },
   {
-    label: "Status",
-    sortField: "status",
+    label: 'Status',
+    sortField: 'status',
     render: (issue) => issueStatusLabel(issue.status),
   },
   {
-    label: "Priority",
-    sortField: "priority",
+    label: 'Priority',
+    sortField: 'priority',
     render: (issue) => issuePriorityLabel(issue.priority),
   },
   {
-    label: "Assignee",
-    sortField: "assigneeName",
+    label: 'Assignee',
+    sortField: 'assigneeName',
     render: (issue) =>
       issue.assigneeName ?? (
         <Typography variant="body2" color="text.secondary" component="span">
@@ -94,10 +80,9 @@ const columns: ListColumn<IssueDto>[] = [
       ),
   },
   {
-    label: "Updated",
-    sortField: "updatedAt",
-    render: (issue) =>
-      new Date(issue.updatedAt ?? issue.createdAt).toLocaleDateString(),
+    label: 'Updated',
+    sortField: 'updatedAt',
+    render: (issue) => new Date(issue.updatedAt ?? issue.createdAt).toLocaleDateString(),
   },
 ];
 
@@ -106,50 +91,35 @@ const columns: ListColumn<IssueDto>[] = [
  * its view in the address. Clicking an issue opens it in a section of the page beside the list, which narrows, as
  * Jira's (D11); the address carries it (`?selectedIssue=WEB-12`), so a copied link opens the same view.
  */
-export function IssuesPage({
-  project,
-  organization,
-  search,
-  go,
-}: IssuesPageProps) {
+export function IssuesPage({ project, organization, search, go }: IssuesPageProps) {
   const projectId = project.scope.scopeId;
   const router = useRouter();
   const [creating, setCreating] = useState(false);
-  const canCreate = useProjectCan(
-    project,
-    organization,
-    ProjectPermissionKeys.IssuesCreate,
-  );
-  const view = useListView(search, (list: ListSearch, replace) =>
-    go(withListView(search, list), replace),
-  );
+  const canCreate = useProjectCan(project, organization, ProjectPermissionKeys.IssuesCreate);
+  const view = useListView(search, (list: ListSearch, replace) => go(withListView(search, list), replace));
   const issues = useQuery(issuesQueryOptions(projectId, view.state));
   usePageBack(issues.data, issues.isPlaceholderData, view);
   const selected = search.selectedIssue;
   const open = selected !== undefined;
   // Opening and closing are history entries, so Back goes to the previous issue or closes the section
-  const select = (key: string | undefined) =>
-    go(withSelectedIssue(search, key), false);
-  const fullPage = selected
-    ? issuePageHref([organization.scope, ...organization.chain], selected)
-    : null;
+  const select = (key: string | undefined) => go(withSelectedIssue(search, key), false);
+  const fullPage = selected ? issuePageHref([organization.scope, ...organization.chain], selected) : null;
 
   return (
-    <Box sx={{ display: "flex", alignItems: "flex-start", gap: open ? 2 : 0 }}>
+    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: open ? 2 : 0 }}>
       <Paper
         sx={{
           p: 3,
           flex: 1,
           minWidth: 0,
-          display: { xs: open ? "none" : "block", md: "block" },
+          display: { xs: open ? 'none' : 'block', lg: 'block' },
+          // A table wider than its share scrolls inside the card instead of running under the section
+          overflowX: 'auto',
         }}
         aria-label="Issues"
         component="section"
       >
-        <Stack
-          direction="row"
-          sx={{ justifyContent: "space-between", alignItems: "center" }}
-        >
+        <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
           <Typography variant="h6" component="h2">
             Issues
           </Typography>
@@ -158,9 +128,7 @@ export function IssuesPage({
               Create issue
             </Button>
           ) : (
-            <Tooltip
-              title={missingPermissionText(ProjectPermissionKeys.IssuesCreate)}
-            >
+            <Tooltip title={missingPermissionText(ProjectPermissionKeys.IssuesCreate)}>
               <span>
                 <Button variant="contained" disabled>
                   Create issue
@@ -192,10 +160,10 @@ export function IssuesPage({
         aria-label={open ? `Issue ${selected}` : undefined}
         aria-hidden={!open}
         sx={(theme) => ({
-          width: open ? { xs: "100%", md: SECTION_WIDTH } : 0,
+          width: open ? { xs: '100%', lg: SECTION_WIDTH } : 0,
           flexShrink: 0,
-          overflow: "hidden",
-          transition: theme.transitions.create("width", {
+          overflow: 'hidden',
+          transition: theme.transitions.create('width', {
             duration: theme.transitions.duration.standard,
           }),
         })}
@@ -215,22 +183,14 @@ export function IssuesPage({
                       <IconButton
                         aria-label="Open in full page"
                         href={router.buildLocation({ to: fullPage }).publicHref}
-                        onClick={(event) =>
-                          handlePlainClick(
-                            event,
-                            () => void router.navigate({ href: fullPage }),
-                          )
-                        }
+                        onClick={(event) => handlePlainClick(event, () => void router.navigate({ href: fullPage }))}
                       >
                         <OpenInFullIcon />
                       </IconButton>
                     </Tooltip>
                   )}
                   <Tooltip title="Close">
-                    <IconButton
-                      aria-label="Close the issue"
-                      onClick={() => select(undefined)}
-                    >
+                    <IconButton aria-label="Close the issue" onClick={() => select(undefined)}>
                       <CloseIcon />
                     </IconButton>
                   </Tooltip>
@@ -240,13 +200,7 @@ export function IssuesPage({
           </Paper>
         )}
       </Box>
-      {creating && (
-        <CreateIssueDialog
-          organization={organization}
-          projectId={projectId}
-          onClose={() => setCreating(false)}
-        />
-      )}
+      {creating && <CreateIssueDialog organization={organization} projectId={projectId} onClose={() => setCreating(false)} />}
     </Box>
   );
 }

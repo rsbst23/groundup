@@ -5,6 +5,7 @@ import { splitIssueKey } from '../../features/issues/issueKeys';
 import { AddressError } from '../../features/scopes/AddressError';
 import { enterScope, resolveAddressQueryOptions } from '../../features/scopes/resolveAddress';
 import { scopeKey } from '../../features/scopes/scopeTree';
+import { sessionQueryOptions } from '../../features/session/sessionQuery';
 import { HOST_ORGANIZATION, PROJECT_LEVEL } from '../../routing/addresses';
 
 /**
@@ -23,7 +24,12 @@ export const Route = createFileRoute('/$org/browse/$issueKey')({
       resolveAddressQueryOptions({ kind: 'scope', tenant, level: PROJECT_LEVEL, key: parts.projectKey }),
     );
     if (!preload) {
-      await enterScope(context.queryClient, scopeKey(project.scope));
+      // The organization's session too: its permissions (creating projects, delegating) decide buttons on these pages,
+      // which would otherwise show as refused until it loads. prefetchQuery never throws
+      await Promise.all([
+        enterScope(context.queryClient, scopeKey(project.scope)),
+        context.queryClient.prefetchQuery(sessionQueryOptions(scopeKey(context.organization.scope))),
+      ]);
     }
     return { project };
   },

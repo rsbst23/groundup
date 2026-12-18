@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { IssuePriority, IssueStatus, IssueType, type IssueDto } from '../../api/issues';
 import { toListSearch, toListState } from '../list/listSearch';
-import { changesOf, defaultProjectId, formOf, isChanged } from './issueForm';
+import { changesOf, defaultProjectId, formOf, isChanged, matchesTyped } from './issueForm';
 import { issueInListHref, issuePageHref, splitIssueKey } from './issueKeys';
 import {
   issuePriorityLabel,
@@ -147,5 +147,17 @@ describe('defaultProjectId', () => {
   it('else on the first project, and on none without projects', () => {
     expect(defaultProjectId(projects, null, [])).toBe('a');
     expect(defaultProjectId([], 'a', [{ id: 'a' }])).toBeNull();
+  });
+});
+describe('matchesTyped', () => {
+  const dana = { userId: 'u1', displayName: 'Dana Founder' };
+
+  it('matches a part of the name in any case, and an empty box', () => {
+    expect(matchesTyped(dana, 'fOUN')).toBe(true);
+    expect(matchesTyped(dana, '  ')).toBe(true);
+  });
+
+  it('does not match other text (the current assignee is not offered for it)', () => {
+    expect(matchesTyped(dana, 'Eri')).toBe(false);
   });
 });

@@ -3,6 +3,7 @@ import { HOST_ORGANIZATION, PROJECT_LEVEL } from '../../routing/addresses';
 import { AddressError } from '../../features/scopes/AddressError';
 import { enterScope, resolveAddressQueryOptions, withSegment } from '../../features/scopes/resolveAddress';
 import { scopeKey } from '../../features/scopes/scopeTree';
+import { sessionQueryOptions } from '../../features/session/sessionQuery';
 
 /**
  * A project's pages (GU-117): `/{slug}/projects/{KEY}/…`. The key is resolved under the organization
@@ -20,7 +21,12 @@ export const Route = createFileRoute('/$org/projects/$key')({
       throw redirect({ href: withSegment(location.href, 3, stored), replace: true });
     }
     if (!preload) {
-      await enterScope(context.queryClient, scopeKey(project.scope));
+      // The organization's session too: its permissions (creating projects, delegating) decide buttons on these pages,
+      // which would otherwise show as refused until it loads. prefetchQuery never throws
+      await Promise.all([
+        enterScope(context.queryClient, scopeKey(project.scope)),
+        context.queryClient.prefetchQuery(sessionQueryOptions(scopeKey(context.organization.scope))),
+      ]);
     }
     return { project };
   },

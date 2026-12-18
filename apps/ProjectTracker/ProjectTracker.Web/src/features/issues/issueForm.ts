@@ -69,6 +69,12 @@ export function changesOf(form: IssueForm): IssueChanges {
   };
 }
 
+/** Whether a person's name contains the typed text, ignoring case (any name matches an empty box). */
+export function matchesTyped(person: ScopePersonDto, typed: string): boolean {
+  const text = typed.trim().toLocaleLowerCase();
+  return text === '' || person.displayName.toLocaleLowerCase().includes(text);
+}
+
 /**
  * The project the Create dialog starts on (D13): the one it was opened for (a project's list, or the project the tab
  * is in), else the most recently opened one the person may still open, else the first of the list. Null without

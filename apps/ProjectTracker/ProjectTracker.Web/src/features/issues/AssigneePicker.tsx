@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { ScopePersonDto } from '../../api/issues';
 import { SEARCH_DEBOUNCE_MS, useDebouncedCallback } from '../list/debounce';
+import { matchesTyped } from './issueForm';
 import { projectPeopleQueryOptions } from './issuesQuery';
 
 interface AssigneePickerProps {
@@ -38,8 +39,8 @@ export function AssigneePicker({ projectId, value, onChange, disabled, error }: 
       options={options}
       disabled={disabled}
       loading={people.isFetching}
-      // The server filters by name
-      filterOptions={(all) => all}
+      // The server filters by name; the current assignee (kept among the options) is shown only when it matches too
+      filterOptions={(all, state) => all.filter((person) => person.userId !== value?.userId || matchesTyped(person, state.inputValue))}
       getOptionLabel={(person) => person.displayName}
       isOptionEqualToValue={(option, chosen) => option.userId === chosen.userId}
       onChange={(_, person) => onChange(person)}
