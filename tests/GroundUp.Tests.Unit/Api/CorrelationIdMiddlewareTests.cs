@@ -1,8 +1,12 @@
+using System.Diagnostics;
 using FsCheck;
 using FsCheck.Xunit;
 using GroundUp.Api.Middleware;
+using GroundUp.Core;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace GroundUp.Tests.Unit.Api;
 
@@ -40,6 +44,9 @@ public sealed class CorrelationIdMiddlewareTests
         return (context, FireOnStartingAsync);
     }
 
+    private static CorrelationIdMiddleware Create(RequestDelegate next, ILogger<CorrelationIdMiddleware>? logger = null)
+        => new(next, logger ?? NullLogger<CorrelationIdMiddleware>.Instance);
+
     #region Property Tests
 
     private const string AllowedChars =
@@ -54,7 +61,7 @@ public sealed class CorrelationIdMiddlewareTests
             context.Request.Headers[CorrelationIdMiddleware.HeaderName] = headerValue;
         }
 
-        var middleware = new CorrelationIdMiddleware(_ => Task.CompletedTask);
+        var middleware = Create(_ => Task.CompletedTask);
         middleware.InvokeAsync(context).GetAwaiter().GetResult();
         fireOnStarting().GetAwaiter().GetResult();
 
@@ -143,7 +150,7 @@ public sealed class CorrelationIdMiddlewareTests
         var context = new DefaultHttpContext();
         context.Request.Headers[CorrelationIdMiddleware.HeaderName] = expectedId;
 
-        var middleware = new CorrelationIdMiddleware(_ => Task.CompletedTask);
+        var middleware = Create(_ => Task.CompletedTask);
 
         // Act
         await middleware.InvokeAsync(context);
@@ -157,7 +164,7 @@ public sealed class CorrelationIdMiddlewareTests
     {
         // Arrange
         var context = new DefaultHttpContext();
-        var middleware = new CorrelationIdMiddleware(_ => Task.CompletedTask);
+        var middleware = Create(_ => Task.CompletedTask);
 
         // Act
         await middleware.InvokeAsync(context);
@@ -173,7 +180,7 @@ public sealed class CorrelationIdMiddlewareTests
     {
         // Arrange
         var context = new DefaultHttpContext();
-        var middleware = new CorrelationIdMiddleware(_ => Task.CompletedTask);
+        var middleware = Create(_ => Task.CompletedTask);
 
         // Act
         await middleware.InvokeAsync(context);
@@ -192,7 +199,7 @@ public sealed class CorrelationIdMiddlewareTests
         var (context, fireOnStarting) = CreateContextWithOnStarting();
         context.Request.Headers[CorrelationIdMiddleware.HeaderName] = expectedId;
 
-        var middleware = new CorrelationIdMiddleware(_ => Task.CompletedTask);
+        var middleware = Create(_ => Task.CompletedTask);
 
         // Act
         await middleware.InvokeAsync(context);
@@ -254,7 +261,7 @@ public sealed class CorrelationIdMiddlewareTests
         // Arrange
         var nextCalled = false;
         var context = new DefaultHttpContext();
-        var middleware = new CorrelationIdMiddleware(_ =>
+        var middleware = Create(_ =>
         {
             nextCalled = true;
             return Task.CompletedTask;
@@ -267,9 +274,93 @@ public sealed class CorrelationIdMiddlewareTests
         Assert.True(nextCalled);
     }
 
+    [Fact]
+    public async Task InvokeAsync_TheRestOfThePipeline_SeesTheIdInTheCorrelationContext_AndNotAfterwards()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Headers[CorrelationIdMiddleware.HeaderName] = "seen-by-services";
+        string? inside = null;
+        var middleware = Create(_ =>
+        {
+            inside = new CorrelationContext().CorrelationId;
+            return Task.CompletedTask;
+        });
+
+        await middleware.InvokeAsync(context);
+
+        Assert.Equal("seen-by-services", inside);
+        Assert.Null(new CorrelationContext().CorrelationId);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_OpensALogScopeWithTheCorrelationId_ForTheRestOfThePipeline()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Headers[CorrelationIdMiddleware.HeaderName] = "in-the-log";
+        var logger = new ScopeRecordingLogger<CorrelationIdMiddleware>();
+        var openDuringNext = 0;
+        var middleware = Create(_ =>
+        {
+            openDuringNext = logger.OpenScopes;
+            return Task.CompletedTask;
+        }, logger);
+
+        await middleware.InvokeAsync(context);
+
+        var scope = Assert.Single(logger.Scopes);
+        Assert.Equal("in-the-log", scope["CorrelationId"]);
+        Assert.Equal(1, openDuringNext);
+        Assert.Equal(0, logger.OpenScopes);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_TagsTheRequestSpanWithTheCorrelationId()
+    {
+        using var source = new ActivitySource("GroundUp.Tests.CorrelationId");
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = s => s.Name == source.Name,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+        };
+        ActivitySource.AddActivityListener(listener);
+        using var request = source.StartActivity("request")!;
+        var context = new DefaultHttpContext();
+        context.Request.Headers[CorrelationIdMiddleware.HeaderName] = "on-the-span";
+
+        await Create(_ => Task.CompletedTask).InvokeAsync(context);
+
+        Assert.Equal("on-the-span", request.GetTagItem("groundup.correlation_id"));
+    }
+
     #endregion
 
     #region Test Infrastructure
+
+    /// <summary>A logger that records the scopes opened on it and how many are open.</summary>
+    private sealed class ScopeRecordingLogger<T> : ILogger<T>
+    {
+        public List<IReadOnlyDictionary<string, object>> Scopes { get; } = [];
+
+        public int OpenScopes { get; private set; }
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull
+        {
+            Scopes.Add(((IEnumerable<KeyValuePair<string, object>>)state).ToDictionary(p => p.Key, p => p.Value));
+            OpenScopes++;
+            return new Closer(() => OpenScopes--);
+        }
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+        }
+
+        private sealed class Closer(Action close) : IDisposable
+        {
+            public void Dispose() => close();
+        }
+    }
 
     /// <summary>
     /// Custom IHttpResponseFeature that captures OnStarting callbacks

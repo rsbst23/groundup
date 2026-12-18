@@ -4,10 +4,10 @@ Requirements and design approved (2026-12-18). One numbered task at a time, then
 
 ## PR 1: the framework
 
-- [ ] 1. The correlation context
-  - [ ] 1.1 GroundUp.Core: `ICorrelationContext`, `CorrelationContext` (async-local, `Begin` restores), `GroundUpTelemetry` (source, tag and property names), `BackgroundRun.Start`; the Microsoft.Extensions.Logging.Abstractions reference (Q1)
-  - [ ] 1.2 Registered by `AddGroundUpApi` and `AddGroundUpServices` (G1); `CorrelationIdMiddleware` begins the context, opens the `CorrelationId` log scope and tags the request span; `ExceptionHandlingMiddleware` and `SetupController` read `ICorrelationContext` (the item stays, G7)
-  - [ ] 1.3 Unit tests: begin and restore, nesting, parallel tasks, the middleware's scope and tag
+- [x] 1. The correlation context
+  - [x] 1.1 GroundUp.Core: `ICorrelationContext`, `CorrelationContext` (async-local, `Begin` restores), `GroundUpTelemetry` (source, tag and property names), `BackgroundRun.Start`; the Microsoft.Extensions.Logging.Abstractions reference (Q1)
+  - [x] 1.2 Registered by `AddGroundUpApi` and `AddGroundUpServices` (G1); `CorrelationIdMiddleware` begins the context, opens the `CorrelationId` log scope and tags the request span; `ExceptionHandlingMiddleware` and `SetupController` keep the item (design §3, G7)
+  - [x] 1.3 Unit tests: begin and restore, nesting, parallel tasks, the middleware's scope and tag
 - [ ] 2. Request context, event spans, background runs
   - [ ] 2.1 `RequestScopeResolutionMiddleware`: one scope with `UserId`, `TenantId`, `ScopeKey` (header, else the token's default scope, else `tenant:{id}`; unknown fields left out) on every path, and the same tags on the request span
   - [ ] 2.2 `InProcessEventBus`: `publish` and `handle` spans, readable generic event names, failed handlers marked

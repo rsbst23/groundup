@@ -37,7 +37,7 @@ public sealed class CorrelationContext : ICorrelationContext   // registered as 
 ```
 
 - Async-local, so each request (and each background run) has its own value, and an awaited call keeps it (R1.4). `Begin` returns a restorer, so nested and sequential units never leak (R1.3).
-- The correlation middleware calls `Begin(id)` around the rest of the pipeline. `ExceptionHandlingMiddleware` and `SetupController` read `ICorrelationContext` instead of `HttpContext.Items` (the item stays for compatibility one release, then goes).
+- The correlation middleware calls `Begin(id)` around the rest of the pipeline. `ExceptionHandlingMiddleware` and `SetupController` keep reading `HttpContext.Items["CorrelationId"]`: the same value, written by the same middleware, in the API layer where `HttpContext` always exists (task 1: changing them only churned their tests). `ICorrelationContext` is for the layers without `HttpContext`.
 - `GroundUpTelemetry` (static): source names `GroundUp.Events`, `GroundUp.Background`; tag names `groundup.correlation_id`, `groundup.tenant_id`, `groundup.user_id`, `groundup.scope_key`, `groundup.event_type`, `groundup.event_id`; log property names `CorrelationId`, `TenantId`, `UserId`, `ScopeKey`.
 
 ## 4. Context on log lines and spans (R2, R4.1)

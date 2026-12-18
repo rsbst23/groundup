@@ -7,4 +7,9 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- GU-123: background runs open a log scope (BackgroundRun). Microsoft's interface package, no GroundUp project. -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.*" />
+  </ItemGroup>
+
 </Project>
