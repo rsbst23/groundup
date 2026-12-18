@@ -105,22 +105,40 @@ function RecentProjectLink({ organization, recent, userId }: { organization: Res
       label={project.data?.name ?? recent.name}
       secondary={key}
       wholeProject
+      projectKey={key}
     />
   );
 }
-function SidebarLink({ href, label, secondary, wholeProject = false }: { href: string | null; label: string; secondary?: string; wholeProject?: boolean }) {
+function SidebarLink({
+  href,
+  label,
+  secondary,
+  wholeProject = false,
+  projectKey,
+}: {
+  href: string | null;
+  label: string;
+  secondary?: string;
+  wholeProject?: boolean;
+  /** The project's key: its issues' own pages select it too. */
+  projectKey?: string;
+}) {
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   if (href === null) {
     return null;
   }
   const location = router.buildLocation({ to: href });
+  // GU-92: an issue's own page (/{slug}/browse/WEB-12) is one of its project's pages
+  const [, organization, page, issueKey] = pathname.split('/');
+  const onItsIssue =
+    projectKey !== undefined && page === 'browse' && organization === location.pathname.split('/')[1] && Boolean(issueKey?.toUpperCase().startsWith(`${projectKey}-`));
   return (
     <ListItemButton
       component="a"
       href={location.publicHref}
       // A project's link stays selected on all of its pages
-      selected={pathname === location.pathname || (wholeProject && pathname.startsWith(`${location.pathname.replace(/\/issues$/, '')}/`))}
+      selected={pathname === location.pathname || onItsIssue || (wholeProject && pathname.startsWith(`${location.pathname.replace(/\/issues$/, '')}/`))}
       onClick={(event: React.MouseEvent<HTMLElement>) => handlePlainClick(event, () => void router.navigate({ href }))}
     >
       <ListItemText primary={label} secondary={secondary} />

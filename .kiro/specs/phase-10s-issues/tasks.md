@@ -36,10 +36,10 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
   - [x] 5.2 `IssueDetail` (form with Save and Cancel, field errors, created and updated as in G1, Delete with confirmation, disabled fields with the reason)
   - [x] 5.3 The slide-out section (D11): two columns, 40 % with a slide, full width under `md`, close keeps history
   - [x] 5.4 Web unit tests (labels, the search round trip, the form's changes)
-- [ ] 6. The full page and Create
-  - [ ] 6.1 Route `/$org/browse/$issueKey` (resolve the project from the key, old keys replaced, not found)
-  - [ ] 6.2 The Create dialog (project, title, type, priority, assignee with the people search, description); the top bar's **Create** enabled; after creating, the list with the new issue open
-  - [ ] 6.3 Web unit tests (key splitting, the dialog's project default)
+- [x] 6. The full page and Create
+  - [x] 6.1 Route `/$org/browse/$issueKey` (resolve the project from the key, old keys replaced, not found)
+  - [x] 6.2 The Create dialog (project, title, type, priority, assignee with the people search, description); the top bar's **Create** enabled; after creating, the list with the new issue open
+  - [x] 6.3 Web unit tests (key splitting, the dialog's project default)
 - [ ] 7. Walkthrough material
   - [ ] 7.1 TESTING.md Part 14 "Issues" (Sample data and Diagnostics renumbered 15 and 16); e2e `issues.spec.ts`; the e2e README
   - [ ] 7.2 ARCHITECTURE.md (Project Tracker's data), BUILD_PHASES.md; Jira comment on GU-92

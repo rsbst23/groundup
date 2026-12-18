@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { IssuePriority, IssueStatus, IssueType, type IssueDto } from '../../api/issues';
 import { toListSearch, toListState } from '../list/listSearch';
-import { changesOf, formOf, isChanged } from './issueForm';
+import { changesOf, defaultProjectId, formOf, isChanged } from './issueForm';
+import { issueInListHref, issuePageHref, splitIssueKey } from './issueKeys';
 import {
   issuePriorityLabel,
   issuePriorityOptions,
@@ -107,5 +108,44 @@ describe('the issue form', () => {
   it('sends empty fields as null and typed numbers as numbers', () => {
     const changes = changesOf({ ...formOf(issue), estimateHours: '', storyPoints: ' 5 ', dueDate: '', description: ' Steps ' });
     expect(changes).toMatchObject({ estimateHours: null, storyPoints: 5, dueDate: null, description: 'Steps' });
+  });
+});
+
+describe('issue keys and addresses', () => {
+  it('splits a key in any case into the project key and the number', () => {
+    expect(splitIssueKey('web-12')).toEqual({ projectKey: 'WEB', number: 12 });
+    expect(splitIssueKey(' AB1-7 ')).toEqual({ projectKey: 'AB1', number: 7 });
+  });
+
+  it.each(['WEB', 'WEB-0', 'W-1', '1WEB-1', 'WEB-12-3', ''])('is null for %s', (key) => {
+    expect(splitIssueKey(key)).toBeNull();
+  });
+
+  const organization = [
+    { levelKey: 'tenant', key: 'acme' },
+    { levelKey: 'system', key: null },
+  ];
+
+  it('builds the full page and the list with the issue open', () => {
+    expect(issuePageHref(organization, 'WEB-12')).toBe('/acme/browse/WEB-12');
+    expect(issueInListHref('WEB', organization, 'WEB-12')).toBe('/acme/projects/WEB/issues?selectedIssue=WEB-12');
+  });
+});
+
+describe('defaultProjectId', () => {
+  const projects = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+
+  it('starts on the project it was opened for', () => {
+    expect(defaultProjectId(projects, 'b', [{ id: 'c' }])).toBe('b');
+  });
+
+  it('else on the most recent project the person may still open', () => {
+    expect(defaultProjectId(projects, null, [{ id: 'gone' }, { id: 'c' }, { id: 'a' }])).toBe('c');
+    expect(defaultProjectId(projects, 'gone', [{ id: 'c' }])).toBe('c');
+  });
+
+  it('else on the first project, and on none without projects', () => {
+    expect(defaultProjectId(projects, null, [])).toBe('a');
+    expect(defaultProjectId([], 'a', [{ id: 'a' }])).toBeNull();
   });
 });

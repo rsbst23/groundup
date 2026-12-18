@@ -69,6 +69,23 @@ export function changesOf(form: IssueForm): IssueChanges {
   };
 }
 
+/**
+ * The project the Create dialog starts on (D13): the one it was opened for (a project's list, or the project the tab
+ * is in), else the most recently opened one the person may still open, else the first of the list. Null without
+ * projects.
+ */
+export function defaultProjectId(
+  projects: readonly { id: string }[],
+  preset: string | null,
+  recent: readonly { id: string }[],
+): string | null {
+  const open = new Set(projects.map((p) => p.id));
+  if (preset !== null && open.has(preset)) {
+    return preset;
+  }
+  return recent.find((p) => open.has(p.id))?.id ?? projects[0]?.id ?? null;
+}
+
 /** Whether saving the form would change the issue (Save and Cancel are enabled only then). */
 export function isChanged(form: IssueForm, issue: IssueDto): boolean {
   const now = changesOf(form);
