@@ -14,6 +14,7 @@ import type { ScopeItemDto } from '../../api/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { SEARCH_DEBOUNCE_MS, useDebouncedCallback } from '../list/debounce';
 import { handlePlainClick } from '../scopes/scopeHref';
+import { ScopeTagChips } from './ScopeTagChips';
 
 const PAGE_SIZE = 50;
 
@@ -27,6 +28,8 @@ interface ScopeListPageProps {
   hrefOf: (child: ScopeItemDto) => string | null;
   /** Shown above the list (for example New project). */
   actions?: ReactNode;
+  /** A button at the end of a row (for example an enterprise organization's first admin), or nothing. */
+  rowAction?: (child: ScopeItemDto) => ReactNode;
   emptyText: string;
 }
 
@@ -34,7 +37,7 @@ interface ScopeListPageProps {
  * The scopes of one level under a scope (GU-117): a project list, the organizations under System.
  * Paged and searched by the API (by name, and for projects by key); a page at a time (Show more).
  */
-export function ScopeListPage({ title, description, parent, childLevel, hrefOf, actions, emptyText }: ScopeListPageProps) {
+export function ScopeListPage({ title, description, parent, childLevel, hrefOf, actions, rowAction, emptyText }: ScopeListPageProps) {
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [term, setTerm] = useState('');
@@ -73,16 +76,27 @@ export function ScopeListPage({ title, description, parent, childLevel, hrefOf, 
         <List dense aria-label={title}>
           {rows.map((child) => {
             const href = hrefOf(child);
+            const action = rowAction?.(child);
             return (
-              <ListItemButton
-                key={child.scopeId}
-                component="a"
-                disabled={href === null}
-                href={href ? router.buildLocation({ to: href }).publicHref : undefined}
-                onClick={(event: React.MouseEvent<HTMLElement>) => href && handlePlainClick(event, () => void router.navigate({ href }))}
-              >
-                <ListItemText primary={child.name} secondary={child.key ?? undefined} />
-              </ListItemButton>
+              <Stack key={child.scopeId} direction="row" sx={{ alignItems: 'center' }}>
+                <ListItemButton
+                  component="a"
+                  disabled={href === null}
+                  href={href ? router.buildLocation({ to: href }).publicHref : undefined}
+                  onClick={(event: React.MouseEvent<HTMLElement>) => href && handlePlainClick(event, () => void router.navigate({ href }))}
+                >
+                  <ListItemText
+                    primary={
+                      <Stack component="span" direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                        <span>{child.name}</span>
+                        <ScopeTagChips tags={child.tags} />
+                      </Stack>
+                    }
+                    secondary={child.key ?? undefined}
+                  />
+                </ListItemButton>
+                {action}
+              </Stack>
             );
           })}
         </List>

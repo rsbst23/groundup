@@ -41,10 +41,10 @@ Requirements and design approved (2026-12-18), with the gap analysis (design §1
 
 ## PR 3: Project Tracker and the walkthrough
 
-- [ ] 8. The pages
-  - [ ] 8.1 The **New enterprise organization** dialog (name, slug suggested with its host shown, first admin's email) on System › Organizations and, when allowed, on the Session page; tags as chips in scope lists; the first-admin invitation panel for System Admins (design §13)
-  - [ ] 8.2 `DevSettingsSeeder`: `public-url` `http://localhost:5173`, password length 8, token lifetime 120
-  - [ ] 8.3 Vitest for the dialog and the chips
+- [x] 8. The pages
+  - [x] 8.1 The **New enterprise organization** dialog (name, slug suggested with its host shown, first admin's email) on System › Organizations and, when allowed, on the Session page; tags as chips in scope lists; the first-admin invitation panel for System Admins (design §13)
+  - [x] 8.2 `DevSettingsSeeder`: `public-url` `http://localhost:5173`, password length 8, token lifetime 120
+  - [x] 8.3 Vitest for the dialog and the chips
 - [ ] 9. Walkthrough material
   - [ ] 9.1 TESTING.md Part 16 "Enterprise organizations" with its Prerequisites, up to the invitation in the Mailbox and its link on the organization's host (Sample data and Diagnostics become 17 and 18); troubleshooting for SMTP with authentication (G2)
   - [ ] 9.2 ARCHITECTURE.md (enterprise organizations, realms on users, the provisioning credential); BUILD_PHASES.md; Jira comment on GU-69; a note on GU-143 (the provisioning client, G8)
