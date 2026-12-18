@@ -31,7 +31,7 @@ Requirements and design approved (2026-12-18). One numbered task at a time, then
   - [x] 5.2 `docker-compose.yml`: the Aspire Dashboard (pinned, 127.0.0.1:18888 and :4317); the reset script's text
   - [x] 5.3 The test factories override the endpoint and the log file (G2); integration tests: the request line with its context, `?code=SECRET-CODE` in no event or span, no test email after an invitation and a sign-in, Npgsql spans under a request, no log file written
   - [x] 5.4 Dev reset; by hand: a request's trace in the dashboard shows the API, Postgres and Keycloak; the log file has its lines
-- [ ] 6. Walkthrough material
+- [x] 6. Walkthrough material
   - [x] 6.1 TESTING.md Part 15 "Logs and traces" with its Prerequisites (Sample data and Diagnostics become 16 and 17; the state table and Before You Start name the dashboard)
   - [x] 6.2 ARCHITECTURE.md (observability), the sample's README; Jira comment on GU-123
   - [x] 6.3 All suites and e2e green
@@ -39,4 +39,4 @@ Requirements and design approved (2026-12-18). One numbered task at a time, then
 
 ## After the last merge
 
-- [ ] 7. Switch to main and pull; GU-123 Done; tick this list; delete merged branches; next: GU-69 (enterprise organizations), part 1.
+- [x] 7. Switch to main and pull; GU-123 Done; tick this list; delete merged branches; next: GU-69 (enterprise organizations), part 1.
