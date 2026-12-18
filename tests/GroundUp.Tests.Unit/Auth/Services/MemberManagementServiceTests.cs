@@ -622,7 +622,7 @@ public sealed class MemberManagementServiceTests
     [Fact]
     public async Task AddSystemMemberAsync_UnknownEmail_NotFound()
     {
-        _users.GetByEmailAsync("nobody@example.com", Arg.Any<CancellationToken>()).Returns(OperationResult<UserDto>.NotFound());
+        _users.GetByEmailAsync("nobody@example.com", null, Arg.Any<CancellationToken>()).Returns(OperationResult<UserDto>.NotFound());
 
         (await _sut.AddSystemMemberAsync(" nobody@example.com ")).StatusCode.Should().Be(404);
     }
@@ -630,7 +630,7 @@ public sealed class MemberManagementServiceTests
     [Fact]
     public async Task AddSystemMemberAsync_KnownUser_SystemMembershipWithoutParent()
     {
-        _users.GetByEmailAsync("ops@example.com", Arg.Any<CancellationToken>())
+        _users.GetByEmailAsync("ops@example.com", null, Arg.Any<CancellationToken>())
             .Returns(OperationResult<UserDto>.Ok(new UserDto(MemberId, "kc-ops", "ops@example.com", "Ops", true)));
 
         var result = await _sut.AddSystemMemberAsync("ops@example.com");

@@ -28,7 +28,10 @@ public sealed class SignInUserResolverTests
     public SignInUserResolverTests()
     {
         _users.GetByExternalUserIdAsync(Sub, Arg.Any<CancellationToken>()).Returns(OperationResult<UserDto>.NotFound());
-        _users.GetUnlinkedByEmailAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(OperationResult<List<UserDto>>.Ok([]));
+        _users.GetUnlinkedByEmailAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(OperationResult<List<UserDto>>.Ok([]));
+        // Invited pending users are shared-realm users unless a test says otherwise (GU-69)
+        _users.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(ci => OperationResult<UserDto>.Ok(new UserDto(ci.ArgAt<Guid>(0), null, Email, Email, IsActive: true)));
         _users.AddAsync(Arg.Any<UserDto>(), Arg.Any<CancellationToken>())
             .Returns(ci => OperationResult<UserDto>.Ok(ci.ArgAt<UserDto>(0) with { Id = Guid.NewGuid() }));
 
@@ -47,7 +50,7 @@ public sealed class SignInUserResolverTests
         var user = await _sut.ResolveAsync(Info(verified: true));
 
         user.Should().Be(known);
-        await _users.DidNotReceiveWithAnyArgs().GetUnlinkedByEmailAsync(default!, default);
+        await _users.DidNotReceiveWithAnyArgs().GetUnlinkedByEmailAsync(default!, default, default);
         await _users.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
     }
 
@@ -111,7 +114,7 @@ public sealed class SignInUserResolverTests
     public async Task ResolveAsync_VerifiedEmailMatchingOnePendingUser_LinksIt()
     {
         var pending = new UserDto(Guid.NewGuid(), null, Email, Email, true);
-        _users.GetUnlinkedByEmailAsync(Email, Arg.Any<CancellationToken>()).Returns(OperationResult<List<UserDto>>.Ok([pending]));
+        _users.GetUnlinkedByEmailAsync(Email, null, Arg.Any<CancellationToken>()).Returns(OperationResult<List<UserDto>>.Ok([pending]));
         _users.LinkIdentityAsync(pending.Id, Sub, "Ana", Arg.Any<CancellationToken>())
             .Returns(OperationResult<UserDto>.Ok(pending with { ExternalUserId = Sub, DisplayName = "Ana" }));
 
@@ -125,7 +128,7 @@ public sealed class SignInUserResolverTests
     public async Task ResolveAsync_UnverifiedEmail_DoesNotClaimAPendingUser()
     {
         var pending = new UserDto(Guid.NewGuid(), null, Email, Email, true);
-        _users.GetUnlinkedByEmailAsync(Email, Arg.Any<CancellationToken>()).Returns(OperationResult<List<UserDto>>.Ok([pending]));
+        _users.GetUnlinkedByEmailAsync(Email, null, Arg.Any<CancellationToken>()).Returns(OperationResult<List<UserDto>>.Ok([pending]));
 
         var user = await _sut.ResolveAsync(Info(verified: false));
 
@@ -137,7 +140,7 @@ public sealed class SignInUserResolverTests
     [Fact]
     public async Task ResolveAsync_VerifiedEmailMatchingSeveralPendingUsers_ClaimsNone()
     {
-        _users.GetUnlinkedByEmailAsync(Email, Arg.Any<CancellationToken>()).Returns(OperationResult<List<UserDto>>.Ok(
+        _users.GetUnlinkedByEmailAsync(Email, null, Arg.Any<CancellationToken>()).Returns(OperationResult<List<UserDto>>.Ok(
         [
             new UserDto(Guid.NewGuid(), null, Email, Email, true),
             new UserDto(Guid.NewGuid(), null, Email, Email, true)
@@ -160,6 +163,43 @@ public sealed class SignInUserResolverTests
         var user = await _sut.ResolveAsync(Info());
 
         user.Should().Be(createdElsewhere);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_VerifiedEmail_SearchesTheSharedRealmOnly()
+    {
+        await _sut.ResolveAsync(Info(verified: true));
+
+        await _users.Received(1).GetUnlinkedByEmailAsync(Email, null, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ResolveAsync_InvitedPendingUserOfAnotherRealm_IsNotClaimed()
+    {
+        // An enterprise organization's pending first admin (GU-69) must not be claimed through the shared realm
+        var pendingId = Guid.NewGuid();
+        _users.GetByIdAsync(pendingId, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<UserDto>.Ok(new UserDto(pendingId, null, Email, Email, true, RealmName: "org-1")));
+
+        var user = await _sut.ResolveAsync(Info(verified: true), invitedPendingUserId: pendingId);
+
+        await _users.DidNotReceive().LinkIdentityAsync(pendingId, Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        user.Id.Should().NotBe(pendingId);
+        user.RealmName.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ResolveAsync_KnownIdentityWithInvitedPendingUserOfAnotherRealm_DoesNotMerge()
+    {
+        var known = GivenKnownUser();
+        var pendingId = Guid.NewGuid();
+        _users.GetByIdAsync(pendingId, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<UserDto>.Ok(new UserDto(pendingId, null, Email, Email, true, RealmName: "org-1")));
+
+        var user = await _sut.ResolveAsync(Info(), invitedPendingUserId: pendingId);
+
+        user.Should().Be(known);
+        await _users.DidNotReceiveWithAnyArgs().MergePendingUserAsync(default, default, default);
     }
 
     private UserDto GivenKnownUser()

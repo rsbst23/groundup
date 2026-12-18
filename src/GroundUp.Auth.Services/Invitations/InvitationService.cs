@@ -170,7 +170,8 @@ internal sealed class InvitationService : IInvitationService
     /// </summary>
     private async Task<Guid> FindOrCreateInviteeAsync(string email, Guid tenantId, CancellationToken ct)
     {
-        var candidates = (await _userRepository.GetAllByEmailAsync(email, ct)).Data ?? [];
+        // Shared-realm users only (GU-69): invitations are for standard organizations until part 2
+        var candidates = (await _userRepository.GetAllByEmailAsync(email, realmName: null, ct)).Data ?? [];
 
         foreach (var candidate in candidates)
         {

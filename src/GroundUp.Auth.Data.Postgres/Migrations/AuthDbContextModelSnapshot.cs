@@ -158,6 +158,11 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("Kind")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("NormalizedEmail")
                         .IsRequired()
                         .HasMaxLength(320)
@@ -195,6 +200,11 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("RoleId");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_AuthInvitations_TenantId_FirstAdmin")
+                        .HasFilter("\"Kind\" = 1 AND \"Status\" IN (0, 1) AND NOT \"IsDeleted\"");
 
                     b.HasIndex("TokenHash")
                         .IsUnique();
@@ -633,6 +643,9 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
                     b.Property<Guid?>("ParentTenantId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ProvisioningStartedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("RealmName")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -656,6 +669,9 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
                     b.HasIndex("DefaultRoleId");
 
                     b.HasIndex("ParentTenantId");
+
+                    b.HasIndex("ProvisioningStartedAt")
+                        .HasFilter("\"ProvisioningStartedAt\" IS NOT NULL");
 
                     b.HasIndex("Slug")
                         .IsUnique();
@@ -696,6 +712,10 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
 
                     b.Property<Guid?>("MergedIntoUserId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("RealmName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");

@@ -37,6 +37,10 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(e => e.IsActive)
             .HasDefaultValue(true);
 
+        // Set while an enterprise organization is being created (GU-69); the sweep finds old ones
+        builder.HasIndex(e => e.ProvisioningStartedAt)
+            .HasFilter("\"ProvisioningStartedAt\" IS NOT NULL");
+
         builder.HasOne(t => t.Parent)
             .WithMany(t => t.Children)
             .HasForeignKey(t => t.ParentTenantId)

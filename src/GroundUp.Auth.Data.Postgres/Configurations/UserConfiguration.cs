@@ -26,9 +26,13 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .IsRequired()
             .HasMaxLength(320);
 
-        // Emails are not unique. Pending-user lookups match them ignoring case through the
-        // expression index IX_AuthUsers_Email_Lower on lower("Email"), created in the
-        // AddPendingMembersAndRoleSource migration (EF cannot model expression indexes).
+        // The account's realm (GU-69): null for the shared realm
+        builder.Property(e => e.RealmName)
+            .HasMaxLength(200);
+
+        // Emails are not unique. Lookups by email search one realm and ignore case, through the
+        // expression index IX_AuthUsers_RealmName_Email_Lower on ("RealmName", lower("Email")),
+        // created in the UsersInRealms migration (EF cannot model expression indexes).
 
         builder.Property(e => e.MergedIntoUserId);
 

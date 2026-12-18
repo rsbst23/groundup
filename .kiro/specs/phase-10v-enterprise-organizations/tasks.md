@@ -4,10 +4,10 @@ Requirements and design approved (2026-12-18), with the gap analysis (design §1
 
 ## PR 1: the realm and the credential
 
-- [ ] 1. Users belong to a realm
-  - [ ] 1.1 Migration (`AuthDbContext`): `Tenant.ProvisioningStartedAt`; `User.RealmName` with the email index moved to (`RealmName`, `lower("Email")`); `Invitation.Kind` with the filtered unique index for one first-admin invitation per organization (design §3)
-  - [ ] 1.2 `IUserRepository` email lookups take the realm (null = shared); every caller passes null: `SignInUserResolver`, `InvitationService`, the others found by the compiler (design §2)
-  - [ ] 1.3 Tests: unit for the realm filter; integration: a shared-realm sign-in with an enterprise pending user's email does not claim it, and a standard organization's invitation to that email creates a separate user
+- [x] 1. Users belong to a realm
+  - [x] 1.1 Migration (`AuthDbContext`): `Tenant.ProvisioningStartedAt`; `User.RealmName` with the email index moved to (`RealmName`, `lower("Email")`); `Invitation.Kind` with the filtered unique index for one first-admin invitation per organization (design §3)
+  - [x] 1.2 `IUserRepository` email lookups take the realm (null = shared); every caller passes null: `SignInUserResolver`, `InvitationService`, the others found by the compiler (design §2)
+  - [x] 1.3 Tests: unit for the realm filter; integration: a shared-realm sign-in with an enterprise pending user's email does not claim it, and a standard organization's invitation to that email creates a separate user
 - [ ] 2. The provisioning credential
   - [ ] 2.1 `GroundUp:Setup:Keycloak:ProvisioningClientId`; the `keycloak-bootstrap` step creates or reuses the master-realm client, keeps exactly `create-realm`, stores `auth.keycloak.provisioning-client-id` and the secret setting `auth.keycloak.provisioning-client-secret` (design §4); new `KeycloakAdminHttpClient` realm-role methods
   - [ ] 2.2 `KeycloakOptions` and `KeycloakOptionsSetup` read it; `AdminTokenCache` per credential, two registrations; the startup validator does not require it; Project Tracker names the client

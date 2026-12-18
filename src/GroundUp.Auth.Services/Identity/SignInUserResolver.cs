@@ -20,10 +20,16 @@ namespace GroundUp.Auth.Services.Identity;
 /// <item>Otherwise a new user.</item>
 /// </list>
 /// Linking does not activate any pending membership; only accepting the invitation does.
+/// <para>Realms (GU-69): only pending users of the sign-in's realm are claimed or merged. Every sign-in
+/// is through the shared realm until enterprise sign-in (GU-69 part 2) passes its realm here, so an
+/// enterprise organization's pending first admin is never claimed through the shared realm.</para>
 /// </summary>
 internal sealed class SignInUserResolver
 {
     private const string EmailVerifiedAttribute = "email_verified";
+
+    /// <summary>The realm sign-ins come through: the shared realm (null) until GU-69 part 2.</summary>
+    private const string? SignInRealm = null;
 
     private readonly IUserRepository _userRepository;
     private readonly ScopeAccessRevoker _accessRevoker;
@@ -54,6 +60,14 @@ internal sealed class SignInUserResolver
         Guid? invitedPendingUserId = null,
         CancellationToken cancellationToken = default)
     {
+        // An invitation's pending user of another realm is never claimed or merged through this one
+        if (invitedPendingUserId is { } invitedPending && !await IsInSignInRealmAsync(invitedPending, cancellationToken))
+        {
+            _logger.LogWarning(
+                "Sign-in: invited pending user {UserId} is not a user of this realm (or no longer exists); not claimed", invitedPending);
+            invitedPendingUserId = null;
+        }
+
         // 1. Known identity
         var known = await FindByIdentityAsync(userInfo.ExternalUserId, cancellationToken);
         if (known is not null)
@@ -79,7 +93,7 @@ internal sealed class SignInUserResolver
         // 3. Verified-email claim
         if (IsEmailVerified(userInfo) && !string.IsNullOrWhiteSpace(userInfo.Email))
         {
-            var pending = await _userRepository.GetUnlinkedByEmailAsync(userInfo.Email, cancellationToken);
+            var pending = await _userRepository.GetUnlinkedByEmailAsync(userInfo.Email, SignInRealm, cancellationToken);
             if (pending.Success && pending.Data is [var only])
             {
                 var linked = await TryLinkAsync(only.Id, userInfo, cancellationToken);
@@ -98,6 +112,12 @@ internal sealed class SignInUserResolver
 
         // 4. New user
         return await CreateAsync(userInfo, cancellationToken);
+    }
+
+    private async Task<bool> IsInSignInRealmAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
+        return user is { Success: true, Data: not null } && user.Data.RealmName == SignInRealm;
     }
 
     private async Task<UserDto?> FindByIdentityAsync(string externalUserId, CancellationToken cancellationToken)

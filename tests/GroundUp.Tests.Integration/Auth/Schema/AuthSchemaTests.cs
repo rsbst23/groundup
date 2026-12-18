@@ -50,7 +50,7 @@ public sealed class AuthSchemaTests : IClassFixture<AuthSchemaTests.ContainerFix
     // ── The hand-written indexes ──────────────────────────────────
 
     [Theory]
-    [InlineData("IX_AuthUsers_Email_Lower")]
+    [InlineData("IX_AuthUsers_RealmName_Email_Lower")]
     [InlineData("IX_AuthRoles_Owner_LowerName")]
     [InlineData("IX_AuthPolicies_Owner_LowerName")]
     public async Task Migrate_CreatesTheExpressionIndex(string index)
