@@ -59,16 +59,16 @@ public sealed class IdentityBootstrapService : IIdentityBootstrapService
             if (existingUser.DisplayName == request.DisplayName)
             {
                 _logger.LogInformation(
-                    "System Admin user {Email} already exists with matching attributes. Returning idempotent success.",
-                    request.Email);
+                    "System Admin user {UserId} already exists with matching attributes. Returning idempotent success.",
+                    existingUser.Id);
 
                 return OperationResult<BootstrapAdminResultDto>.Ok(
                     new BootstrapAdminResultDto(existingUser.Id, existingUser.Email, AlreadyExisted: true));
             }
 
             _logger.LogWarning(
-                "A System Admin user already exists with email {Email} but conflicting display name.",
-                request.Email);
+                "System Admin user {UserId} already exists with the same email but a conflicting display name.",
+                existingUser.Id);
 
             return OperationResult<BootstrapAdminResultDto>.Fail(
                 "A System Admin user already exists with conflicting attributes.",
@@ -84,15 +84,15 @@ public sealed class IdentityBootstrapService : IIdentityBootstrapService
         if (!ensureResult.Success)
         {
             _logger.LogWarning(
-                "Unique constraint violation while provisioning System Admin user {Email}.",
-                request.Email);
+                "Unique constraint violation while provisioning the System Admin user at scope {TenantId}.",
+                request.TenantId);
 
             return ensureResult.AsFailure<BootstrapAdminResultDto>();
         }
 
         _logger.LogInformation(
-            "Provisioned System Admin user {Email} with ID {UserId} at scope {TenantId}.",
-            request.Email, ensureResult.Data, request.TenantId);
+            "Provisioned System Admin user {UserId} at scope {TenantId}.",
+            ensureResult.Data, request.TenantId);
 
         return OperationResult<BootstrapAdminResultDto>.Ok(
             new BootstrapAdminResultDto(ensureResult.Data, request.Email, AlreadyExisted: false));

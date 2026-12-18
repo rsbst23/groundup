@@ -42,8 +42,8 @@ public sealed class DevMailboxInvitationEmailSender : IInvitationEmailSender
             _timeProvider.GetUtcNow().UtcDateTime));
 
         _logger.LogInformation(
-            "Invitation {InvitationId} for {Recipient} kept in the dev mailbox (not sent). Accept link: {AcceptUrl}",
-            email.InvitationId, email.To, email.AcceptUrl);
+            "Invitation {InvitationId} kept in the dev mailbox (not sent). Accept link: {AcceptUrl}",
+            email.InvitationId, email.AcceptUrl);
         return Task.CompletedTask;
     }
 }

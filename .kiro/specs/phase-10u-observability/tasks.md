@@ -14,10 +14,10 @@ Requirements and design approved (2026-12-18). One numbered task at a time, then
   - [x] 2.3 `BackgroundRun` around each sweep, the seeding (a child span per seeder) and the startup migration
   - [x] 2.4 GroundUp.Tests.Common: a capturing `ILoggerProvider` (with scopes) and an activity capture (by correlation ID, G4)
   - [x] 2.5 Tests: unit (event names, the sweeper's run, G3) and integration (a request's context, signed out and in; two scopes give two scope keys; event spans under the request; a failing handler; the seeder run's own correlation ID)
-- [ ] 3. No personal data
-  - [ ] 3.1 The statements that log email addresses log ids (design §8), the sample's `DevMailboxInvitationEmailSender` too
-  - [ ] 3.2 The log template rule test (G6) with its one allow-listed exception
-  - [ ] 3.3 All suites green
+- [x] 3. No personal data
+  - [x] 3.1 The statements that log email addresses log ids (design §8), the sample's `DevMailboxInvitationEmailSender` too
+  - [x] 3.2 The log template rule test (G6) with its one allow-listed exception
+  - [x] 3.3 All suites green
   - **Stop: Rob reviews PR 1. Open the PR.**
 
 ## PR 2: the package and the sample
