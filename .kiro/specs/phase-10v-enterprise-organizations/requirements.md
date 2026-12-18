@@ -30,7 +30,8 @@ Today: `Tenant.TenantType` (Standard, Enterprise) and `Tenant.RealmName` exist; 
 
 1. `auth.enterprise.creation` (System level): who may create an enterprise organization, `system-admins` (default) or `verified-users` (anyone signed in whose email the identity provider verified).
 2. `auth.enterprise.max-organizations` (System level): the most enterprise organizations the deployment holds, counting those in Provisioning; default 50. No one, System Admins included, can go past it.
-3. Both are seeded as setting definitions with descriptions, editable by System Admins only.
+3. `auth.enterprise.password-min-length` (System level): the minimum password length of new enterprise realms, default 15 (NIST SP 800-63B revision 4 for a password used alone); no composition rules.
+4. All three are seeded as setting definitions with descriptions, editable by System Admins only.
 
 ### Requirement 2: The provisioning credential
 
@@ -53,7 +54,7 @@ Today: `Tenant.TenantType` (Standard, Enterprise) and `Tenant.RealmName` exist; 
 ### Requirement 4: The realm
 
 1. Named from the organization's id (D7), display name the organization's name, enabled.
-2. Defaults (D10): brute-force detection on (lockout after repeated failures, with waits that grow); a password policy (minimum length, not the username, not the email; recent passwords not reused); verify email on; login with email allowed; user registration on (until the first admin accepts, part 2); events and admin events recorded with a retention period; SSO session idle and maximum from the organization's resolved `auth.session.*` settings.
+2. Defaults (D10): brute-force detection on (lockout after repeated failures, with waits that grow); a password policy (minimum length from `auth.enterprise.password-min-length`, not the username, not the email, recent passwords not reused, no composition rules); verify email on; login with email allowed; user registration on (until the first admin accepts, part 2); events and admin events recorded with a retention period; SSO session idle and maximum from the organization's resolved `auth.session.*` settings.
 3. The realm's signing keys are Keycloak's defaults for a new realm, using FIPS-approved algorithms (RS256 or stronger).
 4. Email delivery for the realm (verification and password reset emails) uses the same SMTP settings as the shared realm.
 
@@ -93,6 +94,7 @@ Today: `Tenant.TenantType` (Standard, Enterprise) and `Tenant.RealmName` exist; 
 1. System › Organizations: **New enterprise organization** (name, slug with the existing suggestion, first admin's email), showing field errors and refusals as the other forms do.
 2. When `auth.enterprise.creation` is `verified-users`, the same form is offered on the **Session** page next to **Create an organization**.
 3. The dev setup script creates the provisioning credential (through the wizard step), so a reset gives a working stack.
+4. In Development, Project Tracker's `DevSettingsSeeder` sets `auth.enterprise.password-min-length` to 8, so the one dev password everyone uses (`!Password1`, 10 characters) works in enterprise realms too. The shared dev realm has no password policy and is unchanged.
 
 ### Requirement 10: Tests
 
@@ -113,5 +115,5 @@ Today: `Tenant.TenantType` (Standard, Enterprise) and `Tenant.RealmName` exist; 
 
 | # | Question | Recommendation |
 |---|---|---|
-| Q1 | The realm's minimum password length. NIST SP 800-63B (revision 4, the guidance FedRAMP follows) asks for at least 15 characters when the password is the only factor and 8 when MFA is also used, and no composition rules (no "one digit, one symbol"). | 15 by default (MFA is not required yet, GU-142), a System setting to change it, no composition rules. |
-| Q2 | The cap's default (Requirement 1.2). | 50: well below the few hundred a Keycloak cluster handles, and a System Admin can raise it. |
+| Q1 | The realm's minimum password length (answered: 15, and the dev environment allows `!Password1`). NIST SP 800-63B (revision 4, the guidance FedRAMP follows) asks for at least 15 characters when the password is the only factor and 8 when MFA is also used, and no composition rules (no "one digit, one symbol"). | 15 by default (MFA is not required yet, GU-142), a System setting to change it, no composition rules. |
+| Q2 | The cap's default (Requirement 1.2; answered: 50). | 50: well below the few hundred a Keycloak cluster handles, and a System Admin can raise it. |
