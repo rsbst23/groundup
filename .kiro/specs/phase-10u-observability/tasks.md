@@ -32,9 +32,9 @@ Requirements and design approved (2026-12-18). One numbered task at a time, then
   - [x] 5.3 The test factories override the endpoint and the log file (G2); integration tests: the request line with its context, `?code=SECRET-CODE` in no event or span, no test email after an invitation and a sign-in, Npgsql spans under a request, no log file written
   - [x] 5.4 Dev reset; by hand: a request's trace in the dashboard shows the API, Postgres and Keycloak; the log file has its lines
 - [ ] 6. Walkthrough material
-  - [ ] 6.1 TESTING.md Part 15 "Logs and traces" with its Prerequisites (Sample data and Diagnostics become 16 and 17; the state table and Before You Start name the dashboard)
-  - [ ] 6.2 ARCHITECTURE.md (observability), the sample's README; Jira comment on GU-123
-  - [ ] 6.3 All suites and e2e green
+  - [x] 6.1 TESTING.md Part 15 "Logs and traces" with its Prerequisites (Sample data and Diagnostics become 16 and 17; the state table and Before You Start name the dashboard)
+  - [x] 6.2 ARCHITECTURE.md (observability), the sample's README; Jira comment on GU-123
+  - [x] 6.3 All suites and e2e green
   - **Stop: Rob walks Part 15. Open the PR.**
 
 ## After the last merge

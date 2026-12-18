@@ -17,14 +17,15 @@ groundup.sln
 │   ├── GroundUp.Repositories         # Base repository implementations (CRUD, filtering, paging)
 │   ├── GroundUp.Data.Postgres        # Postgres-specific EF Core setup (DbContext, interceptors)
 │   ├── GroundUp.Services             # Base service layer (validation, events, OperationResult)
-│   └── GroundUp.Api                  # Base controllers, middleware, API infrastructure
+│   ├── GroundUp.Api                  # Base controllers, middleware, API infrastructure
+│   └── GroundUp.Observability        # Optional: Serilog, request logging, OpenTelemetry, OTLP export
 ├── apps/
 │   └── ProjectTracker/                  # Project Tracker, an application built on GroundUp (GU-114)
 │       ├── ProjectTracker.Api           # Its API: entities, services, controllers, Program.cs
 │       ├── ProjectTracker.Web           # Its web app (React, Vite)
 │       ├── ProjectTracker.Tests.Unit
 │       ├── ProjectTracker.Tests.Integration
-│       ├── docker-compose*.yml          # Its dev stack: Postgres, Keycloak, Mailpit
+│       ├── docker-compose*.yml          # Its dev stack: Postgres, Keycloak, Mailpit, the Aspire Dashboard
 │       └── keycloak/                    # Its dev realm (realm.json)
 └── tests/
     ├── GroundUp.Tests.Unit           # Unit tests (xUnit + NSubstitute + FsCheck)
@@ -38,11 +39,12 @@ groundup.sln
 
 ### GroundUp.Core
 
-Foundational types shared by every layer in the framework. This project has **zero NuGet dependencies** and **zero project references** — it is the leaf of the dependency graph. Contains:
+Foundational types shared by every layer in the framework. This project has **zero project references** — it is the leaf of the dependency graph. Its only NuGet dependency is Microsoft.Extensions.Logging.Abstractions (GU-123: `BackgroundRun` opens a log scope). Contains:
 
 - `BaseEntity` — abstract base with Guid ID for all entities
 - Opt-in interfaces: `IAuditable`, `ISoftDeletable`, `ITenantEntity`
-- Context abstractions: `ICurrentUser`, `ITenantContext`
+- Context abstractions: `ICurrentUser`, `ITenantContext`, `ICorrelationContext`
+- Diagnostics: `GroundUpTelemetry` (activity source, tag and log property names), `BackgroundRun`, `RequestLogContext`
 - `OperationResult<T>` — the single result type for all service/repository returns
 - `PaginationParams`, `FilterParams`, `PaginatedData<T>` — query parameter types
 - `ErrorCodes` — standardized error code constants
@@ -81,6 +83,10 @@ Base service layer with FluentValidation pipeline, domain event publishing via `
 
 Base controllers, middleware (exception handling, correlation ID), health checks, and API infrastructure. This is a **class library, not a web project** — it provides reusable HTTP adapter components that a consuming web application references. Controllers are thin — zero business logic, zero security checks. They convert `OperationResult<T>` to `ActionResult`. Depends on Core and Services. It includes the settings admin endpoints (`/api/setting-definitions`, `/api/setting-groups`, `/api/setting-levels`, namespace `GroundUp.Api.Controllers.Settings`); an application gets them by registering `ISettingsAdminService`.
 
+### GroundUp.Observability
+
+Optional logging and telemetry (GU-123): `builder.AddGroundUpObservability()` sets up Serilog under `ILogger<T>` and OpenTelemetry traces and metrics; `app.UseGroundUpRequestLogging()` writes one line per request. It is the only project that references Serilog or an OpenTelemetry exporter (`LayerRulesTests`), so replacing Serilog is a change here only. See **Logs and Traces** below. Depends on Core.
+
 ### ProjectTracker.Api
 
 Project Tracker's API (GU-114), an ASP.NET Core application built on all framework modules. It is the reference for how applications use GroundUp. Its migrations (`Data/Migrations`) and its dev names (database `project_tracker`, realm `project-tracker`) are its own. Its data is projects (the scopes of its Project level, with their keys and old keys, GU-113) and issues (GU-92): tenant-scoped, audited and soft-deleted, with a number per project that is allocated in one transaction (`ExecuteUpdate` on the project's counter) and never given again, and checked by its own service at the issue's project. The earlier sample data (customers, orders, to-do items) is gone; the framework's tests keep their own entities on the test host.
@@ -110,6 +116,7 @@ GroundUp.Repositories → Data.Abstractions, Events, Core
 GroundUp.Data.Postgres → Repositories, Data.Abstractions, Core
 GroundUp.Data.Abstractions → Core
 GroundUp.Events → Core
+GroundUp.Observability → Core
 GroundUp.Core → (nothing)
 ```
 
@@ -525,3 +532,30 @@ Every refusal is an `OperationResult`: `Success = false`, `StatusCode`, `ErrorCo
 - **Passing a failure on**: `inner.AsFailure<T>()` (or `AsFailure()` to the non-generic result) returns the same failure as another result type, with the status, codes, message, errors and field errors. Use it instead of copying the properties, which would drop what the copy does not name; GroundUp itself has no hand-written copies left. Calling it on a success throws `InvalidOperationException`.
 - Exceptions do not carry field errors; the exception middleware's responses are unchanged.
 - The sample web app reads them in `ApiError.fieldErrors`; `fieldErrorsFor(error, fields)` places the first message for each form field and returns the rest, which `ErrorPanel` lists with their field (`placedFields` leaves out those a form shows).
+
+## Logs and Traces (GU-123)
+
+GroundUp's code logs through `ILogger<T>`; there is no logging wrapper of GroundUp's own. `ILogger<T>` is the swappable layer, and it also carries the logs of ASP.NET Core and EF Core.
+
+**Context on every line and span.** GroundUp's packages add their context with log scopes and span tags, so it reaches any logging provider, not only Serilog:
+
+| Where | Log properties | Span tags |
+|---|---|---|
+| `CorrelationIdMiddleware` (GroundUp.Api) | `CorrelationId` (from `X-Correlation-Id`, or new) | `groundup.correlation_id` |
+| `RequestScopeResolutionMiddleware` (auth module) | `UserId`, `TenantId`, `ScopeKey` (the scope header, else the token's default scope, else `tenant:{id}`; unknown fields left out) | `groundup.user_id`, `groundup.tenant_id`, `groundup.scope_key` |
+| `InProcessEventBus` | | `publish {Event}` and `handle {Handler}` spans (source `GroundUp.Events`); a failed handler is an `Error` span |
+| `BackgroundRun` (the auth flow state sweeper, the seeders, the startup migration) | `BackgroundRun`, and a `CorrelationId` of its own | a span per run (source `GroundUp.Background`) |
+
+`ICorrelationContext` (Core, async-local) gives the current correlation ID to any layer, inside a request or a background run, with or without the API module. `HttpContext.Items["CorrelationId"]` is still written for applications that read it. Each request's context is its own, so two tabs in two scopes never mix.
+
+**No personal data.** Log statements name IDs, never email addresses, names or tokens; `LogTemplateRulesTests` checks every log template in `src/` and `apps/` (three development-only `AcceptUrl` lines are allowed, each with its reason in the test). Request logs and spans hold the path and route, never the query string (the sign-in callback's `code`, Keycloak's `?email=`): `url.query` is removed from request spans and `url.full` of outgoing calls loses its query.
+
+**`GroundUp.Observability` (optional).**
+- `builder.AddGroundUpObservability(o => o.ServiceName = "...")`: Serilog with defaults (Information; `Microsoft`, EF Core and `System.Net.Http` at Warning), overridden by the `Serilog` configuration section; readable console output in Development and compact JSON elsewhere. An `ILogEventSink` registered in services is written to as well (the sample's tests capture events this way). Each host gets its own logger (`preserveStaticLogger`), so test hosts in one process do not share sinks.
+- `GroundUp:Observability:LogFile` adds a JSON log file (relative to the content root, one file a day, three kept). `OTEL_EXPORTER_OTLP_ENDPOINT` exports logs, traces and metrics over OTLP gRPC; without it nothing is exported.
+- Traces: ASP.NET Core (health checks left out), HttpClient, Npgsql (database spans), GroundUp's events and background runs, and the application's own sources (`o.Sources`). Metrics: the built-in ASP.NET Core, HttpClient and runtime ones. OpenTelemetry is pinned to 1.15.x: later versions pull in Microsoft.Extensions packages newer than the .NET 8 framework's, and earlier ones have GHSA-4625-4j76-fww9 (fixed in 1.15.3).
+- `app.UseGroundUpRequestLogging()`, between `UseGroundUpMiddleware()` and `UseGroundUpAuth()`: one line per request, `HTTP GET /api/projects responded 200 in 12 ms`, with the correlation ID and (filled by the auth module through `RequestLogContext`) the user, tenant and scope. Server errors are logged at Error, everything else at Information, health checks not at all.
+
+An application with its own logging setup can skip the package; the context above still reaches its provider.
+
+**In the sample.** Development exports to the Aspire Dashboard (`docker-compose.yml`, http://localhost:18888, OTLP on `127.0.0.1:4317`) and writes `apps/ProjectTracker/logs/project-tracker-{date}.json` (git-ignored). The test factories turn both off. TESTING.md Part 15 walks through finding a request by its correlation ID.
