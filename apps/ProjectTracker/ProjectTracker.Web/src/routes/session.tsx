@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { setRequestScope } from '../api/requestScope';
+import { CreateEnterprisePanel } from '../features/enterprise/CreateEnterprisePanel';
 import { CallbackOutcome } from '../features/session/components/CallbackOutcome';
 import { CreateOrganizationForm } from '../features/session/components/CreateOrganizationForm';
 import { OrganizationsPanel } from '../features/session/components/OrganizationsPanel';
@@ -74,6 +75,7 @@ function SessionPage() {
           <SessionDetails me={me} currentTenant={currentTenant} />
           {!choosing && organizations}
           <CreateOrganizationForm />
+          <CreateEnterprisePanel isSystemAdmin={me.isSystemAdmin ?? false} />
           <SignOutPanel />
         </>
       )}

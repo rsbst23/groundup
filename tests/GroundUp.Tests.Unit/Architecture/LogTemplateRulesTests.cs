@@ -17,8 +17,6 @@ public sealed partial class LogTemplateRulesTests
             "The fallback sender logs the accept link in Development only, so a developer can follow it.",
         [("apps/ProjectTracker/ProjectTracker.Api/Dev/DevMailboxInvitationEmailSender.cs", "AcceptUrl")] =
             "The sample's development mailbox, registered in Development only.",
-        [("apps/ProjectTracker/ProjectTracker.Api/Dev/DevSettingsSeeder.cs", "AcceptUrl")] =
-            "The accept URL pattern with a {token} placeholder, not a link anyone can use.",
     };
 
     /// <summary>Placeholder names that would put personal data or a secret in a log line (whole names, any case).</summary>

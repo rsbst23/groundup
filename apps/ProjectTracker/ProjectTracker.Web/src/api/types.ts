@@ -34,6 +34,8 @@ export interface ScopeItemDto {
   name: string;
   /** The scope's key at its level, for addresses (GU-117): an organization's slug, a project's key; null for System. */
   key?: string | null;
+  /** Labels shown beside the name (GU-69: enterprise, provisioning); null for none. */
+  tags?: string[] | null;
 }
 
 /** GET /api/scopes/resolve (GU-117): the scope an address names, and the scopes above it, most specific first. */
