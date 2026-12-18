@@ -68,23 +68,24 @@ public interface IIdentityProviderProvisioner
     bool IsConfigured { get; }
     Task<OperationResult> CreateRealmAsync(EnterpriseRealmSpec spec, CancellationToken ct = default);
     Task<OperationResult> CreateAppClientAsync(string realmName, AppClientSpec spec, CancellationToken ct = default);
-    Task<OperationResult> UpdateRealmSessionAsync(string realmName, RealmSessionSpec spec, CancellationToken ct = default);
-    Task<OperationResult<RealmSessionSpec>> GetRealmSessionAsync(string realmName, CancellationToken ct = default);
+    Task<OperationResult<EnterpriseRealmSettings>> GetRealmSettingsAsync(string realmName, CancellationToken ct = default);
+    Task<OperationResult> UpdateRealmSettingsAsync(string realmName, EnterpriseRealmSettings settings, CancellationToken ct = default);
     Task<OperationResult> DeleteRealmAsync(string realmName, CancellationToken ct = default);   // 404 counts as done
     Task<OperationResult<bool>> RealmExistsAsync(string realmName, CancellationToken ct = default);
 }
 
 public sealed record RealmSessionSpec(int SsoSessionIdleSeconds, int SsoSessionMaxSeconds, int AccessTokenSeconds);
-public sealed record EnterpriseRealmSpec(string RealmName, string DisplayName, int PasswordMinLength, RealmSessionSpec Session);
+public sealed record EnterpriseRealmSettings(int PasswordMinLength, RealmSessionSpec Session);   // kept in step, §9a
+public sealed record EnterpriseRealmSpec(string RealmName, string DisplayName, EnterpriseRealmSettings Settings, string? SmtpPassword = null);
 public sealed record AppClientSpec(string ClientId, IReadOnlyList<string> RedirectUris,
     IReadOnlyList<string> PostLogoutRedirectUris, IReadOnlyList<string> WebOrigins);
 ```
 
 `KeycloakIdentityProviderProvisioner` (internal) builds the full representations in one place (`EnterpriseRealmRepresentation`):
 
-- **Realm:** `enabled`; `displayName`; `registrationAllowed: true` (closed in part 2 when the first admin accepts); `registrationEmailAsUsername: false`; `loginWithEmailAllowed: true`; `verifyEmail: true`; `resetPasswordAllowed: true`; `bruteForceProtected: true` with `failureFactor` 5, `waitIncrementSeconds` 60, `maxFailureWaitSeconds` 900, `permanentLockout: false`; `passwordPolicy` `length({min}) and notUsername and notEmail and passwordHistory(5)`; `eventsEnabled`, `adminEventsEnabled`, `adminEventsDetailsEnabled`, `eventsExpiration` 90 days; `ssoSessionIdleTimeout`, `ssoSessionMaxLifetime`, `accessTokenLifespan` from the spec; `revokeRefreshToken: true`, `refreshTokenMaxReuse: 0`; `smtpServer` copied from the shared realm (read with the shared admin token, which may read its own realm) so verification emails work; `sslRequired: external`. Keys: Keycloak's defaults (RS256 signing), which are FIPS-approved.
+- **Realm:** `enabled`; `displayName`; `registrationAllowed: true` (closed in part 2 when the first admin accepts); `registrationEmailAsUsername: false`; `loginWithEmailAllowed: true`; `verifyEmail: true`; `resetPasswordAllowed: true`; `bruteForceProtected: true` with `failureFactor` 5, `waitIncrementSeconds` 60, `maxFailureWaitSeconds` 900, `permanentLockout: false`; `passwordPolicy` `length({min}) and notUsername and notEmail and passwordHistory(5)`; `eventsEnabled`, `adminEventsEnabled`, `adminEventsDetailsEnabled`, `eventsExpiration` 90 days; `ssoSessionIdleTimeout`, `ssoSessionMaxLifespan`, `accessTokenLifespan` from the spec; `revokeRefreshToken: true`, `refreshTokenMaxReuse: 0`; `smtpServer` copied from the shared realm (read with the shared admin token, which may read its own realm) so verification emails work; `sslRequired: external`. Keys: Keycloak's defaults (RS256 signing), which are FIPS-approved.
 - **Client:** `clientId` = the shared app client's id (`KeycloakOptions.AppClientId`); `publicClient: true` (as the shared client today, D12; GU-143 changes both); `standardFlowEnabled: true`; `implicitFlowEnabled`, `directAccessGrantsEnabled`, `serviceAccountsEnabled`, OAuth device flow off; `pkce.code.challenge.method: S256`; exact `redirectUris`, `webOrigins`, `post.logout.redirect.uris` from the spec; `frontchannelLogout: true`.
-- Errors: 409 from Keycloak on an existing realm is a failure (a realm name is the organization's own, so it never exists unless an undo was missed); others map to `IDP_ERROR` with the status in the log, never the response body.
+- Errors: map to `IDP_ERROR` (502; 503 without a token) with the status in the log, never the response body. A 409 on create counts as success once the realm (or client) is confirmed to exist (G4). Only enterprise realm names (`EnterpriseRealmNames`, `org-` and 32 hex digits) are accepted; any other name is refused with 400 before a call, so the shared and master realms are out of reach. Keycloak refuses unknown representation fields with a bare 400 (found in task 3: the field is `ssoSessionMaxLifespan`).
 
 ## 6. Addresses
 
@@ -142,7 +143,7 @@ No `[RequiresSystemAdmin]` attribute: who may create depends on a setting, so th
 
 `auth.session.token-lifetime-minutes` and `auth.session.absolute-lifetime-minutes` can change at System or at an organization after its realm exists. `EnterpriseRealmSessionSync`, an `IEventHandler<SettingChangedEvent>` for those two keys:
 
-- A change at an enterprise organization updates its realm (`UpdateRealmSessionAsync` on the provisioner: SSO idle, SSO maximum, access token lifespan from the organization's newly resolved values).
+- A change at an enterprise organization updates its realm (`UpdateRealmSettingsAsync` on the provisioner: SSO idle, SSO maximum, access token lifespan from the organization's newly resolved values, and the password length).
 - A change at System updates every enterprise realm (each with its own resolved values, so an organization's own value still wins), in pages, as a `BackgroundRun`.
 - A failed update is logged with the tenant id and realm name and retried by the sweep (§9), which also compares each Active enterprise realm's session times with the resolved settings once a day and fixes any difference. Keycloak stays in step even if an event was missed (the in-process bus does not persist events until GU-125).
 

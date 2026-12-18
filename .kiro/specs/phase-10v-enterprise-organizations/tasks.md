@@ -12,10 +12,10 @@ Requirements and design approved (2026-12-18), with the gap analysis (design §1
   - [x] 2.1 `GroundUp:Setup:Keycloak:ProvisioningClientId`; the `keycloak-bootstrap` step creates or reuses the master-realm client, keeps exactly `create-realm`, stores `auth.keycloak.provisioning-client-id` and the secret setting `auth.keycloak.provisioning-client-secret` (design §4); new `KeycloakAdminHttpClient` realm-role methods
   - [x] 2.2 `KeycloakOptions` and `KeycloakOptionsSetup` read it; `AdminTokenCache` per credential, two registrations; the startup validator does not require it; Project Tracker names the client
   - [x] 2.3 Tests: the wizard step (unit); Keycloak integration: the client has only `create-realm`, a second run changes nothing, a token from it creates a realm and then manages it (R1), a shared-realm admin token cannot create a realm
-- [ ] 3. The provisioner
-  - [ ] 3.1 `IIdentityProviderProvisioner` and its specs in `GroundUp.Auth.Core`; `KeycloakIdentityProviderProvisioner`: realm with the defaults (design §5), SMTP copied without the password (G2), the app client, session update and read, delete (404 is done), 409 on create confirmed as this request's (G4)
-  - [ ] 3.2 Keycloak integration: a created realm and client read back with every default of Requirements 4 and 5; delete twice; a realm create retried after success
-  - [ ] 3.3 All suites green
+- [x] 3. The provisioner
+  - [x] 3.1 `IIdentityProviderProvisioner` and its specs in `GroundUp.Auth.Core`; `KeycloakIdentityProviderProvisioner`: realm with the defaults (design §5), SMTP copied without the password (G2), the app client, session update and read, delete (404 is done), 409 on create confirmed as this request's (G4)
+  - [x] 3.2 Keycloak integration: a created realm and client read back with every default of Requirements 4 and 5; delete twice; a realm create retried after success
+  - [x] 3.3 All suites green
   - **Stop: Rob reviews PR 1. Open the PR.**
 
 ## PR 2: creating an enterprise organization
