@@ -122,7 +122,23 @@ The statements that log an email address change to the user's or invitation's id
 | Q1 | `BackgroundRun` opens a log scope, so GroundUp.Core needs `ILogger` (Microsoft.Extensions.Logging.Abstractions, Microsoft's interface package; no GroundUp dependency). Alternative: no log scope for background runs, only the correlation and the span, and Observability's enricher adds the correlation ID (then it reaches Serilog only). | Take the dependency: Core keeps zero GroundUp dependencies, and the context reaches any provider. |
 | Q2 | Dashboard in `docker-compose.yml` (always up with Postgres) or in its own file. | `docker-compose.yml`: one less file, and the reset script needs no change. |
 
-## 12. Pull requests
+**Answers (Rob, 2026-12-18):** Q1 take the dependency; Q2 `docker-compose.yml`.
+
+## 12. Gap analysis
+
+Checked against the code after the design was approved.
+
+| # | Finding | Handling |
+|---|---|---|
+| G1 | A service that takes `ICorrelationContext` must work without the API module (SDK use). | `CorrelationContext` is registered with `TryAddSingleton` by `AddGroundUpServices` as well as `AddGroundUpApi`; outside a request its value is null unless a background run began one. |
+| G2 | No test factory sets an environment, so the test hosts run as Development and would load the sample's `appsettings.Development.json`: export to `localhost:4317` and write log files into the repo during tests. | The sample's test factories set `OTEL_EXPORTER_OTLP_ENDPOINT` and `GroundUp:Observability:LogFile` to empty in their configuration. A test checks no log file is written. |
+| G3 | `GroundUpAuthWebApplicationFactory` removes the hosted services, so the sweeper and the seeder runner never run in the test host. | The integration test runs `DataSeederRunner.StartAsync` from the host's services (as `ProjectTrackerAuthFactory` already runs seeders); the sweeper's run is a unit test with a substitute repository. |
+| G4 | An `ActivityListener` is process-wide and integration test classes run in parallel. | A test finds its request span by the `groundup.correlation_id` it sent, then the children by that span's trace ID. |
+| G5 | Serilog writes the request line itself, so the scopes opened inside the pipeline do not reach it. | The diagnostic context and the correlation enricher add the fields (§7); the sample's test checks the request line's fields. |
+| G6 | Log calls often put the template on the next line. | The template rule reads the call's text up to its closing `);`. |
+| G7 | Applications may read `HttpContext.Items["CorrelationId"]` today. | The item stays (written by the middleware as now); GroundUp's own code reads `ICorrelationContext`. |
+
+## 13. Pull requests
 
 1. **Framework:** Core (context, background runs, names), the two middlewares, event spans, background runs, the email cleanup, the rule tests, framework unit and integration tests. About 25 files.
 2. **Observability and the sample:** the package, its layer rules, the sample's wiring and configuration, the dashboard, the sample's integration tests, TESTING.md Part 15 (Sample data and Diagnostics become 16 and 17), ARCHITECTURE.md, README. About 15 files.
