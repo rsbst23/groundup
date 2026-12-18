@@ -12,6 +12,7 @@ A real browser (Chromium) clicks through the sample web app against the running 
 | `issues.spec.ts` | Part 14: Issues (GU-92): create from the list and the top bar, the section and the full page, a field error, a new project key, a viewer and a member, delete |
 | `permission-keys.spec.ts` | Part 12: Permission keys and the policy editor (GU-118, GU-110) |
 | `addresses.spec.ts` | Part 11: Addresses and the shell (GU-117), with the organization `E2E Host` on `e2e-host.localhost:5173` |
+| `enterprise.spec.ts` | Part 16: Enterprise organizations (GU-69 part 1): create one with its realm, the first admin's invitation on its host, Resend, Revoke and Invite, a taken slug |
 
 ## Running them
 
@@ -32,7 +33,7 @@ A real browser (Chromium) clicks through the sample web app against the running 
    npm run e2e -- --trace retain-on-failure   # also record traces (slower: a long run can time out)
    ```
 
-The tests start no servers. Every run creates new people and organizations named with the run's id (`e2e-alice-251208153012@example.com`, `E2E Org 251208153012`), so runs need no reset in between and do not collide; a reset clears them.
+The tests start no servers. Every run creates new people and organizations named with the run's id (`e2e-alice-251208153012@example.com`, `E2E Org 251208153012`), so runs need no reset in between and do not collide; a reset clears them. The exception is an enterprise organization, which has its own Keycloak realm and counts toward `auth.enterprise.max-organizations`: `enterprise.spec.ts` deletes its realm (Keycloak admin API) and soft-deletes its organization (`support/devDatabase.ts`, `docker exec` into the dev Postgres, until offboarding exists) when it ends.
 
 ## No email is sent
 
@@ -43,4 +44,4 @@ The dev `.env` may point Keycloak at a real SMTP server (for example Gmail), and
 - One `test.describe.serial` per TESTING.md part: the steps share people and run in order.
 - `support/app.ts` has the helpers: a browser per person (`openBrowser`; a second tab is `person.context.newPage()`, signed in too), sign-up with an organization, sign-in, an organization's address (`organizationPath`), a scope from the sidebar or the profile menu (`enterScope`, `searchAndEnterScope`), a project (`createProject`, returning its address), a role, an invitation accepted, a page from the gear or Project settings (`openArea`), and where the tab is (`scopePath`).
 - Find elements by role and accessible name (`getByRole`, `getByLabel`), as a person would; avoid CSS classes except for MUI parts with no role (a chip's delete icon).
-- Settings: `E2E_BASE_URL`, `E2E_KEYCLOAK_URL`, `E2E_KEYCLOAK_REALM`, `E2E_KEYCLOAK_ADMIN`, `E2E_KEYCLOAK_ADMIN_PASSWORD`.
+- Settings: `E2E_BASE_URL`, `E2E_KEYCLOAK_URL`, `E2E_KEYCLOAK_REALM`, `E2E_KEYCLOAK_ADMIN`, `E2E_KEYCLOAK_ADMIN_PASSWORD`, and for the cleanup `E2E_POSTGRES_CONTAINER`, `E2E_POSTGRES_USER`, `E2E_POSTGRES_DB`.
