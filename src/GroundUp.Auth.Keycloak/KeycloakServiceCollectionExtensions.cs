@@ -51,12 +51,15 @@ public static class KeycloakServiceCollectionExtensions
 
         // Singleton caches
         services.AddSingleton<AdminTokenCache>();
+        services.AddSingleton<ProvisioningTokenCache>();
         services.AddSingleton<JwksCache>();
 
         // Scoped service implementations
         services.AddScoped<IIdentityProviderService, KeycloakIdentityProviderService>();
         services.AddScoped<IIdTokenValidator, KeycloakIdTokenValidator>();
         services.AddScoped<IIdentityProviderAdminService, KeycloakIdentityProviderAdminService>();
+        // Enterprise realms (GU-69): the only user of the provisioning credential
+        services.AddScoped<IIdentityProviderProvisioner, KeycloakIdentityProviderProvisioner>();
 
         // Singleton link builder
         services.AddSingleton<KeycloakAdminLinkBuilder>();

@@ -860,23 +860,35 @@ GU-92 (issues, in progress; spec `.kiro/specs/phase-10s-issues/`): the sample's 
 
 GU-123 (logging and telemetry, in progress; spec `.kiro/specs/phase-10u-observability/`): structured logging and tracing before the enterprise flows. Code logs through `ILogger<T>`; Serilog is the provider, set up only in a new optional package `GroundUp.Observability` with OpenTelemetry traces (ASP.NET Core, HttpClient, Npgsql, GroundUp's events and background runs) and the built-in metrics, exported over OTLP. `ICorrelationContext` in Core; every log line carries the correlation ID, trace ID, tenant, user and scope of its own request (two tabs never mix). No emails, names or tokens in logs, and no query strings in request logs or spans (the sign-in callback's `code`, Keycloak's `?email=`). The sample sends everything to an Aspire Dashboard container in development and writes a JSON log file there that can be searched by correlation ID. TESTING.md Part 15 "Logs and traces" (Sample data and Diagnostics move to 16 and 17). No `ILoggingService`: `ILogger<T>` is the swappable layer.
 
-**Order agreed with Rob (2026-12-17), up to closing authentication:** GU-92A (the Issue and its API) → GU-92C (the list on `ListTable`, the slide-out panel, the full page, Create) → GU-123 (logging and telemetry, before the riskiest flow) → GU-69 enterprise organizations in three parts (realm provisioning and the first-admin guard; subdomain sign-in, SSO auto-join and enterprise invitations; TESTING.md, e2e and an enterprise organization using Project Tracker on its subdomain) → GU-84 (auth flow diagrams) → Phase 10 (GU-9) Done. Then GU-92B (column filters), GU-92D (My issues), GU-125 outbox and GU-39 Audit, Notifications with Background jobs (GU-44, GU-45), GU-47 Caching. Foundation stories that each come with a small sample feature: GU-123 to GU-128, and reminders GU-129 to GU-138. Framework pieces are built as Project Tracker needs them, never all up front.
+**Order agreed with Rob (2026-12-17), up to closing authentication:** GU-92A (the Issue and its API) → GU-92C (the list on `ListTable`, the slide-out panel, the full page, Create) → GU-123 (logging and telemetry, before the riskiest flow) → GU-69 enterprise organizations, a realm per customer, in three parts (creating one with its realm and first admin; sign-in on its host, the join policy and enterprise invitations; TESTING.md, e2e and an enterprise organization using Project Tracker on its subdomain) → GU-84 (auth flow diagrams) → Phase 10 (GU-9) Done. Then GU-92B (column filters), GU-92D (My issues), GU-125 outbox and GU-39 Audit, Notifications with Background jobs (GU-44, GU-45), GU-47 Caching. Foundation stories that each come with a small sample feature: GU-123 to GU-128, and reminders GU-129 to GU-138. Framework pieces are built as Project Tracker needs them, never all up front.
 Verification: per story; for the phase, a person signs up, creates a project and issues, invites a teammate, and an enterprise organization does the same on its subdomain.
 
-#### Phase 10e — Enterprise flows: realm provisioning, first admin, SSO auto-join (GU-69)
+#### Phase 10e — Enterprise organizations: a realm per customer, first admin, sign-in on the organization's host (GU-69)
 
 Riskiest sub-phase. Closes out all 7 flows.
 
-- `EnterpriseSignupService` orchestrates: enterprise tenant creation, Keycloak realm creation, client configuration, optional default identity provider/SSO config.
-- First-admin guard: realm registration disabled after first admin signs up. Idempotent — second attempt returns 409.
-- SSO auto-join: enterprise realm callback → auto-create a Tenant membership with the tenant's configured default role. The realm itself is the access boundary; the realm admin controls who can authenticate (via federated IdP, manual provisioning). No email-domain allowlist needed.
-- Flow handlers: Enterprise First Admin, Enterprise SSO Auto-Join.
-- Tenant default role: `Tenant.DefaultRoleId` exists since GU-95 (set with `PUT /api/roles/{id}/default`, read by `DefaultRoleAssigner`); SSO auto-join reuses it.
-- Login on enterprise tenant subdomain hits `Tenant.RealmName`, never the general realm. No picker shown.
-- Sample app demo wiring (revisited collaboratively).
-- Full integration test sweep across all 7 flows.
+An enterprise organization gets its own Keycloak realm: its users, passwords, sessions, signing keys, identity provider settings and login rules are its own, no customer knows anything of another, and offboarding deletes the realm. Standard organizations stay in the shared realm.
 
-Verification: enterprise tenant provisioning creates a working Keycloak realm + client; first-admin guard blocks second attempt; first-time SSO login auto-joins the user with the tenant's default role; subsequent logins do not create duplicate memberships.
+**Decisions (backlog review with Rob, 2026-12-18):**
+- **A realm per enterprise customer.** Rejected: Keycloak Organizations (one realm, an organization per customer), which would share one user list, one set of signing keys and one admin console across customers. Accepted cost: a few hundred realms per Keycloak cluster; more customers means another cluster (a realm-to-cluster map, later).
+- **Who creates one:** a setting, System Admins only (default) or any signed-in person with a verified email, with a cap per deployment.
+- **Keycloak credentials:** a second admin client in the master realm that may only create realms, and administers those it creates. The shared realm's admin client is unchanged.
+- **Identity:** one GroundUp user per realm account (realm + `sub`). Linking an enterprise account to the same person's shared-realm account: a later story.
+- **First admin:** an invitation with TenantAdmin; registration in the realm is open until it is accepted, then closed; a second acceptance returns 409.
+- **Who joins at first sign-in:** a policy per organization, Open (with `Tenant.DefaultRoleId`, GU-95) or Pre-registered only (a pending member matched by verified email). Group-based: GU-139.
+- **The realm's app client:** redirect addresses of the organization's host; `private_key_jwt` (GU-143), so no per-realm secret.
+- **Failure:** provisioning undoes its steps. Deactivating keeps the realm; deleting it is offboarding (GU-126).
+- **Out of scope:** sign-in by email domain from the shared host (needs domain verification); Keycloak console rights for enterprise admins.
+- **Dev:** a `corp-idp` realm brokered into an enterprise realm as the company's OpenID Connect provider.
+
+**Parts:**
+1. Creating an enterprise organization (API, the System page, self-service when allowed): tenant, realm, app client, first-admin invitation, undo on failure; the master-realm credential in the setup wizard and the dev realm.
+2. Sign-in on the organization's host: every Keycloak call per realm (authorization URL, code exchange, ID token check, userinfo, refresh, logout), identity per realm, the join policy, the first-admin guard, invitations with links on the organization's host.
+3. Walkthrough: TESTING.md, e2e, and a company on `corp-idp` using Project Tracker on its host.
+
+**Related stories:** GU-139 groups, GU-140 people without email, GU-141 SCIM, GU-142 MFA, GU-143 `private_key_jwt` and PAR (before or with part 2), GU-144 FIPS. The target is a deployment that can pass FedRAMP with FIPS-validated cryptography, for customers that sign in with email and those that do not.
+
+Verification: creating an enterprise organization creates a working realm and client, and a failure leaves nothing behind; the first-admin invitation works once (then 409, registration closed); sign-in on the organization's host uses its realm only, with no picker; Open joins a first sign-in with the default role and never twice; Pre-registered only refuses others; an enterprise account never reaches a standard organization's data and a shared-realm token never reaches an enterprise organization.
 
 ### Manual Verification (full suite, validated in 10e)
 1. Standard tenant creation + first user signup via Keycloak (10c)

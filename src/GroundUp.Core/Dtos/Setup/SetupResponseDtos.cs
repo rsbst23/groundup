@@ -13,7 +13,10 @@ public sealed record StepResultDto(string Step, bool Completed);
 /// <param name="Step">The name of the step that was executed.</param>
 /// <param name="Completed">Whether the step completed successfully.</param>
 /// <param name="ClientId">The Keycloak client ID that was provisioned for service-account access.</param>
-public sealed record KeycloakBootstrapResultDto(string Step, bool Completed, string ClientId);
+/// <param name="ProvisioningClientId">
+/// The master-realm client that creates enterprise organizations' realms (GU-69), or null when the application names none.
+/// </param>
+public sealed record KeycloakBootstrapResultDto(string Step, bool Completed, string ClientId, string? ProvisioningClientId = null);
 
 /// <summary>
 /// Result of the first admin creation step.

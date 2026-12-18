@@ -37,6 +37,9 @@ public sealed class Invitation : BaseEntity, ITenantEntity, IAuditable, ISoftDel
     /// <summary>When the invitation stops working (UTC).</summary>
     public DateTime ExpiresAt { get; set; }
 
+    /// <summary>A member's invitation, or the first admin's of an enterprise organization (GU-69).</summary>
+    public InvitationKind Kind { get; set; } = InvitationKind.Member;
+
     /// <summary>The stored status (never <see cref="InvitationStatus.Expired"/>).</summary>
     public InvitationStatus Status { get; set; } = InvitationStatus.Pending;
 

@@ -54,7 +54,7 @@ public sealed class UserRepositoryLookupTests : AuthIntegrationTestBase
         var repo = CreateUserRepository();
 
         // Act
-        var result = await repo.GetByEmailAsync(email);
+        var result = await repo.GetByEmailAsync(email, realmName: null);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -70,7 +70,7 @@ public sealed class UserRepositoryLookupTests : AuthIntegrationTestBase
         var repo = CreateUserRepository();
 
         // Act — query with all lowercase
-        var result = await repo.GetByEmailAsync(email.ToLower());
+        var result = await repo.GetByEmailAsync(email.ToLower(), realmName: null);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -86,7 +86,7 @@ public sealed class UserRepositoryLookupTests : AuthIntegrationTestBase
         var repo = CreateUserRepository();
 
         // Act — query with all uppercase
-        var result = await repo.GetByEmailAsync(email.ToUpper());
+        var result = await repo.GetByEmailAsync(email.ToUpper(), realmName: null);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -101,7 +101,7 @@ public sealed class UserRepositoryLookupTests : AuthIntegrationTestBase
         var repo = CreateUserRepository();
 
         // Act
-        var result = await repo.GetByEmailAsync("nonexistent@nowhere.com");
+        var result = await repo.GetByEmailAsync("nonexistent@nowhere.com", realmName: null);
 
         // Assert
         result.Success.Should().BeFalse();

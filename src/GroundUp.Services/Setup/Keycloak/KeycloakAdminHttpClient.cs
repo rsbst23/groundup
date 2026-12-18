@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 
 namespace GroundUp.Services.Setup.Keycloak;
@@ -37,10 +38,126 @@ public sealed class KeycloakAdminHttpClient
         "query-clients",
     ];
 
+    /// <summary>Keycloak's master realm, where the provisioning client lives (GU-69).</summary>
+    public const string MasterRealm = "master";
+
+    /// <summary>The provisioning client's one realm role: it may create realms, and nothing else.</summary>
+    public const string CreateRealmRole = "create-realm";
+
+    /// <summary>
+    /// The admin client Keycloak adds to the master realm for each realm, <c>{realm}-realm</c>, for the realms GroundUp
+    /// creates for enterprise organizations (<c>org-</c> and the organization's id in 32 hex digits, GU-69). Keycloak gives
+    /// the provisioning client roles of that client when it creates the realm; those are the only client roles it keeps.
+    /// </summary>
+    private static readonly Regex EnterpriseRealmAdminClient = new("^org-[0-9a-f]{32}-realm$", RegexOptions.CultureInvariant);
+
     public KeycloakAdminHttpClient(HttpClient http, ILogger<KeycloakAdminHttpClient> logger)
     {
         _http = http;
         _logger = logger;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="clientId"/> is the master-realm admin client of a realm GroundUp created for an
+    /// enterprise organization (<c>org-{32 hex}-realm</c>).
+    /// </summary>
+    public static bool IsEnterpriseRealmAdminClient(string clientId) => EnterpriseRealmAdminClient.IsMatch(clientId);
+
+    /// <summary>
+    /// Finds or creates the provisioning client in the master realm (a confidential service-account client, every
+    /// flow off) and makes its roles exactly: the realm role <c>create-realm</c>, plus the roles Keycloak gave it on
+    /// the enterprise realms it created. Every other realm role (including <c>default-roles-master</c>) and every
+    /// other client role is removed, so it can never manage the shared realm or Keycloak itself. Idempotent.
+    /// </summary>
+    /// <param name="baseUrl">Keycloak's base URL.</param>
+    /// <param name="accessToken">A master-realm admin token.</param>
+    /// <param name="clientId">The provisioning client's clientId.</param>
+    /// <param name="ct">Cancellation token.</param>
+    public async Task<ProvisioningClientResult> EnsureProvisioningClientAsync(
+        string baseUrl, string accessToken, string clientId, CancellationToken ct)
+    {
+        var existing = await GetClientByClientIdAsync(baseUrl, MasterRealm, accessToken, clientId, ct);
+        var client = existing ?? await CreateServiceAccountClientAsync(baseUrl, MasterRealm, accessToken, clientId, ct);
+
+        var masterApi = $"{baseUrl.TrimEnd('/')}/admin/realms/{MasterRealm}";
+        var serviceAccount = await SendAsync<KeycloakUserRepresentation>(
+            HttpMethod.Get, $"{masterApi}/clients/{Uri.EscapeDataString(client.Id)}/service-account-user", accessToken, null, ct)
+            ?? throw new HttpRequestException("Keycloak did not return the provisioning client's service account.");
+        var mappingsUrl = $"{masterApi}/users/{Uri.EscapeDataString(serviceAccount.Id)}/role-mappings";
+        var mappings = await SendAsync<KeycloakRoleMappingsRepresentation>(HttpMethod.Get, mappingsUrl, accessToken, null, ct);
+
+        var added = new List<string>();
+        var removed = new List<string>();
+
+        // Realm roles: exactly create-realm
+        var realmRoles = mappings?.RealmMappings ?? [];
+        var extraRealmRoles = realmRoles.Where(r => !string.Equals(r.Name, CreateRealmRole, StringComparison.Ordinal)).ToArray();
+        if (extraRealmRoles.Length > 0)
+        {
+            await SendAsync<object>(HttpMethod.Delete, $"{mappingsUrl}/realm", accessToken, ToPayload(extraRealmRoles), ct);
+            removed.AddRange(extraRealmRoles.Select(r => r.Name));
+        }
+
+        if (!realmRoles.Any(r => string.Equals(r.Name, CreateRealmRole, StringComparison.Ordinal)))
+        {
+            var createRealm = await SendAsync<KeycloakRoleRepresentation>(
+                HttpMethod.Get, $"{masterApi}/roles/{CreateRealmRole}", accessToken, null, ct)
+                ?? throw new HttpRequestException($"Keycloak's master realm has no {CreateRealmRole} role.");
+            await SendAsync<object>(HttpMethod.Post, $"{mappingsUrl}/realm", accessToken, ToPayload([createRealm]), ct);
+            added.Add(CreateRealmRole);
+        }
+
+        // Client roles: only those Keycloak gave it on the enterprise realms it created
+        foreach (var (clientKey, clientMappings) in mappings?.ClientMappings ?? new Dictionary<string, KeycloakClientMappingsRepresentation>())
+        {
+            if (IsEnterpriseRealmAdminClient(clientKey) || clientMappings.Mappings.Count == 0)
+            {
+                continue;
+            }
+
+            await SendAsync<object>(
+                HttpMethod.Delete, $"{mappingsUrl}/clients/{Uri.EscapeDataString(clientMappings.Id)}", accessToken,
+                ToPayload(clientMappings.Mappings), ct);
+            removed.AddRange(clientMappings.Mappings.Select(r => $"{clientKey}/{r.Name}"));
+        }
+
+        var secret = await GetClientSecretAsync(baseUrl, MasterRealm, accessToken, client.Id, ct);
+        return new ProvisioningClientResult(secret, Created: existing is null, added, removed);
+    }
+
+    private static object[] ToPayload(IEnumerable<KeycloakRoleRepresentation> roles)
+        => roles.Select(r => (object)new { id = r.Id, name = r.Name }).ToArray();
+
+    /// <summary>
+    /// One admin API call. Throws <see cref="HttpRequestException"/> with the status on failure (the body goes to the
+    /// log only); returns the deserialized body, or default for an empty one.
+    /// </summary>
+    private async Task<T?> SendAsync<T>(HttpMethod method, string url, string accessToken, object? body, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(method, url);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        if (body is not null)
+        {
+            request.Content = JsonContent.Create(body);
+        }
+
+        using var response = await _http.SendAsync(request, ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            var errorBody = await response.Content.ReadAsStringAsync(ct);
+            _logger.LogError(
+                "Keycloak admin call {Method} {Path} failed. Status: {StatusCode}, Body: {Body}",
+                method.Method, new Uri(url).AbsolutePath, (int)response.StatusCode, errorBody);
+            throw new HttpRequestException(
+                $"Keycloak admin call failed with status {(int)response.StatusCode}.", inner: null, statusCode: response.StatusCode);
+        }
+
+        if (response.Content.Headers.ContentLength is 0 || typeof(T) == typeof(object))
+        {
+            return default;
+        }
+
+        return await response.Content.ReadFromJsonAsync<T>(JsonOptions, ct);
     }
 
     /// <summary>Acquires an admin access token from the master realm using password grant.</summary>

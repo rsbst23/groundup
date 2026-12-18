@@ -70,7 +70,7 @@ public sealed class InvitationServiceTests
                 await ci.ArgAt<Func<CancellationToken, Task>>(0)(CancellationToken.None);
                 return OperationResult.Ok();
             });
-        _users.GetAllByEmailAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(OperationResult<List<UserDto>>.Ok([]));
+        _users.GetAllByEmailAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(OperationResult<List<UserDto>>.Ok([]));
         _users.AddAsync(Arg.Any<UserDto>(), Arg.Any<CancellationToken>())
             .Returns(ci => OperationResult<UserDto>.Ok(ci.ArgAt<UserDto>(0) with { Id = Guid.NewGuid() }));
         _userTenants.GetAllMembershipsForUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<List<UserTenantDto>>.Ok([]));

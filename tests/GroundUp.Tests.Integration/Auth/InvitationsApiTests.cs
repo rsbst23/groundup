@@ -78,6 +78,30 @@ public sealed class InvitationsApiTests : AuthFlowTestBase
     }
 
     [Fact]
+    public async Task Create_EmailOfAnEnterpriseRealmUser_CreatesASeparateSharedRealmUser()
+    {
+        // GU-69: the one user with this email belongs to an enterprise realm, so a standard organization's
+        // invitation must not attach to it (it would put an enterprise account into a standard organization)
+        var org = await SeedOrganizationAsync();
+        var email = $"enterprise-{org.Suffix}@example.com";
+        var enterpriseUserId = await SeedUserAsync($"kc-enterprise-{org.Suffix}", email);
+        await using (var seed = Fixture.CreateAuthDbContext())
+        {
+            await seed.Users.Where(u => u.Id == enterpriseUserId)
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.RealmName, $"org-{org.Suffix}"));
+        }
+
+        var response = await CreateAsync(org, email, org.EditorRoleId);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        await using var context = Fixture.CreateAuthDbContext();
+        var invitedId = (await context.Invitations.AsNoTracking().SingleAsync(i => i.TenantId == org.TenantId)).UserId;
+        invitedId.Should().NotBe(enterpriseUserId);
+        (await context.Users.AsNoTracking().SingleAsync(u => u.Id == invitedId)).RealmName.Should().BeNull();
+        (await context.Memberships.CountAsync(m => m.UserId == enterpriseUserId)).Should().Be(0);
+    }
+
+    [Fact]
     public async Task Create_FormerMember_SetsTheirMembershipBackToPending()
     {
         var org = await SeedOrganizationAsync();

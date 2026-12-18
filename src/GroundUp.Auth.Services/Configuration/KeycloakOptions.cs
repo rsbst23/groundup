@@ -43,4 +43,17 @@ public sealed class KeycloakOptions
     /// Resolved from setting key <c>auth.keycloak.app-client-id</c>.
     /// </summary>
     public string AppClientId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The client ID of the master-realm service account that creates enterprise organizations' realms (GU-69).
+    /// Resolved from setting key <c>auth.keycloak.provisioning-client-id</c>. Empty: creating enterprise
+    /// organizations is not configured.
+    /// </summary>
+    public string ProvisioningClientId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The provisioning client's secret. Stored encrypted at rest; never logged or returned.
+    /// Resolved from setting key <c>auth.keycloak.provisioning-client-secret</c>.
+    /// </summary>
+    public string ProvisioningClientSecret { get; set; } = string.Empty;
 }

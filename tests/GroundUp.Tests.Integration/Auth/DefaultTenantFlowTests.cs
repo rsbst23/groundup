@@ -255,6 +255,35 @@ public sealed class DefaultTenantFlowTests : AuthFlowTestBase
     }
 
     [Fact]
+    public async Task Callback_Login_VerifiedEmailOfAnEnterprisePendingUser_DoesNotClaimIt()
+    {
+        // GU-69: an enterprise organization's pending first admin belongs to its realm. A shared-realm sign-in
+        // with the same verified email must not claim it (and with it the organization's admin role).
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var email = $"enterprise-claim-{suffix}@example.com";
+        var pendingId = await SeedPendingUserAsync(email);
+        await using (var context = Fixture.CreateAuthDbContext())
+        {
+            await context.Users.Where(u => u.Id == pendingId).ExecuteUpdateAsync(s => s.SetProperty(u => u.RealmName, $"org-{suffix}"));
+        }
+
+        var sub = $"kc-enterprise-claim-{suffix}";
+        var flowState = await CreatePendingFlowStateAsync(FlowType.Login);
+        SetupSuccessfulCodeExchange(sub, flowState.Nonce, email);
+        SetupUserInfoWithVerifiedEmail(sub, email, verified: true);
+
+        var response = await Client.SendAsync(CreateCallbackRequest("auth-code-enterprise-claim", flowState.StateToken));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var user = await GetUserByExternalIdAsync(sub);
+        user!.Id.Should().NotBe(pendingId, "a shared-realm sign-in never claims a user of another realm");
+        await using var verify = Fixture.CreateAuthDbContext();
+        var pending = await verify.Users.AsNoTracking().SingleAsync(u => u.Id == pendingId);
+        pending.ExternalUserId.Should().BeNull();
+        (await verify.Users.AsNoTracking().SingleAsync(u => u.Id == user.Id)).RealmName.Should().BeNull();
+    }
+
+    [Fact]
     public async Task Callback_Login_UnverifiedEmailOfAPendingUser_CreatesANewUser()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];

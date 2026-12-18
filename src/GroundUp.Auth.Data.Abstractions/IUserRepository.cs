@@ -21,33 +21,40 @@ public interface IUserRepository : IBaseRepository<UserDto>
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Retrieves a user by their email address (case-insensitive).
+    /// Retrieves a user of one realm by their email address (case-insensitive).
     /// </summary>
     /// <param name="email">The email address to search for.</param>
+    /// <param name="realmName">The realm to search: null for the shared realm (GU-69). Users of other realms are never returned.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The matching user DTO or a NotFound result.</returns>
     Task<OperationResult<UserDto>> GetByEmailAsync(
         string email,
+        string? realmName,
         CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Returns every user with this email (case-insensitive) that was not merged into another user,
-    /// linked or pending, oldest first.
+    /// linked or pending, oldest first. Only users of <paramref name="realmName"/>.
     /// </summary>
     /// <param name="email">The email address.</param>
+    /// <param name="realmName">The realm to search: null for the shared realm (GU-69).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task<OperationResult<List<UserDto>>> GetAllByEmailAsync(
         string email,
+        string? realmName,
         CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Returns the pending users with this email (case-insensitive): no identity-provider id yet and
-    /// not merged into another user.
+    /// not merged into another user. Only users of <paramref name="realmName"/>, so a sign-in through one
+    /// realm never claims a pending user of another.
     /// </summary>
     /// <param name="email">The email address.</param>
+    /// <param name="realmName">The realm to search: null for the shared realm (GU-69).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task<OperationResult<List<UserDto>>> GetUnlinkedByEmailAsync(
         string email,
+        string? realmName,
         CancellationToken cancellationToken = default);
 
     /// <summary>

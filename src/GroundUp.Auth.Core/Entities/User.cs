@@ -15,6 +15,14 @@ public sealed class User : BaseEntity, IAuditable
     public string? ExternalUserId { get; set; }
 
     /// <summary>
+    /// The identity-provider realm this user's account belongs to (GU-69): null for the shared realm,
+    /// the realm's name for an enterprise organization's realm. A person with accounts in two realms is
+    /// two users. Set when the user is created and never changed; lookups by email search one realm only,
+    /// so a sign-in or invitation in one realm never claims or reuses a user of another.
+    /// </summary>
+    public string? RealmName { get; set; }
+
+    /// <summary>
     /// The user's email address.
     /// </summary>
     public string Email { get; set; } = string.Empty;

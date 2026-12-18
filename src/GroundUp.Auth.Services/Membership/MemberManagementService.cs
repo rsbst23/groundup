@@ -261,7 +261,8 @@ internal sealed class MemberManagementService : IMemberManagementService
             return OperationResult<MembershipDto>.BadRequest("An email address is required.");
         }
 
-        var user = await _userRepository.GetByEmailAsync(email.Trim(), cancellationToken);
+        // System members are people of the shared realm (GU-69)
+        var user = await _userRepository.GetByEmailAsync(email.Trim(), realmName: null, cancellationToken);
         if (!user.Success || user.Data is null)
         {
             return OperationResult<MembershipDto>.NotFound("No user with this email address has signed in yet.");
