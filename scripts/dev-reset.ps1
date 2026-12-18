@@ -60,6 +60,8 @@ try {
     Write-Host '  2. Run .\scripts\dev-setup.ps1 (the setup wizard), then restart the app.'
     Write-Host 'Keycloak (http://localhost:8080, admin / admin) imports the realm, clients and email settings'
     Write-Host 'from apps/ProjectTracker/keycloak/realm.json; Mailpit shows its emails at http://localhost:8025.'
+    Write-Host 'The Aspire Dashboard (http://localhost:18888) shows the API''s logs, traces and metrics; its JSON log files'
+    Write-Host 'are in apps/ProjectTracker/logs/.'
 }
 finally {
     Pop-Location

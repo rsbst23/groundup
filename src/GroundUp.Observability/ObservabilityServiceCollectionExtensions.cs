@@ -90,7 +90,9 @@ public static class ObservabilityServiceCollectionExtensions
                     sink.ResourceAttributes = new Dictionary<string, object> { ["service.name"] = serviceName };
                 });
             }
-        });
+        }, preserveStaticLogger: true);
+        // Each host keeps its own logger: the process-wide Log.Logger is left alone, so two hosts in one process (tests)
+        // never write through each other's
 
         builder.Services.AddOpenTelemetry()
             .ConfigureResource(resource => resource.AddService(serviceName))
@@ -136,7 +138,9 @@ public static class ObservabilityServiceCollectionExtensions
     public static IApplicationBuilder UseGroundUpRequestLogging(this IApplicationBuilder app)
         => app.UseSerilogRequestLogging(logging =>
         {
-            logging.MessageTemplate = "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0} ms";
+            // The host's logger, not the process-wide Log.Logger (see AddGroundUpObservability)
+            logging.Logger = app.ApplicationServices.GetService<Serilog.ILogger>();
+            logging.MessageTemplate = "HTTP {RequestMethod:l} {RequestPath:l} responded {StatusCode} in {Elapsed:0} ms";
             logging.GetLevel = (context, _, exception) => TelemetryRules.RequestLevel(context, exception);
             logging.EnrichDiagnosticContext = (diagnostics, context) =>
             {

@@ -148,6 +148,42 @@ public sealed class RequestContextTelemetryTests : AdminApiTestBase
     }
 
     [Fact]
+    public async Task AnInvitation_LeavesTheInviteesEmailInNoLogLine()
+    {
+        var org = await SeedOrganizationAsync();
+        var email = $"telemetry-invite-{org.Suffix}@example.com";
+        var correlationId = $"invite-{Guid.NewGuid():N}";
+
+        var response = await SendAsync(HttpMethod.Post, "/api/invitations", org.AdminToken, correlationId, body: new { email, roleId = org.AdminRoleId });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        Fixture.Logs.All.Should().NotContain(l => Mentions(l, email));
+    }
+
+    [Fact]
+    public async Task ASignIn_LeavesTheUsersEmailInNoLogLine()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var email = $"telemetry-signin-{suffix}@example.com";
+        var tenantId = await SeedTenantAsync("Telemetry Corp", $"telemetry-{suffix}");
+        var sub = $"kc-telemetry-{suffix}";
+        var userId = await SeedUserAsync(sub, email);
+        await SeedMembershipAsync(userId, tenantId);
+        var state = await CreatePendingFlowStateAsync(GroundUp.Auth.Core.Enums.FlowType.Login, returnUrl: "/session");
+        SetupFullSuccessfulCallback(sub, state.Nonce, email);
+
+        var response = await Client.SendAsync(CreateCallbackRequest("auth-code-telemetry", state.StateToken));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect, "the sign-in completed");
+        Fixture.Logs.All.Should().NotContain(l => Mentions(l, email));
+    }
+
+    private static bool Mentions(CapturedLog line, string text)
+        => line.Message.Contains(text, StringComparison.OrdinalIgnoreCase)
+            || line.Properties.Values.Any(v => v?.ToString()?.Contains(text, StringComparison.OrdinalIgnoreCase) == true)
+            || line.Exception?.ToString().Contains(text, StringComparison.OrdinalIgnoreCase) == true;
+
+    [Fact]
     public async Task TheSeeding_IsABackgroundRun_WithACorrelationIdOfItsOwn()
     {
         var logger = Fixture.Services.GetRequiredService<ILogger<DataSeederRunner>>();

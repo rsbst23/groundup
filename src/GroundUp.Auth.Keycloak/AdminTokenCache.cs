@@ -138,7 +138,8 @@ internal sealed class AdminTokenCache : IDisposable
     {
         _cachedToken = null;
         _expiresAt = DateTimeOffset.MinValue;
-        _logger.LogInformation("Admin token cache invalidated due to options change.");
+        // Debug: options change notifications arrive several times per configuration reload (GU-123)
+        _logger.LogDebug("Admin token cache invalidated due to options change.");
     }
 
     /// <summary>

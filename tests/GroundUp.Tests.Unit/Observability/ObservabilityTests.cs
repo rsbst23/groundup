@@ -84,6 +84,9 @@ public sealed class ObservabilityTests
         await using var app = builder.Build();
 
         Assert.Contains("Serilog", app.Services.GetRequiredService<ILoggerFactory>().GetType().FullName);
+        // The request logging writes through the host's own logger, never the process-wide one
+        Assert.NotNull(app.Services.GetService<Serilog.ILogger>());
+        Assert.NotSame(Serilog.Log.Logger, app.Services.GetService<Serilog.ILogger>());
         Assert.IsType<CorrelationContext>(app.Services.GetRequiredService<ICorrelationContext>());
         using var scope = app.Services.CreateScope();
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<RequestLogContext>());

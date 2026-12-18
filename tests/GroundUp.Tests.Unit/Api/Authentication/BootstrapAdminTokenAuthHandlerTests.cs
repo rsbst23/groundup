@@ -101,7 +101,7 @@ public sealed class BootstrapAdminTokenAuthHandlerTests
     #region Missing Authorization Header
 
     [Fact]
-    public async Task HandleAuthenticateAsync_MissingAuthHeader_FailsWithMissingHeaderMessage()
+    public async Task HandleAuthenticateAsync_MissingAuthHeader_ReturnsNoResult()
     {
         // Act
         var result = await AuthenticateAsync(
@@ -110,12 +110,24 @@ public sealed class BootstrapAdminTokenAuthHandlerTests
 
         // Assert
         Assert.False(result.Succeeded);
-        Assert.NotNull(result.Failure);
-        Assert.Contains("Missing Authorization header", result.Failure.Message);
+        Assert.True(result.None);
     }
 
     [Fact]
-    public async Task HandleAuthenticateAsync_EmptyAuthHeader_FailsWithMissingHeaderMessage()
+    public async Task HandleAuthenticateAsync_MissingAuthHeaderAfterSetup_ReturnsNoResult()
+    {
+        // Act — no token, so the setup state does not matter
+        var result = await AuthenticateAsync(
+            authorizationHeader: null,
+            setupComplete: true);
+
+        // Assert
+        Assert.False(result.Succeeded);
+        Assert.True(result.None);
+    }
+
+    [Fact]
+    public async Task HandleAuthenticateAsync_EmptyAuthHeader_ReturnsNoResult()
     {
         // Act
         var result = await AuthenticateAsync(
@@ -124,12 +136,11 @@ public sealed class BootstrapAdminTokenAuthHandlerTests
 
         // Assert
         Assert.False(result.Succeeded);
-        Assert.NotNull(result.Failure);
-        Assert.Contains("Missing Authorization header", result.Failure.Message);
+        Assert.True(result.None);
     }
 
     [Fact]
-    public async Task HandleAuthenticateAsync_NonBearerScheme_FailsWithMissingHeaderMessage()
+    public async Task HandleAuthenticateAsync_NonBearerScheme_ReturnsNoResult()
     {
         // Act — "Basic" scheme should not be accepted
         var result = await AuthenticateAsync(
@@ -138,8 +149,7 @@ public sealed class BootstrapAdminTokenAuthHandlerTests
 
         // Assert
         Assert.False(result.Succeeded);
-        Assert.NotNull(result.Failure);
-        Assert.Contains("Missing Authorization header", result.Failure.Message);
+        Assert.True(result.None);
     }
 
     #endregion

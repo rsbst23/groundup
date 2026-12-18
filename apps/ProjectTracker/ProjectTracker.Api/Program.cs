@@ -1,6 +1,7 @@
 using GroundUp.Api;
 using GroundUp.Auth.Api;
 using GroundUp.Auth.Data.Postgres;
+using GroundUp.Observability;
 using GroundUp.Auth.Services;
 using GroundUp.Auth.Services.Authorization;
 using GroundUp.Core.Abstractions;
@@ -23,6 +24,10 @@ var builder = WebApplication.CreateBuilder(args);
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? "Host=localhost;Port=5432;Database=project_tracker;Username=project_tracker;Password=project_tracker_dev";
+
+// GU-123: Serilog under ILogger, OpenTelemetry traces and metrics. In Development the API exports to the Aspire Dashboard
+// (docker compose, http://localhost:18888) and writes JSON log lines to apps/ProjectTracker/logs/ (appsettings.Development.json)
+builder.AddGroundUpObservability(o => o.ServiceName = "project-tracker-api");
 
 // GroundUp framework services
 builder.Services.AddGroundUpPostgres<ProjectTrackerDbContext>(connectionString);
@@ -91,6 +96,8 @@ var app = builder.Build();
 // Middleware pipeline
 app.UseGroundUpSecurityHeaders();
 app.UseGroundUpMiddleware();
+// GU-123: one log line per request, after the correlation ID is known and before the auth module can refuse it
+app.UseGroundUpRequestLogging();
 app.UseGroundUpAuth();
 
 if (app.Environment.IsDevelopment())

@@ -109,6 +109,14 @@ The statements that log an email address change to the user's or invitation's id
 - `docker-compose.yml`: `aspire-dashboard` (`mcr.microsoft.com/dotnet/aspire-dashboard`, a pinned tag), UI on `127.0.0.1:18888`, OTLP gRPC on `127.0.0.1:4317`, anonymous access (local only, bound to 127.0.0.1). The reset script already brings up that file; its "Next" text names the dashboard's address.
 - The integration test hosts set no OTLP endpoint and no log file.
 
+**Found while building (task 5):**
+- The dashboard tag is `13.6.5`.
+- Serilog is added per host with `preserveStaticLogger: true`, and the request logging takes that host's `Serilog.ILogger`. With the static `Log.Logger`, test hosts running in parallel wrote into each other's sinks.
+- `RequestLogContext` (Core, scoped): the auth middleware fills it and the request logging reads it, because the request line is written after the auth module's log scope has closed.
+- The request template uses `:l` on method and path (`HTTP {RequestMethod:l} {RequestPath:l} ...`); without it the rendered JSON quoted them.
+- The email-in-logs tests (invitation, sign-in) are in the framework's `RequestContextTelemetryTests`: the sample has no invitation accept URL setting, so its invitation create returns 422.
+- The bootstrap admin token handler is the only ASP.NET Core authentication scheme in the sample, so ASP.NET Core makes it the default and runs it on every request. Without a bearer token it now returns no result instead of failing, which removes an Information line and a setup state lookup per request. The Keycloak admin token cache logs its invalidation at Debug: options change notifications arrive several times per reload.
+
 ## 10. Tests
 
 - **Unit:** `CorrelationContext` (begin and restore, nested, parallel tasks keep their own); `BackgroundRun` (new id each run, restored after); the event name of generic types; the query removal of a URI; the log template rule (§8); the layer and package rules (§2).

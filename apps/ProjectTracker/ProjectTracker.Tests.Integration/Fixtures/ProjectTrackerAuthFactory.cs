@@ -5,6 +5,7 @@ using GroundUp.Events;
 using Microsoft.Extensions.DependencyInjection;
 using ProjectTracker.Api.Data;
 using ProjectTracker.Api.Dtos;
+using Serilog.Core;
 using Xunit;
 
 namespace ProjectTracker.Tests.Integration.Fixtures;
@@ -38,5 +39,11 @@ public sealed class ProjectTrackerAuthFactory : GroundUpAuthWebApplicationFactor
         services.AddScoped<IEventHandler<EntityCreatedEvent<IssueDto>>>(sp => sp.GetRequiredService<IssueEventRecorder.Handler>());
         services.AddScoped<IEventHandler<EntityUpdatedEvent<IssueDto>>>(sp => sp.GetRequiredService<IssueEventRecorder.Handler>());
         services.AddScoped<IEventHandler<EntityDeletedEvent<IssueDto>>>(sp => sp.GetRequiredService<IssueEventRecorder.Handler>());
+
+        // GU-123: what Serilog writes (it reads the sinks registered in services)
+        services.AddSingleton<ILogEventSink>(LogEvents);
     }
+
+    /// <summary>Every Serilog event the host writes (GU-123). Look events up by correlation ID: test classes share the host.</summary>
+    public CapturingLogEventSink LogEvents { get; } = new();
 }

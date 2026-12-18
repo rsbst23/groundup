@@ -107,9 +107,9 @@ public sealed class BootstrapTokenAuthPropertyTests
     }
 
     /// <summary>
-    /// Property 9b: Missing or non-Bearer Authorization header always fails authentication.
+    /// Property 9b: Missing or non-Bearer Authorization header never authenticates and returns no result.
     /// For any isComplete state and any configured token, if the Authorization header
-    /// is missing, empty, or uses a non-Bearer scheme, authentication fails.
+    /// is missing, empty, or uses a non-Bearer scheme, the handler returns NoResult.
     /// **Validates: Requirements 8.4**
     /// </summary>
     [Property(MaxTest = 100)]
@@ -136,9 +136,8 @@ public sealed class BootstrapTokenAuthPropertyTests
             var result = AuthenticateAsync(header, isComplete, configured)
                 .GetAwaiter().GetResult();
 
-            // When isComplete=true, fails with "Setup is already complete" (checked first)
-            // When isComplete=false and header is invalid, fails with "Missing Authorization header"
-            return !result.Succeeded;
+            // Without a bearer token the handler returns no result, whatever the setup state
+            return !result.Succeeded && result.None;
         };
 
         return property.When(!string.IsNullOrWhiteSpace(configured));

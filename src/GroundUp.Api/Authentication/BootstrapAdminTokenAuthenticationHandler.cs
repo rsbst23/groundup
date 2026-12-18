@@ -14,7 +14,7 @@ namespace GroundUp.Api.Authentication;
 /// <summary>
 /// Authentication handler for the bootstrap admin token.
 /// Validates Bearer token against GroundUp:BootstrapAdminToken configuration.
-/// Automatically rejects all requests once setup is complete.
+/// Returns no result when the request carries no bearer token, and rejects every bearer token once setup is complete.
 /// Uses constant-time comparison to prevent timing attacks.
 /// </summary>
 public sealed class BootstrapAdminTokenAuthenticationHandler
@@ -48,16 +48,18 @@ public sealed class BootstrapAdminTokenAuthenticationHandler
     /// <inheritdoc />
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        var bootstrap = Context.RequestServices.GetRequiredService<IBootstrapStateService>();
-
-        if (await bootstrap.IsCompleteAsync(Context.RequestAborted))
-            return AuthenticateResult.Fail("Setup is already complete; bootstrap token is no longer accepted.");
-
+        // No bearer token means this scheme has nothing to say (NoResult, not Fail). When it is the only scheme registered, ASP.NET Core
+        // makes it the default and runs it on every request; Fail would log a line at Information each time and look up setup state (GU-123)
         var authorization = Request.Headers.Authorization.ToString();
 
         if (string.IsNullOrWhiteSpace(authorization) ||
             !authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-            return AuthenticateResult.Fail("Missing Authorization header.");
+            return AuthenticateResult.NoResult();
+
+        var bootstrap = Context.RequestServices.GetRequiredService<IBootstrapStateService>();
+
+        if (await bootstrap.IsCompleteAsync(Context.RequestAborted))
+            return AuthenticateResult.Fail("Setup is already complete; bootstrap token is no longer accepted.");
 
         var provided = authorization["Bearer ".Length..];
 
