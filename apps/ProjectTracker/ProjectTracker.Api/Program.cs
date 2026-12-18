@@ -62,19 +62,6 @@ builder.Services.AddScoped<IDataSeeder, DefaultSettingsSeeder>();
 // Development only: the dev mailbox for invitation emails and the accept-URL seed (GU-90)
 builder.Services.AddProjectTrackerDevTools(builder.Environment);
 
-// TodoItem — simple pattern: register repository interface + concrete service
-builder.Services.AddScoped<IBaseRepository<TodoItemDto>, TodoItemRepository>();
-builder.Services.AddScoped<TodoItemService>();
-
-// Customer — simple pattern: register repository interface + concrete service
-builder.Services.AddScoped<IBaseRepository<CustomerDto>, CustomerRepository>();
-builder.Services.AddScoped<CustomerService>();
-
-// Order — authorized pattern: register via AddAuthorized for permission enforcement
-builder.Services.AddScoped<OrderRepository>();
-builder.Services.AddScoped<IBaseRepository<OrderListDto>, OrderRepository>();
-builder.Services.AddAuthorized<IOrderService, OrderService>();
-
 // Project — tenant-scoped pattern: register repository interface + concrete service
 builder.Services.AddScoped<ProjectRepository>();
 builder.Services.AddScoped<IProjectRepository>(sp => sp.GetRequiredService<ProjectRepository>());

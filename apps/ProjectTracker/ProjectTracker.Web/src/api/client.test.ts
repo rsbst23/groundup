@@ -87,10 +87,10 @@ describe('apiFetch', () => {
 
   it('exposes the response headers and the correlation ID', async () => {
     mockFetch({
-      '/api/todoitems': [() => jsonResponse(200, { data: { items: [] }, success: true, message: 'Success', statusCode: 200 }, { 'X-Total-Count': '42', 'X-Correlation-Id': 'cid-9' })],
+      '/api/projects': [() => jsonResponse(200, { data: { items: [] }, success: true, message: 'Success', statusCode: 200 }, { 'X-Total-Count': '42', 'X-Correlation-Id': 'cid-9' })],
     });
 
-    const result = await apiFetch('/api/todoitems');
+    const result = await apiFetch('/api/projects');
 
     expect(result.headers.get('X-Total-Count')).toBe('42');
     expect(result.correlationId).toBe('cid-9');

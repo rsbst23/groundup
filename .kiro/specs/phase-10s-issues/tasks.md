@@ -9,11 +9,11 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
   - [x] 1.2 Unit tests (refusal for someone who may not enter, the name fallback, Active only)
   - [x] 1.3 Integration tests on the test host's teams (members only, no implicit-role holders, no email in the JSON of any answer, search and paging)
   - [x] 1.4 ARCHITECTURE.md: the service in the Scoped Access section
-- [ ] 2. Retire Customers, Orders and TodoItems
-  - [ ] 2.1 Delete their entities, DTOs, mappers, repositories, services, validators, controllers and registrations; the DbContext's configurations; a migration that drops the three tables
-  - [ ] 2.2 Delete `TodoItem*Tests` and `SampleDataApiTests`; retarget `CorrelationIdTests` to `/api/projects` and `SwaggerEndpointTests` to the endpoints that remain (G4)
-  - [ ] 2.3 The API guide's Orders and TodoItems sections; BUILD_PHASES.md note; a grep for `TodoItem`, `Customer`, `Order` over `apps/` and the docs (history entries aside)
-  - [ ] 2.4 Dev reset; all suites green
+- [x] 2. Retire Customers, Orders and TodoItems
+  - [x] 2.1 Delete their entities, DTOs, mappers, repositories, services, validators, controllers and registrations; the DbContext's configurations; a migration that drops the three tables
+  - [x] 2.2 Delete `TodoItem*Tests` and `SampleDataApiTests`; retarget `CorrelationIdTests` to `/health` (it runs without the auth database, so `/api/projects` would not answer) and `SwaggerEndpointTests` to the endpoints that remain (G4)
+  - [x] 2.3 The API guide's Orders and TodoItems sections; BUILD_PHASES.md note; a grep for `TodoItem`, `Customer`, `Order` over `apps/` and the docs (history entries aside)
+  - [x] 2.4 Dev reset; all suites green
   - **Stop: Rob reviews PR 1. Open the PR.**
 
 ## PR 2: the Issue and its API (92A-2)

@@ -12,7 +12,8 @@ namespace ProjectTracker.Tests.Integration.Http;
 [Collection("Api")]
 public sealed class CorrelationIdTests : IntegrationTestBase
 {
-    private const string Endpoint = "/api/todoitems";
+    // Any request carries it; the health endpoint needs no data and no sign-in
+    private const string Endpoint = "/health";
 
     public CorrelationIdTests(ProjectTrackerApiFactory factory) : base(factory.CreateOrganizationClient())
     {
