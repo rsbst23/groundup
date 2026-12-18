@@ -53,4 +53,4 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
   - The slow "does not exist" (14.5 step 3) is not a retry: the issue query never retries a 404, and the wait is the route resolving the project and entering its scope first.
 
 ## After the last merge
-- [ ] 8. Switch to main and pull; GU-92 stays In Progress (92B and 92D follow after GU-69) with a comment; tick this list; delete merged branches; next: GU-123 (logging and telemetry).
+- [x] 8. Switch to main and pull; GU-92 stays In Progress (92B and 92D follow after GU-69) with a comment; tick this list; delete merged branches; next: GU-123 (logging and telemetry).
