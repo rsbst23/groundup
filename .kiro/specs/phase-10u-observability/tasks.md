@@ -8,12 +8,12 @@ Requirements and design approved (2026-12-18). One numbered task at a time, then
   - [x] 1.1 GroundUp.Core: `ICorrelationContext`, `CorrelationContext` (async-local, `Begin` restores), `GroundUpTelemetry` (source, tag and property names), `BackgroundRun.Start`; the Microsoft.Extensions.Logging.Abstractions reference (Q1)
   - [x] 1.2 Registered by `AddGroundUpApi` and `AddGroundUpServices` (G1); `CorrelationIdMiddleware` begins the context, opens the `CorrelationId` log scope and tags the request span; `ExceptionHandlingMiddleware` and `SetupController` keep the item (design §3, G7)
   - [x] 1.3 Unit tests: begin and restore, nesting, parallel tasks, the middleware's scope and tag
-- [ ] 2. Request context, event spans, background runs
-  - [ ] 2.1 `RequestScopeResolutionMiddleware`: one scope with `UserId`, `TenantId`, `ScopeKey` (header, else the token's default scope, else `tenant:{id}`; unknown fields left out) on every path, and the same tags on the request span
-  - [ ] 2.2 `InProcessEventBus`: `publish` and `handle` spans, readable generic event names, failed handlers marked
-  - [ ] 2.3 `BackgroundRun` around each sweep, the seeding (a child span per seeder) and the startup migration
-  - [ ] 2.4 GroundUp.Tests.Common: a capturing `ILoggerProvider` (with scopes) and an activity capture (by correlation ID, G4)
-  - [ ] 2.5 Tests: unit (event names, the sweeper's run, G3) and integration (a request's context, signed out and in; two scopes give two scope keys; event spans under the request; a failing handler; the seeder run's own correlation ID)
+- [x] 2. Request context, event spans, background runs
+  - [x] 2.1 `RequestScopeResolutionMiddleware`: one scope with `UserId`, `TenantId`, `ScopeKey` (header, else the token's default scope, else `tenant:{id}`; unknown fields left out) on every path, and the same tags on the request span
+  - [x] 2.2 `InProcessEventBus`: `publish` and `handle` spans, readable generic event names, failed handlers marked
+  - [x] 2.3 `BackgroundRun` around each sweep, the seeding (a child span per seeder) and the startup migration
+  - [x] 2.4 GroundUp.Tests.Common: a capturing `ILoggerProvider` (with scopes) and an activity capture (by correlation ID, G4)
+  - [x] 2.5 Tests: unit (event names, the sweeper's run, G3) and integration (a request's context, signed out and in; two scopes give two scope keys; event spans under the request; a failing handler; the seeder run's own correlation ID)
 - [ ] 3. No personal data
   - [ ] 3.1 The statements that log email addresses log ids (design §8), the sample's `DevMailboxInvitationEmailSender` too
   - [ ] 3.2 The log template rule test (G6) with its one allow-listed exception

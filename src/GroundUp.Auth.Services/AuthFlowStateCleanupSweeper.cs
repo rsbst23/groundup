@@ -1,5 +1,6 @@
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services.Configuration;
+using GroundUp.Core.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -50,46 +51,63 @@ public sealed class AuthFlowStateCleanupSweeper : BackgroundService
                 break;
             }
 
-            try
-            {
-                await using var scope = _scopeFactory.CreateAsyncScope();
-                var repository = scope.ServiceProvider.GetRequiredService<IAuthFlowStateRepository>();
-
-                // Step 1: Expire stale Pending rows
-                var expiredResult = await repository.MarkExpiredOlderThanAsync(
-                    DateTime.UtcNow, stoppingToken);
-                var expiredCount = expiredResult.Success ? expiredResult.Data : 0;
-
-                // Step 2: Delete terminal rows past retention
-                var retentionDays = _optionsMonitor.CurrentValue.RetentionDays;
-                var retentionCutoff = DateTime.UtcNow - TimeSpan.FromDays(retentionDays);
-                var deletedResult = await repository.DeleteTerminalOlderThanAsync(
-                    retentionCutoff, stoppingToken);
-                var deletedCount = deletedResult.Success ? deletedResult.Data : 0;
-
-                if (expiredCount > 0)
-                {
-                    _logger.LogInformation("AuthFlowState sweep: expired {Count} rows", expiredCount);
-                }
-
-                if (deletedCount > 0)
-                {
-                    _logger.LogInformation("AuthFlowState sweep: deleted {Count} terminal rows", deletedCount);
-                }
-
-                if (expiredCount == 0 && deletedCount == 0)
-                {
-                    _logger.LogDebug("AuthFlowState sweep: no work");
-                }
-            }
-            catch (OperationCanceledException)
+            if (!await SweepOnceAsync(stoppingToken))
             {
                 break;
             }
-            catch (Exception ex)
+        }
+    }
+
+    /// <summary>
+    /// One sweep, as a background run with its own correlation ID and span (GU-123). A failure is logged and the next
+    /// sweep runs as planned. False when the host is stopping.
+    /// </summary>
+    internal async Task<bool> SweepOnceAsync(CancellationToken stoppingToken)
+    {
+        using var run = BackgroundRun.Start(_logger, "AuthFlowState sweep");
+        try
+        {
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var repository = scope.ServiceProvider.GetRequiredService<IAuthFlowStateRepository>();
+
+            // Step 1: Expire stale Pending rows
+            var expiredResult = await repository.MarkExpiredOlderThanAsync(
+                DateTime.UtcNow, stoppingToken);
+            var expiredCount = expiredResult.Success ? expiredResult.Data : 0;
+
+            // Step 2: Delete terminal rows past retention
+            var retentionDays = _optionsMonitor.CurrentValue.RetentionDays;
+            var retentionCutoff = DateTime.UtcNow - TimeSpan.FromDays(retentionDays);
+            var deletedResult = await repository.DeleteTerminalOlderThanAsync(
+                retentionCutoff, stoppingToken);
+            var deletedCount = deletedResult.Success ? deletedResult.Data : 0;
+
+            if (expiredCount > 0)
             {
-                _logger.LogError(ex, "AuthFlowState sweep cycle failed");
+                _logger.LogInformation("AuthFlowState sweep: expired {Count} rows", expiredCount);
             }
+
+            if (deletedCount > 0)
+            {
+                _logger.LogInformation("AuthFlowState sweep: deleted {Count} terminal rows", deletedCount);
+            }
+
+            if (expiredCount == 0 && deletedCount == 0)
+            {
+                _logger.LogDebug("AuthFlowState sweep: no work");
+            }
+
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+        catch (Exception ex)
+        {
+            run.Fail(ex);
+            _logger.LogError(ex, "AuthFlowState sweep cycle failed");
+            return true;
         }
     }
 }

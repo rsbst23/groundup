@@ -1,3 +1,4 @@
+using GroundUp.Core.Diagnostics;
 using GroundUp.Data.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -23,10 +24,21 @@ public sealed class MigrationStartupHostedService : IHostedService
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
+        // GU-123: a background run of its own; a failure still stops the startup, with the span marked
+        using var run = BackgroundRun.Start(_logger, "Database migration");
         _logger.LogInformation("Applying database migrations...");
-        using var scope = _serviceProvider.CreateScope();
-        var migrator = scope.ServiceProvider.GetRequiredService<IDatabaseMigrator>();
-        await migrator.MigrateAsync(cancellationToken);
+        try
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var migrator = scope.ServiceProvider.GetRequiredService<IDatabaseMigrator>();
+            await migrator.MigrateAsync(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            run.Fail(ex);
+            throw;
+        }
+
         _logger.LogInformation("Database migrations complete.");
     }
 

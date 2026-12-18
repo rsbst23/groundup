@@ -20,6 +20,21 @@ public static class GroundUpTelemetry
     /// <summary>The background runs' activity source.</summary>
     public static readonly ActivitySource Background = new(BackgroundSourceName);
 
+    /// <summary>
+    /// A type's name as people write it, for span names and tags: <c>EntityCreatedEvent&lt;IssueDto&gt;</c> rather than
+    /// <c>EntityCreatedEvent`1</c>. Nested generic arguments are written the same way; namespaces are left out.
+    /// </summary>
+    public static string DisplayName(Type type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        if (!type.IsGenericType)
+            return type.Name;
+        var name = type.Name;
+        var tick = name.IndexOf('`');
+        var bare = tick < 0 ? name : name[..tick];
+        return $"{bare}<{string.Join(", ", type.GetGenericArguments().Select(DisplayName))}>";
+    }
+
     /// <summary>Tags on spans.</summary>
     public static class Tags
     {
