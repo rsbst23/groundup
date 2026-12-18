@@ -33,10 +33,10 @@ Requirements and design approved (2026-12-18), with the gap analysis (design §1
   - [x] 6.2 `EnterpriseRealmSessionSync` for the session settings and the password length (design §9a, G7)
   - [x] 6.3 `ScopeNodeInfo.Tags`; `TenantScopeHierarchy` sets `enterprise` and `provisioning` (design §10, G11)
   - [x] 6.4 Unit tests
-- [ ] 7. The API
-  - [ ] 7.1 `EnterpriseOrganizationsController` (design §11)
-  - [ ] 7.2 API integration (substitute provisioner): status codes and bodies, self-service on and off, both caps, two same-slug requests, a failed client step leaves no row, Provisioning not resolved by host or address; one wiring test through Project Tracker
-  - [ ] 7.3 All suites green
+- [x] 7. The API
+  - [x] 7.1 `EnterpriseOrganizationsController` (design §11)
+  - [x] 7.2 API integration (substitute provisioner): status codes and bodies, self-service on and off, both caps, two same-slug requests, a failed client step leaves no row, Provisioning not resolved by host or address; one wiring test through Project Tracker
+  - [x] 7.3 All suites green
   - **Stop: Rob reviews PR 2. Open the PR.**
 
 ## PR 3: Project Tracker and the walkthrough

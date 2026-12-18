@@ -167,7 +167,8 @@ GroundUp's own token lifetime and the realm's SSO idle are the same value, so th
 | `POST /api/organizations/enterprise` | `CreateAsync` |
 | `POST /api/organizations/enterprise/{tenantId}/first-admin-invitation` (body: email) | `CreateFirstAdminInvitationAsync` |
 | `POST /api/organizations/enterprise/{tenantId}/first-admin-invitation/resend` | `ResendFirstAdminInvitationAsync` |
-| `DELETE /api/organizations/enterprise/{tenantId}/first-admin-invitation` | `RevokeFirstAdminInvitationAsync` |
+| `GET /api/organizations/enterprise/{tenantId}/first-admin-invitation` | `GetFirstAdminInvitationAsync` |
+| `POST /api/organizations/enterprise/{tenantId}/first-admin-invitation/revoke` (as the other revoke endpoints, not `DELETE`) | `RevokeFirstAdminInvitationAsync` |
 
 New codes in `AuthErrorCodes`: `ENTERPRISE_NOT_CONFIGURED`, `ENTERPRISE_LIMIT_REACHED`. Existing: `SLUG_COLLISION`, `IDP_ERROR`, `SYSTEM_ADMIN_REQUIRED`, `EMAIL_NOT_VERIFIED`, `INVITATION_URL_NOT_CONFIGURED`. CSRF applies as to every cookie POST.
 
