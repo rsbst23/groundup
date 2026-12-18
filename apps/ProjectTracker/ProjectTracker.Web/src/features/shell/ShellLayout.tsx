@@ -14,6 +14,7 @@ import { scopeHref } from '../../routing/addresses';
 import { RequestInspector } from '../../components/RequestInspector';
 import { TenantPickerDialog } from '../../components/TenantPickerDialog';
 import { useInspectorEntries } from '../../components/useInspectorEntries';
+import { CreateIssueDialog } from '../issues/CreateIssueDialog';
 import { handlePlainClick } from '../scopes/scopeHref';
 import { GearMenu } from './GearMenu';
 import { ProfileMenu } from './ProfileMenu';
@@ -31,6 +32,7 @@ const drawerWidth = 240;
 export function ShellLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
   const requestCount = useInspectorEntries().length;
   const { organization, project, inSystem } = useShellScopes();
   // Where the tab is (GU-117): the organization, and the project inside it
@@ -52,13 +54,19 @@ export function ShellLayout({ children }: { children: ReactNode }) {
           >
             Project Tracker
           </Link>
-          <Tooltip title="Creating issues comes with issues (GU-92)">
-            <span>
-              <Button color="inherit" variant="outlined" size="small" startIcon={<AddIcon />} disabled sx={{ '&.Mui-disabled': { color: 'inherit', opacity: 0.6 } }}>
-                Create
-              </Button>
-            </span>
-          </Tooltip>
+          {organization ? (
+            <Button color="inherit" variant="outlined" size="small" startIcon={<AddIcon />} onClick={() => setCreating(true)}>
+              Create
+            </Button>
+          ) : (
+            <Tooltip title="Issues are created in an organization's projects: open an organization first">
+              <span>
+                <Button color="inherit" variant="outlined" size="small" startIcon={<AddIcon />} disabled sx={{ '&.Mui-disabled': { color: 'inherit', opacity: 0.6 } }}>
+                  Create
+                </Button>
+              </span>
+            </Tooltip>
+          )}
           {where.length > 0 && (
             <Typography variant="body1" aria-label="Current scope" sx={{ ml: 3 }} noWrap>
               {where.join(' › ')}
@@ -90,6 +98,9 @@ export function ShellLayout({ children }: { children: ReactNode }) {
       </Box>
       <RequestInspector open={inspectorOpen} onClose={() => setInspectorOpen(false)} />
       <TenantPickerDialog />
+      {creating && organization && (
+        <CreateIssueDialog organization={organization} projectId={project?.scope.scopeId ?? null} onClose={() => setCreating(false)} />
+      )}
     </Box>
   );
 }

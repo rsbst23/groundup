@@ -35,9 +35,29 @@ Parts 1 and 2 need a user who already exists (any user from the API guide); Part
 | 10 | Implicit access: private and open projects, who sees what and why (GU-116; partly scripted in e2e/) | Alice, in My Test Org |
 | 11 | Addresses and the shell: links in new tabs, project keys, an organization on its own host, System on any host (GU-117; scripted in e2e/) | Alice, in My Test Org |
 
+### Running one part on its own
+
+Every part starts with a **Prerequisites** block: the least state it needs and the quickest way to get there, so a part can be run alone instead of after every part before it. The block names the setup recipes below (S0 to S5) and any data of its own. Parts are not independent of each other's *results*: a block says when a step needs an earlier step of the same part, and how to start halfway.
+
+- **Names matter, people do not.** The steps name people (Alice, Dana) for their position in the story: the founder of an organization, a plain member. Any account in that position works. But use the organization and project names the part uses (`My Test Org`, `Web Store` with key `WS`), because the **Expected** lines quote them and the addresses contain them.
+- **Two people at once:** keep the second person in a private window (or another browser profile), so both stay signed in. One browser can only hold one Keycloak session.
+- **Keycloak's email check:** if Keycloak asks to verify an email address on registration, the email is in Mailpit (http://localhost:8025), unless your `.env` points Keycloak at a real SMTP server (then see Troubleshooting).
+- **Scripted parts:** a part with an `e2e/*.spec.ts` can also be run whole with `npx playwright test e2e/{spec}` (it creates its own people); its prerequisite is S0 only.
+
+#### Setup recipes
+
+| Recipe | What you get | Steps |
+|---|---|---|
+| **S0** The stack | Postgres, Keycloak and Mailpit running, both migrations applied, the setup wizard done (Sam, `admin@example.com` / `Admin123!Admin`, a System Admin), the API on http://localhost:5000 and the web app on http://localhost:5173 | Before You Start, steps 1 to 3 (a reset only if you want an empty database). **Check:** http://localhost:5000/health answers HTTP 200 and http://localhost:5173 opens. |
+| **S1** A founder with an organization `{Org}` | A person who is Tenant Admin of a new organization, in it | Signed out (or in a private window), open **Session** (http://localhost:5173/session), type `{Org}` in **Organization name**, **Sign up and create it**, and register a new account at Keycloak. **Check:** the top bar shows `{Org}`. |
+| **S2** A plain member of `{Org}` | A second person in `{Org}` with the role `Member` and no other rights | As the founder: gear › **Roles** › **New role** `Member`, **People in {Org}**, **Create** (skip if it exists). Gear › **Join links** › **Create link**, role **Member**, **Copy**, **Done**. In a private window, open the link, **Join**, and register a new account. **Check:** "You joined {Org}". (A join link needs no Mailbox; Parts 5 and 13 use invitations because they test them.) |
+| **S3** A project `{Name}` with key `{KEY}` | A Private project in `{Org}` whose Project Admin is the founder | As the founder: sidebar › **Create project**, **Project name** `{Name}`, **Key** `{KEY}` (or the suggestion when the part does not name one), **Create**. **Check:** the address ends `/projects/{KEY}/issues`. |
+| **S4** A member in a project | The S2 member listed on the project's **Members** page with a role there | As the founder, in the project: **Project settings** › **Members** › **Add members**, tick the member, pick the role the part names (or any), **Add 1 person**. |
+| **S5** A second organization `{Org2}` | Another organization the founder belongs to | As the founder: profile menu › **Session** › **Create an organization** `{Org2}`. |
+
 ### Words used
 
-- **Top bar:** **Project Tracker** (to the organization's **For you** page), **Create** (disabled until issues, GU-92), where the tab is (`My Test Org › Web Store`, or `System`), the gear, the profile menu, and **Requests**.
+- **Top bar:** **Project Tracker** (to the organization's **For you** page), **Create** (a new issue, GU-92; disabled outside an organization), where the tab is (`My Test Org › Web Store`, or `System`), the gear, the profile menu, and **Requests**.
 - **Gear** (**Administration**): the current organization's pages (**Members**, **Invitations**, **Join links**, **Roles**, **Policies**, **Settings**, **Projects**; **Access** in a child organization), the **System** pages for System Admins (**Members**, **Roles**, **Policies**, **Settings**, **Settings definitions**, **Organizations**), and **Developer** in development (**Setup**, **Diagnostics**, **Mailbox**). An item you lack the permission for is disabled; hover it to see which permission.
 - **Profile menu** (the person icon): who is signed in, **Switch organization**, **Session**, **Sign out** (this app and Keycloak). Signed out, the top bar shows **Sign in** instead.
 - **Sidebar:** work in the organization: **For you**, **Recent** and **Starred** (placeholders), and **Projects**: the five projects you opened last (the first five you can open until you have opened one), **Find a project** (name or key), **View all projects**, and **Create project**.
@@ -83,7 +103,11 @@ dotnet ef database update --project src/GroundUp.Auth.Data.Postgres --startup-pr
 
 ## Part 1: The Scaffold
 
-**You start:** signed out (or signed in; step 1.2 signs you out of the app).
+**Prerequisites**
+- **Setup:** S0, and S1 with any organization name (1.1 needs an organization to land in; 1.5's success case needs its Tenant Admin).
+- **Also:** for 1.5's error case, a session with no current organization: sign in as Sam (he belongs to none). 1.7 stops the API, so run it last.
+- **Starting mid-part:** every step stands alone once you are signed in (1.3 needs you signed out first: 1.2).
+
 **You end:** signed in as the user you chose.
 
 ### 1.1 Layout and navigation
@@ -135,7 +159,11 @@ dotnet ef database update --project src/GroundUp.Auth.Data.Postgres --startup-pr
 
 A sign-in comes back to the page it started from. Behind the scenes the app sends `returnUrl=/session?next=<page>`, the callback redirects to the Session page with the outcome, and the Session page continues to `next`.
 
-**You start:** signed in as a user with **one** organization. **You end:** signed in.
+**Prerequisites**
+- **Setup:** S0, and S1 (a person with exactly **one** organization; the steps use the slug `my-test-org`, so name it `My Test Org` or use your slug).
+- **Starting mid-part:** each step stands alone. 2.2 and 2.3 use Swagger on port 5173 (http://localhost:5173/swagger).
+
+**You end:** signed in.
 
 ### 2.1 Back on the page you started from
 1. Profile menu › **Sign out** (it signs out everywhere, so Keycloak asks for the password).
@@ -160,7 +188,12 @@ The app never builds one, so check the API directly: in Swagger on port 5173, ru
 
 ## Part 3: Sign-In, Session and Organizations (GU-89)
 
-The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, same order, same states; run them once, in order, from a clean start (the API guide's "Resetting a Test User" for `testuser@example.com` and `member@example.com`, and `default-tenant-slug` empty).
+The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, same order, same states; run them once, in order, from a clean start.
+
+**Prerequisites**
+- **Setup:** S0 only. The part creates its own people and organizations.
+- **Also:** `testuser@example.com` (Alice) and `member@example.com` (Bob) must not exist yet: a fresh reset, or the API guide's "Resetting a Test User" for both ([MANUAL_TESTING.md](../../.kiro/specs/phase-10c-auth-dispatcher/MANUAL_TESTING.md), including deleting them in Keycloak). `default-tenant-slug` must be empty (the API guide's Recipe 3 with `''`, then restart the app).
+- **Starting mid-part:** 3.1 to 3.9 build on each other; run them in order. 3.10 alone needs only S1 (any founder, signed in with a password).
 
 **Where things are:**
 - **Session page:** sign-in and sign-up when signed out; session details, **Refresh token**, your organizations (**Switch**, **Leave**), **Create an organization**, and the two sign-out buttons when signed in.
@@ -241,13 +274,20 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 
 ## Part 4: Setup Wizard (GU-88)
 
+**Prerequisites:** a reset without step 3 of Before You Start (the wizard runs only before the first admin exists).
+
 The browser pages are not written yet (GU-88). Until then, `.\scripts\dev-setup.ps1` runs the wizard through the API (Before You Start, step 3); the API guide's Part 1 shows the same calls by hand. Parts are numbered by story, so Part 5 comes before Part 4 exists.
 
 ---
 
 ## Part 5: Members, Invitations and Join Links (GU-90)
 
-The API guide's Parts 15 and 16, from the browser. Start after Part 3: Alice is TenantAdmin of My Test Org, and Bob is no longer a member of it.
+The API guide's Parts 15 and 16, from the browser. The story continues from Part 3: Alice is TenantAdmin of My Test Org, and Bob is no longer a member of it.
+
+**Prerequisites**
+- **Setup:** S0, and S1 as Alice with `My Test Org` (the steps use the slug `my-test-org`). Then 5.1 (restart the app once, and the Member role).
+- **People:** Carol must have no account yet: 5.3 and 5.4 register `invitee@example.com` through the invitation (any unused email works; use it throughout). Bob (5.8) is any account that is not a member of My Test Org, or a new one registered through the join link.
+- **Starting mid-part:** 5.5 needs 5.4's used link; 5.10 needs Bob a member without admin permissions (5.8, or S2); 5.11 counts on the three members, two invitations and three join links of 5.3 to 5.9, but its steps work with any.
 
 **Where things are:**
 - **Members:** the organization's members, their roles (a chip per role, with why it is held when that is more than a manual grant), **Add role**, the chip's delete button, **Remove**.
@@ -348,6 +388,10 @@ After 5.9 there are three members, two invitations and three join links.
 
 The roles and policies pages replace the API guide's 15.1 steps 1 and 2. Start as Alice, TenantAdmin of My Test Org. 6.4 and 6.6 also need Carol, a member (Part 5.4).
 
+**Prerequisites**
+- **Setup:** S0, and S1 as Alice with `My Test Org`. For 6.4, 6.6 and 6.8: S2 as Carol (S2 creates the Member role, so 6.1 step 2 then shows the 409 it describes; that is expected).
+- **Starting mid-part:** 6.2 and later need the Member role (6.1 step 2 or S2). 6.4 to 6.8 need the Member basics policy attached to Member (6.2). 6.8 step 8 needs an open invitation (gear › **Invitations** › **Invite** any new email).
+
 ### 6.1 Roles and the default role (Alice)
 1. Open **Roles**. **Expected:** TenantAdmin with **built-in**, type **Built-in**, policies **All**, **Active** 1 (Alice) and **Pending** 0, no **Delete**. The box above the table says "No default role. New members who join by signing in get no role." (unless one was set earlier).
 2. **New role**: name `Member`, description `Regular member`, type Application. **Expected:** the Member role's page opens with no policies, "None." under Effective permissions and "Nobody holds this role." under Members. If Member exists already, the dialog shows **409 ROLE_NAME_TAKEN** (try `member` too: names ignore case).
@@ -411,6 +455,10 @@ Two browsers as in 6.6; Carol holds Member, and Member basics allows `auth.membe
 
 Organizations, child organizations and projects, roles defined at one scope and given at another, and the System members. **Scripted:** `e2e/scoped-access.spec.ts` runs every step below in a browser (`npm run e2e`, see [e2e/README.md](e2e/README.md)); do them by hand to look at the pages. The script uses new people each run; by hand, use Alice and Bob from Part 3 and Part 5 (Bob a member of Alice's organization) and Sam.
 
+**Prerequisites**
+- **Setup:** S0; S1 as Alice with `My Test Org`; S2 as Bob (that is 7.3). Sam exists after S0.
+- **Starting mid-part:** 7.5 to 7.8 need the project `Case A` (7.4, or S3 with key `CA`) and the role `Case Reviewer` (7.2 step 3). 7.7 and 7.8 need Bob in Case A (7.6, or S4 with Case Reviewer). 7.10 needs Case A. 7.9 and 7.11 stand alone.
+
 Words: a **scope** is System, an organization (a tenant), a child organization, or a project. The top bar shows where the tab is (`My Test Org › Case A`); the address says the same (Words used, **Addresses**).
 
 ### 7.1 Where you are (Alice)
@@ -467,6 +515,10 @@ In My Test Org, type `Case` in the sidebar's **Find a project**. **Expected:** a
 
 Every page that works in a scope has the scope in its address (Words used, **Addresses**). Each browser tab works in the scope of its address, with one sign-in, so two tabs can show two projects, or two organizations, side by side. **Scripted:** `e2e/scope-per-tab.spec.ts` runs every step below in a browser. By hand, start from the end of Part 7: Alice, Tenant Admin of My Test Org with `Case A`; Bob, a member of My Test Org and of Case A; Sam.
 
+**Prerequisites**
+- **Setup:** S0; S1 as Alice with `My Test Org`; S2 as Bob; S3 `Case A` (key `CA`); S4 Bob in Case A (any role).
+- **Starting mid-part:** 8.2 to 8.4 need `Case B` (8.1, or S3 with key `CB`). 8.5 stands alone (Bob creates his organization in step 1).
+
 **You end:** Sam, at System.
 
 ### 8.1 A second project (Alice)
@@ -498,6 +550,11 @@ Every page that works in a scope has the scope in its address (Words used, **Add
 ## Part 9: Settings (GU-91)
 
 **Settings** lists every setting with the value that applies in the tab's scope and where it comes from. A setting's page shows its value at the scopes above (read-only, each with a link to open it), at the tab's scope (changeable here), and at the scopes below, one list per level. A value set at a scope applies to every scope below that has none; **Clear** removes it, so the scope inherits again. The `demo.*` settings (group Demo) exist to try every kind of editor. **Scripted:** `e2e/settings.spec.ts` runs every step below in a browser. By hand, start from the end of Part 8: Alice, Tenant Admin of My Test Org with `Case A` and `Case B`; Bob, a member; Sam. The API guide's Part 11 changes System settings through Swagger; 9.5 does the same here.
+
+**Prerequisites**
+- **Setup:** S0; S1 as Alice with `My Test Org`; S3 twice, `Case A` and `Case B`. For 9.4: S2 as Bob. Sam exists after S0.
+- **Also:** the `demo.*` settings come with the dev data; `demo.count` and `demo.text` must have no value yet (or **Clear** them first).
+- **Starting mid-part:** 9.2 to 9.4 need My Test Org's Count at 25 (9.1 step 3). 9.5 and 9.6 stand alone.
 
 **You end:** Sam, at System; `demo.text` has no System value, and the setting and group of 9.6 are deleted.
 
@@ -540,6 +597,10 @@ Every page that works in a scope has the scope in its address (Words used, **Add
 ## Part 10: Implicit Access (GU-116)
 
 **Scripted:** `e2e/implicit-access.spec.ts` runs a short version (a private, a read-only and an editable project for an organization member). Do this part by hand to see each rule at work. Start from the end of Part 9: Alice, Tenant Admin of My Test Org; Bob and Carol, members of My Test Org (Part 5). If Bob was removed from Case B in 8.4, that does not matter here.
+
+**Prerequisites**
+- **Setup:** S0; S1 as Alice with `My Test Org`; S2 twice, as Bob and as Carol (the second time the Member role exists already). For 10.5: anyone outside My Test Org, for example S1 again in a private window with another organization.
+- **Starting mid-part:** 10.1 and 10.2 build the roles and the three projects every later step uses; run them first. 10.6 to 10.9 build on each other in order.
 
 **You end:** Alice, in My Test Org; Bob is no longer a member of My Test Org.
 
@@ -633,6 +694,11 @@ In **Gamma**, **Members** › Carol › **Remove from Gamma**, confirm. **Expect
 
 Every page has an address you can copy, bookmark or open in a new tab, as in Jira: `/my-test-org/projects/WS/issues`. An organization can also be served on its own host, `my-test-org.localhost:5173`, where its addresses leave out the slug. **Scripted:** `e2e/addresses.spec.ts` runs every step below (with its own organization `E2E Host` on `e2e-host.localhost:5173`). By hand, start from the end of Part 10: Alice, Tenant Admin of My Test Org; Carol, a member; Sam.
 
+**Prerequisites**
+- **Setup:** S0; S1 as Alice with `My Test Org` (the dev realm accepts sign-ins on `my-test-org.localhost:5173`, so the name matters for 11.5); S2 as Carol; S3 twice, `Gamma` (key `GA`) and `Alpha` (Private, Carol not added). Sam exists after S0.
+- **Also:** 11.5 step 4 needs a child organization (7.9's script); step 5 needs `Second Org` (S5). Skip those steps without them.
+- **Starting mid-part:** each step stands alone given the setup; 11.4 ends with Carol removed from Alpha again.
+
 `*.localhost` needs no hosts file: browsers send it to your machine. The dev realm accepts sign-ins from `my-test-org`, `second-org` and `e2e-host` `.localhost:5173` only (Keycloak takes no wildcard in a host), so use My Test Org here.
 
 **You end:** Alice, in My Test Org.
@@ -674,6 +740,10 @@ In the address, write Gamma's key in lower case (`…/projects/ga/admin/members`
 
 Every permission key reads `module.resource.operation` (`auth.roles.update`), or `module.operation` for a module with one resource (`settings.read`). Each key has an **access level**: **Read**, **Write** or **Permissions management** (granting access). Nothing is implied: `update` does not allow `read`. A key can **ask for** others (`auth.roles.update` asks for `auth.roles.read`); the policy editor warns about the ones missing and never blocks a save. **Scripted:** `e2e/permission-keys.spec.ts` runs steps 12.1 to 12.3 (12.1 step 3 and 12.3 step 3 by hand only). By hand, sign in as Alice, Tenant Admin of My Test Org, on **Policies**.
 
+**Prerequisites**
+- **Setup:** S0, and S1 (any founder; the steps do not name the organization).
+- **Starting mid-part:** 12.2 and 12.3 work in any policy (12.3 step 2 counts on `Role editors` from 12.1 holding Update Roles; in a new policy all three are added).
+
 ### 12.1 A permission that asks for another (Alice)
 1. **New policy** `Role editors`, **Create and choose permissions**. Search `auth.roles.update`, **Add ›**, **Save**. **Expected:** a warning above the table, "Some permissions here are not much use without: Read Roles", and the row on the right says "Needs: Read Roles" with **Add these**. The policy saved all the same.
 2. Click **Add these (1)** in the warning. **Expected:** the warning goes, `auth.roles.read` is on the right as **new**, the bar says "unsaved changes: +1" and "Read 1 · Write 1 · Permissions management 0". **Save**. **Expected:** "2 allowed · 0 denied".
@@ -695,6 +765,10 @@ Every permission key reads `module.resource.operation` (`auth.roles.update`), or
 ## Part 13: Projects (GU-113)
 
 A project is the container of a team's work inside an organization, with its own people, roles and settings, as in Jira. Its **key** (`WEB`) is in its addresses. Creating a project needs the permission `projects.projects.create` in the organization. A project's **access level** says who in the organization can open it: **Private** (only people with a role in it), **Limited** (every member of the organization is a Project Viewer: may read it), **Open** (every member is a Project Member). **Scripted:** `e2e/projects.spec.ts` runs steps 13.1 to 13.4. By hand, use a new person, Dana, who founds an organization with no projects, and Erin, whom Dana invites as a plain member. Steps 13.5 to 13.7 use the project's **Details** page: **Project settings** › **Details**.
+
+**Prerequisites**
+- **Setup:** S0 only: 13.1 is Dana's S1 with `Tracker Org` (the organization must have no projects yet), and 13.3 invites Erin (any new email; the invitation is part of the test).
+- **Starting mid-part:** 13.2 needs `Web Store` (13.1). 13.4 needs Erin a plain member (13.3, or S2). 13.5 to 13.7 work on `Limited Shop` (13.4, or S3 with **Access** Limited) and build on each other in order.
 
 ### 13.1 The first project (Dana)
 1. Dana signs up with a new organization `Tracker Org` and opens **For you**. **Expected:** "Create your first project" with a button of the same name.
@@ -734,13 +808,68 @@ A project is the container of a team's work inside an organization, with its own
 **Record the result** in `.kiro/specs/phase-10r-projects/tasks.md`, tasks 6, 7, 8 and 9.
 
 ---
+
+## Part 14: Issues (GU-92)
+
+An issue is a piece of work in a project. Its key is the project's key and a number that counts up per project: `WS-1`, `WS-2`. A number is never given again, even after a delete, and when the project's key changes, its issues show the new key while their old addresses keep working. A project's **Issues** page lists them; clicking one opens it in a section to the right of the list, which narrows, as in Jira. Each issue also has a page of its own, `/{slug}/browse/WS-1`. Reading issues needs `projects.issues.read` in the project, creating `create`, changing `update`, deleting `delete`: a **Project Viewer** reads, a **Project Member** also creates and changes, the **Project Admin** also deletes. **Scripted:** `e2e/issues.spec.ts` runs steps 14.1 to 14.8. By hand, use Dana's `Tracker Org` from Part 13 and its project `Web Store` (`WS`, Private); Erin is the plain member Dana invited in 13.3.
+
+**Prerequisites**
+- **Setup:** S0; S1 as Dana with `Tracker Org`; S3 `Web Store` with key `WS` and no issues yet. For 14.7: S2 as Erin, with no role in Web Store.
+- **Starting mid-part:** the steps build on each other: 14.2 and 14.3 need `WS-1` (14.1); 14.4 to 14.6 need `WS-1` In Progress (14.2) and `WS-2` (14.4); 14.7 and 14.8 use the key `WEB` from 14.6 and the issue `WEB-3`. Start at 14.1 unless those issues exist.
+
+### 14.1 An issue from the list (Dana)
+1. As Dana, open `Web Store`. **Expected:** its **Issues** page: "No issues yet." and a **Create issue** button.
+2. **Create issue**. **Expected:** the dialog **Create issue**, with **Project** set to `Web Store (WS)`, **Title**, **Type** (Task), **Priority** (Medium), **Assignee** and **Description (optional)**.
+3. Title `Login fails on Safari`, Type **Bug**, Priority **High**. In **Assignee**, type `Da`. **Expected:** Dana is offered: the project's members are (Dana created it, so she is its Project Admin). **Create**.
+4. **Expected:** the address `…/projects/WS/issues?selectedIssue=WS-1`. The list shows `WS-1`, Bug, High, Dana, with its row highlighted, and the issue is open in a section to the right; the list stays visible beside it. Under the form: "Created by Dana on {date}".
+
+### 14.2 The section (Dana)
+1. Set **Status** to **In Progress**. **Expected:** **Save** and **Cancel** become enabled. **Cancel**. **Expected:** the status is To Do again and both buttons are disabled.
+2. **In Progress** again, **Save**. **Expected:** the row shows In Progress, and a line "Updated {date}" appears under "Created by". (Who updated is not shown: that comes with the audit trail, GU-39.)
+3. Close the section (**×**). **Expected:** the address loses `?selectedIssue=WS-1` and the list takes the whole width. Press the browser's **Back**. **Expected:** the issue opens again. Copy the address into a new tab. **Expected:** the same list with the same issue open.
+4. Make the window narrower than about 900 pixels. **Expected:** the section takes the whole width and the list is hidden; closing it shows the list.
+
+### 14.3 A field error (Dana)
+1. In the section, **Story points** `2000` and **Estimate (hours)** `1.25`, **Save**. **Expected:** under **Story points**: "'Story Points' must be between 0 and 1000. You entered 2000."; under **Estimate (hours)**: "At most one decimal place." (HTTP 400 `VALIDATION_FAILED`, with the correlation ID in the panel above **Save**).
+2. **Cancel**. **Expected:** both fields are empty again.
+
+### 14.4 From the top bar; search, filter and sort (Dana)
+1. Open **For you**, then the top bar's **Create**. **Expected:** the same dialog, with **Project** set to `Web Store`, the project you opened last. Title `Checkout button misaligned`, **Create**. **Expected:** you land on Web Store's list with `WS-2` open beside it.
+2. In **Search title or key**, type `WS-1`. **Expected:** only `WS-1` (the key is not stored, so `WS-1` and `1` both mean "number 1"). Type `checkout`. **Expected:** only `WS-2` (other text searches the title). Clear the search. **Expected:** `WS-2` then `WS-1`: newest first.
+3. **Status** **In Progress**. **Expected:** only `WS-1`. **All**, then click the **Key** column. **Expected:** `WS-1`, `WS-2` (by number: `WS-10` would come after `WS-9`). Click again. **Expected:** the other way round.
+
+### 14.5 The issue on its own page (Dana)
+1. In the section, **Open in full page** (the arrows next to **×**). **Expected:** `/tracker-org/browse/WS-2`, the project's header, Web Store highlighted in the sidebar, and the same form.
+2. Type the address with the key in lower case, `/tracker-org/browse/ws-2`. **Expected:** it opens, and the address becomes `…/browse/WS-2`.
+3. `/tracker-org/browse/WS-99`. **Expected:** "WS-99 does not exist, or you cannot open it." `/tracker-org/browse/nonsense`. **Expected:** "This page does not exist, or you cannot open it".
+4. Back on `WS-2`'s page, **All issues of Web Store**. **Expected:** the project's list.
+
+### 14.6 A new project key (Dana)
+1. **Project settings** › **Details**, **Key** `WEB`, **Save details**.
+2. Open `/tracker-org/browse/WS-1`. **Expected:** the issue opens and the address becomes `…/browse/WEB-1`.
+3. The project's list. **Expected:** `WEB-2` and `WEB-1`. **Create issue**, title `Third`. **Expected:** `WEB-3`: the numbers go on.
+
+### 14.7 A viewer and a member (Dana, Erin)
+1. As Dana, **Details** › **Access**: **Limited**, **Save access**. As Erin, open the project's list and `WEB-1`. **Expected:** she sees the issues; **Create issue** is disabled (hover: "Needs the permission projects.issues.create"); the section says "You can read this issue. Needs the permission projects.issues.update to change it." with every field disabled, and **Delete issue…** disabled.
+2. As Erin, the top bar's **Create**. **Expected:** under **Project**: "Needs the permission projects.issues.create in this project.", and **Create** disabled. **Cancel**.
+3. As Dana, **Access** **Open**, **Save access**. As Erin, reload. **Expected:** the fields are enabled; set **Priority** **Lowest** and **Save**. **Expected:** the row shows Lowest. **Delete issue…** stays disabled (hover: "Needs the permission projects.issues.delete").
+4. As Erin, type `Eri` in **Assignee**. **Expected:** Erin is not offered: she opens the project through its access level and is not on its **Members** page. Only people listed there can be assigned.
+
+### 14.8 Deleting an issue (Dana)
+1. Open `WEB-3`, **Delete issue…**. **Expected:** "Delete WEB-3?", saying its number is not given to another issue. **Delete**. **Expected:** the section closes and the list shows `WEB-2`, `WEB-1`.
+2. `/tracker-org/browse/WEB-3`. **Expected:** "WEB-3 does not exist, or you cannot open it."
+3. **Create issue**, title `Fourth`. **Expected:** `WEB-4`, not `WEB-3`.
+
+**Record the result** in `.kiro/specs/phase-10s-issues/tasks.md`, task 7.
+
+---
 ## Parts to Come
 
 | Part | Story | Page |
 |---|---|---|
 | 4 | GU-88 | Setup wizard (placeholder above) |
-| 14 | GU-92 | Sample data |
-| 15 | GU-93 | Diagnostics (health and the event log; the page exists with the checks of Part 1) |
+| 15 | (none yet) | Sample data: demo projects and issues for the walkthrough (GU-92 retired the old Customers, Orders and to-do items) |
+| 16 | GU-93 | Diagnostics (health and the event log; the page exists with the checks of Part 1) |
 
 ---
 

@@ -24,7 +24,9 @@ export const Route = createFileRoute('/$org')({
     }
 
     // Hovering a link preloads it: that must not move the tab
-    const inProject = location.pathname.split('/')[2] === 'projects' && Boolean(location.pathname.split('/')[3]);
+    // A project's pages, and an issue's (GU-92), enter the project themselves
+    const [, , page, key] = location.pathname.split('/');
+    const inProject = (page === 'projects' || page === 'browse') && Boolean(key);
     if (!preload && !inProject) {
       await enterScope(context.queryClient, scopeKey(organization.scope));
     }

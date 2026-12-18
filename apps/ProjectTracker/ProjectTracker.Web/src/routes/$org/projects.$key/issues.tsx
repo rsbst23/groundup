@@ -1,17 +1,21 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { Placeholder } from '../../../components/Placeholder';
+import { IssuesPage } from '../../../features/issues/IssuesPage';
+import { issueListSearchSchema } from '../../../features/issues/issueSearch';
 
-/** A project's issues (GU-117): a placeholder until GU-92. */
+/** A project's issues (GU-92): `/{slug}/projects/{KEY}/issues`, with the list's view and the open issue in the address. */
 export const Route = createFileRoute('/$org/projects/$key/issues')({
-  component: IssuesPage,
+  validateSearch: issueListSearchSchema,
+  component: function ProjectIssues() {
+    const { organization, project } = Route.useRouteContext();
+    const search = Route.useSearch();
+    const navigate = Route.useNavigate();
+    return (
+      <IssuesPage
+        project={project}
+        organization={organization}
+        search={search}
+        go={(next, replace) => void navigate({ search: next, replace })}
+      />
+    );
+  },
 });
-
-function IssuesPage() {
-  return (
-    <Placeholder
-      title="Issues"
-      story="GU-92"
-      description="The project's issues: a list with column filters, sorting and paging, and the issue in a side panel."
-    />
-  );
-}

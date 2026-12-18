@@ -9,6 +9,7 @@ A real browser (Chromium) clicks through the sample web app against the running 
 | `settings.spec.ts` | Part 9: Settings (GU-91) |
 | `implicit-access.spec.ts` | Part 10: Implicit access (GU-116), a short version |
 | `projects.spec.ts` | Part 13: Projects (GU-113): the first project, the sidebar and list, refusals, a member without the key |
+| `issues.spec.ts` | Part 14: Issues (GU-92): create from the list and the top bar, the section and the full page, a field error, a new project key, a viewer and a member, delete |
 | `permission-keys.spec.ts` | Part 12: Permission keys and the policy editor (GU-118, GU-110) |
 | `addresses.spec.ts` | Part 11: Addresses and the shell (GU-117), with the organization `E2E Host` on `e2e-host.localhost:5173` |
 
