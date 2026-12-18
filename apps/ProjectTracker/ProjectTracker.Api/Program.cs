@@ -63,6 +63,7 @@ builder.Services.AddScoped<IDataSeeder, DefaultSettingsSeeder>();
 builder.Services.AddProjectTrackerDevTools(builder.Environment);
 
 // Project — tenant-scoped pattern: register repository interface + concrete service
+builder.Services.AddScoped<ProjectAccess>();
 builder.Services.AddScoped<ProjectRepository>();
 builder.Services.AddScoped<IProjectRepository>(sp => sp.GetRequiredService<ProjectRepository>());
 builder.Services.AddScoped<IBaseRepository<ProjectDto>>(sp => sp.GetRequiredService<ProjectRepository>());

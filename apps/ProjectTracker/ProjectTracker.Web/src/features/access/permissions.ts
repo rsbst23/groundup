@@ -48,6 +48,10 @@ export const ProjectPermissionKeys = {
   ProjectsCreate: 'projects.projects.create',
   ProjectsUpdate: 'projects.projects.update',
   ProjectsDelete: 'projects.projects.delete',
+  IssuesRead: 'projects.issues.read',
+  IssuesCreate: 'projects.issues.create',
+  IssuesUpdate: 'projects.issues.update',
+  IssuesDelete: 'projects.issues.delete',
 } as const;
 
 export type PermissionKey =

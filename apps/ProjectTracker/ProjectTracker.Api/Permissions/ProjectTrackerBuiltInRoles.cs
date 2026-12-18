@@ -7,7 +7,7 @@ namespace ProjectTracker.Api.Permissions;
 /// The roles Project Tracker defines for its projects (GU-113): Project Viewer and Project Member.
 /// GroundUp keeps them in the database, owned at System, so every organization sees them as defined
 /// above. The project's Administrator is GroundUp's built-in "Project Admin", which needs no definition.
-/// Issue permissions join Member when issues exist.
+/// Viewer reads the project and its issues; Member also creates and changes issues (GU-92).
 /// </summary>
 public sealed class ProjectTrackerBuiltInRoles : IBuiltInRoleProvider
 {
@@ -24,11 +24,11 @@ public sealed class ProjectTrackerBuiltInRoles : IBuiltInRoleProvider
             ViewerName,
             "Can open a project and see what is in it, without changing anything.",
             ProjectScopeHierarchy.Key,
-            [ProjectPermissionKeys.Read]),
+            [ProjectPermissionKeys.ProjectsRead, ProjectPermissionKeys.IssuesRead]),
         new BuiltInRoleDefinition(
             MemberName,
             "Works in a project: everything a Project Viewer can do, plus the work permissions the project's features add.",
             ProjectScopeHierarchy.Key,
-            [ProjectPermissionKeys.Read])
+            [ProjectPermissionKeys.ProjectsRead, ProjectPermissionKeys.IssuesRead, ProjectPermissionKeys.IssuesCreate, ProjectPermissionKeys.IssuesUpdate])
     ];
 }

@@ -17,10 +17,10 @@ Conventions for every task: file-scoped namespaces, XML docs on public types, `s
   - **Stop: Rob reviews PR 1. Open the PR.**
 
 ## PR 2: the Issue and its API (92A-2)
-- [ ] 3. Keys, roles and the shared access check
-  - [ ] 3.1 `ProjectPermissionKeys` constants renamed to the web names (G3) and `IssuesRead`, `IssuesCreate`, `IssuesUpdate`, `IssuesDelete` with their definitions; the web's `ProjectPermissionKeys`; `WebPermissionKeysTests` compares names directly
-  - [ ] 3.2 `ProjectTrackerBuiltInRoles`: Viewer and Member get the issue keys (D6)
-  - [ ] 3.3 `ProjectAccess` (`CanAsync`, `DeniedAsync`) and `ProjectService` on it; its tests unchanged and green
+- [x] 3. Keys, roles and the shared access check
+  - [x] 3.1 `ProjectPermissionKeys` constants renamed to the web names (G3) and `IssuesRead`, `IssuesCreate`, `IssuesUpdate`, `IssuesDelete` with their definitions; the web's `ProjectPermissionKeys`; `WebPermissionKeysTests` compares names directly
+  - [x] 3.2 `ProjectTrackerBuiltInRoles`: Viewer and Member get the issue keys (D6)
+  - [x] 3.3 `ProjectAccess` (`CanAsync`, `DeniedAsync`) and `ProjectService` on it; its tests unchanged and green
 - [ ] 4. The Issue
   - [ ] 4.1 `Issue`, the three enums, `IssueDto`, mapper, Fluent API configuration (indexes, the cascade), `Project.LastIssueNumber`; migration `Issues`
   - [ ] 4.2 `IIssueRepository`/`IssueRepository`: `AddWithNumberAsync` in the execution strategy (G2), `FindByNumberAsync`, the list with its `ListFieldMap` and the key search (G7); key parsing helper

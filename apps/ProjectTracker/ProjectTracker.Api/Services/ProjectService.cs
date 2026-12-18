@@ -36,6 +36,7 @@ public class ProjectService : BaseService
     private readonly IScopeAccessService _access;
     private readonly IBuiltInRoleResolver _builtInRoles;
     private readonly IPermissionService _permissions;
+    private readonly ProjectAccess _projectAccess;
     private readonly ICurrentUser _currentUser;
     private readonly ITenantContext _tenantContext;
     private readonly IScopeLevelRegistry _levels;
@@ -51,6 +52,7 @@ public class ProjectService : BaseService
         IScopeAccessService access,
         IBuiltInRoleResolver builtInRoles,
         IPermissionService permissions,
+        ProjectAccess projectAccess,
         ICurrentUser currentUser,
         ITenantContext tenantContext,
         IScopeLevelRegistry levels,
@@ -65,6 +67,7 @@ public class ProjectService : BaseService
         _access = access;
         _builtInRoles = builtInRoles;
         _permissions = permissions;
+        _projectAccess = projectAccess;
         _currentUser = currentUser;
         _tenantContext = tenantContext;
         _levels = levels;
@@ -113,7 +116,7 @@ public class ProjectService : BaseService
         var existing = await _repository.GetByIdAsync(id, ct);
         if (!existing.Success || existing.Data is null)
             return existing;
-        return await CanAsync(ProjectPermissionKeys.Read, id, ct)
+        return await _projectAccess.CanAsync(ProjectPermissionKeys.ProjectsRead, id, ct)
             ? existing
             : OperationResult<ProjectDto>.NotFound();
     }
@@ -129,8 +132,8 @@ public class ProjectService : BaseService
         var allowed = await _lifecycle.CanCreateUnderAsync(tenant.Value, _currentUser.UserId, ct);
         if (!allowed.Success)
             return allowed.AsFailure<ProjectDto>();
-        if (!await _permissions.HasPermissionAtScopeAsync(_currentUser.UserId, ProjectPermissionKeys.Create, tenant.Value, ct))
-            return Refusal<ProjectDto>(ProjectPermissionKeys.Create);
+        if (!await _permissions.HasPermissionAtScopeAsync(_currentUser.UserId, ProjectPermissionKeys.ProjectsCreate, tenant.Value, ct))
+            return ProjectAccess.Refusal<ProjectDto>(ProjectPermissionKeys.ProjectsCreate);
         // GU-117: the key as stored (upper case); left out, the name's suggestion
         dto.Key = ProjectKeys.Normalize(dto.Key) ?? await FreeKeyAsync(dto.Name, ct);
         var level = dto.AccessLevel ??= ProjectAccessLevel.Private;
@@ -172,7 +175,7 @@ public class ProjectService : BaseService
         var existing = await _repository.GetByIdAsync(id, ct);
         if (!existing.Success || existing.Data is null)
             return existing;
-        var denied = await DeniedAsync<ProjectDto>(ProjectPermissionKeys.Update, id, ct);
+        var denied = await _projectAccess.DeniedAsync<ProjectDto>(ProjectPermissionKeys.ProjectsUpdate, ProjectPermissionKeys.ProjectsRead, id, ct);
         if (denied is not null)
             return denied;
         // A key may change (GU-113): the old one keeps working in addresses and stays the project's. Left out, it stays
@@ -223,7 +226,7 @@ public class ProjectService : BaseService
         var existing = await _repository.GetByIdAsync(id, ct);
         if (!existing.Success)
             return existing.AsFailure();
-        var denied = await DeniedAsync<ProjectDto>(ProjectPermissionKeys.Delete, id, ct);
+        var denied = await _projectAccess.DeniedAsync<ProjectDto>(ProjectPermissionKeys.ProjectsDelete, ProjectPermissionKeys.ProjectsRead, id, ct);
         if (denied is not null)
             return denied.AsFailure();
         // Its access data goes first; if that is refused the project stays
@@ -305,38 +308,6 @@ public class ProjectService : BaseService
 
         var set = await _access.SetImplicitRoleAsync(ProjectScopeHierarchy.Key, projectId, roleId, ct);
         return set.Success ? OperationResult.Ok() : set.AsFailure();
-    }
-
-    private static OperationResult<T> Refusal<T>(string key)
-        => OperationResult<T>.Fail($"You need the permission {key}.", 403, GroundUp.Core.ErrorCodes.PermissionRequired, [key]);
-
-    /// <summary>
-    /// Whether the caller holds <paramref name="key"/> at the project, or <c>auth.scopes.delegate</c> in the
-    /// organization (who could grant themselves a role in the project anyway).
-    /// </summary>
-    private async Task<bool> CanAsync(string key, Guid projectId, CancellationToken ct)
-    {
-        var level = await _levels.GetAsync(ProjectScopeHierarchy.Key, ct);
-        if (level is null)
-            return false;
-        if (await _permissions.HasPermissionAtScopeAsync(_currentUser.UserId, key, new ScopeRef(level.Id, projectId), ct))
-            return true;
-        var tenant = await ScopeAsync(ScopeLevelKeys.Tenant, _tenantContext.TenantId, ct);
-        return tenant is not null
-            && await _permissions.HasPermissionAtScopeAsync(_currentUser.UserId, PermissionKeysAuth.ScopesDelegate, tenant.Value, ct);
-    }
-
-    /// <summary>
-    /// Null when the caller holds <paramref name="key"/> at the project; otherwise the refusal: <c>404</c>
-    /// for someone who may not read the project either, <c>403</c> naming the key for someone who may.
-    /// </summary>
-    private async Task<OperationResult<T>?> DeniedAsync<T>(string key, Guid projectId, CancellationToken ct)
-    {
-        if (await CanAsync(key, projectId, ct))
-            return null;
-        return await CanAsync(ProjectPermissionKeys.Read, projectId, ct)
-            ? Refusal<T>(key)
-            : OperationResult<T>.NotFound();
     }
 
     private async Task<ScopeRef?> ScopeAsync(string levelKey, Guid scopeId, CancellationToken ct)

@@ -152,7 +152,7 @@ public sealed class ProjectApiTests : OrganizationApiTestBase
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden, await response.Content.ReadAsStringAsync());
         (await ErrorCodeAsync(response)).Should().Be("PERMISSION_REQUIRED");
-        (await BodyAsync(response)).GetProperty("errors").EnumerateArray().Select(e => e.GetString()).Should().Equal(ProjectPermissionKeys.Create);
+        (await BodyAsync(response)).GetProperty("errors").EnumerateArray().Select(e => e.GetString()).Should().Equal(ProjectPermissionKeys.ProjectsCreate);
         (await NamesAsync(await SendAsync(HttpMethod.Get, Endpoint, org.AdminToken))).Should().NotContain("Sneaky");
     }
 
@@ -160,7 +160,7 @@ public sealed class ProjectApiTests : OrganizationApiTestBase
     public async Task Create_ByAMemberWhoseRoleHoldsTheKeyInTheOrganization_IsCreated()
     {
         var org = await SeedOrganizationAsync();
-        await GiveMemberKeyAtOrganizationAsync(org, ProjectPermissionKeys.Create);
+        await GiveMemberKeyAtOrganizationAsync(org, ProjectPermissionKeys.ProjectsCreate);
 
         var response = await SendAsync(HttpMethod.Post, Endpoint, org.MemberToken, new { name = "By a member" });
 
@@ -236,7 +236,7 @@ public sealed class ProjectApiTests : OrganizationApiTestBase
         var admin = await SendAsync(HttpMethod.Put, $"{Endpoint}/{id}", org.AdminToken, body);
 
         viewer.StatusCode.Should().Be(HttpStatusCode.Forbidden, await viewer.Content.ReadAsStringAsync());
-        (await BodyAsync(viewer)).GetProperty("errors").EnumerateArray().Select(e => e.GetString()).Should().Equal(ProjectPermissionKeys.Update);
+        (await BodyAsync(viewer)).GetProperty("errors").EnumerateArray().Select(e => e.GetString()).Should().Equal(ProjectPermissionKeys.ProjectsUpdate);
         admin.StatusCode.Should().Be(HttpStatusCode.OK, await admin.Content.ReadAsStringAsync());
         (await DataAsync(admin)).GetProperty("name").GetString().Should().Be("Changed");
     }
@@ -405,7 +405,7 @@ public sealed class ProjectApiTests : OrganizationApiTestBase
     {
         var org = await SeedOrganizationAsync();
         var id = await CreateWithLevelAsync(org, 0);
-        await GiveMemberCustomRoleAtProjectAsync(org, id, ProjectPermissionKeys.Read, ProjectPermissionKeys.Update);
+        await GiveMemberCustomRoleAtProjectAsync(org, id, ProjectPermissionKeys.ProjectsRead, ProjectPermissionKeys.ProjectsUpdate);
 
         var refused = await SendAsync(HttpMethod.Put, $"{Endpoint}/{id}", org.MemberToken, new { id, name = "Changed too", accessLevel = 2 });
         var admin = await SendAsync(HttpMethod.Get, $"{Endpoint}/{id}", org.AdminToken);
@@ -422,7 +422,7 @@ public sealed class ProjectApiTests : OrganizationApiTestBase
     {
         var org = await SeedOrganizationAsync();
         var id = await CreateWithLevelAsync(org, 0);
-        await GiveMemberCustomRoleAtProjectAsync(org, id, ProjectPermissionKeys.Read, ProjectPermissionKeys.Update);
+        await GiveMemberCustomRoleAtProjectAsync(org, id, ProjectPermissionKeys.ProjectsRead, ProjectPermissionKeys.ProjectsUpdate);
 
         var renamed = await SendAsync(HttpMethod.Put, $"{Endpoint}/{id}", org.MemberToken, new { id, name = "Only the name" });
 

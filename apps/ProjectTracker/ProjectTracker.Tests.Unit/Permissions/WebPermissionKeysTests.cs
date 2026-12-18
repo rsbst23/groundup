@@ -51,7 +51,7 @@ public sealed partial class WebPermissionKeysTests
     {
         var api = typeof(ProjectPermissionKeys).GetFields(BindingFlags.Public | BindingFlags.Static)
             .Where(f => f is { IsLiteral: true, FieldType.Name: "String" })
-            .ToDictionary(f => "Projects" + f.Name, f => (string)f.GetRawConstantValue()!);
+            .ToDictionary(f => f.Name, f => (string)f.GetRawConstantValue()!);
         WebKeys("ProjectPermissionKeys").Should().BeEquivalentTo(api);
     }
 
