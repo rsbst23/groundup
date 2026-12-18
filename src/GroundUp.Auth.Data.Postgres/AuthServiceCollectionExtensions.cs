@@ -99,6 +99,10 @@ public static class AuthServiceCollectionExtensions
             new EnterpriseOrganizationRepository(
                 sp.GetRequiredService<AuthDbContext>(),
                 sp.GetRequiredService<IUniqueConstraintDetector>()));
+        services.AddScoped<IClientKeyRepository>(sp =>
+            new ClientKeyRepository(
+                sp.GetRequiredService<AuthDbContext>(),
+                sp.GetRequiredService<IUniqueConstraintDetector>()));
 
         // AuthFlowState repository (not tenant-scoped)
         services.AddScoped<IAuthFlowStateRepository>(sp =>

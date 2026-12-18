@@ -7,6 +7,7 @@ using GroundUp.Auth.Core.Validators;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services.Authorization;
 using GroundUp.Auth.Services.Bootstrap;
+using GroundUp.Auth.Services.ClientKeys;
 using GroundUp.Auth.Services.Configuration;
 using GroundUp.Auth.Services.EventHandlers;
 using GroundUp.Auth.Services.Identity;
@@ -263,6 +264,9 @@ public static class AuthServiceCollectionExtensions
 
         // GU-117: slugs no organization may have, and a warning for existing ones
         services.AddSingleton(sp => new ReservedSlugs(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AuthOptions>>()));
+
+        // GU-143: the default client key provider; key-service packages add theirs the same way, one per name
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IClientKeyProvider, DatabaseClientKeyProvider>());
         services.AddHostedService<ReservedSlugStartupCheck>();
     }
 }
