@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 /**
  * The dev stack's Postgres, through `docker exec` (docker-compose.yml's container and login). Only for
  * cleaning up what a spec made that the API cannot remove yet: an enterprise organization, until
- * offboarding exists.
+ * offboarding (GU-126) exists.
  */
 const CONTAINER = process.env.E2E_POSTGRES_CONTAINER ?? 'project-tracker-postgres-1';
 const USER = process.env.E2E_POSTGRES_USER ?? 'project_tracker';

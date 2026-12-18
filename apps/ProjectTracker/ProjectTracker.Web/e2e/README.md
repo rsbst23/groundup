@@ -33,7 +33,7 @@ A real browser (Chromium) clicks through the sample web app against the running 
    npm run e2e -- --trace retain-on-failure   # also record traces (slower: a long run can time out)
    ```
 
-The tests start no servers. Every run creates new people and organizations named with the run's id (`e2e-alice-251208153012@example.com`, `E2E Org 251208153012`), so runs need no reset in between and do not collide; a reset clears them. The exception is an enterprise organization, which has its own Keycloak realm and counts toward `auth.enterprise.max-organizations`: `enterprise.spec.ts` deletes its realm (Keycloak admin API) and soft-deletes its organization (`support/devDatabase.ts`, `docker exec` into the dev Postgres, until offboarding exists) when it ends.
+The tests start no servers. Every run creates new people and organizations named with the run's id (`e2e-alice-251208153012@example.com`, `E2E Org 251208153012`), so runs need no reset in between and do not collide; a reset clears them. The exception is an enterprise organization, which has its own Keycloak realm and counts toward `auth.enterprise.max-organizations`: `enterprise.spec.ts` deletes its realm (Keycloak admin API) and soft-deletes its organization (`support/devDatabase.ts`, `docker exec` into the dev Postgres, until offboarding, GU-126, exists) when it ends.
 
 ## No email is sent
 
