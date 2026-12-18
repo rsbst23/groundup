@@ -62,6 +62,47 @@ public sealed class MembershipRepository : IMembershipRepository
     }
 
     /// <inheritdoc />
+    public async Task<OperationResult<PaginatedData<ScopePersonDto>>> ListPeopleAtAsync(
+        ScopeRef scope, FilterParams filterParams, Guid? onlyUserId = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(filterParams);
+        var levelId = scope.LevelId;
+        var scopeId = scope.ScopeId;
+        var options = new ListQueryOptions<Membership>
+        {
+            // Name only: a search by email would tell whether someone with that email is here
+            Fields = new ListFieldMap<Membership>().Sort("displayName", m => m.User.DisplayName).Search(m => m.User.DisplayName),
+            DefaultOrder = q => q.OrderBy(m => m.User.DisplayName),
+            TieBreaker = m => m.UserId
+        };
+        var query = Memberships.AsNoTracking()
+            .Where(m => m.LevelId == levelId && m.ScopeId == scopeId && m.Status == MembershipStatus.Active && m.User.IsActive);
+        if (onlyUserId is { } userId)
+        {
+            query = query.Where(m => m.UserId == userId);
+        }
+
+        var paged = await query.ToPagedListAsync(
+            filterParams with { SortBy = null },
+            m => new { m.UserId, m.User.Email, m.User.DisplayName },
+            options,
+            cancellationToken);
+        return OperationResult<PaginatedData<ScopePersonDto>>.Ok(new PaginatedData<ScopePersonDto>
+        {
+            Items = paged.Items.Select(m => new ScopePersonDto(m.UserId, NameOf(m.DisplayName, m.Email))).ToList(),
+            PageNumber = paged.PageNumber,
+            PageSize = paged.PageSize,
+            TotalRecords = paged.TotalRecords
+        });
+    }
+
+    /// <summary>The name to show: the display name, or the part of the email before <c>@</c> when there is none.</summary>
+    private static string NameOf(string? displayName, string? email)
+        => !string.IsNullOrWhiteSpace(displayName)
+            ? displayName.Trim()
+            : (email ?? string.Empty).Split('@')[0];
+
+    /// <inheritdoc />
     public async Task<OperationResult<PaginatedData<TenantMemberDto>>> ListAtAsync(
         ScopeRef scope, FilterParams filterParams, CancellationToken cancellationToken = default)
     {

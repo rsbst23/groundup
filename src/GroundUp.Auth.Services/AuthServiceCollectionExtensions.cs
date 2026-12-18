@@ -193,6 +193,7 @@ public static class AuthServiceCollectionExtensions
         // A scope's implicit role: the parent's members hold a role there (GU-116)
         services.AddScoped<GroundUp.Auth.Services.Scopes.IScopeAccessService, GroundUp.Auth.Services.Scopes.ScopeAccessService>();
         services.AddScoped<GroundUp.Auth.Services.Roles.IBuiltInRoleResolver, GroundUp.Auth.Services.Roles.BuiltInRoleResolver>();
+        services.AddScoped<GroundUp.Auth.Services.Scopes.IScopePeopleService, GroundUp.Auth.Services.Scopes.ScopePeopleService>();
         services.AddScoped<GroundUp.Auth.Services.Scopes.ImplicitAccess>();
         services.AddScoped<GroundUp.Auth.Services.Scopes.OpenableChildren>();
         services.AddScoped<GroundUp.Auth.Services.Scopes.HeldImplicitRole>();

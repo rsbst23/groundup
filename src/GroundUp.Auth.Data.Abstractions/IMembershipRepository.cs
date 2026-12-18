@@ -37,6 +37,17 @@ public interface IMembershipRepository
         ScopeRef scope, FilterParams filterParams, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The Active members of a scope as people anyone there may see (GU-92): id and name only, sorted by
+    /// name, searched by name only (never by email, which would reveal it), paged. Pending members are left out.
+    /// </summary>
+    /// <param name="scope">The scope.</param>
+    /// <param name="filterParams">Paging and the search term; other fields are ignored.</param>
+    /// <param name="onlyUserId">When given, only that user (to check one person).</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<OperationResult<PaginatedData<ScopePersonDto>>> ListPeopleAtAsync(
+        ScopeRef scope, FilterParams filterParams, Guid? onlyUserId = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// The people who could be added at <paramref name="target"/> (GU-105 task 13): active users with an
     /// Active membership at one of <paramref name="from"/> and no Active or Pending one at the target
     /// (an Inactive one is reactivated by adding). Paged; sort: <c>email</c>, <c>displayName</c>; search:

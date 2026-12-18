@@ -18,14 +18,16 @@ public sealed class ScopesController : BaseController
 {
     private readonly IScopeDirectoryService _directory;
     private readonly IScopeAccessService _access;
+    private readonly IScopePeopleService _people;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ScopesController"/>.
     /// </summary>
-    public ScopesController(IScopeDirectoryService directory, IScopeAccessService access)
+    public ScopesController(IScopeDirectoryService directory, IScopeAccessService access, IScopePeopleService people)
     {
         _directory = directory;
         _access = access;
+        _people = people;
     }
 
     /// <summary>The registered levels (key, name, parent, inherit and nesting flags), in display order.</summary>
@@ -82,6 +84,23 @@ public sealed class ScopesController : BaseController
         CancellationToken cancellationToken = default)
     {
         var result = await _directory.ListChildrenAsync(levelKey, scopeId, level, filterParams, cancellationToken: cancellationToken);
+        if (result.Success && result.Data is not null)
+        {
+            AddPaginationHeaders(result.Data);
+        }
+
+        return ToActionResult(result);
+    }
+
+    /// <summary>
+    /// The people of a scope (GU-92): its Active explicit members as id and name, never email, for anyone
+    /// who may enter the scope (for pickers such as assign to). Searched by name, paged. 404 <c>SCOPE_NOT_FOUND</c> otherwise.
+    /// </summary>
+    [HttpGet("{levelKey}/{scopeId:guid}/people")]
+    public async Task<ActionResult<OperationResult<PaginatedData<ScopePersonDto>>>> People(
+        string levelKey, Guid scopeId, [FromQuery] FilterParams filterParams, CancellationToken cancellationToken = default)
+    {
+        var result = await _people.ListAsync(levelKey, scopeId, filterParams, cancellationToken);
         if (result.Success && result.Data is not null)
         {
             AddPaginationHeaders(result.Data);
