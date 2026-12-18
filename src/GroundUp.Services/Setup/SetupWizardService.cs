@@ -285,10 +285,40 @@ internal sealed class SetupWizardService : ISetupWizardService
             if (!secretSetResult.Success)
                 return secretSetResult.AsFailure<KeycloakBootstrapResultDto>();
 
-            _logger.LogInformation("Keycloak bootstrap step completed: clientId={ClientId}", adminClientId);
+            // 9. The provisioning client in the master realm (GU-69), when the application names one
+            var provisioningClientId = _setupOptions.Value.Keycloak.ProvisioningClientId?.Trim();
+            if (!string.IsNullOrEmpty(provisioningClientId))
+            {
+                var provisioning = await _keycloakClient.EnsureProvisioningClientAsync(
+                    baseUrl, accessToken, provisioningClientId, ct);
+                if (provisioning.RolesAdded.Count > 0 || provisioning.RolesRemoved.Count > 0)
+                {
+                    // A new service account always has Keycloak's default roles; an existing one should already be right
+                    _logger.Log(provisioning.Created ? LogLevel.Information : LogLevel.Warning,
+                        "Provisioning client {ClientId}: roles added {Added}, removed {Removed}",
+                        provisioningClientId, string.Join(", ", provisioning.RolesAdded), string.Join(", ", provisioning.RolesRemoved));
+                }
+
+                await EnsureProvisioningDefinitionsAsync(ct);
+
+                var provisioningIdResult = await _settingsService.SetAsync(
+                    "auth.keycloak.provisioning-client-id", provisioningClientId, systemLevelId, null, ct);
+                if (!provisioningIdResult.Success)
+                    return provisioningIdResult.AsFailure<KeycloakBootstrapResultDto>();
+
+                var provisioningSecretResult = await _settingsService.SetAsync(
+                    "auth.keycloak.provisioning-client-secret", provisioning.Secret, systemLevelId, null, ct);
+                if (!provisioningSecretResult.Success)
+                    return provisioningSecretResult.AsFailure<KeycloakBootstrapResultDto>();
+            }
+
+            _logger.LogInformation(
+                "Keycloak bootstrap step completed: clientId={ClientId}, provisioningClientId={ProvisioningClientId}",
+                adminClientId, provisioningClientId);
 
             return OperationResult<KeycloakBootstrapResultDto>.Ok(
-                new KeycloakBootstrapResultDto("keycloak-bootstrap", true, adminClientId));
+                new KeycloakBootstrapResultDto("keycloak-bootstrap", true, adminClientId,
+                    string.IsNullOrEmpty(provisioningClientId) ? null : provisioningClientId));
         }
         catch (HttpRequestException ex) when (
             ex.StatusCode == HttpStatusCode.Unauthorized || ex.StatusCode == HttpStatusCode.Forbidden)
@@ -854,6 +884,37 @@ internal sealed class SetupWizardService : ISetupWizardService
             GroupDisplayName: "Setup",
             AllowedLevelKeys: new[] { "system" },
             IsRequired: true,
+            IsSecret: true,
+            IsEncrypted: true), ct);
+    }
+
+    private async Task EnsureProvisioningDefinitionsAsync(CancellationToken ct)
+    {
+        await _settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
+            Key: "auth.keycloak.provisioning-client-id",
+            DataType: SettingDataType.String,
+            DefaultValue: null!,
+            DisplayName: "Keycloak Provisioning Client ID",
+            Description: "The clientId of the master-realm service-account client that creates enterprise organizations' realms. Its only role is create-realm.",
+            Category: null,
+            GroupKey: "groundup.setup",
+            GroupDisplayName: "Setup",
+            AllowedLevelKeys: new[] { "system" },
+            IsRequired: false,
+            IsSecret: false,
+            IsEncrypted: false), ct);
+
+        await _settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
+            Key: "auth.keycloak.provisioning-client-secret",
+            DataType: SettingDataType.String,
+            DefaultValue: null!,
+            DisplayName: "Keycloak Provisioning Client Secret",
+            Description: "The client secret of the provisioning client. It administers every enterprise realm it created. Encrypted at rest.",
+            Category: null,
+            GroupKey: "groundup.setup",
+            GroupDisplayName: "Setup",
+            AllowedLevelKeys: new[] { "system" },
+            IsRequired: false,
             IsSecret: true,
             IsEncrypted: true), ct);
     }

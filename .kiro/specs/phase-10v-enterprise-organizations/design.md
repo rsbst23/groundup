@@ -195,7 +195,7 @@ Provisioning runs under the request's correlation ID; each step logs at Informat
 
 | # | Risk | Handling |
 |---|---|---|
-| R1 | Keycloak does not grant a service account admin rights over a realm it creates. | First test written (PR 1). Fallback: the provisioner grants its own service account the new realm's `{realm}-realm` client roles in master right after creating it (allowed for the creator). |
+| R1 | Keycloak does not grant a service account admin rights over a realm it creates. | **Verified (task 2, Keycloak 26.3):** it does, but the roles are in tokens issued afterwards only; the token used to create the realm gets 403 on it. The provisioner drops its cached token after creating a realm (`ProvisioningTokenCache.Invalidate`). A second wizard run keeps those roles (`org-…-realm` clients) and removes any others. |
 | R2 | Realm creation is slow under load (key generation). | Measured in the integration test; the request waits about half a second, acceptable for a rare operation. |
 | R3 | SMTP copied from the shared realm drifts when the shared realm's settings change. | Documented; GU-107 (realm settings from the wizard) applies them to every realm. |
 

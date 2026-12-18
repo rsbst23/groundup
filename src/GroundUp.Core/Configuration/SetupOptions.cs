@@ -38,6 +38,14 @@ public sealed class SetupKeycloakOptions
     /// calls (for example <c>my-app-admin</c>). Required: the application names it.
     /// </summary>
     public string AdminClientId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The clientId of the service-account client the wizard creates in Keycloak's master realm for creating
+    /// enterprise organizations' realms (GU-69), for example <c>my-app-provisioning</c>. Its only role is
+    /// <c>create-realm</c>; Keycloak gives it admin rights over the realms it creates and no others. Optional:
+    /// empty skips it, and creating an enterprise organization is then not configured.
+    /// </summary>
+    public string ProvisioningClientId { get; set; } = string.Empty;
 }
 
 /// <summary>

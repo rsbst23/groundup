@@ -8,10 +8,10 @@ Requirements and design approved (2026-12-18), with the gap analysis (design §1
   - [x] 1.1 Migration (`AuthDbContext`): `Tenant.ProvisioningStartedAt`; `User.RealmName` with the email index moved to (`RealmName`, `lower("Email")`); `Invitation.Kind` with the filtered unique index for one first-admin invitation per organization (design §3)
   - [x] 1.2 `IUserRepository` email lookups take the realm (null = shared); every caller passes null: `SignInUserResolver`, `InvitationService`, the others found by the compiler (design §2)
   - [x] 1.3 Tests: unit for the realm filter; integration: a shared-realm sign-in with an enterprise pending user's email does not claim it, and a standard organization's invitation to that email creates a separate user
-- [ ] 2. The provisioning credential
-  - [ ] 2.1 `GroundUp:Setup:Keycloak:ProvisioningClientId`; the `keycloak-bootstrap` step creates or reuses the master-realm client, keeps exactly `create-realm`, stores `auth.keycloak.provisioning-client-id` and the secret setting `auth.keycloak.provisioning-client-secret` (design §4); new `KeycloakAdminHttpClient` realm-role methods
-  - [ ] 2.2 `KeycloakOptions` and `KeycloakOptionsSetup` read it; `AdminTokenCache` per credential, two registrations; the startup validator does not require it; Project Tracker names the client
-  - [ ] 2.3 Tests: the wizard step (unit); Keycloak integration: the client has only `create-realm`, a second run changes nothing, a token from it creates a realm and then manages it (R1), a shared-realm admin token cannot create a realm
+- [x] 2. The provisioning credential
+  - [x] 2.1 `GroundUp:Setup:Keycloak:ProvisioningClientId`; the `keycloak-bootstrap` step creates or reuses the master-realm client, keeps exactly `create-realm`, stores `auth.keycloak.provisioning-client-id` and the secret setting `auth.keycloak.provisioning-client-secret` (design §4); new `KeycloakAdminHttpClient` realm-role methods
+  - [x] 2.2 `KeycloakOptions` and `KeycloakOptionsSetup` read it; `AdminTokenCache` per credential, two registrations; the startup validator does not require it; Project Tracker names the client
+  - [x] 2.3 Tests: the wizard step (unit); Keycloak integration: the client has only `create-realm`, a second run changes nothing, a token from it creates a realm and then manages it (R1), a shared-realm admin token cannot create a realm
 - [ ] 3. The provisioner
   - [ ] 3.1 `IIdentityProviderProvisioner` and its specs in `GroundUp.Auth.Core`; `KeycloakIdentityProviderProvisioner`: realm with the defaults (design §5), SMTP copied without the password (G2), the app client, session update and read, delete (404 is done), 409 on create confirmed as this request's (G4)
   - [ ] 3.2 Keycloak integration: a created realm and client read back with every default of Requirements 4 and 5; delete twice; a realm create retried after success

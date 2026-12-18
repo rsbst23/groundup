@@ -10,9 +10,16 @@ namespace GroundUp.Auth.Keycloak;
 /// Thread-safe cache for the Keycloak admin service account token.
 /// Acquires tokens via client_credentials grant and caches them with a 30-second safety margin.
 /// Invalidates the cached token when <see cref="KeycloakOptions"/> changes (e.g., credential rotation).
+/// One instance per credential: the shared realm's admin client (the default), and the master realm's
+/// provisioning client (<see cref="ProvisioningTokenCache"/>, GU-69).
 /// </summary>
 internal sealed class AdminTokenCache : IDisposable
 {
+    /// <summary>The credential a token is acquired with: the realm whose token endpoint is used, the client and its secret.</summary>
+    internal sealed record Credential(string Realm, string ClientId, string ClientSecret);
+
+    private readonly Func<KeycloakOptions, Credential> _credential;
+    private readonly string _name;
     private readonly SemaphoreSlim _semaphore = new(1, 1);
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IOptionsMonitor<KeycloakOptions> _options;
@@ -34,7 +41,23 @@ internal sealed class AdminTokenCache : IDisposable
         IHttpClientFactory httpClientFactory,
         IOptionsMonitor<KeycloakOptions> options,
         ILogger<AdminTokenCache> logger)
+        : this(httpClientFactory, options, logger, "admin",
+            o => new Credential(o.SharedRealmName, o.AdminClientId, o.AdminClientSecret))
     {
+    }
+
+    /// <summary>
+    /// A cache for another credential (<paramref name="credential"/>), named in its log lines.
+    /// </summary>
+    internal AdminTokenCache(
+        IHttpClientFactory httpClientFactory,
+        IOptionsMonitor<KeycloakOptions> options,
+        ILogger<AdminTokenCache> logger,
+        string name,
+        Func<KeycloakOptions, Credential> credential)
+    {
+        _credential = credential;
+        _name = name;
         _httpClientFactory = httpClientFactory;
         _options = options;
         _logger = logger;
@@ -85,15 +108,23 @@ internal sealed class AdminTokenCache : IDisposable
     private async Task<string?> AcquireTokenAsync(CancellationToken ct)
     {
         var opts = _options.CurrentValue;
-        var tokenUrl = $"{opts.InternalBaseUrl.TrimEnd('/')}/realms/{opts.SharedRealmName}/protocol/openid-connect/token";
+        var credential = _credential(opts);
+        if (string.IsNullOrWhiteSpace(credential.ClientId) || string.IsNullOrWhiteSpace(credential.ClientSecret))
+        {
+            // Not configured (the provisioning credential is optional): nothing to ask Keycloak for
+            _logger.LogDebug("No Keycloak {CredentialName} credential is configured.", _name);
+            return null;
+        }
+
+        var tokenUrl = $"{opts.InternalBaseUrl.TrimEnd('/')}/realms/{Uri.EscapeDataString(credential.Realm)}/protocol/openid-connect/token";
 
         var client = _httpClientFactory.CreateClient("KeycloakAdmin");
 
         var formData = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["grant_type"] = "client_credentials",
-            ["client_id"] = opts.AdminClientId,
-            ["client_secret"] = opts.AdminClientSecret
+            ["client_id"] = credential.ClientId,
+            ["client_secret"] = credential.ClientSecret
         });
 
         try
@@ -103,8 +134,8 @@ internal sealed class AdminTokenCache : IDisposable
             if (!response.IsSuccessStatusCode)
             {
                 _logger.LogError(
-                    "Failed to acquire Keycloak admin token. Status: {StatusCode}",
-                    (int)response.StatusCode);
+                    "Failed to acquire Keycloak {CredentialName} token. Status: {StatusCode}",
+                    _name, (int)response.StatusCode);
                 _cachedToken = null;
                 _expiresAt = DateTimeOffset.MinValue;
                 return null;
@@ -114,7 +145,7 @@ internal sealed class AdminTokenCache : IDisposable
 
             if (tokenResponse is null || string.IsNullOrWhiteSpace(tokenResponse.AccessToken))
             {
-                _logger.LogError("Keycloak admin token response was empty or malformed.");
+                _logger.LogError("Keycloak {CredentialName} token response was empty or malformed.", _name);
                 _cachedToken = null;
                 _expiresAt = DateTimeOffset.MinValue;
                 return null;
@@ -127,11 +158,21 @@ internal sealed class AdminTokenCache : IDisposable
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogError(ex, "Exception while acquiring Keycloak admin token.");
+            _logger.LogError(ex, "Exception while acquiring Keycloak {CredentialName} token.", _name);
             _cachedToken = null;
             _expiresAt = DateTimeOffset.MinValue;
             return null;
         }
+    }
+
+    /// <summary>
+    /// Drops the cached token, so the next call gets a new one. Keycloak's admin API checks the roles carried in the
+    /// token, so after a call that gives this client new roles (creating a realm, GU-69) the old token does not have them.
+    /// </summary>
+    public void Invalidate()
+    {
+        _cachedToken = null;
+        _expiresAt = DateTimeOffset.MinValue;
     }
 
     private void InvalidateCache()

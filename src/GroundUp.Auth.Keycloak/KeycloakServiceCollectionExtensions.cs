@@ -51,6 +51,7 @@ public static class KeycloakServiceCollectionExtensions
 
         // Singleton caches
         services.AddSingleton<AdminTokenCache>();
+        services.AddSingleton<ProvisioningTokenCache>();
         services.AddSingleton<JwksCache>();
 
         // Scoped service implementations

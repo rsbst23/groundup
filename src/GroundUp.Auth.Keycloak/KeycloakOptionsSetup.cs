@@ -31,7 +31,9 @@ public sealed class KeycloakOptionsSetup
         SettingKeys.InternalBaseUrl,
         SettingKeys.AdminClientId,
         SettingKeys.AdminClientSecret,
-        SettingKeys.AppClientId
+        SettingKeys.AppClientId,
+        SettingKeys.ProvisioningClientId,
+        SettingKeys.ProvisioningClientSecret
     };
 
     /// <summary>
@@ -58,6 +60,8 @@ public sealed class KeycloakOptionsSetup
         options.AdminClientId = GetSettingValue(settingsService, SettingKeys.AdminClientId);
         options.AdminClientSecret = GetSettingValue(settingsService, SettingKeys.AdminClientSecret);
         options.AppClientId = GetSettingValue(settingsService, SettingKeys.AppClientId);
+        options.ProvisioningClientId = GetSettingValue(settingsService, SettingKeys.ProvisioningClientId);
+        options.ProvisioningClientSecret = GetSettingValue(settingsService, SettingKeys.ProvisioningClientSecret);
     }
 
     /// <inheritdoc />
@@ -106,5 +110,7 @@ public sealed class KeycloakOptionsSetup
         public const string AdminClientId = "auth.keycloak.admin-client-id";
         public const string AdminClientSecret = "auth.keycloak.admin-client-secret";
         public const string AppClientId = "auth.keycloak.app-client-id";
+        public const string ProvisioningClientId = "auth.keycloak.provisioning-client-id";
+        public const string ProvisioningClientSecret = "auth.keycloak.provisioning-client-secret";
     }
 }
