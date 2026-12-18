@@ -56,3 +56,7 @@
   - [x] 5.2 API guide 15.1 points to Part 6
   - [x] 5.3 Commit, stop for review; PR 97c info
   - _Requirements: 6.4_
+
+## Manual run
+
+2026-11-28, Rob: TESTING.md Part 6 (6.1 to 6.7, including the 403 to 200 check in 6.6) passed.

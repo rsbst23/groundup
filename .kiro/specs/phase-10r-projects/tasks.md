@@ -67,4 +67,4 @@ Part 13 against the branch of PR 3: 13.1 pass; 13.2 pass (one small issue: the n
 Other differences found in Parts 1 to 3 (recorded in their task files): D Recent and Starred named no story; E Diagnostics without an organization says PERMISSION_REQUIRED (manual corrected); F the organization picker marked an organization current without one; G the Session page said the user belongs to no organization while loading; H Switch takes you to For you (manual corrected). Everything is in the walkthrough PR with new unit tests and e2e checks.
 
 ## After the last merge
-- [ ] 10. Switch to main and pull; GU-113 to Done with a comment (transition id "41"); tick this list; delete merged branches; next story GU-92.
+- [x] 10. Switch to main and pull; GU-113 to Done with a comment (transition id "41"); tick this list; delete merged branches; next story GU-92.

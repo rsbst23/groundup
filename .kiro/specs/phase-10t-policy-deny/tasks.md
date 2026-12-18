@@ -67,4 +67,5 @@
   - [x] 7.2 Node tests; build, lint, test
   - [x] 7.3 TESTING.md Part 6 (deny, refusal, explanation, remove the Deny)
   - [x] 7.4 Commit, stop for review; PR 103b info
+  - [x] 7.5 Manual run (Rob, after PR #73): TESTING.md Part 6, including the new 6.8 — all as expected. Before the run, the local database lacked the `AddPolicyPermissionEffect` migration (the sample does not migrate `AuthDbContext` at startup), which made `/auth/me` fail after choosing an organization; applying it fixed that.
   - _Requirements: 6.4, 6.5, 7.4, 7.5_
