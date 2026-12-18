@@ -49,6 +49,15 @@ public static class AuthErrorCodes
     /// <summary>Invitations and join links are not available for enterprise tenants yet (GU-69).</summary>
     public const string EnterpriseNotSupported = "ENTERPRISE_NOT_SUPPORTED";
 
+    /// <summary>
+    /// Creating enterprise organizations is not set up: no provisioning credential, or no valid
+    /// <c>auth.application.public-url</c> (GU-69).
+    /// </summary>
+    public const string EnterpriseNotConfigured = "ENTERPRISE_NOT_CONFIGURED";
+
+    /// <summary>The deployment's, or the caller's, limit of enterprise organizations is reached (GU-69).</summary>
+    public const string EnterpriseLimitReached = "ENTERPRISE_LIMIT_REACHED";
+
     /// <summary>Another role of the tenant has the same name, ignoring case (GU-95).</summary>
     public const string RoleNameTaken = "ROLE_NAME_TAKEN";
 

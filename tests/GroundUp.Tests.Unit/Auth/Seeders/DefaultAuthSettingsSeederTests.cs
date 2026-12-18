@@ -32,13 +32,13 @@ public sealed class DefaultAuthSettingsSeederTests
     }
 
     [Fact]
-    public async Task SeedAsync_CallsEnsureDefinitionAsync_ExactlyTenTimes()
+    public async Task SeedAsync_CallsEnsureDefinitionAsync_ExactlySixteenTimes()
     {
         // Act
         await _sut.SeedAsync();
 
-        // Assert
-        await _settingsService.Received(10).EnsureDefinitionAsync(
+        // Assert: ten auth settings and six for enterprise organizations (GU-69)
+        await _settingsService.Received(16).EnsureDefinitionAsync(
             Arg.Any<EnsureSettingDefinitionRequest>(),
             Arg.Any<CancellationToken>());
     }
@@ -190,9 +190,40 @@ public sealed class DefaultAuthSettingsSeederTests
         await _sut.SeedAsync();
         await _sut.SeedAsync();
 
-        // Assert — 20 total calls (10 per run), all succeed without error
-        await _settingsService.Received(20).EnsureDefinitionAsync(
+        // Assert — 32 total calls (16 per run), all succeed without error
+        await _settingsService.Received(32).EnsureDefinitionAsync(
             Arg.Any<EnsureSettingDefinitionRequest>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SeedAsync_CreatesTheEnterpriseSettings_AtSystemOnly()
+    {
+        await _sut.SeedAsync();
+
+        await _settingsService.Received(1).EnsureDefinitionAsync(
+            Arg.Is<EnsureSettingDefinitionRequest>(r => r.Key == "auth.enterprise.creation" && r.DefaultValue == "system-admins"
+                && System.Text.RegularExpressions.Regex.IsMatch("verified-users", r.RegexPattern!)
+                && !System.Text.RegularExpressions.Regex.IsMatch("everyone", r.RegexPattern!)
+                && r.AllowedLevelKeys.SequenceEqual(new[] { "system" })),
+            Arg.Any<CancellationToken>());
+        await _settingsService.Received(1).EnsureDefinitionAsync(
+            Arg.Is<EnsureSettingDefinitionRequest>(r => r.Key == "auth.enterprise.max-organizations" && r.DefaultValue == "50"),
+            Arg.Any<CancellationToken>());
+        await _settingsService.Received(1).EnsureDefinitionAsync(
+            Arg.Is<EnsureSettingDefinitionRequest>(r => r.Key == "auth.enterprise.max-per-creator" && r.DefaultValue == "1"),
+            Arg.Any<CancellationToken>());
+        await _settingsService.Received(1).EnsureDefinitionAsync(
+            Arg.Is<EnsureSettingDefinitionRequest>(r => r.Key == "auth.enterprise.password-min-length"
+                && r.DefaultValue == "15" && r.MinValue == "8" && r.MaxValue == "128"),
+            Arg.Any<CancellationToken>());
+        await _settingsService.Received(1).EnsureDefinitionAsync(
+            Arg.Is<EnsureSettingDefinitionRequest>(r => r.Key == "auth.enterprise.smtp-password" && r.IsSecret && r.IsEncrypted),
+            Arg.Any<CancellationToken>());
+        await _settingsService.Received(1).EnsureDefinitionAsync(
+            Arg.Is<EnsureSettingDefinitionRequest>(r => r.Key == "auth.application.public-url"
+                && System.Text.RegularExpressions.Regex.IsMatch("http://localhost:5173", r.RegexPattern!)
+                && !System.Text.RegularExpressions.Regex.IsMatch("https://example.com/app", r.RegexPattern!)),
             Arg.Any<CancellationToken>());
     }
 

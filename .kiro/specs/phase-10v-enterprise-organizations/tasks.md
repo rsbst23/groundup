@@ -20,10 +20,10 @@ Requirements and design approved (2026-12-18), with the gap analysis (design §1
 
 ## PR 2: creating an enterprise organization
 
-- [ ] 4. Settings, addresses, the request
-  - [ ] 4.1 Seeded definitions: `auth.enterprise.creation`, `max-organizations` (50), `max-per-creator` (1, G6), `password-min-length` (15, 8 to 128), `smtp-password` (secret), `auth.application.public-url` (design §12)
-  - [ ] 4.2 `OrganizationAddress` (origin, callback, post-logout, the first-admin link) (design §6); `CreateEnterpriseOrganizationDto` and its validator (slug at most 63, G3); `ENTERPRISE_NOT_CONFIGURED`, `ENTERPRISE_LIMIT_REACHED`
-  - [ ] 4.3 Unit tests
+- [x] 4. Settings, addresses, the request
+  - [x] 4.1 Seeded definitions: `auth.enterprise.creation`, `max-organizations` (50), `max-per-creator` (1, G6), `password-min-length` (15, 8 to 128), `smtp-password` (secret), `auth.application.public-url` (design §12)
+  - [x] 4.2 `OrganizationAddress` (origin, callback, post-logout, the first-admin link) (design §6); `CreateEnterpriseOrganizationDto` and its validator (slug at most 63, G3); `ENTERPRISE_NOT_CONFIGURED`, `ENTERPRISE_LIMIT_REACHED`
+  - [x] 4.3 Unit tests
 - [ ] 5. `EnterpriseOrganizationService`
   - [ ] 5.1 Creation options; `CreateAsync`: who, configured, validation, the System-row lock and both caps, the Provisioning tenant, realm, client, first admin, Active, then events and email (design §7, G1, G5, G9, G10); the undo stack
   - [ ] 5.2 `InvitationKind.FirstAdmin`: `InvitationFlowHandler` skips the creator check for it; resend, revoke and a new first-admin invitation for System Admins (design §8)
