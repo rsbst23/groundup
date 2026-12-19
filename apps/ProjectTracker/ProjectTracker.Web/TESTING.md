@@ -18,6 +18,7 @@ An agent that drives this browser can run the guide. These rules are for it.
 - **Passwords.** These are test accounts on this machine's dev stack, with the passwords in the table below; the Keycloak console (http://localhost:8080) is `admin` / `admin`. If you will not type a password, ⏸ and ask the person to sign in for you, then go on.
 - **New accounts.** Register them at Keycloak as the step says: password `Test123!` unless it gives one, first name the person's name in the step (Dana, Erin) and last name `User` (Dana User); for an account the step does not name, the organization's first word (Log User for Log Org). If an email or an organization name is taken from an earlier run, add the date and time to it (`robertsbeck1979+dana-0319-1530@gmail.com`, `Acme 0319 1530`) and use that name for the rest of the part.
 - **Copy and paste.** "Copy" means read the value on the page and keep it; type it where the step pastes it.
+- **The Keycloak console.** If a console page will not open, read or change the same thing through Keycloak's admin REST API (`http://localhost:8080/admin/realms/{realm}/clients?clientId={id}`), signed in as `admin` / `admin`, and say so in the report.
 - **New tabs.** "Ctrl-click" opens a link in a new tab; if that does not work, open the link's address in a new tab.
 - **Expected** lines are what to check. When the page differs, note what it shows, word for word, with the error panel's code and correlation ID. Do not change the app, its data or its settings beyond what the steps say.
 - **A step fails:** note it and go on with the steps that do not need it; if the rest of the part needs it, ⏸ and ask.
@@ -896,7 +897,7 @@ The API logs through `ILogger<T>` with Serilog underneath. Each request gives on
 
 ### 15.1 From an error panel to its log lines
 1. Open `Alpha`, **Create issue**, title `First`, **Create**. In the section, **Story points** `2000`, **Save**. **Expected:** the field error under **Story points** and an error panel with **HTTP 400**, **VALIDATION_FAILED** and a correlation ID. Copy the ID.
-2. In the dashboard, **Structured logs**, select **project-tracker-api** if asked, and filter on `CorrelationId` equals the copied ID (the filter button next to the search box). **Expected:** the line `HTTP PUT /api/issues/AL-1 responded 400 in … ms`. Open it. **Expected:** `CorrelationId`, `UserId`, `TenantId` and `ScopeKey` (`project:{Alpha's id}`), no email address.
+2. In the dashboard, **Structured logs**, select **project-tracker-api** if asked, and filter on `CorrelationId` equals the copied ID (the filter button next to the search box; if the filter does not apply, type the ID in the search box, or open the line from the list). **Expected:** the line `HTTP PUT /api/issues/AL-1 responded 400 in … ms`. Open it. **Expected:** `CorrelationId`, `UserId`, `TenantId` and `ScopeKey` (`project:{Alpha's id}`), no email address.
 3. ⏸ **Ask the person** to run this in a terminal, from the repo root, with the copied ID, and to tell you what it prints:
    ```powershell
    Select-String -Path apps/ProjectTracker/logs/*.json -Pattern '{the copied ID}'
@@ -963,7 +964,7 @@ An enterprise organization is for a company that manages its own accounts. It ge
 ---
 ## Part 17: Sign-in Keys (GU-143)
 
-The API proves to Keycloak that it is the API by signing a short message with a private key (`private_key_jwt`); Keycloak holds only the public key, written into each client. No client secret exists anywhere. Every sign-in also sends its request to Keycloak server to server first (PAR), so the address the browser follows carries only a one-time reference. Keys are replaced on a date, or at once with **Rotate now**, and a new key is always published to every client before it is used, so no sign-in fails. The provisioning client (which creates enterprise realms) has its own key, which only a Keycloak master admin can replace: **Repair with Keycloak admin**, which is also the way back when the clients and the keys get out of step. Scripted in `e2e/sign-in-keys.spec.ts` (17.1 and 17.3 to 17.5, 17.7).
+The API proves to Keycloak that it is the API by signing a short message with a private key (`private_key_jwt`); Keycloak holds only the public key, written into each client. GroundUp keeps no client secret and sends none (Keycloak still generates an unused one for each confidential client, and refuses it for these clients). Every sign-in also sends its request to Keycloak server to server first (PAR), so the address the browser follows carries only a one-time reference. Keys are replaced on a date, or at once with **Rotate now**, and a new key is always published to every client before it is used, so no sign-in fails. The provisioning client (which creates enterprise realms) has its own key, which only a Keycloak master admin can replace: **Repair with Keycloak admin**, which is also the way back when the clients and the keys get out of step. Scripted in `e2e/sign-in-keys.spec.ts` (17.1 and 17.3 to 17.5, 17.7).
 
 **Prerequisites**
 - **Setup:** S0. The Keycloak console (http://localhost:8080, `admin` / `admin`) for 17.1, 17.3, 17.6 and 17.7.
@@ -974,7 +975,7 @@ The API proves to Keycloak that it is the API by signing a short message with a 
 
 ### 17.1 The keys and the clients
 1. Sign in as Sam. Gear › System **Sign-in keys**. **Expected:** a table with an **Active** key for **Keycloak clients** (ES256, Generated, "Rotates automatically on" a date 90 days after it was created) and one for **Provisioning client** ("Replaced with Repair with Keycloak admin; due" a date). Above it, either "Every client carried the current keys at the last check" or "The clients have not been checked yet".
-2. In the Keycloak console, realm `project-tracker` › **Clients** › `project-tracker-app` › **Credentials**. **Expected:** **Client Authenticator** is **Signed Jwt**, and there is no client secret. **Keys**: **Use JWKS URL** off, the key's id as in the table. **Advanced** › **Pushed authorization request required**: On. `project-tracker-admin` is the same, without PAR; in realm `master`, `project-tracker-provisioning` carries the provisioning key's id.
+2. In the Keycloak console, realm `project-tracker` › **Clients** › `project-tracker-app` › **Credentials**. **Expected:** **Client Authenticator** is **Signed Jwt**, and no client secret is shown (Keycloak keeps an unused one internally and refuses it for a Signed Jwt client). **Keys**: **Use JWKS URL** off, the key's id as in the table. **Advanced** › **Pushed authorization request required**: On. `project-tracker-admin` is the same, without PAR; in realm `master`, `project-tracker-provisioning` carries the provisioning key's id.
 3. http://localhost:5000/health. **Expected:** `Healthy`.
 
 ### 17.2 A sign-in goes through PAR

@@ -124,7 +124,7 @@ public sealed class KeycloakClientRepairTests : IClassFixture<KeycloakSetupApiFa
         var response = await RepairAsync(new { masterAdminUsername = KeycloakFixture.AdminUsername, masterAdminPassword = "not-the-password" });
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await ErrorCodeAsync(response)).Should().Be("keycloak_credentials_rejected");
+        (await ErrorCodeAsync(response)).Should().Be("KEYCLOAK_CREDENTIALS_REJECTED");
         (await KeyStatesAsync()).Should().BeEquivalentTo(keysBefore);
         (await KidsOnAsync(_realm, AppClientId)).Should().BeEquivalentTo(["foreign"], "the client was not touched");
     }

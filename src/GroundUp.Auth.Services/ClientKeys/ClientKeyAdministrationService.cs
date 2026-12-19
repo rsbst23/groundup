@@ -208,7 +208,8 @@ internal sealed class ClientKeyAdministrationService : IClientKeyAdministrationS
         if (!configured.Success)
         {
             _logger.LogWarning("Keycloak client repair by {CallerId} failed: {Reason}", _currentUser.UserId, configured.Message);
-            return configured.AsFailure<ClientKeysOverviewDto>();
+            // The configurator speaks the setup wizard's codes (keycloak_credentials_rejected); this API uses the API's
+            return OperationResult<ClientKeysOverviewDto>.Fail(configured.Message, configured.StatusCode, ApiErrorCode(configured.ErrorCode));
         }
 
         // Every client, enterprise realms included, now that the API can sign in again; the health check reads the result
@@ -315,6 +316,14 @@ internal sealed class ClientKeyAdministrationService : IClientKeyAdministrationS
         _logger.LogInformation("Client key administration refused for {CallerId}: not a System Admin", userId);
         return OperationResult.Fail("Only a System Admin can manage the sign-in keys.", 403, AuthErrorCodes.SystemAdminRequired);
     }
+
+    /// <summary>A setup wizard error code as the API's: a Keycloak failure is <c>IDP_ERROR</c>, the others upper case.</summary>
+    internal static string? ApiErrorCode(string? setupCode) => setupCode switch
+    {
+        null => null,
+        "keycloak_error" => AuthErrorCodes.IdpError,
+        _ => setupCode.ToUpperInvariant()
+    };
 
     private async Task<string> ProviderNameAsync(CancellationToken cancellationToken)
     {
