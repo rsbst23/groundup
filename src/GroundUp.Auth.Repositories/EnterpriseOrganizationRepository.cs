@@ -176,6 +176,14 @@ public sealed class EnterpriseOrganizationRepository : IEnterpriseOrganizationRe
             .Select(AuthTenantMapper.ToDto).ToList();
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> ListRealmNamesAsync(CancellationToken cancellationToken = default)
+        => await EnterpriseTenants.AsNoTracking()
+            .Where(t => (t.IsActive || t.ProvisioningStartedAt != null) && t.RealmName != null)
+            .OrderBy(t => t.Id)
+            .Select(t => t.RealmName!)
+            .ToListAsync(cancellationToken);
+
+    /// <inheritdoc />
     public Task<bool> HasActiveMemberAsync(Guid tenantId, CancellationToken cancellationToken = default)
         => _context.Set<Membership>().AnyAsync(m => m.ScopeId == tenantId && m.Status == MembershipStatus.Active, cancellationToken);
 }

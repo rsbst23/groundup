@@ -277,6 +277,17 @@ public static class AuthServiceCollectionExtensions
             sp.GetServices<IClientKeyProvider>(),
             TimeProvider.System,
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ClientAssertionSigner>>()));
+        // The publisher comes from the identity provider package; without one the rotation does nothing (G17)
+        services.AddScoped(sp => new ClientKeyRotator(
+            sp.GetRequiredService<IClientKeyRepository>(),
+            sp.GetRequiredService<IEnterpriseOrganizationRepository>(),
+            sp.GetRequiredService<GroundUp.Data.Abstractions.IUnitOfWork>(),
+            sp.GetRequiredService<ISettingsService>(),
+            sp.GetServices<IClientKeyProvider>(),
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<AuthOptions>>(),
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ClientKeyRotator>>(),
+            sp.GetService<IClientKeyPublisher>()));
+        services.AddHostedService<ClientKeyRotationSweeper>();
         services.AddHostedService<ReservedSlugStartupCheck>();
     }
 }

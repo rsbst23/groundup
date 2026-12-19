@@ -83,6 +83,59 @@ public sealed class ClientKeyRepository : IClientKeyRepository
         return OperationResult<StoredClientKeyDto>.Ok(ClientKeyMapper.ToDto(entity), statusCode: 201);
     }
 
+    /// <inheritdoc />
+    public async Task<bool> MarkPublishedAsync(Guid id, DateTime at, CancellationToken cancellationToken = default)
+        => await _context.Set<ClientKey>()
+            .Where(k => k.Id == id && k.Status == ClientKeyStatus.New && k.PublishedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(k => k.PublishedAt, at).SetProperty(k => k.UpdatedAt, at), cancellationToken) == 1;
+
+    /// <inheritdoc />
+    public async Task<bool> ActivateAsync(Guid newId, ClientKeyPurpose purpose, DateTime at, CancellationToken cancellationToken = default)
+    {
+        // The old key first: the unique index allows one Active key per purpose. Only while the New key is still New
+        // and published, so an instance that lost the race changes nothing (Postgres re-checks the row it waited for)
+        await _context.Set<ClientKey>()
+            .Where(k => k.Purpose == purpose && k.Status == ClientKeyStatus.Active)
+            .Where(k => _context.Set<ClientKey>().Any(n => n.Id == newId && n.Status == ClientKeyStatus.New && n.PublishedAt != null))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(k => k.Status, ClientKeyStatus.Retiring)
+                .SetProperty(k => k.RetiringAt, at)
+                .SetProperty(k => k.UpdatedAt, at), cancellationToken);
+
+        return await _context.Set<ClientKey>()
+            .Where(k => k.Id == newId && k.Purpose == purpose && k.Status == ClientKeyStatus.New && k.PublishedAt != null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(k => k.Status, ClientKeyStatus.Active)
+                .SetProperty(k => k.ActivatedAt, at)
+                .SetProperty(k => k.UpdatedAt, at), cancellationToken) == 1;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> RetireAsync(Guid id, DateTime at, CancellationToken cancellationToken = default)
+        => await _context.Set<ClientKey>()
+            .Where(k => k.Id == id && k.Status == ClientKeyStatus.Retiring)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(k => k.Status, ClientKeyStatus.Retired)
+                .SetProperty(k => k.RetiredAt, at)
+                .SetProperty(k => k.ProviderReference, (string?)null)
+                .SetProperty(k => k.UpdatedAt, at), cancellationToken) == 1;
+
+    /// <inheritdoc />
+    public async Task<bool> EraseAsync(Guid id, CancellationToken cancellationToken = default)
+        => await _context.Set<ClientKey>()
+            .Where(k => k.Id == id && k.Status == ClientKeyStatus.Retiring && k.ProviderReference != null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(k => k.ProviderReference, (string?)null)
+                .SetProperty(k => k.UpdatedAt, DateTime.UtcNow), cancellationToken) == 1;
+
+    /// <inheritdoc />
+    public async Task RecordVerificationAsync(Guid activeId, DateTime at, int targetsBehind, CancellationToken cancellationToken = default)
+        => await _context.Set<ClientKey>()
+            .Where(k => k.Id == activeId && k.Status == ClientKeyStatus.Active)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(k => k.LastVerifiedAt, at)
+                .SetProperty(k => k.TargetsBehind, targetsBehind), cancellationToken);
+
     private async Task<StoredClientKeyDto?> GetWithStatusAsync(ClientKeyPurpose purpose, ClientKeyStatus status, CancellationToken cancellationToken)
     {
         var key = await Keys.FirstOrDefaultAsync(k => k.Purpose == purpose && k.Status == status, cancellationToken);
