@@ -36,6 +36,7 @@ Parts 1 and 2 need a user who already exists (any user from the API guide); Part
 | 11 | Addresses and the shell: links in new tabs, project keys, an organization on its own host, System on any host (GU-117; scripted in e2e/) | Alice, in My Test Org |
 | 15 | Logs and traces: a request by its correlation ID in the dashboard and the log file, a sign-in's trace through Postgres and Keycloak, two tabs' scopes (GU-123) | the founder, in Log Org |
 | 16 | Enterprise organizations: one with its own realm, its first admin's invitation on its host, Resend, Revoke, Invite (GU-69 part 1; scripted in e2e/) | Sam, at System |
+| 17 | Sign-in keys: the keys the API signs in to Keycloak with, PAR, Rotate now, importing a key, repairing the clients, the provisioning key (GU-143; scripted in e2e/) | Sam, at System |
 
 ### Running one part on its own
 
@@ -60,7 +61,7 @@ Every part starts with a **Prerequisites** block: the least state it needs and t
 ### Words used
 
 - **Top bar:** **Project Tracker** (to the organization's **For you** page), **Create** (a new issue, GU-92; disabled outside an organization), where the tab is (`My Test Org › Web Store`, or `System`), the gear, the profile menu, and **Requests**.
-- **Gear** (**Administration**): the current organization's pages (**Members**, **Invitations**, **Join links**, **Roles**, **Policies**, **Settings**, **Projects**; **Access** in a child organization), the **System** pages for System Admins (**Members**, **Roles**, **Policies**, **Settings**, **Settings definitions**, **Organizations**), and **Developer** in development (**Setup**, **Diagnostics**, **Mailbox**). An item you lack the permission for is disabled; hover it to see which permission.
+- **Gear** (**Administration**): the current organization's pages (**Members**, **Invitations**, **Join links**, **Roles**, **Policies**, **Settings**, **Projects**; **Access** in a child organization), the **System** pages for System Admins (**Members**, **Roles**, **Policies**, **Settings**, **Settings definitions**, **Organizations**, **Sign-in keys**), and **Developer** in development (**Setup**, **Diagnostics**, **Mailbox**). An item you lack the permission for is disabled; hover it to see which permission.
 - **Profile menu** (the person icon): who is signed in, **Switch organization**, **Session**, **Sign out** (this app and Keycloak). Signed out, the top bar shows **Sign in** instead.
 - **Sidebar:** work in the organization: **For you**, **Recent** and **Starred** (placeholders), and **Projects**: the five projects you opened last (the first five you can open until you have opened one), **Find a project** (name or key), **View all projects**, and **Create project**.
 - **Project settings:** the button on every page of a project, next to its name and key: **Details** (name, key, description, who can open it, delete), **Members**, **Access** (the framework's page: a role of your choice for the organization's members), **Roles**, **Policies**, **Settings** of that project, and **Delete project…**.
@@ -942,13 +943,64 @@ An enterprise organization is for a company that manages its own accounts. It ge
 **Record the result** in `.kiro/specs/phase-10v-enterprise-organizations/tasks.md`, task 9.
 
 ---
+## Part 17: Sign-in Keys (GU-143)
+
+The API proves to Keycloak that it is the API by signing a short message with a private key (`private_key_jwt`); Keycloak holds only the public key, written into each client. No client secret exists anywhere. Every sign-in also sends its request to Keycloak server to server first (PAR), so the address the browser follows carries only a one-time reference. Keys are replaced on a date, or at once with **Rotate now**, and a new key is always published to every client before it is used, so no sign-in fails. The provisioning client (which creates enterprise realms) has its own key, which only a Keycloak master admin can replace: **Repair with Keycloak admin**, which is also the way back when the clients and the keys get out of step. Scripted in `e2e/sign-in-keys.spec.ts` (17.1 and 17.3 to 17.5, 17.7).
+
+**Prerequisites**
+- **Setup:** S0. The Keycloak console (http://localhost:8080, `admin` / `admin`) for 17.1, 17.3, 17.6 and 17.7. For 17.5, `openssl` (Git for Windows includes it).
+- **Data:** none.
+- **Starting mid-part:** every step works on its own; 17.3 and 17.4 look at the key they replace.
+
+**You end:** Sam, at System.
+
+### 17.1 The keys and the clients
+1. Sign in as Sam. Gear › System **Sign-in keys**. **Expected:** a table with an **Active** key for **Keycloak clients** (ES256, Generated, "Rotates automatically on" a date 90 days after it was created) and one for **Provisioning client** ("Replaced with Repair with Keycloak admin; due" a date). Above it, either "Every client carried the current keys at the last check" or "The clients have not been checked yet".
+2. In the Keycloak console, realm `project-tracker` › **Clients** › `project-tracker-app` › **Credentials**. **Expected:** **Client Authenticator** is **Signed Jwt**, and there is no client secret. **Keys**: **Use JWKS URL** off, the key's id as in the table. **Advanced** › **Pushed authorization request required**: On. `project-tracker-admin` is the same, without PAR; in realm `master`, `project-tracker-provisioning` carries the provisioning key's id.
+3. http://localhost:5000/health. **Expected:** `Healthy`.
+
+### 17.2 A sign-in goes through PAR
+1. Sign out. On **Session**, **Sign in and ask for my password**. When Keycloak's sign-in page opens, look at the address. **Expected:** only `client_id=project-tracker-app` and `request_uri=urn:ietf:params:oauth:request_uri:…`; no `state`, `redirect_uri` or `code_challenge`. Copy the address, then sign in as Sam. **Expected:** signed in as usual.
+2. Open the copied address in a private window. **Expected:** Keycloak refuses it: a `request_uri` is used once.
+3. In the private window, open **Session**, type an organization name, **Sign up and create it**. **Expected:** Keycloak opens its **registration** form (the one case where the address also says `prompt=create`, because Keycloak ignores it when pushed). Close the window.
+
+### 17.3 Rotate now
+1. As Sam, gear › System **Sign-in keys**, **Rotate now**. **Expected:** a dialog explaining that the old key stays published for a few minutes. **Rotate now**. **Expected:** "Key {new id} is Active."; the old key **Retiring**, "No longer signs; still published for sign-ins in flight, then removed."
+2. In Keycloak, `project-tracker-app` › **Keys**. **Expected:** both ids.
+3. Sign out and sign in again. **Expected:** it works (the code exchange signs with the new key).
+4. About 15 minutes later (the grace period, then the next background run), reload the page. **Expected:** the old key **Retired**, "Removed from every client."; Keycloak's client carries only the new id.
+
+### 17.4 A key that was exposed
+1. **Rotate now**, tick **Remove the old key at once (the key was exposed)**. **Expected:** a warning that a sign-in in progress on another instance may fail once, and the button turns red: **Rotate and remove the old key**. Click it. **Expected:** "… is Active and the old key was removed from every client."; the old key **Retired** at once, and Keycloak's client carries one id.
+
+### 17.5 Bringing your own key
+1. Make a key in the wrong format: `openssl ecparam -name prime256v1 -genkey -noout -out sec1.pem`. **Import a key**. **Expected:** a warning that an imported key is not rotated automatically, and from how many days before its date GroundUp warns. Paste the contents of `sec1.pem`, **Import**. **Expected:** "Could not import the key": "The key is in the older EC PRIVATE KEY format; supply it as PKCS#8 (PRIVATE KEY)", with the `openssl` command that converts it. **Cancel**.
+2. Make one in the right format: `openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out key.pem`. **Import a key**, paste `key.pem`, **Import**. **Expected:** "The imported key is Active."; its row **Imported**, "Imported: not rotated automatically. Due" a date 90 days on. Sign out and in again: it works.
+3. **Import a key** with the same `key.pem` again. **Expected:** "This key is already in use; import a different key." **Cancel**, and delete `key.pem` and `sec1.pem`.
+4. **Rotate now**. **Expected:** the new Active key is **Generated** again: Rotate now is how you go back from an imported key.
+
+### 17.6 When the clients and the keys get out of step
+After a database restored from an older backup, or a client changed by hand, the API cannot sign in to put its keys back itself. A Keycloak master admin can, once setup is done, from this page.
+1. In Keycloak, `project-tracker-app` › **Credentials**, set **Client Authenticator** to **Client Id and Secret**, **Save**. In a private window, try to sign in to the app. **Expected:** the sign-in fails before Keycloak's page (`IDP_ERROR`). Close the window; Sam stays signed in here.
+2. Gear › System **Sign-in keys**, **Repair with Keycloak admin**, username `admin`, password `wrong`, **Repair**. **Expected:** "Keycloak master admin credentials were rejected by Keycloak." Nothing changed.
+3. Password `admin`, **Repair**. **Expected:** "The Keycloak clients carry the current keys again." In Keycloak the client is **Signed Jwt** again, with the current id and PAR required. Sign out and in again: it works.
+
+### 17.7 The provisioning client's key
+1. **Repair with Keycloak admin**, `admin` / `admin`, tick **Give the provisioning client a new key**. **Expected:** "The old provisioning key stays on its client until the next repair". **Repair**. **Expected:** "… and the provisioning client has a new key."; a new **Active** **Provisioning client** key, the old one **Retiring**.
+2. In Keycloak, realm `master` › `project-tracker-provisioning` › **Keys**. **Expected:** both ids.
+3. **Repair with Keycloak admin** again, tick **Give the provisioning client a new key** and **Remove its old key at once (the key was exposed)**, **Repair**. **Expected:** "(the old one was removed)"; the earlier provisioning keys **Retired**, and the client in Keycloak carries one id.
+4. Optional: Part 16.1 with a new name. **Expected:** the enterprise organization is created (its realm is made with the new provisioning key).
+
+**Record the result** in `.kiro/specs/phase-10w-signed-client-authentication/tasks.md`, task 10.
+
+---
 ## Parts to Come
 
 | Part | Story | Page |
 |---|---|---|
 | 4 | GU-88 | Setup wizard (placeholder above) |
-| 17 | (none yet) | Sample data: demo projects and issues for the walkthrough (GU-92 retired the old Customers, Orders and to-do items) |
-| 18 | GU-93 | Diagnostics (health and the event log; the page exists with the checks of Part 1) |
+| 18 | (none yet) | Sample data: demo projects and issues for the walkthrough (GU-92 retired the old Customers, Orders and to-do items) |
+| 19 | GU-93 | Diagnostics (health and the event log; the page exists with the checks of Part 1) |
 
 ---
 
