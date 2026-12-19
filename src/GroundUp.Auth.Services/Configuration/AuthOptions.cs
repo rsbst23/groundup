@@ -160,4 +160,24 @@ public sealed class AuthOptions
     /// regard to case. Creating an organization skips a reserved slug as it skips a taken one.
     /// </summary>
     public List<string> ReservedSlugs { get; set; } = [];
+
+    /// <summary>
+    /// How often each instance reloads the Active client key from the database, in seconds (GU-143). A rotation
+    /// switches keys only after every client has the new one, and keeps the old one published for
+    /// <see cref="ClientKeyRetiringGraceMinutes"/>, which must be longer than this. Default: 60.
+    /// </summary>
+    public int ClientKeyReloadSeconds { get; set; } = 60;
+
+    /// <summary>
+    /// How long a replaced client key stays published before it is removed from every client, in minutes (GU-143):
+    /// longer than <see cref="ClientKeyReloadSeconds"/> plus an assertion's 60 seconds plus clock skew, so no
+    /// instance is still signing with it. Default: 15.
+    /// </summary>
+    public int ClientKeyRetiringGraceMinutes { get; set; } = 15;
+
+    /// <summary>How often the client key rotation runs, in minutes (GU-143). Default: 5.</summary>
+    public int ClientKeyRotationIntervalMinutes { get; set; } = 5;
+
+    /// <summary>How many identity provider clients a rotation updates at once (GU-143, G5). Default: 4.</summary>
+    public int ClientKeyPublishConcurrency { get; set; } = 4;
 }

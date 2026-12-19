@@ -260,5 +260,62 @@ public sealed class DefaultAuthSettingsSeeder : IDataSeeder
             IsSecret: true,
             IsEncrypted: true),
             cancellationToken);
+
+        // GU-143: the API's client keys, the keys it proves its identity to the identity provider with
+        await _settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
+            Key: ClientKeySettingKeys.Provider,
+            DataType: SettingDataType.String,
+            DefaultValue: ClientKeySettingKeys.ProviderDefault,
+            DisplayName: "Sign-in Key Provider",
+            Description: $"Where new sign-in keys are kept. '{ClientKeySettingKeys.ProviderDefault}': encrypted in this database under the master key. A key service package (AWS KMS, Azure Key Vault, HashiCorp Vault) adds its own name. A change applies at the next rotation.",
+            Category: "Security",
+            GroupKey: "auth.client-keys",
+            GroupDisplayName: "Sign-in Keys",
+            AllowedLevelKeys: ["system"],
+            RegexPattern: "^[a-z0-9-]{1,64}$",
+            ValidationMessage: "A provider name: lower-case letters, digits and hyphens."),
+            cancellationToken);
+
+        await _settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
+            Key: ClientKeySettingKeys.Algorithm,
+            DataType: SettingDataType.String,
+            DefaultValue: ClientKeySettingKeys.AlgorithmDefault,
+            DisplayName: "Sign-in Key Algorithm",
+            Description: $"The signature algorithm of new sign-in keys: '{ClientKeyAlgorithms.ES256}' (ECDSA P-256) or '{ClientKeyAlgorithms.PS256}' (RSA-PSS, 3072 bits), both FIPS-approved. A change applies at the next rotation; the key in use keeps working until then.",
+            Category: "Security",
+            GroupKey: "auth.client-keys",
+            GroupDisplayName: "Sign-in Keys",
+            AllowedLevelKeys: ["system"],
+            RegexPattern: $"^({ClientKeyAlgorithms.ES256}|{ClientKeyAlgorithms.PS256})$",
+            ValidationMessage: $"'{ClientKeyAlgorithms.ES256}' or '{ClientKeyAlgorithms.PS256}'."),
+            cancellationToken);
+
+        await _settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
+            Key: ClientKeySettingKeys.RotationDays,
+            DataType: SettingDataType.Int,
+            DefaultValue: ClientKeySettingKeys.RotationDaysDefault.ToString(CultureInfo.InvariantCulture),
+            DisplayName: "Sign-in Key Rotation (Days)",
+            Description: "The age at which a sign-in key GroundUp generated is replaced automatically, with no sign-in interrupted. An imported key is never replaced automatically; GroundUp warns before its date.",
+            Category: "Security",
+            GroupKey: "auth.client-keys",
+            GroupDisplayName: "Sign-in Keys",
+            AllowedLevelKeys: ["system"],
+            MinValue: ClientKeySettingKeys.RotationDaysMin.ToString(CultureInfo.InvariantCulture),
+            MaxValue: ClientKeySettingKeys.RotationDaysMax.ToString(CultureInfo.InvariantCulture)),
+            cancellationToken);
+
+        await _settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
+            Key: ClientKeySettingKeys.WarningDays,
+            DataType: SettingDataType.Int,
+            DefaultValue: ClientKeySettingKeys.WarningDaysDefault.ToString(CultureInfo.InvariantCulture),
+            DisplayName: "Sign-in Key Warning (Days)",
+            Description: "How many days before its rotation date GroundUp starts warning about a key it cannot replace itself: an imported key, or the provisioning client's key (replaced by running the setup step keycloak-bootstrap again).",
+            Category: "Security",
+            GroupKey: "auth.client-keys",
+            GroupDisplayName: "Sign-in Keys",
+            AllowedLevelKeys: ["system"],
+            MinValue: ClientKeySettingKeys.WarningDaysMin.ToString(CultureInfo.InvariantCulture),
+            MaxValue: ClientKeySettingKeys.WarningDaysMax.ToString(CultureInfo.InvariantCulture)),
+            cancellationToken);
     }
 }

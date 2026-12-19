@@ -34,4 +34,10 @@ public static class ClientKeySettingKeys
 
     /// <summary>The default warning period.</summary>
     public const int WarningDaysDefault = 14;
+
+    /// <summary>The shortest warning period.</summary>
+    public const int WarningDaysMin = 1;
+
+    /// <summary>The longest warning period.</summary>
+    public const int WarningDaysMax = 90;
 }

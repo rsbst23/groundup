@@ -32,13 +32,13 @@ public sealed class DefaultAuthSettingsSeederTests
     }
 
     [Fact]
-    public async Task SeedAsync_CallsEnsureDefinitionAsync_ExactlySixteenTimes()
+    public async Task SeedAsync_CallsEnsureDefinitionAsync_ExactlyTwentyTimes()
     {
         // Act
         await _sut.SeedAsync();
 
         // Assert: ten auth settings and six for enterprise organizations (GU-69)
-        await _settingsService.Received(16).EnsureDefinitionAsync(
+        await _settingsService.Received(20).EnsureDefinitionAsync(
             Arg.Any<EnsureSettingDefinitionRequest>(),
             Arg.Any<CancellationToken>());
     }
@@ -190,8 +190,8 @@ public sealed class DefaultAuthSettingsSeederTests
         await _sut.SeedAsync();
         await _sut.SeedAsync();
 
-        // Assert — 32 total calls (16 per run), all succeed without error
-        await _settingsService.Received(32).EnsureDefinitionAsync(
+        // Assert — 40 total calls (20 per run), all succeed without error
+        await _settingsService.Received(40).EnsureDefinitionAsync(
             Arg.Any<EnsureSettingDefinitionRequest>(),
             Arg.Any<CancellationToken>());
     }
@@ -224,6 +224,30 @@ public sealed class DefaultAuthSettingsSeederTests
             Arg.Is<EnsureSettingDefinitionRequest>(r => r.Key == "auth.application.public-url"
                 && System.Text.RegularExpressions.Regex.IsMatch("http://localhost:5173", r.RegexPattern!)
                 && !System.Text.RegularExpressions.Regex.IsMatch("https://example.com/app", r.RegexPattern!)),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SeedAsync_CreatesTheClientKeySettings_AtSystemOnly()
+    {
+        await _sut.SeedAsync();
+
+        await _settingsService.Received(1).EnsureDefinitionAsync(
+            Arg.Is<EnsureSettingDefinitionRequest>(r => r.Key == "auth.client-keys.provider" && r.DefaultValue == "database"
+                && r.AllowedLevelKeys.SequenceEqual(new[] { "system" })),
+            Arg.Any<CancellationToken>());
+        await _settingsService.Received(1).EnsureDefinitionAsync(
+            Arg.Is<EnsureSettingDefinitionRequest>(r => r.Key == "auth.client-keys.algorithm" && r.DefaultValue == "ES256"
+                && System.Text.RegularExpressions.Regex.IsMatch("PS256", r.RegexPattern!)
+                && !System.Text.RegularExpressions.Regex.IsMatch("RS256", r.RegexPattern!)),
+            Arg.Any<CancellationToken>());
+        await _settingsService.Received(1).EnsureDefinitionAsync(
+            Arg.Is<EnsureSettingDefinitionRequest>(r => r.Key == "auth.client-keys.rotation-days"
+                && r.DefaultValue == "90" && r.MinValue == "7" && r.MaxValue == "365"),
+            Arg.Any<CancellationToken>());
+        await _settingsService.Received(1).EnsureDefinitionAsync(
+            Arg.Is<EnsureSettingDefinitionRequest>(r => r.Key == "auth.client-keys.warning-days"
+                && r.DefaultValue == "14" && r.MinValue == "1" && r.MaxValue == "90"),
             Arg.Any<CancellationToken>());
     }
 

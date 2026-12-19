@@ -267,6 +267,16 @@ public static class AuthServiceCollectionExtensions
 
         // GU-143: the default client key provider; key-service packages add theirs the same way, one per name
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IClientKeyProvider, DatabaseClientKeyProvider>());
+        // TimeProvider.System on purpose, as for the revocation store: assertion times must match the identity provider's clock
+        services.AddSingleton(sp => new ActiveClientKeyCache(
+            sp.GetRequiredService<IServiceScopeFactory>(),
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<AuthOptions>>(),
+            TimeProvider.System));
+        services.AddSingleton<IClientAssertionSigner>(sp => new ClientAssertionSigner(
+            sp.GetRequiredService<ActiveClientKeyCache>(),
+            sp.GetServices<IClientKeyProvider>(),
+            TimeProvider.System,
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ClientAssertionSigner>>()));
         services.AddHostedService<ReservedSlugStartupCheck>();
     }
 }

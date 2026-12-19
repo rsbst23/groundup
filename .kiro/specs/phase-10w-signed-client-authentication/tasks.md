@@ -9,10 +9,10 @@ Requirements and design approved (2026-12-18), with the gap analysis (design §1
   - [x] 1.2 `IClientKeyRepository`, `ClientKeyRepository`, `ClientKeyConfiguration`; migration `ClientKeys` with the unique `Kid`, the filtered unique Active and New per purpose, the unique `Thumbprint` among non-Retired keys (design §3, G8)
   - [x] 1.3 `ClientKeyMaterial` (generate ES256 and PS256, import PKCS#8 with the checks and conversion messages, JWK, RFC 7638 thumbprint) and `DatabaseClientKeyProvider` (encrypted with `ISettingEncryptionProvider`) (design §4, G9)
   - [x] 1.4 Tests: unit for generate, import accepted and refused, JWK shape, thumbprint, encrypt and decrypt round trip; integration (Postgres) for the indexes: a second Active or New per purpose is refused
-- [ ] 2. Assertions
-  - [ ] 2.1 `ActiveClientKeyCache` (per purpose, reload every 60 s, reload on request, decryption failure reported) and `ClientAssertionSigner` (hand-built JWS, `iat` 5 s back, `exp` 60 s, new `jti` every call) (design §5, G3, G6, G7)
-  - [ ] 2.2 Settings definitions: `auth.client-keys.provider`, `algorithm`, `rotation-days`, `warning-days` (Requirement 1); `AuthOptions`: reload, grace, rotation interval, publish concurrency
-  - [ ] 2.3 Tests: unit for the claims and header, the signature verifies with the JWK (ES256 and PS256), every call a new `jti`, `CLIENT_KEY_UNAVAILABLE` with no key and with an undecryptable one
+- [x] 2. Assertions
+  - [x] 2.1 `ActiveClientKeyCache` (per purpose, reload every 60 s, reload on request, decryption failure reported) and `ClientAssertionSigner` (hand-built JWS, `iat` 5 s back, `exp` 60 s, new `jti` every call) (design §5, G3, G6, G7)
+  - [x] 2.2 Settings definitions: `auth.client-keys.provider`, `algorithm`, `rotation-days`, `warning-days` (Requirement 1); `AuthOptions`: reload, grace, rotation interval, publish concurrency
+  - [x] 2.3 Tests: unit for the claims and header, the signature verifies with the JWK (ES256 and PS256), every call a new `jti`, `CLIENT_KEY_UNAVAILABLE` with no key and with an undecryptable one
 - [ ] 3. Rotation
   - [ ] 3.1 `IClientKeyPublisher` and `ClientKeyTarget` in Core; `ClientKeyRotator` with steps (a) to (d), the conditional updates, the Provisioning purpose's (d) (design §6, G10, G12)
   - [ ] 3.2 `ClientKeyRotationSweeper` (setup and publisher guards, daily check, warnings for imported and provisioning keys) (design §6.5, G1, G17)
