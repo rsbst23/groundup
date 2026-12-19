@@ -15,7 +15,7 @@ param(
     [string]$BootstrapToken = 'my-dev-bootstrap-token-at-least-32-chars-long!!',
     [string]$KeycloakAdminUsername = 'admin',
     [string]$KeycloakAdminPassword = 'admin',
-    [string]$FirstAdminEmail = 'admin@example.com',
+    [string]$FirstAdminEmail = 'robertsbeck1979+admin@gmail.com',
     [string]$FirstAdminDisplayName = 'Sam Admin',
     [string]$FirstAdminPassword = 'Admin123!Admin',
     [int]$WaitSeconds = 120

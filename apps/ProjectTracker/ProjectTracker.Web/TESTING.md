@@ -16,7 +16,7 @@ An agent that drives this browser can run the guide. These rules are for it.
 - **Before a part,** check its **Prerequisites**. Build what is missing with the recipes S1 to S5, in the browser. For S0, open http://localhost:5000/health and http://localhost:5173; if either does not answer, ⏸ and ask the person to start the stack (Before You Start).
 - **One person at a time.** You work in one browser window with one set of cookies, so you cannot open a private window. Where a step goes on "as Carol" (or "in a private window") after steps as Alice: profile menu › **Sign out** (it ends the Keycloak session too), then **Session** › **Sign in and ask for my password** as Carol. Sign out again to switch back. No step needs two people signed in at the same moment.
 - **Passwords.** These are test accounts on this machine's dev stack, with the passwords in the table below; the Keycloak console (http://localhost:8080) is `admin` / `admin`. If you will not type a password, ⏸ and ask the person to sign in for you, then go on.
-- **New accounts.** Register them at Keycloak as the step says (password `Test123!` unless it gives one). If an email or an organization name is taken from an earlier run, add the date and time to it (`dana-0319-1530@example.com`, `Acme 0319 1530`) and use that name for the rest of the part.
+- **New accounts.** Register them at Keycloak as the step says (password `Test123!` unless it gives one). If an email or an organization name is taken from an earlier run, add the date and time to it (`robertsbeck1979+dana-0319-1530@gmail.com`, `Acme 0319 1530`) and use that name for the rest of the part.
 - **Copy and paste.** "Copy" means read the value on the page and keep it; type it where the step pastes it.
 - **New tabs.** "Ctrl-click" opens a link in a new tab; if that does not work, open the link's address in a new tab.
 - **Expected** lines are what to check. When the page differs, note what it shows, word for word, with the error panel's code and correlation ID. Do not change the app, its data or its settings beyond what the steps say.
@@ -30,10 +30,10 @@ The same people as the API guide.
 
 | Name | Email | Password | Role in this script |
 |---|---|---|---|
-| **Sam** | `admin@example.com` | `Admin123!Admin` | The system administrator (System Admin), created by the setup wizard's first-admin step. |
-| **Alice** | `testuser@example.com` | `Test123!` | Founds `My Test Org`; its Tenant Admin. |
-| **Bob** | `member@example.com` | `Test123!` | A regular member. |
-| **Carol** | `invitee@example.com` | `Test123!` | Has no account until Alice invites her. |
+| **Sam** | `robertsbeck1979+admin@gmail.com` | `Admin123!Admin` | The system administrator (System Admin), created by the setup wizard's first-admin step. |
+| **Alice** | `robertsbeck1979+testuser@gmail.com` | `Test123!` | Founds `My Test Org`; its Tenant Admin. |
+| **Bob** | `robertsbeck1979+member@gmail.com` | `Test123!` | A regular member. |
+| **Carol** | `robertsbeck1979+invitee@gmail.com` | `Test123!` | Has no account until Alice invites her. |
 
 Parts 1 and 2 need a user who already exists (any user from the API guide); Part 3 creates Alice and Bob from scratch; Part 5 creates Carol through an invitation.
 
@@ -67,7 +67,7 @@ Every part starts with a **Prerequisites** block: the least state it needs and t
 
 | Recipe | What you get | Steps |
 |---|---|---|
-| **S0** The stack | Postgres, Keycloak and Mailpit running, both migrations applied, the setup wizard done (Sam, `admin@example.com` / `Admin123!Admin`, a System Admin), the API on http://localhost:5000 and the web app on http://localhost:5173 | Before You Start, steps 1 to 3 (a reset only if you want an empty database). **Check:** http://localhost:5000/health answers HTTP 200 and http://localhost:5173 opens. |
+| **S0** The stack | Postgres, Keycloak and Mailpit running, both migrations applied, the setup wizard done (Sam, `robertsbeck1979+admin@gmail.com` / `Admin123!Admin`, a System Admin), the API on http://localhost:5000 and the web app on http://localhost:5173 | Before You Start, steps 1 to 3 (a reset only if you want an empty database). **Check:** http://localhost:5000/health answers HTTP 200 and http://localhost:5173 opens. |
 | **S1** A founder with an organization `{Org}` | A person who is Tenant Admin of a new organization, in it | Signed out, open **Session** (http://localhost:5173/session), type `{Org}` in **Organization name**, **Sign up and create it**, and register a new account at Keycloak. **Check:** the top bar shows `{Org}`. |
 | **S2** A plain member of `{Org}` | A second person in `{Org}` with the role `Member` and no other rights | As the founder: gear › **Roles** › **New role** `Member`, **People in {Org}**, **Create** (skip if it exists). Gear › **Join links** › **Create link**, role **Member**, **Copy**, **Done**. Profile menu › **Sign out**, open the link, **Join**, and register a new account. **Check:** "You joined {Org}". Sign out and back in as the founder when the part goes on as them. (A join link needs no Mailbox; Parts 5 and 13 use invitations because they test them.) |
 | **S3** A project `{Name}` with key `{KEY}` | A Private project in `{Org}` whose Project Admin is the founder | As the founder: sidebar › **Create project**, **Project name** `{Name}`, **Key** `{KEY}` (or the suggestion when the part does not name one), **Create**. **Check:** the address ends `/projects/{KEY}/issues`. |
@@ -105,7 +105,7 @@ Keycloak and Mailpit need no manual setup: the realm, both clients, the redirect
    ```powershell
    .\scripts\dev-setup.ps1
    ```
-   It runs the setup wizard (Part 4) and creates the first admin, `admin@example.com` / `Admin123!Admin`. Then restart the app (Shift+F5, F5).
+   It runs the setup wizard (Part 4) and creates the first admin, `robertsbeck1979+admin@gmail.com` / `Admin123!Admin`. Then restart the app (Shift+F5, F5).
 4. **Sign up the test users** (Part 3) after a reset.
 
 **After GU-115, reset once:** the migrations were squashed into one per context and the dev names changed, so an older database or realm does not carry over. Remove the old containers and their data first (they hold ports 5432 and 8080), then run step 1:
@@ -213,7 +213,7 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 
 **Prerequisites**
 - **Setup:** S0 only. The part creates its own people and organizations.
-- **Also:** `testuser@example.com` (Alice) and `member@example.com` (Bob) must not exist yet. ⏸ **Ask the person** for a fresh reset, or the API guide's "Resetting a Test User" for both ([MANUAL_TESTING.md](../../.kiro/specs/phase-10c-auth-dispatcher/MANUAL_TESTING.md), including deleting them in Keycloak). `default-tenant-slug` must be empty (⏸ the person: the API guide's Recipe 3 with `''`, then restart the app).
+- **Also:** `robertsbeck1979+testuser@gmail.com` (Alice) and `robertsbeck1979+member@gmail.com` (Bob) must not exist yet. ⏸ **Ask the person** for a fresh reset, or the API guide's "Resetting a Test User" for both ([MANUAL_TESTING.md](../../.kiro/specs/phase-10c-auth-dispatcher/MANUAL_TESTING.md), including deleting them in Keycloak). `default-tenant-slug` must be empty (⏸ the person: the API guide's Recipe 3 with `''`, then restart the app).
 - **Starting mid-part:** 3.1 to 3.9 build on each other; run them in order. 3.10 alone needs only S1 (any founder, signed in with a password).
 
 **Where things are:**
@@ -237,8 +237,8 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 
 ### 3.1 Alice signs up and creates an organization
 1. Signed out, open **Session**. Type `My Test Org` in **Organization name** and click **Sign up and create it**.
-2. Keycloak opens its **registration** form. Register `testuser@example.com` / `Test123!`, first name `Test`, last name `User`.
-3. **Expected:** the Session page says "Signed in". Session details: email `testuser@example.com`, current tenant **My Test Org**, role **TenantAdmin**. **Your organizations** lists My Test Org as current.
+2. Keycloak opens its **registration** form. Register `robertsbeck1979+testuser@gmail.com` / `Test123!`, first name `Test`, last name `User`.
+3. **Expected:** the Session page says "Signed in". Session details: email `robertsbeck1979+testuser@gmail.com`, current tenant **My Test Org**, role **TenantAdmin**. **Your organizations** lists My Test Org as current.
 
 ### 3.2 Alice logs in (one membership)
 1. Profile menu › **Sign out**, then open `/my-test-org/admin/members` and click **Sign in**. Sign in as Alice.
@@ -260,7 +260,7 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 ### 3.5 Simple sign-up through the default tenant (Bob)
 1. ⏸ **Ask the person:** set the default tenant to `my-test-org` (the API guide's Recipe 3) and restart the app (Shift+F5, F5).
 2. Profile menu › **Sign out** (Alice's Keycloak session must end, or Keycloak refuses to register someone else).
-3. On **Session**, click **Sign up without an organization**. Register `member@example.com` / `Test123!`, first name `Bob`, last name `Member`.
+3. On **Session**, click **Sign up without an organization**. Register `robertsbeck1979+member@gmail.com` / `Test123!`, first name `Bob`, last name `Member`.
 4. **Expected:** "Signed in"; current tenant **My Test Org**; **no roles**; one organization, standard, current.
 
 ### 3.6 A member leaves (Bob)
@@ -307,7 +307,7 @@ The API guide's Parts 15 and 16, from the browser. The story continues from Part
 
 **Prerequisites**
 - **Setup:** S0, and S1 as Alice with `My Test Org` (the steps use the slug `my-test-org`). Then 5.1 (restart the app once, and the Member role).
-- **People:** Carol must have no account yet: 5.3 and 5.4 register `invitee@example.com` through the invitation (any unused email works; use it throughout). Bob (5.8) is any account that is not a member of My Test Org, or a new one registered through the join link.
+- **People:** Carol must have no account yet: 5.3 and 5.4 register `robertsbeck1979+invitee@gmail.com` through the invitation (any unused email works; use it throughout). Bob (5.8) is any account that is not a member of My Test Org, or a new one registered through the join link.
 - **Starting mid-part:** 5.5 needs 5.4's used link; 5.10 needs Bob a member without admin permissions (5.8, or S2); 5.11 counts on the three members, two invitations and three join links of 5.3 to 5.9, but its steps work with any.
 
 **Where things are:**
@@ -343,16 +343,16 @@ Buttons you do not have the permission for are disabled; hover to see which perm
 3. Click **Remove** on Alice and confirm. **Expected:** the same **LAST_ADMIN** refusal.
 
 ### 5.3 Alice invites Carol
-1. Open **Invitations** and click **Invite**. Email `invitee@example.com`, role **Member**, no expiry. **Send invitation**.
-2. **Expected:** "Invitation sent to invitee@example.com. In Development no email goes out: open the Mailbox page…". The list shows the invitation, **Pending**, expiring in 7 days.
-3. Open **Members**. **Expected:** Carol (`invitee@example.com`), **Pending**, chip **Member · Invitation**.
-4. Open **Mailbox**. **Expected:** the email to `invitee@example.com` for My Test Org, role Member. Right-click **Open the invitation** and copy the link.
-5. Refusals: **Invite** `invitee@example.com` again. **Expected:** in the dialog, **409 INVITATION_PENDING**. An address that is not an email cannot be submitted.
+1. Open **Invitations** and click **Invite**. Email `robertsbeck1979+invitee@gmail.com`, role **Member**, no expiry. **Send invitation**.
+2. **Expected:** "Invitation sent to robertsbeck1979+invitee@gmail.com. In Development no email goes out: open the Mailbox page…". The list shows the invitation, **Pending**, expiring in 7 days.
+3. Open **Members**. **Expected:** Carol (`robertsbeck1979+invitee@gmail.com`), **Pending**, chip **Member · Invitation**.
+4. Open **Mailbox**. **Expected:** the email to `robertsbeck1979+invitee@gmail.com` for My Test Org, role Member. Right-click **Open the invitation** and copy the link.
+5. Refusals: **Invite** `robertsbeck1979+invitee@gmail.com` again. **Expected:** in the dialog, **409 INVITATION_PENDING**. An address that is not an email cannot be submitted.
 
 ### 5.4 Carol accepts and registers
 1. Profile menu › **Sign out** (Alice's Keycloak session must end, or Keycloak refuses to register someone else).
 2. Paste the link into the address bar. **Expected:** the **Invitation** page: "Join **My Test Org** as **Member**", with **Accept invitation** and **Sign in as someone else**. No sign-in was needed to see it.
-3. Click **Accept invitation**. **Expected:** Keycloak's **registration** form with `invitee@example.com` filled in (Carol has no account). Register with `Test123!`, first name `Carol`, last name `Invitee`.
+3. Click **Accept invitation**. **Expected:** Keycloak's **registration** form with `robertsbeck1979+invitee@gmail.com` filled in (Carol has no account). Register with `Test123!`, first name `Carol`, last name `Invitee`.
 4. **Expected:** back on the Invitation page: "You joined My Test Org", with **Session** and **Members** buttons. **Session** shows Carol in My Test Org with the Member role. The address no longer has `?result=…`.
 
 ### 5.5 An invitation works once
@@ -360,13 +360,13 @@ Buttons you do not have the permission for are disabled; hover to see which perm
 
 ### 5.6 Resend and revoke (Alice)
 1. Profile menu › **Sign out**, **Sign in** as Alice (choose My Test Org if asked).
-2. **Invitations** → **Invite** `nobody@example.com`, Member. In **Mailbox**, copy its link (link A).
+2. **Invitations** → **Invite** `robertsbeck1979+nobody@gmail.com`, Member. In **Mailbox**, copy its link (link A).
 3. Back on **Invitations**, **Resend** it. **Expected:** "A new invitation was sent… The old link no longer works." **Mailbox** now has a second email (link B).
 4. Open link A. **Expected:** "This link is not valid." Open link B. **Expected:** "Join My Test Org as Member".
-5. **Revoke** the invitation and confirm. **Expected:** status **Revoked**; **Members** no longer lists `nobody@example.com`; link B now says "This was withdrawn by the organization."
+5. **Revoke** the invitation and confirm. **Expected:** status **Revoked**; **Members** no longer lists `robertsbeck1979+nobody@gmail.com`; link B now says "This was withdrawn by the organization."
 
 ### 5.7 The wrong account accepts an invitation (Alice)
-1. **Invite** `someone@example.com`, Member, and copy its link from **Mailbox**.
+1. **Invite** `robertsbeck1979+someone@gmail.com`, Member, and copy its link from **Mailbox**.
 2. Still signed in as Alice, open the link and click **Accept invitation**. Keycloak asks for credentials (you are signed in with a different email); sign in as **Alice**.
 3. **Expected:** the Invitation page shows **INVITATION_EMAIL_MISMATCH** ("The invitation was sent to a different email address…") with **Sign in as someone else**. Alice's session is unchanged.
 4. Revoke the invitation afterwards (**Invitations** → **Revoke**).
@@ -530,7 +530,7 @@ In My Test Org, type `Case` in the sidebar's **Find a project**. **Expected:** a
 ### 7.11 System members (Sam)
 1. Sign in as Sam and open http://localhost:5173/. **Expected:** `/system/admin/members`, the top bar `System`, and the gear's **System** section.
 2. **System members** lists Sam with **System Admin**. **Remove** on Sam and confirm. **Expected:** **409 LAST_SUPERADMIN** (the last System Admin stays).
-3. Add `member@example.com` (Bob) by email. **Expected:** Bob listed with no System roles; **+ Role** offers the System roles (from the System scope). **Remove** Bob. **Expected:** gone; his organization memberships stay.
+3. Add `robertsbeck1979+member@gmail.com` (Bob) by email. **Expected:** Bob listed with no System roles; **+ Role** offers the System roles (from the System scope). **Remove** Bob. **Expected:** gone; his organization memberships stay.
 
 ## Part 8: Each Tab in Its Own Scope (GU-112)
 
@@ -932,7 +932,7 @@ An enterprise organization is for a company that manages its own accounts. It ge
 ### 16.1 Sam creates one
 1. Sign in as Sam. Gear › System **Organizations**. **Expected:** a **New enterprise organization** button above the list.
 2. **New enterprise organization**, **Organization name** `Acme`. **Expected:** **Slug** fills in as `acme`, with "Its address: http://acme.localhost:5173" under it. Change the slug and the address follows; typing more of the name no longer replaces a slug you changed.
-3. **First admin's email** `first-admin@example.com`, **Create**. **Expected:** "Enterprise organization Acme created. An invitation was sent to its first admin, first-admin@example.com." and its address. **Done**.
+3. **First admin's email** `robertsbeck1979+first-admin@gmail.com`, **Create**. **Expected:** "Enterprise organization Acme created. An invitation was sent to its first admin, robertsbeck1979+first-admin@gmail.com." and its address. **Done**.
 4. **Expected:** `Acme` in the list with an **Enterprise** chip and a **First admin** button. Sam is not a member: Acme is not under the profile menu's **Switch organization**.
 
 ### 16.2 Its realm
@@ -941,13 +941,13 @@ An enterprise organization is for a company that manages its own accounts. It ge
 3. **Users**. **Expected:** none. The shared realm's people (Alice, Sam) have no account here.
 
 ### 16.3 The invitation
-1. Gear › Developer › **Mailbox**. **Expected:** an email to `first-admin@example.com` for `Acme`, role **Tenant Admin**. Hover **Open the invitation**: the link starts `http://acme.localhost:5173/invite/`. Do not open it: accepting is part 2.
-2. Back on **Organizations**, **First admin** on Acme's row. **Expected:** `first-admin@example.com · Pending`, when it was invited and when the link expires.
+1. Gear › Developer › **Mailbox**. **Expected:** an email to `robertsbeck1979+first-admin@gmail.com` for `Acme`, role **Tenant Admin**. Hover **Open the invitation**: the link starts `http://acme.localhost:5173/invite/`. Do not open it: accepting is part 2.
+2. Back on **Organizations**, **First admin** on Acme's row. **Expected:** `robertsbeck1979+first-admin@gmail.com · Pending`, when it was invited and when the link expires.
 
 ### 16.4 Resend and revoke
 1. **Resend**. **Expected:** "The invitation was sent again with a new link." The Mailbox has a second email with a different link; the first link no longer works.
 2. **Revoke**. **Expected:** "The invitation was revoked; its link no longer works.", the status **Revoked**, and **Resend** and **Revoke** gone.
-3. **First admin's email** `second-admin@example.com`, **Invite**. **Expected:** "An invitation was sent to second-admin@example.com.", status **Pending**, and the email in the Mailbox, its link on `acme.localhost:5173`. **Close**.
+3. **First admin's email** `robertsbeck1979+second-admin@gmail.com`, **Invite**. **Expected:** "An invitation was sent to robertsbeck1979+second-admin@gmail.com.", status **Pending**, and the email in the Mailbox, its link on `acme.localhost:5173`. **Close**.
 
 ### 16.5 Refusals
 1. **New enterprise organization**, name `Acme Again`, **Slug** `acme`, any email, **Create**. **Expected:** "An organization already uses this slug." The slug is the organization's host, so the API never picks a free one for you. **Cancel**.
@@ -1033,7 +1033,7 @@ After a database restored from an older backup, or a client changed by hand, the
 
 | Problem | Solution |
 |---|---|
-| Keycloak's verification email bounces ("Address not found") for an address like `name+alice@yahoo.com` | Yahoo does not accept plus addresses. Use Gmail plus addresses (`name+alice@gmail.com`), or turn off **Verify email** in the realm (the API guide's 13.7) and use the `@example.com` test users; invitations go to the Mailbox either way. Delete the half-registered user in Keycloak before retrying |
+| Keycloak's verification email bounces ("Address not found") for an address like `name+alice@yahoo.com` | Yahoo does not accept plus addresses. Use Gmail plus addresses (`name+alice@gmail.com`), or turn off **Verify email** in the realm (the API guide's 13.7) and use the test users; invitations go to the Mailbox either way. Delete the half-registered user in Keycloak before retrying |
 | Keycloak says "Invalid parameter: redirect_uri" | The realm accepts `localhost:5173` and the hosts `my-test-org`, `second-org` and `e2e-host` `.localhost:5173` (`apps/ProjectTracker/keycloak/realm.json`). Another organization's host needs its own entry there, then a reset (or add it in the Keycloak console) |
 | On `{slug}.localhost:5173`, every page asks to sign in again after signing in | The cookie's Domain is `.localhost`, which browsers refuse on subdomains. The API writes host-only cookies for a single-label default domain (GU-117), so this means an API from before that change: rebuild and restart it |
 | `dotnet ef database update` fails with "relation ... already exists" on a database from before GU-115 | The migrations were squashed. Reset once (Before You Start, "After GU-115, reset once") |
