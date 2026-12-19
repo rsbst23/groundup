@@ -87,6 +87,25 @@ export function keysNeedingReplacement(overview: ClientKeysOverviewDto): ClientK
   return overview.keys.filter((key) => key.needsReplacement);
 }
 
+/** `buffer` as a PEM block with `label`, 64 characters a line. */
+export function toPem(label: string, buffer: ArrayBuffer): string {
+  let binary = '';
+  for (const byte of new Uint8Array(buffer)) {
+    binary += String.fromCharCode(byte);
+  }
+  const lines = btoa(binary).match(/.{1,64}/g) ?? [];
+  return [`-----BEGIN ${label}-----`, ...lines, `-----END ${label}-----`].join('\n');
+}
+
+/**
+ * A new P-256 private key as PEM PKCS#8, made in the browser (development only: it lets the walkthrough import a key
+ * without openssl). The key exists only in this page and the request that imports it.
+ */
+export async function newTestKeyPem(): Promise<string> {
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  return toPem('PRIVATE KEY', await crypto.subtle.exportKey('pkcs8', pair.privateKey));
+}
+
 /** Whether pasted text looks like one PEM block, so the import can be sent (the API checks the rest and says why). */
 export function looksLikePem(text: string): boolean {
   const trimmed = text.trim();

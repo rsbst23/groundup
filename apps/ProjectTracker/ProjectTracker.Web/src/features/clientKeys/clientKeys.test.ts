@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientKeyDto, ClientKeysOverviewDto } from '../../api/clientKeys';
 import { ClientKeyOrigin, ClientKeyPurpose, ClientKeyStatus } from '../../api/labels';
-import { clientCheck, dayOf, inUseFirst, keyNote, keysNeedingReplacement, looksLikePem, statusColor } from './clientKeys';
+import { clientCheck, dayOf, inUseFirst, keyNote, keysNeedingReplacement, looksLikePem, newTestKeyPem, statusColor, toPem } from './clientKeys';
 
 function key(overrides: Partial<ClientKeyDto> = {}): ClientKeyDto {
   return {
@@ -101,6 +101,30 @@ describe('the list', () => {
 
   it('reads the day of a date', () => {
     expect(dayOf('2027-03-01T10:00:00Z')).toBe('2027-03-01');
+  });
+});
+
+describe('the development test key', () => {
+  it('is a P-256 private key in PKCS#8 PEM that the page accepts', async () => {
+    const pem = await newTestKeyPem();
+    expect(looksLikePem(pem)).toBe(true);
+    expect(pem).toMatch(/^-----BEGIN PRIVATE KEY-----\n/);
+    expect(pem.split('\n').slice(1, -1).every((line) => line.length <= 64)).toBe(true);
+    const der = Uint8Array.from(atob(pem.split('\n').slice(1, -1).join('')), (c) => c.charCodeAt(0));
+    await expect(crypto.subtle.importKey('pkcs8', der, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign'])).resolves.toBeDefined();
+  });
+
+  it('is new each time', async () => {
+    expect(await newTestKeyPem()).not.toBe(await newTestKeyPem());
+  });
+
+  it('wraps base64 at 64 characters', () => {
+    expect(toPem('TEST', new Uint8Array(60).buffer).split('\n')).toEqual([
+      '-----BEGIN TEST-----',
+      'A'.repeat(64),
+      'A'.repeat(16),
+      '-----END TEST-----',
+    ]);
   });
 });
 

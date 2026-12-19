@@ -10,7 +10,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { importClientKey } from '../../api/clientKeys';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { CLIENT_KEYS_QUERY_KEY, looksLikePem } from './clientKeys';
+import { CLIENT_KEYS_QUERY_KEY, looksLikePem, newTestKeyPem } from './clientKeys';
 
 interface ImportClientKeyDialogProps {
   /** How many days before its date GroundUp starts warning about an imported key. */
@@ -74,6 +74,19 @@ export function ImportClientKeyDialog({ warningDays, onClose, onDone }: ImportCl
               helperText="PKCS#8, unencrypted: a P-256 key (ES256) or an RSA key of at least 3072 bits (PS256). It is stored encrypted and never shown again."
               slotProps={{ htmlInput: { spellCheck: false, autoComplete: 'off', style: { fontFamily: 'monospace' } } }}
             />
+            {import.meta.env.DEV && (
+              <Button
+                size="small"
+                sx={{ alignSelf: 'flex-start' }}
+                disabled={upload.isPending}
+                onClick={() => {
+                  upload.reset();
+                  void newTestKeyPem().then(setPem);
+                }}
+              >
+                Fill with a new test key (development only)
+              </Button>
+            )}
             {upload.isError && <ErrorPanel error={upload.error} title="Could not import the key" />}
           </Stack>
         </DialogContent>

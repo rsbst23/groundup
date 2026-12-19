@@ -8,6 +8,22 @@ Each part says who you are, what state you start in and what state you leave beh
 
 ## How to Use This Guide
 
+### Running this guide with an agent (Claude in Chrome)
+
+An agent that drives this browser can run the guide. These rules are for it.
+
+- **⏸ Ask the person** marks a step the agent cannot do from the browser: a terminal command, a script, starting, stopping or restarting the app, a file on disk, the API's console window. At a ⏸, stop, tell the person exactly what to do (quote the step), and wait until they say it is done; then go on. Ask the same way for anything else you cannot do (resizing the window, for example).
+- **Before a part,** check its **Prerequisites**. Build what is missing with the recipes S1 to S5, in the browser. For S0, open http://localhost:5000/health and http://localhost:5173; if either does not answer, ⏸ and ask the person to start the stack (Before You Start).
+- **One person at a time.** You work in one browser window with one set of cookies, so you cannot open a private window. Where a step goes on "as Carol" (or "in a private window") after steps as Alice: profile menu › **Sign out** (it ends the Keycloak session too), then **Session** › **Sign in and ask for my password** as Carol. Sign out again to switch back. No step needs two people signed in at the same moment.
+- **Passwords.** These are test accounts on this machine's dev stack, with the passwords in the table below; the Keycloak console (http://localhost:8080) is `admin` / `admin`. If you will not type a password, ⏸ and ask the person to sign in for you, then go on.
+- **New accounts.** Register them at Keycloak as the step says (password `Test123!` unless it gives one). If an email or an organization name is taken from an earlier run, add the date and time to it (`dana-0319-1530@example.com`, `Acme 0319 1530`) and use that name for the rest of the part.
+- **Copy and paste.** "Copy" means read the value on the page and keep it; type it where the step pastes it.
+- **New tabs.** "Ctrl-click" opens a link in a new tab; if that does not work, open the link's address in a new tab.
+- **Expected** lines are what to check. When the page differs, note what it shows, word for word, with the error panel's code and correlation ID. Do not change the app, its data or its settings beyond what the steps say.
+- **A step fails:** note it and go on with the steps that do not need it; if the rest of the part needs it, ⏸ and ask.
+- **Optional steps,** and steps that wait more than a few minutes, may be skipped; say so in the report.
+- **Record the result:** instead of editing the file a part names, end each part with a short report: every step with **pass**, **fail** (what differed) or **skipped** (why). The person records it.
+
 ### The test users
 
 The same people as the API guide.
@@ -43,7 +59,7 @@ Parts 1 and 2 need a user who already exists (any user from the API guide); Part
 Every part starts with a **Prerequisites** block: the least state it needs and the quickest way to get there, so a part can be run alone instead of after every part before it. The block names the setup recipes below (S0 to S5) and any data of its own. Parts are not independent of each other's *results*: a block says when a step needs an earlier step of the same part, and how to start halfway.
 
 - **Names matter, people do not.** The steps name people (Alice, Dana) for their position in the story: the founder of an organization, a plain member. Any account in that position works. But use the organization and project names the part uses (`My Test Org`, `Web Store` with key `WS`), because the **Expected** lines quote them and the addresses contain them.
-- **Two people at once:** keep the second person in a private window (or another browser profile), so both stay signed in. One browser can only hold one Keycloak session.
+- **Two people:** sign out and sign in as the other person (the agent rules above). By hand you can also keep the second person in a private window or another browser profile, so both stay signed in; one browser holds one Keycloak session.
 - **Keycloak's email check:** if Keycloak asks to verify an email address on registration, the email is in Mailpit (http://localhost:8025), unless your `.env` points Keycloak at a real SMTP server (then see Troubleshooting).
 - **Scripted parts:** a part with an `e2e/*.spec.ts` can also be run whole with `npx playwright test e2e/{spec}` (it creates its own people); its prerequisite is S0 only.
 
@@ -52,8 +68,8 @@ Every part starts with a **Prerequisites** block: the least state it needs and t
 | Recipe | What you get | Steps |
 |---|---|---|
 | **S0** The stack | Postgres, Keycloak and Mailpit running, both migrations applied, the setup wizard done (Sam, `admin@example.com` / `Admin123!Admin`, a System Admin), the API on http://localhost:5000 and the web app on http://localhost:5173 | Before You Start, steps 1 to 3 (a reset only if you want an empty database). **Check:** http://localhost:5000/health answers HTTP 200 and http://localhost:5173 opens. |
-| **S1** A founder with an organization `{Org}` | A person who is Tenant Admin of a new organization, in it | Signed out (or in a private window), open **Session** (http://localhost:5173/session), type `{Org}` in **Organization name**, **Sign up and create it**, and register a new account at Keycloak. **Check:** the top bar shows `{Org}`. |
-| **S2** A plain member of `{Org}` | A second person in `{Org}` with the role `Member` and no other rights | As the founder: gear › **Roles** › **New role** `Member`, **People in {Org}**, **Create** (skip if it exists). Gear › **Join links** › **Create link**, role **Member**, **Copy**, **Done**. In a private window, open the link, **Join**, and register a new account. **Check:** "You joined {Org}". (A join link needs no Mailbox; Parts 5 and 13 use invitations because they test them.) |
+| **S1** A founder with an organization `{Org}` | A person who is Tenant Admin of a new organization, in it | Signed out, open **Session** (http://localhost:5173/session), type `{Org}` in **Organization name**, **Sign up and create it**, and register a new account at Keycloak. **Check:** the top bar shows `{Org}`. |
+| **S2** A plain member of `{Org}` | A second person in `{Org}` with the role `Member` and no other rights | As the founder: gear › **Roles** › **New role** `Member`, **People in {Org}**, **Create** (skip if it exists). Gear › **Join links** › **Create link**, role **Member**, **Copy**, **Done**. Profile menu › **Sign out**, open the link, **Join**, and register a new account. **Check:** "You joined {Org}". Sign out and back in as the founder when the part goes on as them. (A join link needs no Mailbox; Parts 5 and 13 use invitations because they test them.) |
 | **S3** A project `{Name}` with key `{KEY}` | A Private project in `{Org}` whose Project Admin is the founder | As the founder: sidebar › **Create project**, **Project name** `{Name}`, **Key** `{KEY}` (or the suggestion when the part does not name one), **Create**. **Check:** the address ends `/projects/{KEY}/issues`. |
 | **S4** A member in a project | The S2 member listed on the project's **Members** page with a role there | As the founder, in the project: **Project settings** › **Members** › **Add members**, tick the member, pick the role the part names (or any), **Add 1 person**. |
 | **S5** A second organization `{Org2}` | Another organization the founder belongs to | As the founder: profile menu › **Session** › **Create an organization** `{Org2}`. |
@@ -74,6 +90,8 @@ Every part starts with a **Prerequisites** block: the least state it needs and t
 ---
 
 ## Before You Start
+
+⏸ **This section is for the person** (a terminal and Kiro). An agent checks S0 instead, and asks the person to do this when the stack does not answer.
 
 Keycloak and Mailpit need no manual setup: the realm, both clients, the redirect URIs and the email settings come from `apps/ProjectTracker/keycloak/realm.json`. See `apps/ProjectTracker/keycloak/keycloak.md`. The dev names are Project Tracker's: database `project_tracker`, realm `project-tracker`, clients `project-tracker-app` and `project-tracker-admin`.
 
@@ -124,7 +142,7 @@ dotnet ef database update --project src/GroundUp.Auth.Data.Postgres --startup-pr
 2. **Expected:** "Not signed in" on the page, and the top bar shows **Sign in**.
 
 ### 1.3 Sign in
-1. Click **Sign in** in the top bar and sign in at Keycloak. Its address contains `redirect_uri=http%3A%2F%2Flocalhost%3A5173%2Fauth%2Fcallback` (the web app's host).
+1. Click **Sign in** in the top bar and sign in at Keycloak. Its address has only `client_id` and `request_uri`: the app sent the rest of the sign-in to Keycloak first (PAR, Part 17.2), including the address to come back to, the web app's host (`http://localhost:5173/auth/callback`).
 2. **Expected:** you are back in the app. If you belong to several organizations, the **Choose an organization** dialog is open; pick one.
 3. Without the app (Swagger on port 5173, `POST /auth/login` with no `returnUrl`, open `redirectUrl`), the sign-in ends on the callback's JSON instead, as for API clients.
 4. Profile menu › **Session**. **Expected:** your email, the current organization (or none if you have several and have not chosen one), your roles, and "Token expires in m:ss" counting down.
@@ -139,7 +157,7 @@ dotnet ef database update --project src/GroundUp.Auth.Data.Postgres --startup-pr
 2. **Expected**, depending on the session:
    - with a current tenant and the TenantAdmin role: "GET /api/members succeeded"
    - with no current tenant: an error panel with **HTTP 403**, the code **PERMISSION_REQUIRED** ("You need the permission auth.members.read."), and a correlation ID with a copy button. Without an organization the session holds no permissions, so the permission check refuses first.
-3. For the error case: copy the correlation ID and find the same ID on the call in the Requests panel and in the sample API's log (the console, the dashboard or the log file: Part 15).
+3. For the error case: copy the correlation ID and find the same ID on the call in the Requests panel and in the sample API's log: the dashboard (http://localhost:18888, **Structured logs**, Part 15).
 
 ### 1.6 A cookie POST without manual CSRF
 1. On **Diagnostics**, click **Send a cookie POST (POST /auth/refresh)**. **Expected:** "POST /auth/refresh succeeded (the CSRF token was sent)".
@@ -150,9 +168,9 @@ dotnet ef database update --project src/GroundUp.Auth.Data.Postgres --startup-pr
 3. Click the button again. **Expected:** no new `GET /auth/csrf` (the token is reused).
 
 ### 1.7 The API is not running
-1. Stop the app (Shift+F5 stops both), then start only the web app: in a terminal, `cd apps/ProjectTracker/ProjectTracker.Web` and `npm run dev`. Open http://localhost:5173.
+1. ⏸ **Ask the person:** stop the app (Shift+F5 stops both), then start only the web app: in a terminal, `cd apps/ProjectTracker/ProjectTracker.Web` and `npm run dev`. Open http://localhost:5173.
 2. **Expected:** "The sample API is not reachable", with an error panel and a **Reload** button.
-3. Stop it (Ctrl+C) and start both again with F5.
+3. ⏸ **Ask the person:** stop it (Ctrl+C) and start both again with F5.
 
 **Record the result** (date, and anything that did not match) in `.kiro/specs/phase-10t-web-scaffold/tasks.md`, task 4.4.
 
@@ -180,8 +198,8 @@ The app never builds one, so check the API directly: in Swagger on port 5173, ru
 
 ### 2.3 An error comes back to the app too
 1. In Swagger on port 5173, run `POST /auth/login` with **returnUrl** `/session` and copy `redirectUrl`.
-2. Open it in a **private window** (which does not have the sign-in cookie set in the normal window) and sign in.
-3. **Expected:** the private window shows the Session page with "The sign-in did not complete: CSRF_STATE_MISMATCH", an explanation and **Sign in again**. Close the private window.
+2. Run `POST /auth/login` again the same way. That starts a second sign-in, and the browser now holds the second one's state cookie instead of the first's.
+3. Open the **first** `redirectUrl` in a new tab and sign in. **Expected:** the Session page with "The sign-in did not complete: CSRF_STATE_MISMATCH", an explanation and **Sign in again**: the browser that finishes a sign-in must be the one that started it. Close the tab.
 
 ### 2.4 Crafted values are ignored
 1. Open http://localhost:5173/session?result=hacked&error=%3Cb%3Ehi%3C%2Fb%3E&next=https%3A%2F%2Fexample.com.
@@ -195,7 +213,7 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 
 **Prerequisites**
 - **Setup:** S0 only. The part creates its own people and organizations.
-- **Also:** `testuser@example.com` (Alice) and `member@example.com` (Bob) must not exist yet: a fresh reset, or the API guide's "Resetting a Test User" for both ([MANUAL_TESTING.md](../../.kiro/specs/phase-10c-auth-dispatcher/MANUAL_TESTING.md), including deleting them in Keycloak). `default-tenant-slug` must be empty (the API guide's Recipe 3 with `''`, then restart the app).
+- **Also:** `testuser@example.com` (Alice) and `member@example.com` (Bob) must not exist yet. ⏸ **Ask the person** for a fresh reset, or the API guide's "Resetting a Test User" for both ([MANUAL_TESTING.md](../../.kiro/specs/phase-10c-auth-dispatcher/MANUAL_TESTING.md), including deleting them in Keycloak). `default-tenant-slug` must be empty (⏸ the person: the API guide's Recipe 3 with `''`, then restart the app).
 - **Starting mid-part:** 3.1 to 3.9 build on each other; run them in order. 3.10 alone needs only S1 (any founder, signed in with a password).
 
 **Where things are:**
@@ -240,7 +258,7 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 2. **Expected:** an error panel: **HTTP 403**, **LAST_ADMIN**, "You are the only TenantAdmin of this organization…". Both organizations are still listed.
 
 ### 3.5 Simple sign-up through the default tenant (Bob)
-1. Set the default tenant to `my-test-org` (the API guide's Recipe 3) and restart the app (Shift+F5, F5).
+1. ⏸ **Ask the person:** set the default tenant to `my-test-org` (the API guide's Recipe 3) and restart the app (Shift+F5, F5).
 2. Profile menu › **Sign out** (Alice's Keycloak session must end, or Keycloak refuses to register someone else).
 3. On **Session**, click **Sign up without an organization**. Register `member@example.com` / `Test123!`, first name `Bob`, last name `Member`.
 4. **Expected:** "Signed in"; current tenant **My Test Org**; **no roles**; one organization, standard, current.
@@ -248,7 +266,7 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 ### 3.6 A member leaves (Bob)
 1. On **Session**, **Leave** on **My Test Org**, and confirm.
 2. **Expected:** Session details show no current tenant and no roles; **Your organizations** is empty. No picker opens (it only opens after a sign-in). **Diagnostics** › **Call a tenant endpoint** gives **403 PERMISSION_REQUIRED** (`auth.members.read`).
-3. The API guide's 7.3 (database) and 7.4 (a saved token stops working) still need Swagger, curl and SQL; run them there if you want that check.
+3. Optional, by hand: the API guide's 7.3 (database) and 7.4 (a saved token stops working) still need Swagger, curl and SQL. An agent skips it.
 
 ### 3.7 Rejoining through the default tenant (Bob)
 1. Profile menu › **Sign out**, then **Sign in** as Bob.
@@ -256,7 +274,7 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 
 ### 3.8 Nowhere to go (Bob)
 1. On **Session**, **Leave** My Test Org.
-2. Clear the default tenant (Recipe 3 with `''`) and restart the app.
+2. ⏸ **Ask the person:** clear the default tenant (Recipe 3 with `''`) and restart the app.
 3. Profile menu › **Sign out**, then **Sign in** as Bob.
 4. **Expected:** the Session page says "Signed in. You do not belong to any organization yet; create one below." (with no organizations you stay on the Session page, whatever page you started from). No current tenant, no roles, no organizations.
 
@@ -315,7 +333,7 @@ Buttons you do not have the permission for are disabled; hover to see which perm
 | 5.10 | What a member without admin permissions sees | Bob |
 
 ### 5.1 Set up (once)
-1. **Restart the app** (Shift+F5, F5) so the sample API seeds the accept URL: in Development it sets `auth.invitations.accept-url` to `http://localhost:5173/invite/{token}` when it is empty. If the web app runs on another port, change the setting through Swagger (the API guide's 15.1, step 3).
+1. ⏸ **Ask the person** to **restart the app** (Shift+F5, F5), once, so the sample API seeds the accept URL: in Development it sets `auth.invitations.accept-url` to `http://localhost:5173/invite/{token}` when it is empty. If the web app runs on another port, change the setting through Swagger (the API guide's 15.1, step 3).
 2. **A Member role**: Part 6.1, step 2 (Roles › New role). Skip it if it exists already.
 3. **Optional: let Members see the member list** (for 5.10): Part 6.2 (the Member basics policy with `auth.members.read`, attached to Member).
 
@@ -427,7 +445,7 @@ The roles and policies pages replace the API guide's 15.1 steps 1 and 2. Start a
 5. **Roles** › **TenantAdmin** › **Remove from role** on Alice. **Expected:** **409 LAST_ADMIN** (the last TenantAdmin cannot lose the role).
 
 ### 6.6 A permission change applies without signing in again (Alice and Carol)
-Use two browsers: Alice in your normal one, Carol in a private window (sign in as Carol there). Carol holds Member (6.4).
+Alice and Carol take turns: sign out and sign in as the other each time the step changes person (by hand, two browsers also work). Carol holds Member (6.4).
 1. As Carol, open **Members**. **Expected:** the list (Member basics grants `auth.members.read`).
 2. As Alice, **Policies** › **Member basics**: **Remove** the members read permission, **Save**.
 3. As Carol, reload **Members** (no sign-in). **Expected:** "Permission needed. You need the permission auth.members.read to see this page." (the session reloaded her permissions), and the Requests panel shows no call to `/api/members`.
@@ -440,7 +458,7 @@ Use two browsers: Alice in your normal one, Carol in a private window (sign in a
 3. On a role's page, **‹ Roles** returns to the same sort and search; on a policy's page, **‹ Policies** does the same.
 
 ### 6.8 Denying a permission, and seeing why (Alice and Carol, GU-103)
-Two browsers as in 6.6; Carol holds Member, and Member basics allows `auth.members.read`.
+Alice and Carol take turns as in 6.6; Carol holds Member, and Member basics allows `auth.members.read`.
 1. As Alice, **Policies** › **New policy** `No member list`. On its page add **Read Members**, then click **Deny** on its row. **Expected:** the row shows a red **Deny** chip; the bar says "0 allowed · 1 denied · unsaved changes: +1, −0". **Save**. **Expected:** the Policies list shows Allowed 0, Denied 1.
 2. **Roles** › **Member** › **Attach policy**: pick No member list. **Expected:** the dialog shows "Denies: auth.members.read" in red. **Attach**. **Expected:** the policy row says "0 allowed · 1 denied"; Effective permissions shows the members read permission as **Denied**, granted by Member basics and denied by No member list.
 3. As Carol, reload **Members**. **Expected:** "Permission needed. You need the permission auth.members.read…": the Deny wins over Member basics' Allow.
@@ -498,7 +516,7 @@ Click Bob's row. **Expected:** a panel on the right: status, **Roles here** with
 3. Change the address from `…/issues` to `…/admin/members`. **Expected:** "Permission needed" and why: "Project does not inherit roles: roles you hold in My Test Org do not count in Case A…" (Case Reviewer grants nothing yet).
 
 ### 7.9 A child organization (Alice)
-1. Add one (no page creates them yet), from the repo root:
+1. ⏸ **Ask the person** to add one (no page creates them yet) and tell you the slug it prints. From the repo root:
    ```powershell
    .\scripts\dev-add-child-org.ps1 -Parent 'My Test Org' -Name 'My Test Org West'
    ```
@@ -602,7 +620,7 @@ Every page that works in a scope has the scope in its address (Words used, **Add
 **Scripted:** `e2e/implicit-access.spec.ts` runs a short version (a private, a read-only and an editable project for an organization member). Do this part by hand to see each rule at work. Start from the end of Part 9: Alice, Tenant Admin of My Test Org; Bob and Carol, members of My Test Org (Part 5). If Bob was removed from Case B in 8.4, that does not matter here.
 
 **Prerequisites**
-- **Setup:** S0; S1 as Alice with `My Test Org`; S2 twice, as Bob and as Carol (the second time the Member role exists already). For 10.5: anyone outside My Test Org, for example S1 again in a private window with another organization.
+- **Setup:** S0; S1 as Alice with `My Test Org`; S2 twice, as Bob and as Carol (the second time the Member role exists already). For 10.5: anyone outside My Test Org, for example S1 again (signed out) with another organization.
 - **Starting mid-part:** 10.1 and 10.2 build the roles and the three projects every later step uses; run them first. 10.6 to 10.9 build on each other in order.
 
 **You end:** Alice, in My Test Org; Bob is no longer a member of My Test Org.
@@ -732,7 +750,7 @@ In the address, write Gamma's key in lower case (`…/projects/ga/admin/members`
 5. Another organization on this host: open http://my-test-org.localhost:5173/second-org/for-you (Alice's Second Org, Part 3.3). **Expected:** "This page does not exist, or you cannot open it". On an organization's host, only that organization and the organizations under it open.
 
 ### 11.6 A System Admin on an organization's host (Sam)
-1. In a private window, open http://my-test-org.localhost:5173/system/admin/members. **Expected:** **Sign in as a System Admin**.
+1. Profile menu › **Sign out**, then open http://my-test-org.localhost:5173/system/admin/members. **Expected:** **Sign in as a System Admin**.
 2. Click it and sign in as Sam. **Expected:** back on `my-test-org.localhost:5173/system/admin/members`, "System members", the top bar `System`. The System sign-in goes through the shared realm whatever the host, and its session has no organization.
 3. As Alice (not a System Admin), the same button signs her in at Keycloak and then refuses: the sign-in did not complete, `SYSTEM_ADMIN_REQUIRED`.
 
@@ -830,7 +848,7 @@ An issue is a piece of work in a project. Its key is the project's key and a num
 1. Set **Status** to **In Progress**. **Expected:** **Save** and **Cancel** become enabled. **Cancel**. **Expected:** the status is To Do again and both buttons are disabled.
 2. **In Progress** again, **Save**. **Expected:** the row shows In Progress, and a line "Updated {date}" appears under "Created by". (Who updated is not shown: that comes with the audit trail, GU-39.)
 3. Close the section (**×**). **Expected:** the address loses `?selectedIssue=WS-1` and the list takes the whole width. Press the browser's **Back**. **Expected:** the issue opens again. Copy the address into a new tab. **Expected:** the same list with the same issue open.
-4. Make the window narrower than about 900 pixels. **Expected:** the section takes the whole width and the list is hidden; closing it shows the list.
+4. Optional (an agent that cannot resize the window skips it): make the window narrower than about 900 pixels. **Expected:** the section takes the whole width and the list is hidden; closing it shows the list.
 
 ### 14.3 A field error (Dana)
 1. In the section, **Story points** `2000` and **Estimate (hours)** `1.25`, **Save**. **Expected:** under **Story points**: "'Story Points' must be between 0 and 1000. You entered 2000."; under **Estimate (hours)**: "At most one decimal place." (HTTP 400 `VALIDATION_FAILED`, with the correlation ID in the panel above **Save**).
@@ -879,12 +897,12 @@ The API logs through `ILogger<T>` with Serilog underneath. Each request gives on
 ### 15.1 From an error panel to its log lines
 1. Open `Alpha`, **Create issue**, title `First`, **Create**. In the section, **Story points** `2000`, **Save**. **Expected:** the field error under **Story points** and an error panel with **HTTP 400**, **VALIDATION_FAILED** and a correlation ID. Copy the ID.
 2. In the dashboard, **Structured logs**, select **project-tracker-api** if asked, and filter on `CorrelationId` equals the copied ID (the filter button next to the search box). **Expected:** the line `HTTP PUT /api/issues/AL-1 responded 400 in … ms`. Open it. **Expected:** `CorrelationId`, `UserId`, `TenantId` and `ScopeKey` (`project:{Alpha's id}`), no email address.
-3. In a terminal, from the repo root:
+3. ⏸ **Ask the person** to run this in a terminal, from the repo root, with the copied ID, and to tell you what it prints:
    ```powershell
    Select-String -Path apps/ProjectTracker/logs/*.json -Pattern '{the copied ID}'
    ```
    **Expected:** the same line, as JSON, with `"StatusCode":400` and `"@tr"` (its trace ID).
-4. The API's console shows the line too, with the ID after the level: `[12:34:56 INF] {ID} HTTP …`.
+4. ⏸ **Ask the person** to look at the API's console: it shows the line too, with the ID after the level: `[12:34:56 INF] {ID} HTTP …`.
 
 ### 15.2 A sign-in, through Postgres and Keycloak
 1. Profile menu › **Sign out**, then **Sign in** as the founder.
@@ -933,7 +951,7 @@ An enterprise organization is for a company that manages its own accounts. It ge
 
 ### 16.5 Refusals
 1. **New enterprise organization**, name `Acme Again`, **Slug** `acme`, any email, **Create**. **Expected:** "An organization already uses this slug." The slug is the organization's host, so the API never picks a free one for you. **Cancel**.
-2. In a private window, sign in as Alice and open **Session**. **Expected:** no **Create an enterprise organization** panel: with the default `auth.enterprise.creation` (`system-admins`) only System Admins create them, and the API refuses Alice too (`GET /api/organizations/enterprise/creation` says `SYSTEM_ADMIN_REQUIRED`).
+2. Profile menu › **Sign out**, sign in as Alice (or anyone who is not a System Admin: S1 makes one) and open **Session**. **Expected:** no **Create an enterprise organization** panel: with the default `auth.enterprise.creation` (`system-admins`) only System Admins create them, and the API refuses Alice too (`GET /api/organizations/enterprise/creation` says `SYSTEM_ADMIN_REQUIRED`). Sign out and sign in as Sam again.
 
 ### 16.6 Optional: people who create their own
 1. As Sam, gear › System **Settings**, **Who May Create Enterprise Organizations** (`auth.enterprise.creation`), set System to `verified-users`.
@@ -948,7 +966,7 @@ An enterprise organization is for a company that manages its own accounts. It ge
 The API proves to Keycloak that it is the API by signing a short message with a private key (`private_key_jwt`); Keycloak holds only the public key, written into each client. No client secret exists anywhere. Every sign-in also sends its request to Keycloak server to server first (PAR), so the address the browser follows carries only a one-time reference. Keys are replaced on a date, or at once with **Rotate now**, and a new key is always published to every client before it is used, so no sign-in fails. The provisioning client (which creates enterprise realms) has its own key, which only a Keycloak master admin can replace: **Repair with Keycloak admin**, which is also the way back when the clients and the keys get out of step. Scripted in `e2e/sign-in-keys.spec.ts` (17.1 and 17.3 to 17.5, 17.7).
 
 **Prerequisites**
-- **Setup:** S0. The Keycloak console (http://localhost:8080, `admin` / `admin`) for 17.1, 17.3, 17.6 and 17.7. For 17.5, `openssl` (Git for Windows includes it).
+- **Setup:** S0. The Keycloak console (http://localhost:8080, `admin` / `admin`) for 17.1, 17.3, 17.6 and 17.7.
 - **Data:** none.
 - **Starting mid-part:** every step works on its own; 17.3 and 17.4 look at the key they replace.
 
@@ -960,30 +978,37 @@ The API proves to Keycloak that it is the API by signing a short message with a 
 3. http://localhost:5000/health. **Expected:** `Healthy`.
 
 ### 17.2 A sign-in goes through PAR
-1. Sign out. On **Session**, **Sign in and ask for my password**. When Keycloak's sign-in page opens, look at the address. **Expected:** only `client_id=project-tracker-app` and `request_uri=urn:ietf:params:oauth:request_uri:…`; no `state`, `redirect_uri` or `code_challenge`. Copy the address, then sign in as Sam. **Expected:** signed in as usual.
-2. Open the copied address in a private window. **Expected:** Keycloak refuses it: a `request_uri` is used once.
-3. In the private window, open **Session**, type an organization name, **Sign up and create it**. **Expected:** Keycloak opens its **registration** form (the one case where the address also says `prompt=create`, because Keycloak ignores it when pushed). Close the window.
+1. Profile menu › **Sign out**. On **Session**, **Sign in and ask for my password**. When Keycloak's sign-in page opens, look at the address. **Expected:** only `client_id=project-tracker-app` and `request_uri=urn:ietf:params:oauth:request_uri:…`; no `state`, `redirect_uri` or `code_challenge`. Copy the whole address, then sign in as Sam. **Expected:** signed in as usual.
+2. Open the copied address in a new tab. **Expected:** Keycloak refuses it with an error page instead of signing you in: a `request_uri` works once. Close the tab.
+3. Profile menu › **Sign out**. On **Session**, type `Key Test Org` in **Organization name**, **Sign up and create it**. **Expected:** Keycloak opens its **registration** form (the one case where the address also says `prompt=create`, because Keycloak ignores it when pushed). Do not register: open http://localhost:5173/session and sign in as Sam again.
 
 ### 17.3 Rotate now
 1. As Sam, gear › System **Sign-in keys**, **Rotate now**. **Expected:** a dialog explaining that the old key stays published for a few minutes. **Rotate now**. **Expected:** "Key {new id} is Active."; the old key **Retiring**, "No longer signs; still published for sign-ins in flight, then removed."
 2. In Keycloak, `project-tracker-app` › **Keys**. **Expected:** both ids.
 3. Sign out and sign in again. **Expected:** it works (the code exchange signs with the new key).
-4. About 15 minutes later (the grace period, then the next background run), reload the page. **Expected:** the old key **Retired**, "Removed from every client."; Keycloak's client carries only the new id.
+4. Optional (it takes about 15 minutes, the grace period and the next background run; check it at the end of the part): reload the page. **Expected:** the old key **Retired**, "Removed from every client."; Keycloak's client carries only the new id.
 
 ### 17.4 A key that was exposed
 1. **Rotate now**, tick **Remove the old key at once (the key was exposed)**. **Expected:** a warning that a sign-in in progress on another instance may fail once, and the button turns red: **Rotate and remove the old key**. Click it. **Expected:** "… is Active and the old key was removed from every client."; the old key **Retired** at once, and Keycloak's client carries one id.
 
 ### 17.5 Bringing your own key
-1. Make a key in the wrong format: `openssl ecparam -name prime256v1 -genkey -noout -out sec1.pem`. **Import a key**. **Expected:** a warning that an imported key is not rotated automatically, and from how many days before its date GroundUp warns. Paste the contents of `sec1.pem`, **Import**. **Expected:** "Could not import the key": "The key is in the older EC PRIVATE KEY format; supply it as PKCS#8 (PRIVATE KEY)", with the `openssl` command that converts it. **Cancel**.
-2. Make one in the right format: `openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out key.pem`. **Import a key**, paste `key.pem`, **Import**. **Expected:** "The imported key is Active."; its row **Imported**, "Imported: not rotated automatically. Due" a date 90 days on. Sign out and in again: it works.
-3. **Import a key** with the same `key.pem` again. **Expected:** "This key is already in use; import a different key." **Cancel**, and delete `key.pem` and `sec1.pem`.
-4. **Rotate now**. **Expected:** the new Active key is **Generated** again: Rotate now is how you go back from an imported key.
+1. **Import a key**. **Expected:** a warning that an imported key is not rotated automatically, and from how many days before its date GroundUp warns. Type this public key into **Private key (PEM)** (a public key is no secret; it cannot sign):
+   ```
+   -----BEGIN PUBLIC KEY-----
+   MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdrJspzY/FOLSmpGApTxcdITfbp1D
+   nAUrcR/G89H0im2ZI+WpRHfcugKHvtPpbmVPJhfCLX3XTlW8q2tFDju40w==
+   -----END PUBLIC KEY-----
+   ```
+   **Import**. **Expected:** "Could not import the key": "That is a PUBLIC KEY, not a private key."
+2. Click **Fill with a new test key (development only)**. **Expected:** the field holds a new `-----BEGIN PRIVATE KEY-----` block, made in the browser (nobody else has it; the button is not in a production build). **Import**. **Expected:** "The imported key is Active."; its row **Imported**, "Imported: not rotated automatically. Due" a date 90 days on. Sign out and sign in again: it works.
+3. **Rotate now**. **Expected:** the new Active key is **Generated** again: Rotate now is how you go back from an imported key. (A key already in use is refused when imported again; the integration tests cover it, as the page does not keep the key.) By hand, with `openssl`, you can also import your own: `openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256` prints one; a key in the older `EC PRIVATE KEY` format (`openssl ecparam -name prime256v1 -genkey -noout`) is refused with the command that converts it.
 
 ### 17.6 When the clients and the keys get out of step
-After a database restored from an older backup, or a client changed by hand, the API cannot sign in to put its keys back itself. A Keycloak master admin can, once setup is done, from this page.
-1. In Keycloak, `project-tracker-app` › **Credentials**, set **Client Authenticator** to **Client Id and Secret**, **Save**. In a private window, try to sign in to the app. **Expected:** the sign-in fails before Keycloak's page (`IDP_ERROR`). Close the window; Sam stays signed in here.
+After a database restored from an older backup, or a client changed by hand, the API cannot sign in to put its keys back itself. A Keycloak master admin can, from this page. **Do steps 1 to 3 together:** step 1 breaks new sign-ins until step 3 repairs them. Stay signed in as Sam throughout: his session keeps working, and the repair needs it.
+1. In Keycloak, `project-tracker-app` › **Credentials**, set **Client Authenticator** to **Client Id and Secret**, **Save**. In the app's Swagger (http://localhost:5173/swagger), run `POST /auth/login` with no parameters. **Expected:** `502` with `"errorCode": "IDP_ERROR"`: a new sign-in cannot start.
 2. Gear › System **Sign-in keys**, **Repair with Keycloak admin**, username `admin`, password `wrong`, **Repair**. **Expected:** "Keycloak master admin credentials were rejected by Keycloak." Nothing changed.
-3. Password `admin`, **Repair**. **Expected:** "The Keycloak clients carry the current keys again." In Keycloak the client is **Signed Jwt** again, with the current id and PAR required. Sign out and in again: it works.
+3. Password `admin`, **Repair**. **Expected:** "The Keycloak clients carry the current keys again." In Keycloak the client is **Signed Jwt** again, with the current id and PAR required. In Swagger, `POST /auth/login` again. **Expected:** `200` with a `redirectUrl`. Sign out and sign in again: it works.
+   If the repair cannot be done, set **Client Authenticator** back to **Signed Jwt** in Keycloak and **Save** (the keys are still on the client); if sign-in still fails, ⏸ **ask the person**.
 
 ### 17.7 The provisioning client's key
 1. **Repair with Keycloak admin**, `admin` / `admin`, tick **Give the provisioning client a new key**. **Expected:** "The old provisioning key stays on its client until the next repair". **Repair**. **Expected:** "… and the provisioning client has a new key."; a new **Active** **Provisioning client** key, the old one **Retiring**.
