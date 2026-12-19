@@ -61,7 +61,7 @@ public sealed class SettingsAuthorizationDefaultsTests
     [InlineData("auth.keycloak.shared-realm-name")]
     [InlineData("auth.keycloak.app-client-id")]
     [InlineData("auth.keycloak.admin-client-id")]
-    [InlineData("auth.keycloak.admin-client-secret")]
+    [InlineData("auth.keycloak.provisioning-client-id")]
     public void SettingsSetupAllowlist_ContainsWizardKeys(string key)
     {
         Assert.True(SettingsSetupAllowlist.Contains(key));
@@ -73,6 +73,8 @@ public sealed class SettingsAuthorizationDefaultsTests
     [InlineData("auth.application.default-tenant-slug")]
     [InlineData("AUTH.APPLICATION.DEFAULT-DOMAIN")]
     [InlineData("")]
+    [InlineData("auth.keycloak.admin-client-secret")]
+    [InlineData("auth.keycloak.provisioning-client-secret")]
     public void SettingsSetupAllowlist_DoesNotContainOtherKeys(string key)
     {
         Assert.False(SettingsSetupAllowlist.Contains(key));

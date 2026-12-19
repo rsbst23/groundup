@@ -273,41 +273,18 @@ public sealed class SetupPreconditionsTests
     }
 
     [Fact]
-    public async Task CheckKeycloakBootstrapAsync_WhenAdminClientSecretMissing_ReturnsError()
+    public async Task CheckKeycloakBootstrapAsync_AdminClientIdWithoutASecret_IsDone()
     {
-        // Arrange
+        // GU-143: the admin client signs in with the API's key; there is no secret to check
         var settings = Substitute.For<ISettingsService>();
         settings.GetAsync<string>("auth.keycloak.admin-client-id", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OperationResult<string>.Ok("groundup-admin-client")));
-        settings.GetAsync<string>("auth.keycloak.admin-client-secret", Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(OperationResult<string>.Ok(null!)));
 
-        // Act
         var result = await SetupPreconditions.CheckKeycloakBootstrapAsync(settings, CancellationToken.None);
 
-        // Assert
-        result.Should().NotBeNull();
-        result.Should().Contain("Keycloak admin client");
+        result.Should().BeNull();
+        await settings.DidNotReceive().GetAsync<string>("auth.keycloak.admin-client-secret", Arg.Any<CancellationToken>());
     }
-
-    [Fact]
-    public async Task CheckKeycloakBootstrapAsync_WhenAdminClientSecretEmpty_ReturnsError()
-    {
-        // Arrange
-        var settings = Substitute.For<ISettingsService>();
-        settings.GetAsync<string>("auth.keycloak.admin-client-id", Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(OperationResult<string>.Ok("groundup-admin-client")));
-        settings.GetAsync<string>("auth.keycloak.admin-client-secret", Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(OperationResult<string>.Ok(string.Empty)));
-
-        // Act
-        var result = await SetupPreconditions.CheckKeycloakBootstrapAsync(settings, CancellationToken.None);
-
-        // Assert
-        result.Should().NotBeNull();
-        result.Should().Contain("Keycloak admin client");
-    }
-
     [Fact]
     public async Task CheckKeycloakBootstrapAsync_WhenAdminClientIdGetFails_ReturnsError()
     {

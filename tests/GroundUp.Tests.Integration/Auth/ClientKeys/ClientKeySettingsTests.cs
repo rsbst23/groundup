@@ -2,6 +2,10 @@ using FluentAssertions;
 using GroundUp.Auth.Core;
 using GroundUp.Auth.Data.Postgres.Seeders;
 using GroundUp.Core.Abstractions;
+using GroundUp.Core.Dtos.Settings;
+using GroundUp.Core.Entities.Settings;
+using GroundUp.Core.Enums;
+using GroundUp.Data.Abstractions;
 using GroundUp.Core.Entities.Scopes;
 using GroundUp.Data.Postgres;
 using GroundUp.Repositories.Scopes;
@@ -67,6 +71,38 @@ public sealed class ClientKeySettingsTests : AuthFlowTestBase, IAsyncLifetime
 
         result.Success.Should().BeFalse($"{key}={value}");
         result.StatusCode.Should().Be(400);
+    }
+
+    [Fact]
+    public async Task RetiredSecretSettings_AreRemoved_WithTheirValues()
+    {
+        // A deployment set up before GU-143: both secret settings, with encrypted values (G16)
+        using var scope = Fixture.Services.CreateScope();
+        var settings = Settings(scope.ServiceProvider);
+        foreach (var key in RetiredClientSecretSettingsSeeder.RetiredKeys)
+        {
+            (await settings.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
+                Key: key, DataType: SettingDataType.String, DefaultValue: null!, DisplayName: key, Description: "old",
+                Category: null, GroupKey: "groundup.setup", GroupDisplayName: "Setup", AllowedLevelKeys: ["system"],
+                IsSecret: true, IsEncrypted: true))).Success.Should().BeTrue();
+            (await settings.SetAsync(key, "old-secret", _systemLevelId, null)).Success.Should().BeTrue();
+        }
+
+        var db = scope.ServiceProvider.GetRequiredService<GroundUpDbContext>();
+        var definitionIds = await db.Set<SettingDefinition>().AsNoTracking()
+            .Where(d => RetiredClientSecretSettingsSeeder.RetiredKeys.Contains(d.Key)).Select(d => d.Id).ToListAsync();
+        definitionIds.Should().HaveCount(2);
+        (await db.Set<SettingValue>().AsNoTracking().CountAsync(v => definitionIds.Contains(v.SettingDefinitionId))).Should().Be(2);
+
+        var seeder = new RetiredClientSecretSettingsSeeder(
+            scope.ServiceProvider.GetRequiredService<ISettingsAdminRepository>(), NullLogger<RetiredClientSecretSettingsSeeder>.Instance);
+        await seeder.SeedAsync();
+        await seeder.SeedAsync();
+
+        (await db.Set<SettingDefinition>().AsNoTracking().CountAsync(d => RetiredClientSecretSettingsSeeder.RetiredKeys.Contains(d.Key)))
+            .Should().Be(0);
+        (await db.Set<SettingValue>().AsNoTracking().CountAsync(v => definitionIds.Contains(v.SettingDefinitionId)))
+            .Should().Be(0, "the values go with their definitions");
     }
 
     /// <summary>The concrete service with the allow-all authorizer: authorization is covered elsewhere.</summary>

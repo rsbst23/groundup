@@ -61,7 +61,9 @@ public sealed class ClientKeyRotationRaceTests : AuthIntegrationTestBase, IAsync
 
         var steps = await Task.WhenAll(Enumerable.Range(0, Instances).Select(_ => Rotator().AdvanceAsync(ClientKeyPurpose.KeycloakClients, now)));
 
-        steps.Should().AllBeEquivalentTo(ClientKeyRotationStep.FirstKeyCreated);
+        // An instance that starts after another saved the key finds it and has nothing to do
+        steps.Should().OnlyContain(s => s == ClientKeyRotationStep.FirstKeyCreated || s == ClientKeyRotationStep.None);
+        steps.Should().Contain(ClientKeyRotationStep.FirstKeyCreated);
         (await Keys()).Should().ContainSingle(k => k.Status == ClientKeyStatus.Active);
         (await Keys()).Should().HaveCount(1, "the losers saved nothing");
     }

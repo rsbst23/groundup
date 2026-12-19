@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.Json.Serialization;
 using GroundUp.Auth.Core.Dtos;
+using GroundUp.Auth.Services.ClientKeys;
 
 namespace GroundUp.Auth.Keycloak;
 
@@ -17,11 +17,8 @@ internal static class KeycloakClientKeys
     /// <summary>Keycloak's signed-JWT client authenticator.</summary>
     public const string SignedJwtAuthenticator = "client-jwt";
 
-    private static readonly JsonSerializerOptions JwkJson = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
-
     /// <summary>The JWKS document of <paramref name="keys"/>: <c>{"keys":[...]}</c>, without empty members.</summary>
-    public static string ToJwks(IEnumerable<JsonWebKeyDto> keys)
-        => JsonSerializer.Serialize(new { keys = keys.ToList() }, JwkJson);
+    public static string ToJwks(IEnumerable<JsonWebKeyDto> keys) => PublishedClientKeys.ToJwksDocument(keys);
 
     /// <summary>Makes <paramref name="client"/> a confidential client that authenticates with signed JWTs against <paramref name="keys"/>.</summary>
     public static void Apply(JsonObject client, IEnumerable<JsonWebKeyDto> keys)

@@ -97,6 +97,11 @@ internal sealed class InMemoryClientKeyRepository : IClientKeyRepository
             k => k.Id == id && k.Status == ClientKeyStatus.Retiring && k.ProviderReference is not null,
             k => k with { ProviderReference = null }));
 
+    public Task<bool> RetireActiveAsync(ClientKeyPurpose purpose, DateTime at, CancellationToken cancellationToken = default)
+        => Task.FromResult(Update(
+            k => k.Purpose == purpose && k.Status == ClientKeyStatus.Active,
+            k => k with { Status = ClientKeyStatus.Retired, RetiredAt = at, ProviderReference = null }));
+
     public Task RecordVerificationAsync(Guid activeId, DateTime at, int targetsBehind, CancellationToken cancellationToken = default)
     {
         Update(k => k.Id == activeId && k.Status == ClientKeyStatus.Active, k => k with { LastVerifiedAt = at, TargetsBehind = targetsBehind });

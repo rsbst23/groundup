@@ -26,6 +26,12 @@ public sealed class PublishedClientKeys
     public async Task<IReadOnlyList<JsonWebKeyDto>> ListAsync(ClientKeyPurpose purpose, CancellationToken cancellationToken = default)
         => ToJwks(await _keys.ListPublishedAsync(purpose, cancellationToken));
 
+    /// <summary>The JWKS document of <paramref name="keys"/> (<c>{"keys":[...]}</c>, without empty members), as identity providers read it.</summary>
+    public static string ToJwksDocument(IEnumerable<JsonWebKeyDto> keys)
+        => JsonSerializer.Serialize(new { keys = keys.ToList() }, JwksJson);
+
+    private static readonly JsonSerializerOptions JwksJson = new() { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
+
     /// <summary>The public JWKs of stored keys.</summary>
     public static IReadOnlyList<JsonWebKeyDto> ToJwks(IEnumerable<StoredClientKeyDto> keys)
         => keys.Select(k => JsonSerializer.Deserialize<JsonWebKeyDto>(k.PublicJwk)!).ToList();

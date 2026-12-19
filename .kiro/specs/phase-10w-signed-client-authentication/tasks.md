@@ -26,10 +26,10 @@ Requirements and design approved (2026-12-18), with the gap analysis (design §1
   - [x] 4.1 `KeycloakClientKeyPublisher` (list targets, publish with signed-JWT authentication and PAR for app clients, read back kids), `KeycloakIssuerCache` (design §6.2, §5)
   - [x] 4.2 Assertions in the code exchange, `AdminTokenCache` and `ProvisioningTokenCache`, with the retry on `invalid_client` (design §5); `KeycloakOptions` without the secrets; the provisioner's configured check (design §9)
   - [x] 4.3 The provisioner creates enterprise app clients with signed-JWT authentication, PAR required and the published keys (Requirement 4.3)
-- [ ] 5. Setup and the dev realm
-  - [ ] 5.1 `ISetupClientKeys` in `GroundUp.Core`; `SetupClientKeys` in Auth.Services (first key, provisioning key due or asked for, undecryptable Active key replaced, G3); `keycloak-bootstrap` configures the admin, app and provisioning clients and stores no secret; `replaceProvisioningKey` and `immediately` on the request (design §9)
-  - [ ] 5.2 The auth seeder removes `auth.keycloak.admin-client-secret` and `provisioning-client-secret` (G16); `realm.json`'s app client confidential with signed JWT and PAR required (the Keycloak test fixture's clients moved to a test key in task 4, so the suites stay green)
-  - [ ] 5.3 Dev reset and setup; sign in by hand works (PAR comes in PR 3, so the app client's PAR requirement is set in PR 3, not here)
+- [x] 5. Setup and the dev realm
+  - [x] 5.1 `ISetupClientKeys` in `GroundUp.Core`; `SetupClientKeys` in Auth.Services (first key, provisioning key due or asked for, undecryptable Active key replaced, G3); `keycloak-bootstrap` configures the admin, app and provisioning clients and stores no secret; `replaceProvisioningKey` and `immediately` on the request (design §9)
+  - [x] 5.2 The auth seeder removes `auth.keycloak.admin-client-secret` and `provisioning-client-secret` (G16); `realm.json`'s app client confidential with signed JWT; PAR required is set in task 7 (the Keycloak test fixture's clients moved to a test key in task 4, so the suites stay green)
+  - [x] 5.3 Dev reset and setup; sign in by hand works (PAR comes in PR 3, so the app client's PAR requirement is set in PR 3, not here)
 - [ ] 6. Keycloak integration tests
   - [ ] 6.1 Client credentials accepted with a published key; refused with an unpublished key, a Retired key, no assertion, `alg: none`, HS256, a reused assertion, and a `client_secret` (design §11, G16)
   - [ ] 6.2 A full rotation ES256 → PS256 over the shared realm and two enterprise realms with an assertion at every step and none refused; `immediately`

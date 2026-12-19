@@ -5,8 +5,8 @@ Keycloak needs no manual setup in Project Tracker's dev environment. Everything 
 | What | Where |
 |---|---|
 | The `project-tracker` realm, user registration, "Forgot password", login with email, session limits (idle 30 minutes, max 8 hours) | `keycloak/realm.json` |
-| `project-tracker-app` (the public client the app signs in with): redirect URIs, post-logout URIs and web origins for ports 5000, 5001, 5117, 7295, 5173, and for the subdomain tests (`my-test-org.projecttracker.test`, `second-org.projecttracker.test` on 5000 and 5173) | `keycloak/realm.json` |
-| `project-tracker-admin` (the app's admin client, `GroundUp:Setup:Keycloak:AdminClientId` in `appsettings.json`): created in the `project-tracker` realm by the wizard's Keycloak step, which signs in with the master login (admin / admin) and stores the generated secret encrypted | `scripts/dev-setup.ps1` |
+| `project-tracker-app` (the client the app signs in with; confidential, the API authenticates with signed JWTs against its own keys, which the setup wizard adds, GU-143): redirect URIs, post-logout URIs and web origins for ports 5000, 5001, 5117, 7295, 5173, and for the subdomain tests (`my-test-org.projecttracker.test`, `second-org.projecttracker.test` on 5000 and 5173) | `keycloak/realm.json` |
+| `project-tracker-admin` (the app's admin client, `GroundUp:Setup:Keycloak:AdminClientId` in `appsettings.json`): created in the `project-tracker` realm by the wizard's Keycloak step, which signs in with the master login (admin / admin) and gives it the API's public keys; it has no secret (GU-143) | `scripts/dev-setup.ps1` |
 | Email (verification, password reset): Mailpit by default, any SMTP server through `.env` | `keycloak/realm.json` placeholders, values in `docker-compose.keycloak.yml` |
 | "Verify email" on or off | `KC_VERIFY_EMAIL` |
 | Mailpit, the local mail catcher (inbox at http://localhost:8025) | `docker-compose.keycloak.yml` |

@@ -58,9 +58,6 @@ internal static class SetupPreconditions
         if (!clientIdResult.Success || string.IsNullOrEmpty(clientIdResult.Data))
             return "Keycloak admin client must be provisioned first.";
 
-        var secretResult = await settings.GetAsync<string>("auth.keycloak.admin-client-secret", ct);
-        if (!secretResult.Success || string.IsNullOrEmpty(secretResult.Data))
-            return "Keycloak admin client must be provisioned first.";
 
         return null;
     }
