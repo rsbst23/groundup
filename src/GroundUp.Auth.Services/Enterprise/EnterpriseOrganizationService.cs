@@ -4,6 +4,7 @@ using GroundUp.Auth.Core.Abstractions;
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Abstractions;
+using GroundUp.Auth.Services.ClientKeys;
 using GroundUp.Auth.Services.Configuration;
 using GroundUp.Auth.Services.Invitations;
 using GroundUp.Auth.Services.Membership;
@@ -38,6 +39,7 @@ internal sealed class EnterpriseOrganizationService : IEnterpriseOrganizationSer
     private readonly IInvitationRepository _invitations;
     private readonly IUserTenantRepository _memberships;
     private readonly FirstAdminInvitations _firstAdmins;
+    private readonly PublishedClientKeys _publishedKeys;
     private readonly IRoleGrantWriter _grants;
     private readonly ScopeAccessRevoker _accessRevoker;
     private readonly EnterpriseRealmSettingsResolver _realmSettings;
@@ -68,8 +70,10 @@ internal sealed class EnterpriseOrganizationService : IEnterpriseOrganizationSer
         ReservedSlugs reservedSlugs,
         IOptionsMonitor<KeycloakOptions> keycloak,
         IOptions<AuthOptions> authOptions,
+        PublishedClientKeys publishedKeys,
         ILogger<EnterpriseOrganizationService> logger)
     {
+        _publishedKeys = publishedKeys;
         _currentUser = currentUser;
         _permissions = permissions;
         _users = users;
@@ -177,7 +181,9 @@ internal sealed class EnterpriseOrganizationService : IEnterpriseOrganizationSer
                 configuration.Data.AppClientId,
                 [OrganizationAddress.CallbackOf(origin, _authOptions.Value.CallbackPath)],
                 [OrganizationAddress.PostLogoutOf(origin)],
-                [origin]), cancellationToken);
+                [origin],
+                // GU-143: the API's published keys, so the new client authenticates it from the start
+                await _publishedKeys.ListAsync(ClientKeyPurpose.KeycloakClients, cancellationToken)), cancellationToken);
             if (!client.Success)
             {
                 return await undo.RunAsync<EnterpriseOrganizationDto>(client);

@@ -84,8 +84,10 @@ public sealed class KeycloakProvisioningClientTests
     {
         var clientId = NewClientId();
         var masterToken = await _fixture.GetAdminTokenAsync();
-        var provisioning = await _admin.EnsureProvisioningClientAsync(_fixture.BaseUrl, masterToken, clientId, CancellationToken.None);
-        using var cache = CreateProvisioningCache(clientId, provisioning.Secret);
+        await _admin.EnsureProvisioningClientAsync(_fixture.BaseUrl, masterToken, clientId, CancellationToken.None);
+        // GU-143: it signs in with the API's key, not a secret
+        await _fixture.UseSignedJwtAsync("master", clientId);
+        using var cache = CreateProvisioningCache(clientId);
         var token = await cache.GetTokenAsync(CancellationToken.None);
         token.Should().NotBeNull("the provisioning client signs in with client credentials in the master realm");
         var realm = $"org-{Guid.NewGuid():N}";
@@ -101,7 +103,8 @@ public sealed class KeycloakProvisioningClientTests
             // does not cover it; a new token (the provisioner drops its cached one after creating a realm) does
             (await client.PutAsJsonAsync($"{_fixture.BaseUrl}/admin/realms/{realm}", new { realm, displayName = "Acme", enabled = true }))
                 .StatusCode.Should().Be(HttpStatusCode.Forbidden);
-            using var fresh = Authorized((await NewTokenAsync(clientId, provisioning.Secret))!);
+            cache.Invalidate();
+            using var fresh = Authorized((await cache.GetTokenAsync(CancellationToken.None))!);
             (await fresh.PutAsJsonAsync($"{_fixture.BaseUrl}/admin/realms/{realm}", new { realm, displayName = "Acme", enabled = true }))
                 .StatusCode.Should().Be(HttpStatusCode.NoContent);
             (await fresh.PostAsJsonAsync($"{_fixture.BaseUrl}/admin/realms/{realm}/clients", new { clientId = "app", publicClient = true }))
@@ -112,7 +115,8 @@ public sealed class KeycloakProvisioningClientTests
             rerun.RolesRemoved.Should().BeEmpty();
             var (_, clientRoles) = await RoleMappingsAsync(clientId);
             clientRoles.Should().NotBeEmpty().And.OnlyContain(role => role.StartsWith($"{realm}-realm/", StringComparison.Ordinal));
-            using var afterRerun = Authorized((await NewTokenAsync(clientId, provisioning.Secret))!);
+            cache.Invalidate();
+            using var afterRerun = Authorized((await cache.GetTokenAsync(CancellationToken.None))!);
             (await afterRerun.GetAsync($"{_fixture.BaseUrl}/admin/realms/{realm}")).StatusCode.Should().Be(HttpStatusCode.OK);
 
             // But not the test realm, which it did not create
@@ -148,22 +152,21 @@ public sealed class KeycloakProvisioningClientTests
     [Fact]
     public async Task ProvisioningTokenCache_NotConfigured_ReturnsNull()
     {
-        using var cache = CreateProvisioningCache(clientId: "", secret: "");
+        using var cache = CreateProvisioningCache(clientId: "");
 
         (await cache.GetTokenAsync(CancellationToken.None)).Should().BeNull();
     }
 
     private static string NewClientId() => $"provisioning-{Guid.NewGuid():N}"[..28];
 
-    private ProvisioningTokenCache CreateProvisioningCache(string clientId, string secret)
+    private ProvisioningTokenCache CreateProvisioningCache(string clientId)
     {
         var options = _fixture.CreateOptions();
         options.ProvisioningClientId = clientId;
-        options.ProvisioningClientSecret = secret;
         var monitor = Substitute.For<IOptionsMonitor<KeycloakOptions>>();
         monitor.CurrentValue.Returns(options);
         monitor.OnChange(Arg.Any<Action<KeycloakOptions, string?>>()).Returns(Substitute.For<IDisposable>());
-        return new ProvisioningTokenCache(_fixture.CreateHttpClientFactory(), monitor, NullLogger<AdminTokenCache>.Instance);
+        return new ProvisioningTokenCache(monitor, _fixture.CreateClientAuthentication(monitor), NullLogger<AdminTokenCache>.Instance);
     }
 
     private async Task<string?> NewTokenAsync(string clientId, string secret, string realm = "master")

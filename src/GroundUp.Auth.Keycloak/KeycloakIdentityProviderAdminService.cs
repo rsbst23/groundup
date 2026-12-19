@@ -87,6 +87,10 @@ internal sealed class KeycloakIdentityProviderAdminService : IIdentityProviderAd
                 $"Failed to create realm '{request.RealmName}'", (int)response.StatusCode);
         }
 
+        // Keycloak gives the creating client that realm's admin roles, but a token issued before keeps only the roles it
+        // had (admin-cli is the exception, GU-143): the next call needs a new token, as for the provisioner (GU-69 R1)
+        _adminTokenCache.Invalidate();
+
         var realmDto = new RealmDto(
             request.RealmName,
             request.DisplayName ?? request.RealmName,

@@ -45,7 +45,7 @@ public sealed class KeycloakTokenTests
         var optionsMonitor = _fixture.CreateRealmOptionsMonitor();
         var jwksCache = new JwksCache(factory);
         var logger = NullLogger<KeycloakIdentityProviderService>.Instance;
-        var service = new KeycloakIdentityProviderService(factory, optionsMonitor, jwksCache, logger);
+        var service = new KeycloakIdentityProviderService(factory, optionsMonitor, jwksCache, _fixture.CreateClientAuthentication(optionsMonitor), logger);
 
         var result = await service.ValidateTokenAsync(accessToken);
 
@@ -64,7 +64,7 @@ public sealed class KeycloakTokenTests
         var optionsMonitor = _fixture.CreateRealmOptionsMonitor();
         var jwksCache = new JwksCache(factory);
         var logger = NullLogger<KeycloakIdentityProviderService>.Instance;
-        var service = new KeycloakIdentityProviderService(factory, optionsMonitor, jwksCache, logger);
+        var service = new KeycloakIdentityProviderService(factory, optionsMonitor, jwksCache, _fixture.CreateClientAuthentication(optionsMonitor), logger);
 
         var fakeToken = "eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJodHRwOi8vZmFrZSJ9.invalidsig";
 
@@ -94,7 +94,7 @@ public sealed class KeycloakTokenTests
         var optionsMonitor = _fixture.CreateRealmOptionsMonitor();
         var jwksCache = new JwksCache(factory);
         var logger = NullLogger<KeycloakIdentityProviderService>.Instance;
-        var service = new KeycloakIdentityProviderService(factory, optionsMonitor, jwksCache, logger);
+        var service = new KeycloakIdentityProviderService(factory, optionsMonitor, jwksCache, _fixture.CreateClientAuthentication(optionsMonitor), logger);
 
         // Act
         var userInfo = await service.GetUserInfoAsync(accessToken);
@@ -115,7 +115,7 @@ public sealed class KeycloakTokenTests
         var optionsMonitor = _fixture.CreateRealmOptionsMonitor();
         var jwksCache = new JwksCache(factory);
         var logger = NullLogger<KeycloakIdentityProviderService>.Instance;
-        var service = new KeycloakIdentityProviderService(factory, optionsMonitor, jwksCache, logger);
+        var service = new KeycloakIdentityProviderService(factory, optionsMonitor, jwksCache, _fixture.CreateClientAuthentication(optionsMonitor), logger);
 
         // Act
         var result = await service.GetUserInfoAsync("invalid-token");
@@ -162,7 +162,7 @@ public sealed class KeycloakTokenTests
         var formData = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["grant_type"] = "password",
-            ["client_id"] = KeycloakFixture.AppClientId,
+            ["client_id"] = KeycloakFixture.TestCliClientId,
             ["username"] = email,
             ["password"] = password,
             ["scope"] = "openid email profile"

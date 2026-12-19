@@ -234,7 +234,7 @@ public sealed class KeycloakUserProvisioningTests
                 new FormUrlEncodedContent(new Dictionary<string, string>
                 {
                     ["grant_type"] = "password",
-                    ["client_id"] = KeycloakFixture.AppClientId,
+                    ["client_id"] = KeycloakFixture.TestCliClientId,
                     ["username"] = email,
                     ["password"] = password
                 }));

@@ -1,3 +1,4 @@
+using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Services.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -7,7 +8,8 @@ namespace GroundUp.Auth.Keycloak;
 /// <summary>
 /// Tokens of the provisioning client (GU-69): the master-realm service account whose only role is
 /// <c>create-realm</c>, which administers the enterprise realms it creates. Kept apart from the shared
-/// realm's admin token so only the provisioner can use it.
+/// realm's admin token so only the provisioner and the client key publisher use it. Its assertions are signed with
+/// the provisioning client's own key (GU-143, D10).
 /// </summary>
 internal sealed class ProvisioningTokenCache : IDisposable
 {
@@ -20,12 +22,12 @@ internal sealed class ProvisioningTokenCache : IDisposable
     /// Initializes a new instance of the <see cref="ProvisioningTokenCache"/> class.
     /// </summary>
     public ProvisioningTokenCache(
-        IHttpClientFactory httpClientFactory,
         IOptionsMonitor<KeycloakOptions> options,
+        KeycloakClientAuthentication authentication,
         ILogger<AdminTokenCache> logger)
     {
-        _inner = new AdminTokenCache(httpClientFactory, options, logger, "provisioning",
-            o => new AdminTokenCache.Credential(MasterRealm, o.ProvisioningClientId, o.ProvisioningClientSecret));
+        _inner = new AdminTokenCache(options, authentication, logger, "provisioning",
+            o => new AdminTokenCache.Credential(MasterRealm, o.ProvisioningClientId, ClientKeyPurpose.Provisioning));
     }
 
     /// <summary>A valid provisioning token, or null when the credential is not configured or Keycloak refused it.</summary>

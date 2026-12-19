@@ -25,7 +25,6 @@ public sealed class KeycloakOptionsSetupTests
         KeycloakOptionsSetup.SettingKeys.SharedRealmName,
         KeycloakOptionsSetup.SettingKeys.InternalBaseUrl,
         KeycloakOptionsSetup.SettingKeys.AdminClientId,
-        KeycloakOptionsSetup.SettingKeys.AdminClientSecret,
         KeycloakOptionsSetup.SettingKeys.AppClientId
     };
 
@@ -56,7 +55,7 @@ public sealed class KeycloakOptionsSetupTests
     private static SettingChangedEvent Changed(string key) => new() { SettingKey = key, LevelId = Guid.NewGuid(), ScopeId = Guid.NewGuid() };
 
     private static string[] ValuesOf(KeycloakOptions o) =>
-        new[] { o.PublicBaseUrl, o.SharedRealmName, o.InternalBaseUrl, o.AdminClientId, o.AdminClientSecret, o.AppClientId };
+        new[] { o.PublicBaseUrl, o.SharedRealmName, o.InternalBaseUrl, o.AdminClientId, o.AppClientId };
 
     /// <summary>Property 1: each Keycloak setting maps to its option; a missing setting maps to empty.</summary>
     [Property(MaxTest = 50)]

@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using GroundUp.Auth.Keycloak;
 using GroundUp.Auth.Services.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -27,8 +28,20 @@ public sealed class KeycloakFixture : IAsyncLifetime
     /// <summary>The default test realm name.</summary>
     public const string TestRealmName = "groundup";
 
-    /// <summary>The default app client ID within the test realm.</summary>
+    /// <summary>The default app client ID within the test realm: confidential, authenticating with <see cref="Signer"/>'s key (GU-143).</summary>
     public const string AppClientId = "groundup-app";
+
+    /// <summary>
+    /// A public client in the test realm with the password grant, for tests that only need a user's token from
+    /// Keycloak (GroundUp's own clients authenticate with signed JWTs, GU-143).
+    /// </summary>
+    public const string TestCliClientId = "groundup-test-cli";
+
+    /// <summary>GroundUp's admin client in the master realm: a service account with Keycloak's admin roles, signing in with <see cref="Signer"/>'s key.</summary>
+    public const string AdminClientId = "groundup-admin";
+
+    /// <summary>The test key every GroundUp client in the container authenticates with (GU-143), for both purposes.</summary>
+    public FixtureClientKeySigner Signer { get; } = new();
 
     /// <summary>
     /// The exact redirect URI registered on the app client, used by the authorization-code tests.
@@ -61,8 +74,7 @@ public sealed class KeycloakFixture : IAsyncLifetime
         InternalBaseUrl = BaseUrl,
         PublicBaseUrl = BaseUrl,
         SharedRealmName = "master",  // Admin token comes from master realm
-        AdminClientId = "admin-cli",
-        AdminClientSecret = "admin-cli-secret",
+        AdminClientId = AdminClientId,
         AppClientId = AppClientId
     };
 
@@ -74,8 +86,7 @@ public sealed class KeycloakFixture : IAsyncLifetime
         InternalBaseUrl = BaseUrl,
         PublicBaseUrl = BaseUrl,
         SharedRealmName = TestRealmName,
-        AdminClientId = "admin-cli",
-        AdminClientSecret = "admin-cli-secret",
+        AdminClientId = AdminClientId,
         AppClientId = AppClientId
     };
 
@@ -128,10 +139,32 @@ public sealed class KeycloakFixture : IAsyncLifetime
     /// </summary>
     internal AdminTokenCache CreateAdminTokenCache()
     {
-        var factory = CreateHttpClientFactory();
         var monitor = CreateOptionsMonitor();
-        var logger = NullLogger<AdminTokenCache>.Instance;
-        return new AdminTokenCache(factory, monitor, logger);
+        return new AdminTokenCache(monitor, CreateClientAuthentication(monitor), NullLogger<AdminTokenCache>.Instance);
+    }
+
+    /// <summary>The API's client authentication against the container, signing with <see cref="Signer"/> (GU-143).</summary>
+    internal KeycloakClientAuthentication CreateClientAuthentication(IOptionsMonitor<KeycloakOptions> monitor)
+    {
+        var factory = CreateHttpClientFactory();
+        return new KeycloakClientAuthentication(
+            factory, monitor, Signer, new KeycloakIssuerCache(factory, monitor, NullLogger<KeycloakIssuerCache>.Instance),
+            NullLogger<KeycloakClientAuthentication>.Instance);
+    }
+
+    /// <summary>
+    /// Makes <paramref name="clientId"/> in <paramref name="realm"/> a confidential client that authenticates with signed
+    /// JWTs against <see cref="Signer"/>'s key, as the setup wizard and the rotation do (GU-143).
+    /// </summary>
+    internal async Task UseSignedJwtAsync(string realm, string clientId)
+    {
+        using var client = CreateHttpClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await GetAdminTokenAsync());
+        var found = await client.GetFromJsonAsync<JsonArray>($"{BaseUrl}/admin/realms/{realm}/clients?clientId={Uri.EscapeDataString(clientId)}");
+        var representation = found![0]!.AsObject();
+        KeycloakClientKeys.Apply(representation, [Signer.Jwk]);
+        (await client.PutAsJsonAsync($"{BaseUrl}/admin/realms/{realm}/clients/{representation["id"]!.GetValue<string>()}", representation))
+            .EnsureSuccessStatusCode();
     }
 
     /// <summary>
@@ -142,31 +175,16 @@ public sealed class KeycloakFixture : IAsyncLifetime
         using var client = CreateHttpClient();
         var tokenUrl = $"{BaseUrl}/realms/master/protocol/openid-connect/token";
 
-        // Try with client_secret first (after setup), fall back to without (during setup)
+        // admin-cli stays as Keycloak ships it (public): the fixture's own administration, not GroundUp's client
         var formData = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["grant_type"] = "password",
             ["client_id"] = "admin-cli",
-            ["client_secret"] = "admin-cli-secret",
             ["username"] = AdminUsername,
             ["password"] = AdminPassword
         });
 
         var response = await client.PostAsync(tokenUrl, formData);
-        
-        if (!response.IsSuccessStatusCode)
-        {
-            // Fallback: admin-cli might still be public (during initial setup)
-            formData = new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["grant_type"] = "password",
-                ["client_id"] = "admin-cli",
-                ["username"] = AdminUsername,
-                ["password"] = AdminPassword
-            });
-            response = await client.PostAsync(tokenUrl, formData);
-        }
-        
         response.EnsureSuccessStatusCode();
 
         var json = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -215,19 +233,23 @@ public sealed class KeycloakFixture : IAsyncLifetime
         var createRealmResponse = await client.PostAsJsonAsync($"{BaseUrl}/admin/realms", realmBody);
         createRealmResponse.EnsureSuccessStatusCode();
 
-        // Create the groundup-app client (public client with PKCE and direct access grants for testing)
+        // The groundup-app client as GroundUp configures it (GU-143): confidential, PKCE, signed-JWT authentication
         var appClientBody = new
         {
             clientId = AppClientId,
             enabled = true,
-            publicClient = true,
+            publicClient = false,
+            clientAuthenticatorType = KeycloakClientKeys.SignedJwtAuthenticator,
             standardFlowEnabled = true,
-            directAccessGrantsEnabled = true,
+            directAccessGrantsEnabled = false,
             redirectUris = new[] { AppRedirectUri },
             webOrigins = new[] { "https://localhost:*", "http://localhost:*" },
             attributes = new Dictionary<string, string>
             {
-                ["pkce.code.challenge.method"] = "S256"
+                ["pkce.code.challenge.method"] = "S256",
+                ["use.jwks.url"] = "false",
+                ["use.jwks.string"] = "true",
+                ["jwks.string"] = KeycloakClientKeys.ToJwks([Signer.Jwk])
             }
         };
 
@@ -235,28 +257,41 @@ public sealed class KeycloakFixture : IAsyncLifetime
             $"{BaseUrl}/admin/realms/{TestRealmName}/clients", appClientBody);
         createAppClientResponse.EnsureSuccessStatusCode();
 
-        // Modify admin-cli to be a confidential client with service accounts
-        // This gives the client_credentials grant the same permissions as the admin user
-        var adminCliClients = await client.GetFromJsonAsync<JsonElement[]>(
-            $"{BaseUrl}/admin/realms/master/clients?clientId=admin-cli");
-        var adminCliInternalId = adminCliClients![0].GetProperty("id").GetString()!;
-
-        var updateAdminCli = new
+        // A public client with the password grant, for tests that only need a user's token
+        (await client.PostAsJsonAsync($"{BaseUrl}/admin/realms/{TestRealmName}/clients", new
         {
-            clientId = "admin-cli",
-            publicClient = false,
-            secret = "admin-cli-secret",
-            serviceAccountsEnabled = true,
+            clientId = TestCliClientId,
+            enabled = true,
+            publicClient = true,
+            standardFlowEnabled = false,
             directAccessGrantsEnabled = true
-        };
+        })).EnsureSuccessStatusCode();
 
-        var updateResponse = await client.PutAsJsonAsync(
-            $"{BaseUrl}/admin/realms/master/clients/{adminCliInternalId}", updateAdminCli);
-        updateResponse.EnsureSuccessStatusCode();;
+        // GroundUp's admin client in the master realm: a service account with the admin user's roles, signing in with
+        // the test key (admin-cli stays public for the fixture's own administration)
+        (await client.PostAsJsonAsync($"{BaseUrl}/admin/realms/master/clients", new
+        {
+            clientId = AdminClientId,
+            enabled = true,
+            publicClient = false,
+            clientAuthenticatorType = KeycloakClientKeys.SignedJwtAuthenticator,
+            serviceAccountsEnabled = true,
+            standardFlowEnabled = false,
+            directAccessGrantsEnabled = false,
+            attributes = new Dictionary<string, string>
+            {
+                ["use.jwks.url"] = "false",
+                ["use.jwks.string"] = "true",
+                ["jwks.string"] = KeycloakClientKeys.ToJwks([Signer.Jwk])
+            }
+        })).EnsureSuccessStatusCode();
+        var adminClients = await client.GetFromJsonAsync<JsonElement[]>(
+            $"{BaseUrl}/admin/realms/master/clients?clientId={AdminClientId}");
+        var adminClientInternalId = adminClients![0].GetProperty("id").GetString()!;
 
-        // Get the service account user for admin-cli and assign admin roles
+        // Get the service account user for the admin client and assign admin roles
         var serviceAccountUser = await client.GetFromJsonAsync<JsonElement>(
-            $"{BaseUrl}/admin/realms/master/clients/{adminCliInternalId}/service-account-user");
+            $"{BaseUrl}/admin/realms/master/clients/{adminClientInternalId}/service-account-user");
         var serviceAccountUserId = serviceAccountUser!.GetProperty("id").GetString()!;
 
         // Assign the master realm's "admin" realm role to the service account

@@ -31,12 +31,6 @@ public sealed class KeycloakOptions
     /// </summary>
     public string AdminClientId { get; set; } = string.Empty;
 
-    /// <summary>
-    /// The client secret for the Keycloak admin service account.
-    /// Stored encrypted at rest; resolved transparently via <c>ISettingsService</c>.
-    /// Resolved from setting key <c>auth.keycloak.admin-client-secret</c>.
-    /// </summary>
-    public string AdminClientSecret { get; set; } = string.Empty;
 
     /// <summary>
     /// The OAuth2 client ID used for the consuming application (authorization code flow).
@@ -51,9 +45,4 @@ public sealed class KeycloakOptions
     /// </summary>
     public string ProvisioningClientId { get; set; } = string.Empty;
 
-    /// <summary>
-    /// The provisioning client's secret. Stored encrypted at rest; never logged or returned.
-    /// Resolved from setting key <c>auth.keycloak.provisioning-client-secret</c>.
-    /// </summary>
-    public string ProvisioningClientSecret { get; set; } = string.Empty;
 }

@@ -56,7 +56,8 @@ internal sealed partial class KeycloakIdentityProviderProvisioner : IIdentityPro
         get
         {
             var o = _options.CurrentValue;
-            return !string.IsNullOrWhiteSpace(o.ProvisioningClientId) && !string.IsNullOrWhiteSpace(o.ProvisioningClientSecret);
+            // GU-143: no secret; its token is signed with the provisioning key, and a call without one fails clearly
+            return !string.IsNullOrWhiteSpace(o.ProvisioningClientId);
         }
     }
 
@@ -287,14 +288,22 @@ internal sealed partial class KeycloakIdentityProviderProvisioner : IIdentityPro
         return realm;
     }
 
-    /// <summary>The app client representation (design §5): authorization code with PKCE only, exact addresses.</summary>
-    internal static JsonObject BuildAppClient(AppClientSpec spec) => new()
+    /// <summary>
+    /// The app client representation (design §5): authorization code with PKCE only, exact addresses; confidential, the
+    /// API authenticating with its published keys (GU-143).
+    /// </summary>
+    internal static JsonObject BuildAppClient(AppClientSpec spec)
+    {
+        var client = BuildAppClientBase(spec);
+        KeycloakClientKeys.Apply(client, spec.PublishedKeys);
+        return client;
+    }
+
+    private static JsonObject BuildAppClientBase(AppClientSpec spec) => new()
     {
         ["clientId"] = spec.ClientId,
         ["enabled"] = true,
         ["protocol"] = "openid-connect",
-        // As the shared realm's app client today (D12); GU-143 moves every app client to private_key_jwt
-        ["publicClient"] = true,
         ["standardFlowEnabled"] = true,
         ["implicitFlowEnabled"] = false,
         ["directAccessGrantsEnabled"] = false,

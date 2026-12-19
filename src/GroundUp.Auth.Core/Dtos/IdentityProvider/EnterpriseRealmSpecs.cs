@@ -35,8 +35,12 @@ public sealed record EnterpriseRealmSpec(string RealmName, string DisplayName, E
 /// <param name="RedirectUris">Sign-in callback addresses.</param>
 /// <param name="PostLogoutRedirectUris">Addresses Keycloak may return to after sign-out.</param>
 /// <param name="WebOrigins">Allowed browser origins.</param>
+/// <param name="PublishedKeys">
+/// The API's published client keys (GU-143): the client authenticates the API with <c>private_key_jwt</c> against them.
+/// </param>
 public sealed record AppClientSpec(
     string ClientId,
     IReadOnlyList<string> RedirectUris,
     IReadOnlyList<string> PostLogoutRedirectUris,
-    IReadOnlyList<string> WebOrigins);
+    IReadOnlyList<string> WebOrigins,
+    IReadOnlyList<JsonWebKeyDto> PublishedKeys);
