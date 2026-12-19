@@ -63,6 +63,9 @@ public class AuthDbContext : GroundUpDbContext
     /// <summary>Gets the ScopeImplicitRoles DbSet (GU-116).</summary>
     public DbSet<ScopeImplicitRole> ScopeImplicitRoles => Set<ScopeImplicitRole>();
 
+    /// <summary>Gets the ClientKeys DbSet (GU-143).</summary>
+    public DbSet<ClientKey> ClientKeys => Set<ClientKey>();
+
     /// <summary>
     /// Configures the Auth module's entity model. Applies only the Auth assembly's
     /// configurations and the framework conventions (UUID v7, soft delete filters),

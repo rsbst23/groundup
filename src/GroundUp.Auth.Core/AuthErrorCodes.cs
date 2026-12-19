@@ -133,4 +133,13 @@ public static class AuthErrorCodes
     /// get this answer, so a refusal does not confirm that a scope exists.
     /// </summary>
     public const string ScopeNotFound = "SCOPE_NOT_FOUND";
+
+    /// <summary>
+    /// The API has no usable key to prove its identity to the identity provider: not set up yet, the key could not be
+    /// decrypted, or its provider failed (503, GU-143).
+    /// </summary>
+    public const string ClientKeyUnavailable = "CLIENT_KEY_UNAVAILABLE";
+
+    /// <summary>An imported client key is not accepted: its format, algorithm or size, or it is already in use (400, GU-143).</summary>
+    public const string ClientKeyInvalid = "CLIENT_KEY_INVALID";
 }

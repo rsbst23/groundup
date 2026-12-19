@@ -45,6 +45,7 @@
     <ProjectReference Include="..\..\src\GroundUp.Services\GroundUp.Services.csproj" />
     <ProjectReference Include="..\..\src\GroundUp.Observability\GroundUp.Observability.csproj" />
     <ProjectReference Include="..\..\src\GroundUp.Tests.Common\GroundUp.Tests.Common.csproj" />
+    <ProjectReference Include="..\..\src\GroundUp.Auth.Tests.Common\GroundUp.Auth.Tests.Common.csproj" />
   </ItemGroup>
 
   <ItemGroup>

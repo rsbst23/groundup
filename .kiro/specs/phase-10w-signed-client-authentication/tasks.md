@@ -4,20 +4,20 @@ Requirements and design approved (2026-12-18), with the gap analysis (design §1
 
 ## PR 1: keys, signing and rotation (no Keycloak changes)
 
-- [ ] 1. The keys table and the database provider
-  - [ ] 1.1 `GroundUp.Auth.Core`: `ClientKey` entity, `ClientKeyStatus`, `ClientKeyOrigin`, `ClientKeyPurpose`, `ClientKeyAlgorithms`, `ClientKeySettingKeys`, `IClientKeyProvider` and `ProviderKey`, `JsonWebKeyDto`; error codes `CLIENT_KEY_UNAVAILABLE`, `CLIENT_KEY_INVALID` (design §2, §4)
-  - [ ] 1.2 `IClientKeyRepository`, `ClientKeyRepository`, `ClientKeyConfiguration`; migration `ClientKeys` with the unique `Kid`, the filtered unique Active and New per purpose, the unique `Thumbprint` among non-Retired keys (design §3, G8)
-  - [ ] 1.3 `ClientKeyMaterial` (generate ES256 and PS256, import PKCS#8 with the checks and conversion messages, JWK, RFC 7638 thumbprint) and `DatabaseClientKeyProvider` (encrypted with `ISettingEncryptionProvider`) (design §4, G9)
-  - [ ] 1.4 Tests: unit for generate, import accepted and refused, JWK shape, thumbprint, encrypt and decrypt round trip; integration (Postgres) for the indexes: a second Active or New per purpose is refused
-- [ ] 2. Assertions
-  - [ ] 2.1 `ActiveClientKeyCache` (per purpose, reload every 60 s, reload on request, decryption failure reported) and `ClientAssertionSigner` (hand-built JWS, `iat` 5 s back, `exp` 60 s, new `jti` every call) (design §5, G3, G6, G7)
-  - [ ] 2.2 Settings definitions: `auth.client-keys.provider`, `algorithm`, `rotation-days`, `warning-days` (Requirement 1); `AuthOptions`: reload, grace, rotation interval, publish concurrency
-  - [ ] 2.3 Tests: unit for the claims and header, the signature verifies with the JWK (ES256 and PS256), every call a new `jti`, `CLIENT_KEY_UNAVAILABLE` with no key and with an undecryptable one
-- [ ] 3. Rotation
-  - [ ] 3.1 `IClientKeyPublisher` and `ClientKeyTarget` in Core; `ClientKeyRotator` with steps (a) to (d), the conditional updates, the Provisioning purpose's (d) (design §6, G10, G12)
-  - [ ] 3.2 `ClientKeyRotationSweeper` (setup and publisher guards, daily check, warnings for imported and provisioning keys) (design §6.5, G1, G17)
-  - [ ] 3.3 Tests: unit with a fake publisher for every state, a target that fails then recovers, a missing realm skipped, two rotators racing on (a) and (c), `immediately`, imported keys never rotated, the warning once a day; integration (Postgres) for two rotators on one database
-  - [ ] 3.4 All suites green
+- [x] 1. The keys table and the database provider
+  - [x] 1.1 `GroundUp.Auth.Core`: `ClientKey` entity, `ClientKeyStatus`, `ClientKeyOrigin`, `ClientKeyPurpose`, `ClientKeyAlgorithms`, `ClientKeySettingKeys`, `IClientKeyProvider` and `ProviderKey`, `JsonWebKeyDto`; error codes `CLIENT_KEY_UNAVAILABLE`, `CLIENT_KEY_INVALID` (design §2, §4)
+  - [x] 1.2 `IClientKeyRepository`, `ClientKeyRepository`, `ClientKeyConfiguration`; migration `ClientKeys` with the unique `Kid`, the filtered unique Active and New per purpose, the unique `Thumbprint` among non-Retired keys (design §3, G8)
+  - [x] 1.3 `ClientKeyMaterial` (generate ES256 and PS256, import PKCS#8 with the checks and conversion messages, JWK, RFC 7638 thumbprint) and `DatabaseClientKeyProvider` (encrypted with `ISettingEncryptionProvider`) (design §4, G9)
+  - [x] 1.4 Tests: unit for generate, import accepted and refused, JWK shape, thumbprint, encrypt and decrypt round trip; integration (Postgres) for the indexes: a second Active or New per purpose is refused
+- [x] 2. Assertions
+  - [x] 2.1 `ActiveClientKeyCache` (per purpose, reload every 60 s, reload on request, decryption failure reported) and `ClientAssertionSigner` (hand-built JWS, `iat` 5 s back, `exp` 60 s, new `jti` every call) (design §5, G3, G6, G7)
+  - [x] 2.2 Settings definitions: `auth.client-keys.provider`, `algorithm`, `rotation-days`, `warning-days` (Requirement 1); `AuthOptions`: reload, grace, rotation interval, publish concurrency
+  - [x] 2.3 Tests: unit for the claims and header, the signature verifies with the JWK (ES256 and PS256), every call a new `jti`, `CLIENT_KEY_UNAVAILABLE` with no key and with an undecryptable one
+- [x] 3. Rotation
+  - [x] 3.1 `IClientKeyPublisher` and `ClientKeyTarget` in Core; `ClientKeyRotator` with steps (a) to (d), the conditional updates, the Provisioning purpose's (d) (design §6, G10, G12)
+  - [x] 3.2 `ClientKeyRotationSweeper` (setup and publisher guards, daily check, warnings for imported and provisioning keys) (design §6.5, G1, G17)
+  - [x] 3.3 Tests: unit with a fake publisher for every state, a target that fails then recovers, a missing realm skipped, two rotators racing on (a) and (c), `immediately`, imported keys never rotated, the warning once a day; integration (Postgres) for two rotators on one database
+  - [x] 3.4 All suites green
   - **Stop: Rob reviews PR 1. Open the PR.**
 
 ## PR 2: every Keycloak client signs in with the API's key

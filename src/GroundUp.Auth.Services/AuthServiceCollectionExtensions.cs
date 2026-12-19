@@ -7,6 +7,7 @@ using GroundUp.Auth.Core.Validators;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services.Authorization;
 using GroundUp.Auth.Services.Bootstrap;
+using GroundUp.Auth.Services.ClientKeys;
 using GroundUp.Auth.Services.Configuration;
 using GroundUp.Auth.Services.EventHandlers;
 using GroundUp.Auth.Services.Identity;
@@ -263,6 +264,30 @@ public static class AuthServiceCollectionExtensions
 
         // GU-117: slugs no organization may have, and a warning for existing ones
         services.AddSingleton(sp => new ReservedSlugs(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AuthOptions>>()));
+
+        // GU-143: the default client key provider; key-service packages add theirs the same way, one per name
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IClientKeyProvider, DatabaseClientKeyProvider>());
+        // TimeProvider.System on purpose, as for the revocation store: assertion times must match the identity provider's clock
+        services.AddSingleton(sp => new ActiveClientKeyCache(
+            sp.GetRequiredService<IServiceScopeFactory>(),
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<AuthOptions>>(),
+            TimeProvider.System));
+        services.AddSingleton<IClientAssertionSigner>(sp => new ClientAssertionSigner(
+            sp.GetRequiredService<ActiveClientKeyCache>(),
+            sp.GetServices<IClientKeyProvider>(),
+            TimeProvider.System,
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ClientAssertionSigner>>()));
+        // The publisher comes from the identity provider package; without one the rotation does nothing (G17)
+        services.AddScoped(sp => new ClientKeyRotator(
+            sp.GetRequiredService<IClientKeyRepository>(),
+            sp.GetRequiredService<IEnterpriseOrganizationRepository>(),
+            sp.GetRequiredService<GroundUp.Data.Abstractions.IUnitOfWork>(),
+            sp.GetRequiredService<ISettingsService>(),
+            sp.GetServices<IClientKeyProvider>(),
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<AuthOptions>>(),
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ClientKeyRotator>>(),
+            sp.GetService<IClientKeyPublisher>()));
+        services.AddHostedService<ClientKeyRotationSweeper>();
         services.AddHostedService<ReservedSlugStartupCheck>();
     }
 }

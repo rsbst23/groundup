@@ -51,4 +51,10 @@ public interface IEnterpriseOrganizationRepository
 
     /// <summary>Active enterprise tenants, for keeping their realms in step with the settings (design §9a).</summary>
     Task<IReadOnlyList<TenantDto>> ListActiveAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The realm names of every enterprise organization that is Active or Provisioning, not deleted (GU-143): the realms
+    /// whose app client carries the API's keys.
+    /// </summary>
+    Task<IReadOnlyList<string>> ListRealmNamesAsync(CancellationToken cancellationToken = default);
 }
