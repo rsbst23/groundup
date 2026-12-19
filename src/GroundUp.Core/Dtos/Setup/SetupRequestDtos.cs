@@ -23,15 +23,24 @@ public sealed record SetIdentityProviderRequest(
     string? AppClientId);
 
 /// <summary>
-/// Request to bootstrap the Keycloak admin client during the setup wizard.
-/// Master admin credentials are used once to create a service-account client
+/// Request to bootstrap the Keycloak clients during the setup wizard.
+/// Master admin credentials are used once to configure the clients with the API's keys (GU-143)
 /// and are never persisted to the database.
 /// </summary>
 /// <param name="MasterAdminUsername">The Keycloak master realm admin username.</param>
 /// <param name="MasterAdminPassword">The Keycloak master realm admin password.</param>
+/// <param name="ReplaceProvisioningKey">
+/// Replace the provisioning client's key now, even before it is due (it is replaced when due without this).
+/// </param>
+/// <param name="Immediately">
+/// With a replaced provisioning key, remove the old one from the client in this run (a compromised key), instead of
+/// at the next run.
+/// </param>
 public sealed record KeycloakBootstrapRequest(
     string? MasterAdminUsername,
-    string? MasterAdminPassword);
+    string? MasterAdminPassword,
+    bool ReplaceProvisioningKey = false,
+    bool Immediately = false);
 
 /// <summary>
 /// Request to create the first super admin user during the setup wizard.

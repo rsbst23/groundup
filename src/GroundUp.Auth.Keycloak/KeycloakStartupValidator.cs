@@ -72,7 +72,6 @@ internal sealed class KeycloakStartupValidator : IHostedService
             && string.IsNullOrWhiteSpace(options.SharedRealmName)
             && string.IsNullOrWhiteSpace(options.InternalBaseUrl)
             && string.IsNullOrWhiteSpace(options.AdminClientId)
-            && string.IsNullOrWhiteSpace(options.AdminClientSecret)
             && string.IsNullOrWhiteSpace(options.AppClientId);
     }
 
@@ -82,7 +81,6 @@ internal sealed class KeycloakStartupValidator : IHostedService
             && !string.IsNullOrWhiteSpace(options.SharedRealmName)
             && !string.IsNullOrWhiteSpace(options.InternalBaseUrl)
             && !string.IsNullOrWhiteSpace(options.AdminClientId)
-            && !string.IsNullOrWhiteSpace(options.AdminClientSecret)
             && !string.IsNullOrWhiteSpace(options.AppClientId);
     }
 
@@ -95,7 +93,6 @@ internal sealed class KeycloakStartupValidator : IHostedService
         ValidateRequired(options.SharedRealmName, KeycloakOptionsSetup.SettingKeys.SharedRealmName, missingKeys);
         ValidateRequired(options.InternalBaseUrl, KeycloakOptionsSetup.SettingKeys.InternalBaseUrl, missingKeys);
         ValidateRequired(options.AdminClientId, KeycloakOptionsSetup.SettingKeys.AdminClientId, missingKeys);
-        ValidateRequired(options.AdminClientSecret, KeycloakOptionsSetup.SettingKeys.AdminClientSecret, missingKeys);
         ValidateRequired(options.AppClientId, KeycloakOptionsSetup.SettingKeys.AppClientId, missingKeys);
 
         // Validate URL format for PublicBaseUrl (only if it's not already flagged as missing)

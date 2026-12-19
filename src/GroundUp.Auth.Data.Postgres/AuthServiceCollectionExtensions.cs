@@ -150,6 +150,7 @@ public static class AuthServiceCollectionExtensions
         services.AddScoped<IDataSeeder, LevelAdminSeeder>();
         services.AddScoped<IDataSeeder, BuiltInRoleSeeder>();
         services.AddScoped<IDataSeeder, DefaultAuthSettingsSeeder>();
+        services.AddScoped<IDataSeeder, RetiredClientSecretSettingsSeeder>();
 
         return services;
     }

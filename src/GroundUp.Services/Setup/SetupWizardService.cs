@@ -41,6 +41,7 @@ internal sealed class SetupWizardService : ISetupWizardService
     private readonly IIdentityBootstrapService _identityBootstrapService;
     private readonly IIdentityProviderAdminService _identityProviderAdminService;
     private readonly ILogger<SetupWizardService> _logger;
+    private readonly ISetupClientKeys? _setupClientKeys;
 
     public SetupWizardService(
         ISettingsService settingsService,
@@ -53,8 +54,10 @@ internal sealed class SetupWizardService : ISetupWizardService
         IOptions<SetupOptions> setupOptions,
         IIdentityBootstrapService identityBootstrapService,
         IIdentityProviderAdminService identityProviderAdminService,
-        ILogger<SetupWizardService> logger)
+        ILogger<SetupWizardService> logger,
+        ISetupClientKeys? setupClientKeys = null)
     {
+        _setupClientKeys = setupClientKeys;
         _settingsService = settingsService;
         _bootstrapStateService = bootstrapStateService;
         _settingsRepository = settingsRepository;
@@ -266,11 +269,35 @@ internal sealed class SetupWizardService : ISetupWizardService
                     baseUrl, realm, accessToken, client.Id, missingRoles, ct);
             }
 
-            // 7. Retrieve client secret
-            var clientSecret = await _keycloakClient.GetClientSecretAsync(
-                baseUrl, realm, accessToken, client.Id, ct);
+            // 7. GU-143: the API's keys, created when there are none; no client secret is read or kept
+            if (_setupClientKeys is null)
+            {
+                return OperationResult<KeycloakBootstrapResultDto>.Fail(
+                    "The Keycloak clients authenticate with the API's keys, which the auth module provides; register it (AddGroundUpAuth).",
+                    500, "client_keys_missing");
+            }
 
-            // 8. Ensure setting definitions and persist values
+            var keys = await _setupClientKeys.PrepareAsync(request.ReplaceProvisioningKey, request.Immediately, ct);
+
+            // 8. The admin client and the shared realm's app client sign in with them (G2: this also brings back clients
+            // that are out of step with the keys, as only the master admin can)
+            await _keycloakClient.ConfigureSignedJwtAsync(baseUrl, realm, accessToken, client.Id, keys.ClientsJwks, ct);
+
+            var appClientId = (await _settingsService.GetAsync<string>("auth.keycloak.app-client-id", ct)).Data;
+            var appClient = string.IsNullOrWhiteSpace(appClientId)
+                ? null
+                : await _keycloakClient.GetClientByClientIdAsync(baseUrl, realm, accessToken, appClientId, ct);
+            if (appClient is null)
+            {
+                // Creating it is GU-107; the dev realm import creates it
+                return OperationResult<KeycloakBootstrapResultDto>.Fail(
+                    $"The app client '{appClientId}' does not exist in realm '{realm}'. Create it in Keycloak, then run this step again.",
+                    412, "precondition_step_missing");
+            }
+
+            await _keycloakClient.ConfigureSignedJwtAsync(baseUrl, realm, accessToken, appClient.Id, keys.ClientsJwks, ct);
+
+            // 9. Persist the client id
             await EnsureKeycloakBootstrapDefinitionsAsync(ct);
 
             var systemLevelId = await GetSystemLevelIdAsync(ct);
@@ -280,12 +307,7 @@ internal sealed class SetupWizardService : ISetupWizardService
             if (!clientIdResult.Success)
                 return clientIdResult.AsFailure<KeycloakBootstrapResultDto>();
 
-            var secretSetResult = await _settingsService.SetAsync(
-                "auth.keycloak.admin-client-secret", clientSecret, systemLevelId, null, ct);
-            if (!secretSetResult.Success)
-                return secretSetResult.AsFailure<KeycloakBootstrapResultDto>();
-
-            // 9. The provisioning client in the master realm (GU-69), when the application names one
+            // 10. The provisioning client in the master realm (GU-69), when the application names one, with its own key
             var provisioningClientId = _setupOptions.Value.Keycloak.ProvisioningClientId?.Trim();
             if (!string.IsNullOrEmpty(provisioningClientId))
             {
@@ -299,18 +321,19 @@ internal sealed class SetupWizardService : ISetupWizardService
                         provisioningClientId, string.Join(", ", provisioning.RolesAdded), string.Join(", ", provisioning.RolesRemoved));
                 }
 
+                await _keycloakClient.ConfigureSignedJwtAsync(
+                    baseUrl, KeycloakAdminHttpClient.MasterRealm, accessToken, provisioning.ClientInternalId, keys.ProvisioningJwks, ct);
+
                 await EnsureProvisioningDefinitionsAsync(ct);
 
                 var provisioningIdResult = await _settingsService.SetAsync(
                     "auth.keycloak.provisioning-client-id", provisioningClientId, systemLevelId, null, ct);
                 if (!provisioningIdResult.Success)
                     return provisioningIdResult.AsFailure<KeycloakBootstrapResultDto>();
-
-                var provisioningSecretResult = await _settingsService.SetAsync(
-                    "auth.keycloak.provisioning-client-secret", provisioning.Secret, systemLevelId, null, ct);
-                if (!provisioningSecretResult.Success)
-                    return provisioningSecretResult.AsFailure<KeycloakBootstrapResultDto>();
             }
+
+            // 11. The keys are on the clients: a New provisioning key becomes Active, keys no longer carried are Retired
+            await _setupClientKeys.CompleteAsync(ct);
 
             _logger.LogInformation(
                 "Keycloak bootstrap step completed: clientId={ClientId}, provisioningClientId={ProvisioningClientId}",
@@ -872,20 +895,6 @@ internal sealed class SetupWizardService : ISetupWizardService
             IsRequired: true,
             IsSecret: false,
             IsEncrypted: false), ct);
-
-        await _settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
-            Key: "auth.keycloak.admin-client-secret",
-            DataType: SettingDataType.String,
-            DefaultValue: null!,
-            DisplayName: "Keycloak Admin Client Secret",
-            Description: "The client secret for the Keycloak service-account client. Encrypted at rest.",
-            Category: null,
-            GroupKey: "groundup.setup",
-            GroupDisplayName: "Setup",
-            AllowedLevelKeys: new[] { "system" },
-            IsRequired: true,
-            IsSecret: true,
-            IsEncrypted: true), ct);
     }
 
     private async Task EnsureProvisioningDefinitionsAsync(CancellationToken ct)
@@ -903,19 +912,5 @@ internal sealed class SetupWizardService : ISetupWizardService
             IsRequired: false,
             IsSecret: false,
             IsEncrypted: false), ct);
-
-        await _settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
-            Key: "auth.keycloak.provisioning-client-secret",
-            DataType: SettingDataType.String,
-            DefaultValue: null!,
-            DisplayName: "Keycloak Provisioning Client Secret",
-            Description: "The client secret of the provisioning client. It administers every enterprise realm it created. Encrypted at rest.",
-            Category: null,
-            GroupKey: "groundup.setup",
-            GroupDisplayName: "Setup",
-            AllowedLevelKeys: new[] { "system" },
-            IsRequired: false,
-            IsSecret: true,
-            IsEncrypted: true), ct);
     }
 }

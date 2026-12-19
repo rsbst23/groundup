@@ -25,11 +25,12 @@ namespace GroundUp.Tests.Integration.Auth.Keycloak;
 public sealed class KeycloakProvisionerTests : IAsyncLifetime
 {
     private static readonly EnterpriseRealmSettings Settings = new(15, new RealmSessionSpec(900, 28800, 900));
-    private static readonly AppClientSpec Client = new(
+    private AppClientSpec Client => new(
         "project-tracker-app",
         ["http://acme.localhost:5173/auth/callback"],
         ["http://acme.localhost:5173/"],
-        ["http://acme.localhost:5173"]);
+        ["http://acme.localhost:5173"],
+        [_fixture.Signer.Jwk]);
 
     private readonly KeycloakFixture _fixture;
     private readonly string _sharedRealm = $"shared-{Guid.NewGuid():N}"[..20];
@@ -63,10 +64,12 @@ public sealed class KeycloakProvisionerTests : IAsyncLifetime
         var sharedAdmin = await admin.CreateServiceAccountClientAsync(_fixture.BaseUrl, _sharedRealm, master, sharedAdminId, default);
         await admin.AddServiceAccountRolesAsync(_fixture.BaseUrl, _sharedRealm, master, sharedAdmin.Id,
             KeycloakAdminHttpClient.RequiredRealmManagementRoles, default);
-        var sharedSecret = await admin.GetClientSecretAsync(_fixture.BaseUrl, _sharedRealm, master, sharedAdmin.Id, default);
+        // GU-143: both sign in with the API's key, as the setup wizard configures them
+        await _fixture.UseSignedJwtAsync(_sharedRealm, sharedAdminId);
 
         var provisioningId = $"provisioning-{Guid.NewGuid():N}"[..28];
-        var provisioning = await admin.EnsureProvisioningClientAsync(_fixture.BaseUrl, master, provisioningId, default);
+        await admin.EnsureProvisioningClientAsync(_fixture.BaseUrl, master, provisioningId, default);
+        await _fixture.UseSignedJwtAsync("master", provisioningId);
 
         var options = new KeycloakOptions
         {
@@ -74,18 +77,17 @@ public sealed class KeycloakProvisionerTests : IAsyncLifetime
             PublicBaseUrl = _fixture.BaseUrl,
             SharedRealmName = _sharedRealm,
             AdminClientId = sharedAdminId,
-            AdminClientSecret = sharedSecret,
             AppClientId = Client.ClientId,
-            ProvisioningClientId = provisioningId,
-            ProvisioningClientSecret = provisioning.Secret
+            ProvisioningClientId = provisioningId
         };
         var monitor = Substitute.For<IOptionsMonitor<KeycloakOptions>>();
         monitor.CurrentValue.Returns(options);
         monitor.OnChange(Arg.Any<Action<KeycloakOptions, string?>>()).Returns(Substitute.For<IDisposable>());
 
         var factory = _fixture.CreateHttpClientFactory();
-        _provisioningCache = new ProvisioningTokenCache(factory, monitor, NullLogger<AdminTokenCache>.Instance);
-        _sharedCache = new AdminTokenCache(factory, monitor, NullLogger<AdminTokenCache>.Instance);
+        var authentication = _fixture.CreateClientAuthentication(monitor);
+        _provisioningCache = new ProvisioningTokenCache(monitor, authentication, NullLogger<AdminTokenCache>.Instance);
+        _sharedCache = new AdminTokenCache(monitor, authentication, NullLogger<AdminTokenCache>.Instance);
         _sut = new KeycloakIdentityProviderProvisioner(
             factory, monitor, _provisioningCache, _sharedCache, NullLogger<KeycloakIdentityProviderProvisioner>.Instance);
     }
@@ -186,7 +188,9 @@ public sealed class KeycloakProvisionerTests : IAsyncLifetime
         result.Success.Should().BeTrue(result.Message);
         again.Success.Should().BeTrue();
         var client = (await ReadArrayAsync($"admin/realms/{realmName}/clients?clientId={Client.ClientId}")).Should().ContainSingle().Subject;
-        client.GetProperty("publicClient").GetBoolean().Should().BeTrue();
+        // GU-143: confidential, the API authenticating with its published keys
+        client.GetProperty("publicClient").GetBoolean().Should().BeFalse();
+        client.GetProperty("clientAuthenticatorType").GetString().Should().Be("client-jwt");
         client.GetProperty("standardFlowEnabled").GetBoolean().Should().BeTrue();
         client.GetProperty("implicitFlowEnabled").GetBoolean().Should().BeFalse();
         client.GetProperty("directAccessGrantsEnabled").GetBoolean().Should().BeFalse();
@@ -197,6 +201,8 @@ public sealed class KeycloakProvisionerTests : IAsyncLifetime
         attributes.GetProperty("pkce.code.challenge.method").GetString().Should().Be("S256");
         attributes.GetProperty("post.logout.redirect.uris").GetString().Should().Be("http://acme.localhost:5173/");
         attributes.GetProperty("oauth2.device.authorization.grant.enabled").GetString().Should().Be("false");
+        attributes.GetProperty("use.jwks.string").GetString().Should().Be("true");
+        attributes.GetProperty("jwks.string").GetString().Should().Contain($"\"kid\":\"{_fixture.Signer.Jwk.Kid}\"");
     }
 
     [Fact]

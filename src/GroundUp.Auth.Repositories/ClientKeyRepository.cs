@@ -129,6 +129,16 @@ public sealed class ClientKeyRepository : IClientKeyRepository
                 .SetProperty(k => k.UpdatedAt, DateTime.UtcNow), cancellationToken) == 1;
 
     /// <inheritdoc />
+    public async Task<bool> RetireActiveAsync(ClientKeyPurpose purpose, DateTime at, CancellationToken cancellationToken = default)
+        => await _context.Set<ClientKey>()
+            .Where(k => k.Purpose == purpose && k.Status == ClientKeyStatus.Active)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(k => k.Status, ClientKeyStatus.Retired)
+                .SetProperty(k => k.RetiredAt, at)
+                .SetProperty(k => k.ProviderReference, (string?)null)
+                .SetProperty(k => k.UpdatedAt, at), cancellationToken) > 0;
+
+    /// <inheritdoc />
     public async Task RecordVerificationAsync(Guid activeId, DateTime at, int targetsBehind, CancellationToken cancellationToken = default)
         => await _context.Set<ClientKey>()
             .Where(k => k.Id == activeId && k.Status == ClientKeyStatus.Active)

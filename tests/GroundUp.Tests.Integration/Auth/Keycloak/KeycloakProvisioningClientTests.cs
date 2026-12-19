@@ -38,7 +38,7 @@ public sealed class KeycloakProvisioningClientTests
 
         var result = await _admin.EnsureProvisioningClientAsync(_fixture.BaseUrl, masterToken, clientId, CancellationToken.None);
 
-        result.Secret.Should().NotBeNullOrWhiteSpace();
+        result.ClientInternalId.Should().NotBeNullOrWhiteSpace();
         result.Created.Should().BeTrue();
         result.RolesAdded.Should().Equal(KeycloakAdminHttpClient.CreateRealmRole);
         result.RolesRemoved.Should().Contain("default-roles-master", "a new service account gets Keycloak's default roles");
@@ -59,7 +59,7 @@ public sealed class KeycloakProvisioningClientTests
         second.Created.Should().BeFalse();
         second.RolesAdded.Should().BeEmpty();
         second.RolesRemoved.Should().BeEmpty();
-        second.Secret.Should().Be(first.Secret);
+        second.ClientInternalId.Should().Be(first.ClientInternalId);
     }
 
     [Fact]
@@ -84,8 +84,10 @@ public sealed class KeycloakProvisioningClientTests
     {
         var clientId = NewClientId();
         var masterToken = await _fixture.GetAdminTokenAsync();
-        var provisioning = await _admin.EnsureProvisioningClientAsync(_fixture.BaseUrl, masterToken, clientId, CancellationToken.None);
-        using var cache = CreateProvisioningCache(clientId, provisioning.Secret);
+        await _admin.EnsureProvisioningClientAsync(_fixture.BaseUrl, masterToken, clientId, CancellationToken.None);
+        // GU-143: it signs in with the API's key, not a secret
+        await _fixture.UseSignedJwtAsync("master", clientId);
+        using var cache = CreateProvisioningCache(clientId);
         var token = await cache.GetTokenAsync(CancellationToken.None);
         token.Should().NotBeNull("the provisioning client signs in with client credentials in the master realm");
         var realm = $"org-{Guid.NewGuid():N}";
@@ -101,7 +103,8 @@ public sealed class KeycloakProvisioningClientTests
             // does not cover it; a new token (the provisioner drops its cached one after creating a realm) does
             (await client.PutAsJsonAsync($"{_fixture.BaseUrl}/admin/realms/{realm}", new { realm, displayName = "Acme", enabled = true }))
                 .StatusCode.Should().Be(HttpStatusCode.Forbidden);
-            using var fresh = Authorized((await NewTokenAsync(clientId, provisioning.Secret))!);
+            cache.Invalidate();
+            using var fresh = Authorized((await cache.GetTokenAsync(CancellationToken.None))!);
             (await fresh.PutAsJsonAsync($"{_fixture.BaseUrl}/admin/realms/{realm}", new { realm, displayName = "Acme", enabled = true }))
                 .StatusCode.Should().Be(HttpStatusCode.NoContent);
             (await fresh.PostAsJsonAsync($"{_fixture.BaseUrl}/admin/realms/{realm}/clients", new { clientId = "app", publicClient = true }))
@@ -112,7 +115,8 @@ public sealed class KeycloakProvisioningClientTests
             rerun.RolesRemoved.Should().BeEmpty();
             var (_, clientRoles) = await RoleMappingsAsync(clientId);
             clientRoles.Should().NotBeEmpty().And.OnlyContain(role => role.StartsWith($"{realm}-realm/", StringComparison.Ordinal));
-            using var afterRerun = Authorized((await NewTokenAsync(clientId, provisioning.Secret))!);
+            cache.Invalidate();
+            using var afterRerun = Authorized((await cache.GetTokenAsync(CancellationToken.None))!);
             (await afterRerun.GetAsync($"{_fixture.BaseUrl}/admin/realms/{realm}")).StatusCode.Should().Be(HttpStatusCode.OK);
 
             // But not the test realm, which it did not create
@@ -136,9 +140,15 @@ public sealed class KeycloakProvisioningClientTests
             _fixture.BaseUrl, KeycloakFixture.TestRealmName, masterToken, adminClientId, CancellationToken.None);
         await _admin.AddServiceAccountRolesAsync(_fixture.BaseUrl, KeycloakFixture.TestRealmName, masterToken, adminClient.Id,
             KeycloakAdminHttpClient.RequiredRealmManagementRoles, CancellationToken.None);
-        var secret = await _admin.GetClientSecretAsync(
-            _fixture.BaseUrl, KeycloakFixture.TestRealmName, masterToken, adminClient.Id, CancellationToken.None);
-        using var client = Authorized((await NewTokenAsync(adminClientId, secret, KeycloakFixture.TestRealmName))!);
+        // GU-143: it signs in with the API's key, as the wizard configures it
+        await _fixture.UseSignedJwtAsync(KeycloakFixture.TestRealmName, adminClientId);
+        var options = _fixture.CreateRealmOptions();
+        options.AdminClientId = adminClientId;
+        var monitor = Substitute.For<IOptionsMonitor<KeycloakOptions>>();
+        monitor.CurrentValue.Returns(options);
+        monitor.OnChange(Arg.Any<Action<KeycloakOptions, string?>>()).Returns(Substitute.For<IDisposable>());
+        using var cache = new AdminTokenCache(monitor, _fixture.CreateClientAuthentication(monitor), NullLogger<AdminTokenCache>.Instance);
+        using var client = Authorized((await cache.GetTokenAsync(CancellationToken.None))!);
 
         var response = await client.PostAsJsonAsync($"{_fixture.BaseUrl}/admin/realms", new { realm = $"org-{Guid.NewGuid():N}", enabled = true });
 
@@ -148,36 +158,21 @@ public sealed class KeycloakProvisioningClientTests
     [Fact]
     public async Task ProvisioningTokenCache_NotConfigured_ReturnsNull()
     {
-        using var cache = CreateProvisioningCache(clientId: "", secret: "");
+        using var cache = CreateProvisioningCache(clientId: "");
 
         (await cache.GetTokenAsync(CancellationToken.None)).Should().BeNull();
     }
 
     private static string NewClientId() => $"provisioning-{Guid.NewGuid():N}"[..28];
 
-    private ProvisioningTokenCache CreateProvisioningCache(string clientId, string secret)
+    private ProvisioningTokenCache CreateProvisioningCache(string clientId)
     {
         var options = _fixture.CreateOptions();
         options.ProvisioningClientId = clientId;
-        options.ProvisioningClientSecret = secret;
         var monitor = Substitute.For<IOptionsMonitor<KeycloakOptions>>();
         monitor.CurrentValue.Returns(options);
         monitor.OnChange(Arg.Any<Action<KeycloakOptions, string?>>()).Returns(Substitute.For<IDisposable>());
-        return new ProvisioningTokenCache(_fixture.CreateHttpClientFactory(), monitor, NullLogger<AdminTokenCache>.Instance);
-    }
-
-    private async Task<string?> NewTokenAsync(string clientId, string secret, string realm = "master")
-    {
-        using var client = _fixture.CreateHttpClient();
-        var response = await client.PostAsync($"{_fixture.BaseUrl}/realms/{realm}/protocol/openid-connect/token",
-            new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["grant_type"] = "client_credentials",
-                ["client_id"] = clientId,
-                ["client_secret"] = secret
-            }));
-        response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("access_token").GetString();
+        return new ProvisioningTokenCache(monitor, _fixture.CreateClientAuthentication(monitor), NullLogger<AdminTokenCache>.Instance);
     }
 
     private HttpClient Authorized(string token)

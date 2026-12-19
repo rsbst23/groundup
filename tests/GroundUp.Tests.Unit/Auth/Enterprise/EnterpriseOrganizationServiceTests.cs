@@ -7,6 +7,7 @@ using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Core.Validators;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services;
+using GroundUp.Auth.Services.ClientKeys;
 using GroundUp.Auth.Services.Configuration;
 using GroundUp.Auth.Services.Enterprise;
 using GroundUp.Auth.Services.Invitations;
@@ -41,6 +42,7 @@ public sealed class EnterpriseOrganizationServiceTests
     private readonly IIdentityProviderAdminService _idpAdmin = Substitute.For<IIdentityProviderAdminService>();
     private readonly IIdentityProviderProvisioner _provisioner = Substitute.For<IIdentityProviderProvisioner>();
     private readonly IEnterpriseOrganizationRepository _repository = Substitute.For<IEnterpriseOrganizationRepository>();
+    private readonly IClientKeyRepository _clientKeys = Substitute.For<IClientKeyRepository>();
     private readonly IInvitationRepository _invitations = Substitute.For<IInvitationRepository>();
     private readonly IUserTenantRepository _memberships = Substitute.For<IUserTenantRepository>();
     private readonly IRoleRepository _roles = Substitute.For<IRoleRepository>();
@@ -108,6 +110,7 @@ public sealed class EnterpriseOrganizationServiceTests
         _invitations.AddAsync(Arg.Any<InvitationDto>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(ci => OperationResult<InvitationDto>.Ok(ci.Arg<InvitationDto>() with { Id = Guid.NewGuid() }, statusCode: 201));
 
+        _clientKeys.ListPublishedAsync(ClientKeyPurpose.KeycloakClients, Arg.Any<CancellationToken>()).Returns(Array.Empty<StoredClientKeyDto>());
         var keycloak = Substitute.For<IOptionsMonitor<KeycloakOptions>>();
         keycloak.CurrentValue.Returns(new KeycloakOptions { SharedRealmName = SharedRealm, AppClientId = "project-tracker-app" });
 
@@ -117,7 +120,7 @@ public sealed class EnterpriseOrganizationServiceTests
             _currentUser, _permissions, _users, _idpAdmin, _provisioner, _repository, _invitations, _memberships, firstAdmins, _grants,
             FlowHandlerTestDoubles.AccessRevoker(), new EnterpriseRealmSettingsResolver(_sessions, _settings), _settings, _unitOfWork, new CreateEnterpriseOrganizationDtoValidator(),
             new ReservedSlugs(applicationSlugs: ["projects"]), keycloak, Options.Create(new AuthOptions()),
-            NullLogger<EnterpriseOrganizationService>.Instance);
+            new PublishedClientKeys(_clientKeys), NullLogger<EnterpriseOrganizationService>.Instance);
     }
 
     private static CreateEnterpriseOrganizationDto Request(string slug = "acme") => new("Acme", slug, Email);

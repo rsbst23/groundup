@@ -27,7 +27,6 @@ public sealed class KeycloakIdentityProviderServiceTests
         InternalBaseUrl = "http://keycloak:8080",
         SharedRealmName = "groundup",
         AdminClientId = "admin-cli",
-        AdminClientSecret = "secret",
         PublicBaseUrl = "https://keycloak.example.com",
         AppClientId = "groundup-app"
     };
@@ -48,7 +47,7 @@ public sealed class KeycloakIdentityProviderServiceTests
         var jwksCache = new JwksCache(httpClientFactory);
         var logger = NullLogger<KeycloakIdentityProviderService>.Instance;
 
-        var service = new KeycloakIdentityProviderService(httpClientFactory, optionsMonitor, jwksCache, logger);
+        var service = new KeycloakIdentityProviderService(httpClientFactory, optionsMonitor, jwksCache, TestClientAuthentication.Create(httpClientFactory, optionsMonitor), logger);
         return (service, handler);
     }
 

@@ -121,8 +121,31 @@ public sealed class KeycloakAdminHttpClient
             removed.AddRange(clientMappings.Mappings.Select(r => $"{clientKey}/{r.Name}"));
         }
 
-        var secret = await GetClientSecretAsync(baseUrl, MasterRealm, accessToken, client.Id, ct);
-        return new ProvisioningClientResult(secret, Created: existing is null, added, removed);
+        return new ProvisioningClientResult(client.Id, Created: existing is null, added, removed);
+    }
+
+    /// <summary>Keycloak's signed-JWT client authenticator (GU-143).</summary>
+    public const string SignedJwtAuthenticator = "client-jwt";
+
+    /// <summary>
+    /// Makes a client confidential with signed-JWT authentication against <paramref name="jwks"/> inline (GU-143), the
+    /// rest of the client unchanged: Keycloak's PUT replaces the client, so it is read first. No secret is read or kept.
+    /// </summary>
+    public async Task ConfigureSignedJwtAsync(
+        string baseUrl, string realm, string accessToken, string clientInternalId, string jwks, CancellationToken ct)
+    {
+        var url = $"{baseUrl.TrimEnd('/')}/admin/realms/{Uri.EscapeDataString(realm)}/clients/{Uri.EscapeDataString(clientInternalId)}";
+        var client = await SendAsync<System.Text.Json.Nodes.JsonObject>(HttpMethod.Get, url, accessToken, null, ct)
+            ?? throw new HttpRequestException($"Keycloak did not return client {clientInternalId} in realm {realm}.");
+        client["publicClient"] = false;
+        client["clientAuthenticatorType"] = SignedJwtAuthenticator;
+        var attributes = client["attributes"] as System.Text.Json.Nodes.JsonObject ?? new System.Text.Json.Nodes.JsonObject();
+        client["attributes"] = attributes;
+        attributes["use.jwks.url"] = "false";
+        attributes["use.jwks.string"] = "true";
+        attributes["jwks.string"] = jwks;
+        await SendAsync<object>(HttpMethod.Put, url, accessToken, client, ct);
+        _logger.LogInformation("Client {ClientId} in realm {Realm} authenticates with the API's keys", client["clientId"]?.GetValue<string>(), realm);
     }
 
     private static object[] ToPayload(IEnumerable<KeycloakRoleRepresentation> roles)
@@ -446,37 +469,4 @@ public sealed class KeycloakAdminHttpClient
         }
     }
 
-    /// <summary>Retrieves the client secret for a confidential client.</summary>
-    public async Task<string> GetClientSecretAsync(
-        string baseUrl, string realm, string accessToken, string clientInternalId, CancellationToken ct)
-    {
-        var url = $"{baseUrl.TrimEnd('/')}/admin/realms/{Uri.EscapeDataString(realm)}/clients/{Uri.EscapeDataString(clientInternalId)}/client-secret";
-
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-
-        _logger.LogDebug("Retrieving client secret for client {ClientId}", clientInternalId);
-
-        using var response = await _http.SendAsync(request, ct);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            var body = await response.Content.ReadAsStringAsync(ct);
-            _logger.LogError(
-                "Failed to get client secret. Status: {StatusCode}, Body: {Body}",
-                (int)response.StatusCode, body);
-            throw new HttpRequestException(
-                $"Keycloak client-secret retrieval failed with status {(int)response.StatusCode}.",
-                inner: null,
-                statusCode: response.StatusCode);
-        }
-
-        var secretResponse = await response.Content.ReadFromJsonAsync<KeycloakClientSecretResponse>(JsonOptions, ct);
-        if (secretResponse is null || string.IsNullOrWhiteSpace(secretResponse.Value))
-        {
-            throw new HttpRequestException("Keycloak client-secret response did not contain a value.");
-        }
-
-        return secretResponse.Value;
-    }
 }

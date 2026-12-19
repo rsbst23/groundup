@@ -49,6 +49,10 @@ public static class KeycloakServiceCollectionExtensions
             .AddPolicyHandler((sp, _) => KeycloakRetryPolicy.Create(
                 sp.GetRequiredService<ILoggerFactory>().CreateLogger("GroundUp.Auth.Keycloak.HttpRetry")));
 
+        // GU-143: every client call signs an assertion with the API's key (no client secret)
+        services.AddSingleton<KeycloakIssuerCache>();
+        services.AddSingleton<KeycloakClientAuthentication>();
+
         // Singleton caches
         services.AddSingleton<AdminTokenCache>();
         services.AddSingleton<ProvisioningTokenCache>();
@@ -60,6 +64,8 @@ public static class KeycloakServiceCollectionExtensions
         services.AddScoped<IIdentityProviderAdminService, KeycloakIdentityProviderAdminService>();
         // Enterprise realms (GU-69): the only user of the provisioning credential
         services.AddScoped<IIdentityProviderProvisioner, KeycloakIdentityProviderProvisioner>();
+        // GU-143: writes the API's public keys into the clients; the rotation runs once this is registered
+        services.AddScoped<IClientKeyPublisher, KeycloakClientKeyPublisher>();
 
         // Singleton link builder
         services.AddSingleton<KeycloakAdminLinkBuilder>();

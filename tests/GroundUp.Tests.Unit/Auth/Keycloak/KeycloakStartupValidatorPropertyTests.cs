@@ -25,7 +25,6 @@ public sealed class KeycloakStartupValidatorPropertyTests
         KeycloakOptionsSetup.SettingKeys.SharedRealmName,
         KeycloakOptionsSetup.SettingKeys.InternalBaseUrl,
         KeycloakOptionsSetup.SettingKeys.AdminClientId,
-        KeycloakOptionsSetup.SettingKeys.AdminClientSecret,
         KeycloakOptionsSetup.SettingKeys.AppClientId
     };
 
@@ -47,7 +46,7 @@ public sealed class KeycloakStartupValidatorPropertyTests
 
     /// <summary>
     /// Property 3: For any subset of missing/invalid settings, the exception message names each missing key.
-    /// Generate random subsets of the 6 required settings to leave empty, verify the exception
+    /// Generate random subsets of the 5 required settings to leave empty, verify the exception
     /// enumerates each one.
     /// **Validates: Requirements 3.1, 3.2**
     /// </summary>
@@ -61,7 +60,6 @@ public sealed class KeycloakStartupValidatorPropertyTests
             SharedRealmName = subset.IncludeSharedRealmName ? "groundup" : "",
             InternalBaseUrl = subset.IncludeInternalBaseUrl ? "http://keycloak:8080" : "",
             AdminClientId = subset.IncludeAdminClientId ? "admin-cli" : "",
-            AdminClientSecret = subset.IncludeAdminClientSecret ? "secret123" : "",
             AppClientId = subset.IncludeAppClientId ? "groundup-app" : ""
         };
 
@@ -74,7 +72,6 @@ public sealed class KeycloakStartupValidatorPropertyTests
         if (!subset.IncludeSharedRealmName) expectedMissing.Add(KeycloakOptionsSetup.SettingKeys.SharedRealmName);
         if (!subset.IncludeInternalBaseUrl) expectedMissing.Add(KeycloakOptionsSetup.SettingKeys.InternalBaseUrl);
         if (!subset.IncludeAdminClientId) expectedMissing.Add(KeycloakOptionsSetup.SettingKeys.AdminClientId);
-        if (!subset.IncludeAdminClientSecret) expectedMissing.Add(KeycloakOptionsSetup.SettingKeys.AdminClientSecret);
         if (!subset.IncludeAppClientId) expectedMissing.Add(KeycloakOptionsSetup.SettingKeys.AppClientId);
 
         if (expectedMissing.Count == 0)
@@ -111,7 +108,6 @@ public sealed class KeycloakStartupValidatorPropertyTests
             SharedRealmName = "groundup",
             InternalBaseUrl = input.InternalBaseUrl,
             AdminClientId = "admin-cli",
-            AdminClientSecret = "secret123",
             AppClientId = "groundup-app"
         };
 
@@ -179,7 +175,6 @@ public sealed class KeycloakStartupValidatorPropertyTests
             SharedRealmName = subset.IncludeSharedRealmName ? "groundup" : "",
             InternalBaseUrl = subset.IncludeInternalBaseUrl ? "http://keycloak:8080" : "",
             AdminClientId = subset.IncludeAdminClientId ? "admin-cli" : "",
-            AdminClientSecret = subset.IncludeAdminClientSecret ? "secret123" : "",
             AppClientId = subset.IncludeAppClientId ? "groundup-app" : ""
         };
 
@@ -204,7 +199,6 @@ public sealed class KeycloakStartupValidatorPropertyTests
             SharedRealmName = "groundup",
             InternalBaseUrl = "http://keycloak:8080",
             AdminClientId = "admin-cli",
-            AdminClientSecret = "secret123",
             AppClientId = "groundup-app"
         };
 
@@ -230,7 +224,6 @@ public sealed class KeycloakStartupValidatorPropertyTests
             SharedRealmName = "groundup",
             InternalBaseUrl = "http://keycloak:8080",
             AdminClientId = "admin-cli",
-            AdminClientSecret = "secret123",
             AppClientId = "groundup-app"
         };
 
@@ -252,24 +245,22 @@ public sealed class MissingSettingsSubset
     public bool IncludeSharedRealmName { get; }
     public bool IncludeInternalBaseUrl { get; }
     public bool IncludeAdminClientId { get; }
-    public bool IncludeAdminClientSecret { get; }
     public bool IncludeAppClientId { get; }
 
     public MissingSettingsSubset(
         bool includePublicBaseUrl, bool includeSharedRealmName, bool includeInternalBaseUrl,
-        bool includeAdminClientId, bool includeAdminClientSecret, bool includeAppClientId)
+        bool includeAdminClientId, bool includeAppClientId)
     {
         IncludePublicBaseUrl = includePublicBaseUrl;
         IncludeSharedRealmName = includeSharedRealmName;
         IncludeInternalBaseUrl = includeInternalBaseUrl;
         IncludeAdminClientId = includeAdminClientId;
-        IncludeAdminClientSecret = includeAdminClientSecret;
         IncludeAppClientId = includeAppClientId;
     }
 
     public override string ToString() =>
         $"Pub={IncludePublicBaseUrl}, Realm={IncludeSharedRealmName}, Int={IncludeInternalBaseUrl}, " +
-        $"AdminId={IncludeAdminClientId}, AdminSec={IncludeAdminClientSecret}, App={IncludeAppClientId}";
+        $"AdminId={IncludeAdminClientId}, App={IncludeAppClientId}";
 }
 
 /// <summary>
@@ -303,11 +294,10 @@ public static class StartupValidatorArbitraries
                   from realm in Arb.Generate<bool>()
                   from intern in Arb.Generate<bool>()
                   from adminId in Arb.Generate<bool>()
-                  from adminSec in Arb.Generate<bool>()
                   from app in Arb.Generate<bool>()
                   // Ensure at least one is missing to make the test interesting
-                  where !(pub && realm && intern && adminId && adminSec && app)
-                  select new MissingSettingsSubset(pub, realm, intern, adminId, adminSec, app);
+                  where !(pub && realm && intern && adminId && app)
+                  select new MissingSettingsSubset(pub, realm, intern, adminId, app);
 
         return Arb.From(gen);
     }

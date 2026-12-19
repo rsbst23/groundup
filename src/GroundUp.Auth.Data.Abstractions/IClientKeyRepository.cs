@@ -47,6 +47,12 @@ public interface IClientKeyRepository
     /// </summary>
     Task<bool> EraseAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Active → Retired at once, erasing the provider's reference, for an Active key that cannot sign any more (its
+    /// encryption key changed or its provider is gone, G3), so a new one can take its place. False when there is none.
+    /// </summary>
+    Task<bool> RetireActiveAsync(ClientKeyPurpose purpose, DateTime at, CancellationToken cancellationToken = default);
+
     /// <summary>On the Active key <paramref name="activeId"/>: the time of a check of every client and how many were behind.</summary>
     Task RecordVerificationAsync(Guid activeId, DateTime at, int targetsBehind, CancellationToken cancellationToken = default);
 }

@@ -75,10 +75,19 @@ public sealed class EnterpriseRealmProvisioningTests
     }
 
     [Fact]
-    public void BuildAppClient_PublicPkceStandardFlowOnly_ExactAddresses()
+    public void BuildAppClient_ConfidentialSignedJwt_PkceStandardFlowOnly_ExactAddresses()
     {
+        var key = new JsonWebKeyDto("EC", "kid-1", "ES256", Crv: "P-256", X: "x", Y: "y");
         var client = KeycloakIdentityProviderProvisioner.BuildAppClient(new AppClientSpec(
-            "app", ["http://acme.localhost:5173/auth/callback"], ["http://acme.localhost:5173/"], ["http://acme.localhost:5173"]));
+            "app", ["http://acme.localhost:5173/auth/callback"], ["http://acme.localhost:5173/"], ["http://acme.localhost:5173"], [key]));
+        // GU-143: the API authenticates with its published keys, inline; no secret, no JWKS URL
+        client["publicClient"]!.GetValue<bool>().Should().BeFalse();
+        client["clientAuthenticatorType"]!.GetValue<string>().Should().Be("client-jwt");
+        client["attributes"]!["use.jwks.string"]!.GetValue<string>().Should().Be("true");
+        client["attributes"]!["use.jwks.url"]!.GetValue<string>().Should().Be("false");
+        client["attributes"]!["jwks.string"]!.GetValue<string>().Should().Be("""{"keys":[{"kty":"EC","kid":"kid-1","alg":"ES256","crv":"P-256","x":"x","y":"y","use":"sig"}]}""");
+        client["attributes"]!.AsObject().ContainsKey("token.endpoint.auth.signing.alg").Should().BeFalse("both algorithms work during a switch");
+        client.ContainsKey("secret").Should().BeFalse();
 
         client["standardFlowEnabled"]!.GetValue<bool>().Should().BeTrue();
         client["implicitFlowEnabled"]!.GetValue<bool>().Should().BeFalse();

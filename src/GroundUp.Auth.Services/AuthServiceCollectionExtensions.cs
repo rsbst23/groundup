@@ -288,6 +288,9 @@ public static class AuthServiceCollectionExtensions
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ClientKeyRotator>>(),
             sp.GetService<IClientKeyPublisher>()));
         services.AddHostedService<ClientKeyRotationSweeper>();
+        services.AddScoped<PublishedClientKeys>();
+        // The setup wizard (GroundUp.Services) reaches the keys through this Core seam
+        services.AddScoped<ISetupClientKeys, SetupClientKeys>();
         services.AddHostedService<ReservedSlugStartupCheck>();
     }
 }

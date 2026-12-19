@@ -27,7 +27,6 @@ public sealed class AdminTokenCachePropertyTests
         InternalBaseUrl = "http://keycloak:8080",
         SharedRealmName = "groundup",
         AdminClientId = "admin-cli",
-        AdminClientSecret = "super-secret-password-123",
         PublicBaseUrl = "https://keycloak.example.com",
         AppClientId = "groundup-app"
     };
@@ -46,7 +45,7 @@ public sealed class AdminTokenCachePropertyTests
 
         var logger = NullLoggerFactory.Instance.CreateLogger<AdminTokenCache>();
 
-        var cache = new AdminTokenCache(httpClientFactory, optionsMonitor, logger);
+        var cache = new AdminTokenCache(optionsMonitor, TestClientAuthentication.Create(httpClientFactory, optionsMonitor), logger);
         return (cache, handler);
     }
 
@@ -91,8 +90,8 @@ public sealed class AdminTokenCachePropertyTests
     }
 
     /// <summary>
-    /// Property 11: When token acquisition fails, the error message (exception/log) never contains
-    /// the AdminClientSecret value.
+    /// Property 11: When token acquisition fails, no log line contains the signed client assertion
+    /// (GU-143: there is no secret; the assertion is the credential of the request).
     /// **Validates: Requirement 8.4**
     /// </summary>
     [Property(MaxTest = 20, Arbitrary = new[] { typeof(AdminTokenCacheArbitraries) },
@@ -112,13 +111,13 @@ public sealed class AdminTokenCachePropertyTests
         var optionsMonitor = Substitute.For<IOptionsMonitor<KeycloakOptions>>();
         optionsMonitor.CurrentValue.Returns(ValidOptions);
 
-        using var cache = new AdminTokenCache(httpClientFactory, optionsMonitor, logger);
+        using var cache = new AdminTokenCache(optionsMonitor, TestClientAuthentication.Create(httpClientFactory, optionsMonitor), logger);
 
         var token = cache.GetTokenAsync(CancellationToken.None).GetAwaiter().GetResult();
 
         // Secret should never appear in any log message
         var secretExposed = logMessages.Any(msg =>
-            msg.Contains(ValidOptions.AdminClientSecret, StringComparison.OrdinalIgnoreCase));
+            msg.Contains(TestClientAuthentication.Assertion, StringComparison.Ordinal));
 
         return (!secretExposed).ToProperty();
     }
@@ -144,7 +143,7 @@ public sealed class AdminTokenCachePropertyTests
 
         var logger = NullLoggerFactory.Instance.CreateLogger<AdminTokenCache>();
 
-        using var cache = new AdminTokenCache(httpClientFactory, optionsMonitor, logger);
+        using var cache = new AdminTokenCache(optionsMonitor, TestClientAuthentication.Create(httpClientFactory, optionsMonitor), logger);
 
         // First call
         var token1 = await cache.GetTokenAsync(CancellationToken.None);

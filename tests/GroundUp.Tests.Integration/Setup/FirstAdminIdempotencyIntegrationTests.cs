@@ -270,20 +270,6 @@ public sealed class FirstAdminIdempotencyIntegrationTests : IAsyncLifetime
             IsSecret: false,
             IsEncrypted: false));
 
-        await settingsService.EnsureDefinitionAsync(new EnsureSettingDefinitionRequest(
-            Key: "auth.keycloak.admin-client-secret",
-            DataType: SettingDataType.String,
-            DefaultValue: "",
-            DisplayName: "Admin Client Secret",
-            Description: null,
-            Category: null,
-            GroupKey: "groundup.setup",
-            GroupDisplayName: "Setup",
-            AllowedLevelKeys: new[] { ScopeLevelKeys.System },
-            IsRequired: true,
-            IsSecret: true,
-            IsEncrypted: true));
-
         // Get the system level ID to persist values
         var dbContext = scope.ServiceProvider.GetRequiredService<HostDbContext>();
         var systemLevel = await dbContext.Set<ScopeLevel>()
@@ -291,8 +277,6 @@ public sealed class FirstAdminIdempotencyIntegrationTests : IAsyncLifetime
 
         await settingsService.SetAsync(
             "auth.keycloak.admin-client-id", "groundup-admin-client", systemLevel.Id, null);
-        await settingsService.SetAsync(
-            "auth.keycloak.admin-client-secret", "test-client-secret-value", systemLevel.Id, null);
     }
 
     #endregion

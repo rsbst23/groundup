@@ -107,10 +107,12 @@ public sealed class KeycloakCodeExchangeTests
     private KeycloakIdentityProviderService CreateService()
     {
         var factory = _fixture.CreateHttpClientFactory();
+        var monitor = _fixture.CreateRealmOptionsMonitor();
         return new KeycloakIdentityProviderService(
             factory,
-            _fixture.CreateRealmOptionsMonitor(),
+            monitor,
             new JwksCache(factory),
+            _fixture.CreateClientAuthentication(monitor),
             NullLogger<KeycloakIdentityProviderService>.Instance);
     }
 

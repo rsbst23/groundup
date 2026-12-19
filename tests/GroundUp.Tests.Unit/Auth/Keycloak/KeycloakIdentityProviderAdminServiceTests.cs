@@ -28,7 +28,6 @@ public sealed class KeycloakIdentityProviderAdminServiceTests
         InternalBaseUrl = "http://keycloak:8080",
         SharedRealmName = "groundup",
         AdminClientId = "admin-cli",
-        AdminClientSecret = "secret",
         PublicBaseUrl = "https://keycloak.example.com",
         AppClientId = "groundup-app"
     };
@@ -60,7 +59,7 @@ public sealed class KeycloakIdentityProviderAdminServiceTests
             .Returns(Substitute.For<IDisposable>());
 
         var tokenCacheLogger = NullLogger<AdminTokenCache>.Instance;
-        var adminTokenCache = new AdminTokenCache(httpClientFactory, optionsMonitor, tokenCacheLogger);
+        var adminTokenCache = new AdminTokenCache(optionsMonitor, TestClientAuthentication.Create(httpClientFactory, optionsMonitor), tokenCacheLogger);
 
         var logger = NullLogger<KeycloakIdentityProviderAdminService>.Instance;
 
@@ -236,7 +235,7 @@ public sealed class KeycloakIdentityProviderAdminServiceTests
             .Returns(Substitute.For<IDisposable>());
 
         var tokenCacheLogger = NullLogger<AdminTokenCache>.Instance;
-        var adminTokenCache = new AdminTokenCache(httpClientFactory, optionsMonitor, tokenCacheLogger);
+        var adminTokenCache = new AdminTokenCache(optionsMonitor, TestClientAuthentication.Create(httpClientFactory, optionsMonitor), tokenCacheLogger);
 
         var logger = NullLogger<KeycloakIdentityProviderAdminService>.Instance;
 

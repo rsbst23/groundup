@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using GroundUp.Auth.Core.Dtos;
+using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Keycloak.Models;
 using GroundUp.Auth.Services;
 using GroundUp.Auth.Services.Configuration;
@@ -23,6 +24,7 @@ internal sealed class KeycloakIdentityProviderService : IIdentityProviderService
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IOptionsMonitor<KeycloakOptions> _options;
     private readonly JwksCache _jwksCache;
+    private readonly KeycloakClientAuthentication _clientAuthentication;
     private readonly ILogger<KeycloakIdentityProviderService> _logger;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -36,16 +38,19 @@ internal sealed class KeycloakIdentityProviderService : IIdentityProviderService
     /// <param name="httpClientFactory">The HTTP client factory for creating named clients.</param>
     /// <param name="options">The options monitor providing current Keycloak configuration.</param>
     /// <param name="jwksCache">The per-issuer JWKS key cache.</param>
+    /// <param name="clientAuthentication">Authenticates the API as the app client (GU-143, <c>private_key_jwt</c>).</param>
     /// <param name="logger">The logger instance.</param>
     public KeycloakIdentityProviderService(
         IHttpClientFactory httpClientFactory,
         IOptionsMonitor<KeycloakOptions> options,
         JwksCache jwksCache,
+        KeycloakClientAuthentication clientAuthentication,
         ILogger<KeycloakIdentityProviderService> logger)
     {
         _httpClientFactory = httpClientFactory;
         _options = options;
         _jwksCache = jwksCache;
+        _clientAuthentication = clientAuthentication;
         _logger = logger;
     }
 
@@ -61,14 +66,11 @@ internal sealed class KeycloakIdentityProviderService : IIdentityProviderService
         var effectiveRealm = realm ?? opts.SharedRealmName;
         var effectiveClientId = clientId ?? opts.AppClientId;
 
-        var tokenUrl = $"{opts.InternalBaseUrl.TrimEnd('/')}/realms/{effectiveRealm}/protocol/openid-connect/token";
-
         var formParams = new Dictionary<string, string>
         {
             ["grant_type"] = "authorization_code",
             ["code"] = code,
-            ["redirect_uri"] = redirectUri,
-            ["client_id"] = effectiveClientId
+            ["redirect_uri"] = redirectUri
         };
 
         if (codeVerifier is not null)
@@ -76,21 +78,27 @@ internal sealed class KeycloakIdentityProviderService : IIdentityProviderService
             formParams["code_verifier"] = codeVerifier;
         }
 
-        var client = _httpClientFactory.CreateClient("KeycloakIdp");
-        var content = new FormUrlEncodedContent(formParams);
+        // GU-143: the API proves it is the app client with a signed assertion; a stolen code alone is useless
+        var response = await _clientAuthentication.PostAsync(
+            "KeycloakIdp", effectiveRealm, KeycloakClientAuthentication.TokenEndpoint, effectiveClientId,
+            ClientKeyPurpose.KeycloakClients, formParams, CancellationToken.None);
 
-        var response = await client.PostAsync(tokenUrl, content);
+        if (response.Failure is { } failure)
+        {
+            _logger.LogWarning("Token exchange for realm {Realm} was not made: {Reason}", effectiveRealm, failure.Message);
+            return null;
+        }
 
-        if (!response.IsSuccessStatusCode)
+        if (!response.IsSuccess)
         {
             _logger.LogDebug(
                 "Token exchange returned non-success status {StatusCode} for realm {Realm}",
-                (int)response.StatusCode,
+                (int?)response.Status,
                 effectiveRealm);
             return null;
         }
 
-        var tokenResponse = await response.Content.ReadFromJsonAsync<KeycloakTokenResponse>(JsonOptions);
+        var tokenResponse = JsonSerializer.Deserialize<KeycloakTokenResponse>(response.Body!, JsonOptions);
 
         if (tokenResponse is null || string.IsNullOrWhiteSpace(tokenResponse.AccessToken))
         {

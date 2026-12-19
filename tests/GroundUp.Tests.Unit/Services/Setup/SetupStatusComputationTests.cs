@@ -506,7 +506,7 @@ public sealed class SetupStatusComputationTests : IDisposable
                 .Returns(Task.FromResult(OperationResult<string>.Ok((string)null!)));
         }
 
-        // Keycloak bootstrap: admin-client-id and admin-client-secret must be non-null/non-empty
+        // Keycloak bootstrap: admin-client-id must be non-null/non-empty (GU-143: there is no secret; its stub is unused)
         if (keycloak)
         {
             _settingsService.GetAsync<string>("auth.keycloak.admin-client-id", Arg.Any<CancellationToken>())

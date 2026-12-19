@@ -43,13 +43,10 @@ public sealed record KeycloakClientMappingsRepresentation(
     IReadOnlyList<KeycloakRoleRepresentation> Mappings);
 
 /// <summary>
-/// The provisioning client after <see cref="KeycloakAdminHttpClient.EnsureProvisioningClientAsync"/>: its secret,
-/// whether the call created it, and the role changes the call made (empty when it was already right).
+/// The provisioning client after <see cref="KeycloakAdminHttpClient.EnsureProvisioningClientAsync"/>: its internal id
+/// (to configure it), whether the call created it, and the role changes the call made (empty when it was already right).
+/// It has no secret to keep: it signs in with the API's provisioning key (GU-143).
 /// </summary>
 public sealed record ProvisioningClientResult(
-    string Secret, bool Created, IReadOnlyList<string> RolesAdded, IReadOnlyList<string> RolesRemoved);
+    string ClientInternalId, bool Created, IReadOnlyList<string> RolesAdded, IReadOnlyList<string> RolesRemoved);
 
-/// <summary>Client secret response.</summary>
-public sealed record KeycloakClientSecretResponse(
-    [property: System.Text.Json.Serialization.JsonPropertyName("value")]
-    string Value);
