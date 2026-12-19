@@ -31,7 +31,7 @@ The same people as the API guide.
 | Name | Email | Password | Role in this script |
 |---|---|---|---|
 | **Sam** | `robertsbeck1979+admin@gmail.com` | `Admin123!Admin` | The system administrator (System Admin), created by the setup wizard's first-admin step. |
-| **Alice** | `robertsbeck1979+testuser@gmail.com` | `Test123!` | Founds `My Test Org`; its Tenant Admin. |
+| **Alice** | `robertsbeck1979+alice@gmail.com` | `Test123!` | Founds `My Test Org`; its Tenant Admin. |
 | **Bob** | `robertsbeck1979+member@gmail.com` | `Test123!` | A regular member. |
 | **Carol** | `robertsbeck1979+invitee@gmail.com` | `Test123!` | Has no account until Alice invites her. |
 
@@ -213,7 +213,7 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 
 **Prerequisites**
 - **Setup:** S0 only. The part creates its own people and organizations.
-- **Also:** `robertsbeck1979+testuser@gmail.com` (Alice) and `robertsbeck1979+member@gmail.com` (Bob) must not exist yet. ⏸ **Ask the person** for a fresh reset, or the API guide's "Resetting a Test User" for both ([MANUAL_TESTING.md](../../.kiro/specs/phase-10c-auth-dispatcher/MANUAL_TESTING.md), including deleting them in Keycloak). `default-tenant-slug` must be empty (⏸ the person: the API guide's Recipe 3 with `''`, then restart the app).
+- **Also:** `robertsbeck1979+alice@gmail.com` (Alice) and `robertsbeck1979+member@gmail.com` (Bob) must not exist yet. ⏸ **Ask the person** for a fresh reset, or the API guide's "Resetting a Test User" for both ([MANUAL_TESTING.md](../../.kiro/specs/phase-10c-auth-dispatcher/MANUAL_TESTING.md), including deleting them in Keycloak). `default-tenant-slug` must be empty (⏸ the person: the API guide's Recipe 3 with `''`, then restart the app).
 - **Starting mid-part:** 3.1 to 3.9 build on each other; run them in order. 3.10 alone needs only S1 (any founder, signed in with a password).
 
 **Where things are:**
@@ -237,8 +237,8 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 
 ### 3.1 Alice signs up and creates an organization
 1. Signed out, open **Session**. Type `My Test Org` in **Organization name** and click **Sign up and create it**.
-2. Keycloak opens its **registration** form. Register `robertsbeck1979+testuser@gmail.com` / `Test123!`, first name `Test`, last name `User`.
-3. **Expected:** the Session page says "Signed in". Session details: email `robertsbeck1979+testuser@gmail.com`, current tenant **My Test Org**, role **TenantAdmin**. **Your organizations** lists My Test Org as current.
+2. Keycloak opens its **registration** form. Register `robertsbeck1979+alice@gmail.com` / `Test123!`, first name `Test`, last name `User`.
+3. **Expected:** the Session page says "Signed in". Session details: email `robertsbeck1979+alice@gmail.com`, current tenant **My Test Org**, role **TenantAdmin**. **Your organizations** lists My Test Org as current.
 
 ### 3.2 Alice logs in (one membership)
 1. Profile menu › **Sign out**, then open `/my-test-org/admin/members` and click **Sign in**. Sign in as Alice.
