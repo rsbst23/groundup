@@ -70,8 +70,10 @@ describe('the gear (GU-117)', () => {
       'Settings',
       'Settings definitions',
       'Organizations',
+      'Sign-in keys',
     ]);
     expect(systemItems(me({ isSystemAdmin: true, allPermissions: true }))[5]?.href).toBe('/system/admin/organizations');
+    expect(systemItems(me({ isSystemAdmin: true, allPermissions: true }))[6]?.href).toBe('/system/admin/sign-in-keys');
     expect(developerItems(false)).toEqual([]);
     expect(labels(developerItems(true))).toEqual(['Setup', 'Diagnostics', 'Mailbox']);
   });

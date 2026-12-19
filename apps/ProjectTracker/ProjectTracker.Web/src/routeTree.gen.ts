@@ -34,6 +34,7 @@ import { Route as OrgProjectsKeyRouteImport } from './routes/$org/projects.$key'
 import { Route as SystemAdminMembersRouteImport } from './routes/system/admin.members'
 import { Route as SystemAdminOrganizationsRouteImport } from './routes/system/admin.organizations'
 import { Route as SystemAdminSettingsDefinitionsRouteImport } from './routes/system/admin.settings-definitions'
+import { Route as SystemAdminSignInKeysRouteImport } from './routes/system/admin.sign-in-keys'
 import { Route as OrgAdminPoliciesIndexRouteImport } from './routes/$org/admin.policies.index'
 import { Route as OrgAdminPoliciesPolicyIdRouteImport } from './routes/$org/admin.policies.$policyId'
 import { Route as OrgAdminRolesIndexRouteImport } from './routes/$org/admin.roles.index'
@@ -187,6 +188,11 @@ const SystemAdminSettingsDefinitionsRoute =
     path: '/admin/settings-definitions',
     getParentRoute: () => SystemRoute,
   } as any)
+const SystemAdminSignInKeysRoute = SystemAdminSignInKeysRouteImport.update({
+  id: '/admin/sign-in-keys',
+  path: '/admin/sign-in-keys',
+  getParentRoute: () => SystemRoute,
+} as any)
 const OrgAdminPoliciesIndexRoute = OrgAdminPoliciesIndexRouteImport.update({
   id: '/admin/policies/',
   path: '/admin/policies/',
@@ -355,6 +361,7 @@ export interface FileRoutesByFullPath {
   '/system/admin/members': typeof SystemAdminMembersRoute
   '/system/admin/organizations': typeof SystemAdminOrganizationsRoute
   '/system/admin/settings-definitions': typeof SystemAdminSettingsDefinitionsRoute
+  '/system/admin/sign-in-keys': typeof SystemAdminSignInKeysRoute
   '/$org/projects/': typeof OrgProjectsIndexRoute
   '/$org/admin/policies/$policyId': typeof OrgAdminPoliciesPolicyIdRoute
   '/$org/admin/roles/$roleId': typeof OrgAdminRolesRoleIdRoute
@@ -404,6 +411,7 @@ export interface FileRoutesByTo {
   '/system/admin/members': typeof SystemAdminMembersRoute
   '/system/admin/organizations': typeof SystemAdminOrganizationsRoute
   '/system/admin/settings-definitions': typeof SystemAdminSettingsDefinitionsRoute
+  '/system/admin/sign-in-keys': typeof SystemAdminSignInKeysRoute
   '/$org/projects': typeof OrgProjectsIndexRoute
   '/$org/admin/policies/$policyId': typeof OrgAdminPoliciesPolicyIdRoute
   '/$org/admin/roles/$roleId': typeof OrgAdminRolesRoleIdRoute
@@ -457,6 +465,7 @@ export interface FileRoutesById {
   '/system/admin/members': typeof SystemAdminMembersRoute
   '/system/admin/organizations': typeof SystemAdminOrganizationsRoute
   '/system/admin/settings-definitions': typeof SystemAdminSettingsDefinitionsRoute
+  '/system/admin/sign-in-keys': typeof SystemAdminSignInKeysRoute
   '/$org/projects/': typeof OrgProjectsIndexRoute
   '/$org/admin/policies/$policyId': typeof OrgAdminPoliciesPolicyIdRoute
   '/$org/admin/roles/$roleId': typeof OrgAdminRolesRoleIdRoute
@@ -511,6 +520,7 @@ export interface FileRouteTypes {
     | '/system/admin/members'
     | '/system/admin/organizations'
     | '/system/admin/settings-definitions'
+    | '/system/admin/sign-in-keys'
     | '/$org/projects/'
     | '/$org/admin/policies/$policyId'
     | '/$org/admin/roles/$roleId'
@@ -560,6 +570,7 @@ export interface FileRouteTypes {
     | '/system/admin/members'
     | '/system/admin/organizations'
     | '/system/admin/settings-definitions'
+    | '/system/admin/sign-in-keys'
     | '/$org/projects'
     | '/$org/admin/policies/$policyId'
     | '/$org/admin/roles/$roleId'
@@ -612,6 +623,7 @@ export interface FileRouteTypes {
     | '/system/admin/members'
     | '/system/admin/organizations'
     | '/system/admin/settings-definitions'
+    | '/system/admin/sign-in-keys'
     | '/$org/projects/'
     | '/$org/admin/policies/$policyId'
     | '/$org/admin/roles/$roleId'
@@ -827,6 +839,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/settings-definitions'
       fullPath: '/system/admin/settings-definitions'
       preLoaderRoute: typeof SystemAdminSettingsDefinitionsRouteImport
+      parentRoute: typeof SystemRoute
+    }
+    '/system/admin/sign-in-keys': {
+      id: '/system/admin/sign-in-keys'
+      path: '/admin/sign-in-keys'
+      fullPath: '/system/admin/sign-in-keys'
+      preLoaderRoute: typeof SystemAdminSignInKeysRouteImport
       parentRoute: typeof SystemRoute
     }
     '/$org/admin/policies/': {
@@ -1095,6 +1114,7 @@ interface SystemRouteChildren {
   SystemAdminMembersRoute: typeof SystemAdminMembersRoute
   SystemAdminOrganizationsRoute: typeof SystemAdminOrganizationsRoute
   SystemAdminSettingsDefinitionsRoute: typeof SystemAdminSettingsDefinitionsRoute
+  SystemAdminSignInKeysRoute: typeof SystemAdminSignInKeysRoute
   SystemAdminPoliciesPolicyIdRoute: typeof SystemAdminPoliciesPolicyIdRoute
   SystemAdminRolesRoleIdRoute: typeof SystemAdminRolesRoleIdRoute
   SystemAdminSettingsSettingKeyRoute: typeof SystemAdminSettingsSettingKeyRoute
@@ -1108,6 +1128,7 @@ const SystemRouteChildren: SystemRouteChildren = {
   SystemAdminMembersRoute: SystemAdminMembersRoute,
   SystemAdminOrganizationsRoute: SystemAdminOrganizationsRoute,
   SystemAdminSettingsDefinitionsRoute: SystemAdminSettingsDefinitionsRoute,
+  SystemAdminSignInKeysRoute: SystemAdminSignInKeysRoute,
   SystemAdminPoliciesPolicyIdRoute: SystemAdminPoliciesPolicyIdRoute,
   SystemAdminRolesRoleIdRoute: SystemAdminRolesRoleIdRoute,
   SystemAdminSettingsSettingKeyRoute: SystemAdminSettingsSettingKeyRoute,

@@ -52,9 +52,9 @@ Requirements and design approved (2026-12-18), with the gap analysis (design §1
   - [x] 8.1 `ClientKeyAdministrationService` (list, rotate with `immediately`, import, System Admin only) and `SystemClientKeysController` (design §7, §8)
   - [x] 8.2 `ClientKeysHealthCheck` (table only: no Active key, keys out of step with "run keycloak-bootstrap again", rotation stuck, a key near or past its date) (design §8, G2, G11)
   - [x] 8.3 API integration: System Admin only, no private material in any response, import refusals and the duplicate check, the health states
-- [ ] 9. Project Tracker
-  - [ ] 9.1 System › **Sign-in keys**: the list, **Rotate now** (immediately behind a confirmation), **Import a key** with the warning (Requirement 9.4)
-  - [ ] 9.2 Vitest for the page's helpers; an e2e spec: Sam rotates and every other spec still signs in
+- [x] 9. Project Tracker
+  - [x] 9.1 System › **Sign-in keys**: the list, **Rotate now** (immediately behind a confirmation), **Import a key** with the warning (Requirement 9.4)
+  - [x] 9.2 Vitest for the page's helpers; an e2e spec: Sam rotates and every other spec still signs in
 - [ ] 10. Walkthrough and docs
   - [ ] 10.1 TESTING.md Part 17 "Sign-in keys" (Sample data and Diagnostics become 18 and 19), with recovery by running `keycloak-bootstrap` again (G2)
   - [ ] 10.2 ARCHITECTURE.md (signed client authentication, the keys table and providers, rotation, PAR, the master key and backups, G4); BUILD_PHASES.md; Jira comment on GU-143
