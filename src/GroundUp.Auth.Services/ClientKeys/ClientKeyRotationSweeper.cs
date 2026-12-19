@@ -119,18 +119,14 @@ public sealed class ClientKeyRotationSweeper : BackgroundService
     /// <summary>One Warning a day per key GroundUp cannot replace itself, from <c>warning-days</c> before its date (Requirement 5.6).</summary>
     private async Task WarnAsync(IServiceProvider services, DateTime now, CancellationToken cancellationToken)
     {
-        var settings = services.GetRequiredService<ISettingsService>();
-        var warningDays = await settings.GetAsync<int>(ClientKeySettingKeys.WarningDays, cancellationToken);
-        var window = TimeSpan.FromDays(Math.Clamp(
-            warningDays.Success && warningDays.Data > 0 ? warningDays.Data : ClientKeySettingKeys.WarningDaysDefault,
-            ClientKeySettingKeys.WarningDaysMin, ClientKeySettingKeys.WarningDaysMax));
+        var warningDays = await ClientKeyDueDates.WarningDaysAsync(services.GetRequiredService<ISettingsService>(), cancellationToken);
         var keys = services.GetRequiredService<IClientKeyRepository>();
         var today = DateOnly.FromDateTime(now);
 
         foreach (var purpose in new[] { ClientKeyPurpose.KeycloakClients, ClientKeyPurpose.Provisioning })
         {
             var active = await keys.GetActiveAsync(purpose, cancellationToken);
-            if (active is null || !NeedsAPerson(active) || active.RotationDueAt - now > window)
+            if (active is null || !ClientKeyDueDates.NeedsReplacement(active, now, warningDays))
             {
                 continue;
             }
@@ -156,7 +152,4 @@ public sealed class ClientKeyRotationSweeper : BackgroundService
         }
     }
 
-    // Generated Keycloak-client keys rotate themselves; an imported key and the provisioning client's key need a person
-    private static bool NeedsAPerson(StoredClientKeyDto key)
-        => key.Purpose == ClientKeyPurpose.Provisioning || key.Origin == ClientKeyOrigin.Imported;
 }

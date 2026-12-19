@@ -48,10 +48,10 @@ Requirements and design approved (2026-12-18), with the gap analysis (design §1
 
 ## PR 4: administration and the walkthrough
 
-- [ ] 8. The admin API and the health check
-  - [ ] 8.1 `ClientKeyAdministrationService` (list, rotate with `immediately`, import, System Admin only) and `SystemClientKeysController` (design §7, §8)
-  - [ ] 8.2 `ClientKeysHealthCheck` (table only: no Active key, keys out of step with "run keycloak-bootstrap again", rotation stuck, a key near or past its date) (design §8, G2, G11)
-  - [ ] 8.3 API integration: System Admin only, no private material in any response, import refusals and the duplicate check, the health states
+- [x] 8. The admin API and the health check
+  - [x] 8.1 `ClientKeyAdministrationService` (list, rotate with `immediately`, import, System Admin only) and `SystemClientKeysController` (design §7, §8)
+  - [x] 8.2 `ClientKeysHealthCheck` (table only: no Active key, keys out of step with "run keycloak-bootstrap again", rotation stuck, a key near or past its date) (design §8, G2, G11)
+  - [x] 8.3 API integration: System Admin only, no private material in any response, import refusals and the duplicate check, the health states
 - [ ] 9. Project Tracker
   - [ ] 9.1 System › **Sign-in keys**: the list, **Rotate now** (immediately behind a confirmation), **Import a key** with the warning (Requirement 9.4)
   - [ ] 9.2 Vitest for the page's helpers; an e2e spec: Sam rotates and every other spec still signs in
