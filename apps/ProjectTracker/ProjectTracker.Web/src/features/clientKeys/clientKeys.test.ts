@@ -39,10 +39,12 @@ describe('keyNote', () => {
     expect(keyNote(key({ origin: ClientKeyOrigin.Imported, needsReplacement: true }))).toContain('import its replacement');
   });
 
-  it('sends the provisioning key to the setup step', () => {
+  it('sends the provisioning key to the repair', () => {
     const provisioning = key({ purpose: ClientKeyPurpose.Provisioning });
-    expect(keyNote(provisioning)).toBe('Replaced by the setup step keycloak-bootstrap; due 2027-03-01.');
-    expect(keyNote({ ...provisioning, needsReplacement: true })).toContain('replaceProvisioningKey');
+    expect(keyNote(provisioning)).toBe('Replaced with Repair with Keycloak admin; due 2027-03-01.');
+    expect(keyNote({ ...provisioning, needsReplacement: true })).toBe(
+      'Due 2027-03-01: use Repair with Keycloak admin and give the provisioning client a new key.',
+    );
   });
 
   it('explains New, Retiring and Retired', () => {
@@ -51,9 +53,9 @@ describe('keyNote', () => {
     expect(keyNote(key({ status: ClientKeyStatus.Retired }))).toBe('Removed from every client.');
   });
 
-  it('says an erased provisioning key stays on its client until the setup step runs (G10)', () => {
+  it('says an erased provisioning key stays on its client until the next repair (G10)', () => {
     const erased = key({ purpose: ClientKeyPurpose.Provisioning, status: ClientKeyStatus.Retiring, privateKeyErased: true });
-    expect(keyNote(erased)).toContain('until the setup step keycloak-bootstrap runs again');
+    expect(keyNote(erased)).toContain('until the next Repair with Keycloak admin');
   });
 });
 
@@ -73,7 +75,7 @@ describe('clientCheck', () => {
     const one = clientCheck(overview({ lastVerifiedAt: '2026-12-02T00:00:00Z', targetsBehind: 1 }), time);
     expect(one.warning).toBe(true);
     expect(one.text).toMatch(/^1 client did not/);
-    expect(one.text).toContain('keycloak-bootstrap');
+    expect(one.text).toContain('Repair with Keycloak admin');
     expect(clientCheck(overview({ lastVerifiedAt: '2026-12-02T00:00:00Z', targetsBehind: 3 }), time).text).toMatch(/^3 clients did not/);
   });
 });

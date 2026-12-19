@@ -16,8 +16,9 @@ import { getClientKeys } from '../../api/clientKeys';
 import { clientKeyOriginLabel, clientKeyPurposeLabel, clientKeyStatusLabel } from '../../api/labels';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { formatDateTime } from '../common/dates';
-import { CLIENT_KEYS_QUERY_KEY, clientCheck, inUseFirst, keyNote, keysNeedingReplacement, statusColor } from './clientKeys';
+import { CLIENT_KEYS_QUERY_KEY, clientCheck, inUseFirst, keyNote, keysNeedingReplacement, REPAIR, statusColor } from './clientKeys';
 import { ImportClientKeyDialog } from './ImportClientKeyDialog';
+import { RepairClientKeysDialog } from './RepairClientKeysDialog';
 import { RotateClientKeysDialog } from './RotateClientKeysDialog';
 
 
@@ -27,12 +28,14 @@ const IN_PROGRESS = 'A new key is still being published to every client. Try aga
 /**
  * System › Sign-in keys (GU-143): the keys the API proves its identity to Keycloak with (no client secret anywhere).
  * Every key with its status and what it needs, the last check of the clients, Rotate now (with the immediate removal
- * of the old key behind a confirmation) and Import a key. System Admins only (the API refuses everyone else).
+ * of the old key behind a confirmation), Import a key, and Repair with Keycloak admin (the way back when the clients
+ * and the keys are out of step, and how the provisioning client gets a new key). System Admins only.
  */
 export function ClientKeysPage() {
   const overview = useQuery({ queryKey: CLIENT_KEYS_QUERY_KEY, queryFn: ({ signal }) => getClientKeys(signal) });
   const [rotating, setRotating] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [repairing, setRepairing] = useState(false);
   const [done, setDone] = useState<string | null>(null);
 
   const data = overview.data;
@@ -62,7 +65,8 @@ export function ClientKeysPage() {
       <Typography color="text.secondary" gutterBottom>
         The API proves to Keycloak that it is the API by signing with a private key; Keycloak holds only the public key.
         There is no client secret. The key is replaced automatically on its date, published to every client before it is
-        used, so no sign-in fails. Rotate now replaces it at once; Import a key uses one your deployment supplies.
+        used, so no sign-in fails. Rotate now replaces it at once; Import a key uses one your deployment supplies. If the
+        clients and the keys get out of step, or the provisioning client needs a new key, use Repair with Keycloak admin.
       </Typography>
 
       <Stack direction="row" spacing={1} sx={{ my: 2 }}>
@@ -74,6 +78,15 @@ export function ClientKeysPage() {
           setDone(null);
           setImporting(true);
         })}
+        <Button
+          disabled={!data}
+          onClick={() => {
+            setDone(null);
+            setRepairing(true);
+          }}
+        >
+          {REPAIR}
+        </Button>
       </Stack>
 
       {done && (
@@ -143,6 +156,7 @@ export function ClientKeysPage() {
       )}
 
       {rotating && <RotateClientKeysDialog onClose={() => setRotating(false)} onDone={setDone} />}
+      {repairing && <RepairClientKeysDialog onClose={() => setRepairing(false)} onDone={setDone} />}
       {importing && data && <ImportClientKeyDialog warningDays={data.warningDays} onClose={() => setImporting(false)} onDone={setDone} />}
     </Paper>
   );

@@ -8,6 +8,7 @@ using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Core;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Results;
+using GroundUp.Services.Setup.Keycloak;
 using Microsoft.Extensions.Logging;
 
 namespace GroundUp.Auth.Services.ClientKeys;
@@ -33,11 +34,13 @@ internal sealed class ClientKeyAdministrationService : IClientKeyAdministrationS
     private readonly ISettingsService _settings;
     private readonly IReadOnlyDictionary<string, IClientKeyProvider> _providers;
     private readonly IClientKeyPublisher? _publisher;
+    private readonly KeycloakClientsConfigurator? _configurator;
     private readonly ILogger<ClientKeyAdministrationService> _logger;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ClientKeyAdministrationService"/>. <paramref name="publisher"/> is null
-    /// without an identity provider package; then rotating and importing are refused.
+    /// without an identity provider package; then rotating and importing are refused. <paramref name="configurator"/> is
+    /// null without the setup module (<c>AddGroundUpBootstrap</c>); then repairing is refused.
     /// </summary>
     public ClientKeyAdministrationService(
         ICurrentUser currentUser,
@@ -48,8 +51,10 @@ internal sealed class ClientKeyAdministrationService : IClientKeyAdministrationS
         ISettingsService settings,
         IEnumerable<IClientKeyProvider> providers,
         ILogger<ClientKeyAdministrationService> logger,
-        IClientKeyPublisher? publisher = null)
+        IClientKeyPublisher? publisher = null,
+        KeycloakClientsConfigurator? configurator = null)
     {
+        _configurator = configurator;
         _currentUser = currentUser;
         _permissions = permissions;
         _keys = keys;
@@ -168,6 +173,49 @@ internal sealed class ClientKeyAdministrationService : IClientKeyAdministrationS
         }
 
         await CompleteAsync(immediately: false, cancellationToken);
+        return OperationResult<ClientKeysOverviewDto>.Ok(await OverviewAsync(cancellationToken));
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<ClientKeysOverviewDto>> RepairAsync(RepairClientKeysDto request, CancellationToken cancellationToken = default)
+    {
+        var admin = await RequireSystemAdminAsync(cancellationToken);
+        if (!admin.Success)
+        {
+            return admin.AsFailure<ClientKeysOverviewDto>();
+        }
+
+        if (_configurator is null || _publisher is null)
+        {
+            return OperationResult<ClientKeysOverviewDto>.Fail(
+                "Repairing the Keycloak clients needs the setup module and the Keycloak package (AddGroundUpBootstrap, AddGroundUpAuthKeycloak).",
+                409, ErrorCodes.Conflict);
+        }
+
+        var username = request.MasterAdminUsername?.Trim();
+        var password = request.MasterAdminPassword;
+        if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
+        {
+            return OperationResult<ClientKeysOverviewDto>.BadRequest("A Keycloak master admin's username and password are required.");
+        }
+
+        if (request.Immediately && !request.ReplaceProvisioningKey)
+        {
+            return OperationResult<ClientKeysOverviewDto>.BadRequest("Remove the old provisioning key at once only together with replacing it.");
+        }
+
+        var configured = await _configurator.ConfigureAsync(username, password, request.ReplaceProvisioningKey, request.Immediately, cancellationToken);
+        if (!configured.Success)
+        {
+            _logger.LogWarning("Keycloak client repair by {CallerId} failed: {Reason}", _currentUser.UserId, configured.Message);
+            return configured.AsFailure<ClientKeysOverviewDto>();
+        }
+
+        // Every client, enterprise realms included, now that the API can sign in again; the health check reads the result
+        var behind = await _rotator.CheckAllAsync(DateTime.UtcNow, cancellationToken);
+        _logger.LogInformation(
+            "Keycloak clients repaired by {CallerId}: provisioning key replaced {Replaced}, immediately {Immediately}; {Behind} clients still behind",
+            _currentUser.UserId, request.ReplaceProvisioningKey, request.Immediately, behind);
         return OperationResult<ClientKeysOverviewDto>.Ok(await OverviewAsync(cancellationToken));
     }
 

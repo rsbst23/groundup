@@ -35,6 +35,13 @@ public static class BootstrapServiceCollectionExtensions
         {
             client.Timeout = TimeSpan.FromSeconds(30);
         });
+        // GU-143: the Keycloak clients and the API's keys, for the setup wizard and a System Admin's repair afterwards
+        services.AddScoped(sp => new KeycloakClientsConfigurator(
+            sp.GetRequiredService<KeycloakAdminHttpClient>(),
+            sp.GetRequiredService<GroundUp.Core.Abstractions.ISettingsService>(),
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<GroundUp.Core.Configuration.SetupOptions>>(),
+            sp.GetService<GroundUp.Core.Abstractions.ISetupClientKeys>(),
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<KeycloakClientsConfigurator>>()));
 
         // Memory cache (idempotent — may already be registered)
         services.AddMemoryCache();

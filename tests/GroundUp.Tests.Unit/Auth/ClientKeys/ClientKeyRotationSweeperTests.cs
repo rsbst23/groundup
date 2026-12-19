@@ -133,7 +133,7 @@ public sealed class ClientKeyRotationSweeperTests : IDisposable
         await sweeper.SweepOnceAsync(_now, CancellationToken.None);
 
         var key = _keys.All.Single(k => k.Purpose == ClientKeyPurpose.Provisioning);
-        Warnings(key.Kid).Should().ContainSingle().Which.Message.Should().Contain("keycloak-bootstrap");
+        Warnings(key.Kid).Should().ContainSingle().Which.Message.Should().Contain("replaceProvisioningKey").And.Contain("client-keys/repair");
     }
 
     private IReadOnlyList<CapturedLog> Warnings(string kid)

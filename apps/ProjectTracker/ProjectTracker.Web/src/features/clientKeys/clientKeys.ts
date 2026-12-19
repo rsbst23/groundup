@@ -4,8 +4,8 @@ import { ClientKeyOrigin, ClientKeyPurpose, ClientKeyStatus } from '../../api/la
 /** The overview's query key; the dialogs refresh it after a change. */
 export const CLIENT_KEYS_QUERY_KEY = ['system', 'client-keys'] as const;
 
-/** The setup step that is the way back when the keys and Keycloak are out of step, and that replaces the provisioning key. */
-export const SETUP_STEP = 'keycloak-bootstrap';
+/** The page's action that is the way back when the keys and Keycloak are out of step, and that replaces the provisioning key. */
+export const REPAIR = 'Repair with Keycloak admin';
 
 /** A date from the API as YYYY-MM-DD (the day is what matters for a key's due date). */
 export function dayOf(iso: string): string {
@@ -42,8 +42,8 @@ export function keyNote(key: ClientKeyDto): string {
     case ClientKeyStatus.Active:
       if (provisioning) {
         return key.needsReplacement
-          ? `Due ${due}: run the setup step ${SETUP_STEP} with replaceProvisioningKey.`
-          : `Replaced by the setup step ${SETUP_STEP}; due ${due}.`;
+          ? `Due ${due}: use ${REPAIR} and give the provisioning client a new key.`
+          : `Replaced with ${REPAIR}; due ${due}.`;
       }
       if (key.origin === ClientKeyOrigin.Imported) {
         return key.needsReplacement
@@ -53,7 +53,7 @@ export function keyNote(key: ClientKeyDto): string {
       return `Rotates automatically on ${due}.`;
     case ClientKeyStatus.Retiring:
       if (provisioning && key.privateKeyErased) {
-        return `No longer signs; still on the provisioning client until the setup step ${SETUP_STEP} runs again.`;
+        return `No longer signs; still on the provisioning client until the next ${REPAIR}.`;
       }
       return 'No longer signs; still published for sign-ins in flight, then removed.';
     case ClientKeyStatus.Retired:
@@ -77,7 +77,7 @@ export function clientCheck(overview: ClientKeysOverviewDto, formatTime: (iso: s
 
   const clients = behind === 1 ? '1 client' : `${behind} clients`;
   return {
-    text: `${clients} did not carry the current keys at the last check (${when}). If this stays, run the setup step ${SETUP_STEP} again.`,
+    text: `${clients} did not carry the current keys at the last check (${when}). If this stays, use ${REPAIR}.`,
     warning: true,
   };
 }

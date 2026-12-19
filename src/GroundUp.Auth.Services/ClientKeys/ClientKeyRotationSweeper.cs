@@ -97,7 +97,7 @@ public sealed class ClientKeyRotationSweeper : BackgroundService
                 _lastCheck = now;
                 if (behind > 0)
                 {
-                    _logger.LogWarning("Client key check: {Behind} clients do not carry the published keys; run the setup step keycloak-bootstrap again if this stays", behind);
+                    _logger.LogWarning("Client key check: {Behind} clients do not carry the published keys; if this stays, repair the Keycloak clients with a master admin's sign-in (POST /api/system/client-keys/repair)", behind);
                 }
             }
 
@@ -140,7 +140,7 @@ public sealed class ClientKeyRotationSweeper : BackgroundService
             if (purpose == ClientKeyPurpose.Provisioning)
             {
                 _logger.LogWarning(
-                    "The provisioning client's key {Kid} is due on {DueAt:yyyy-MM-dd}; run the setup step keycloak-bootstrap with replaceProvisioningKey to replace it",
+                    "The provisioning client's key {Kid} is due on {DueAt:yyyy-MM-dd}; give it a new key by repairing the Keycloak clients with replaceProvisioningKey (POST /api/system/client-keys/repair)",
                     active.Kid, active.RotationDueAt);
             }
             else

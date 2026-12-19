@@ -27,4 +27,13 @@ public interface IClientKeyAdministrationService
     /// 400 <c>CLIENT_KEY_INVALID</c> for anything but P-256 or RSA of at least 3072 bits, or a key already in use.
     /// </summary>
     Task<OperationResult<ClientKeysOverviewDto>> ImportAsync(string? privateKeyPem, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Repairs the Keycloak clients after setup, signed in once to Keycloak's master realm as the setup step
+    /// <c>keycloak-bootstrap</c> is: the admin, app and provisioning clients get the current keys, and on request the
+    /// provisioning client a new key. Then every client is checked. The way back when the API cannot sign in to fix
+    /// the clients itself (keys out of step G2, a lost master key G3) and the only way to replace the provisioning key
+    /// (D10). The credentials are never stored or logged. 400 <c>keycloak_credentials_rejected</c> for wrong ones.
+    /// </summary>
+    Task<OperationResult<ClientKeysOverviewDto>> RepairAsync(RepairClientKeysDto request, CancellationToken cancellationToken = default);
 }

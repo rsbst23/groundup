@@ -265,7 +265,7 @@ public sealed class ClientKeysApiTests : AuthFlowTestBase, IAsyncLifetime
         var entry = await HealthAsync();
 
         entry.Status.Should().Be(HealthStatus.Unhealthy);
-        entry.Description.Should().Contain("keycloak-bootstrap");
+        entry.Description.Should().Contain("client-keys/repair");
     }
 
     [Fact]
@@ -296,7 +296,7 @@ public sealed class ClientKeysApiTests : AuthFlowTestBase, IAsyncLifetime
         var entry = await HealthAsync();
 
         entry.Status.Should().Be(HealthStatus.Degraded);
-        entry.Description.Should().Contain("2 clients").And.Contain("keycloak-bootstrap");
+        entry.Description.Should().Contain("2 clients").And.Contain("client-keys/repair");
     }
 
     [Fact]

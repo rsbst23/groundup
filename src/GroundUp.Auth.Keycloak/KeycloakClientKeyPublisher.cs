@@ -165,7 +165,7 @@ internal sealed class KeycloakClientKeyPublisher : IClientKeyPublisher
     private static OperationResult NoToken(ClientKeyTarget target) => OperationResult.Fail(
         target.IsEnterpriseRealm
             ? "The provisioning client has no token (its key is not on its client, or it is not set up)."
-            : "The admin client has no token (its key is not on its client, or it is not set up): run the setup step keycloak-bootstrap again.",
+            : "The admin client has no token (its key is not on its client, or it is not set up): repair the Keycloak clients with a master admin's sign-in (POST /api/system/client-keys/repair).",
         503, AuthErrorCodes.IdpError);
 
     private HttpClient CreateClient(string token)

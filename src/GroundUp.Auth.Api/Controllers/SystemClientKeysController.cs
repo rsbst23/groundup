@@ -7,7 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace GroundUp.Auth.Api.Controllers;
 
 /// <summary>
-/// The keys the API signs in to the identity provider with (GU-143 design §8): list, Rotate now, import. System Admins
+/// The keys the API signs in to the identity provider with (GU-143 design §8): list, Rotate now, import, and the repair
+/// of the Keycloak clients with a master admin's sign-in. System Admins
 /// only, enforced by <see cref="IClientKeyAdministrationService"/>. No response carries private key material.
 /// </summary>
 [Route("api/system/client-keys")]
@@ -49,4 +50,14 @@ public sealed class SystemClientKeysController : BaseController
     public async Task<ActionResult<OperationResult<ClientKeysOverviewDto>>> Import(
         [FromBody] ImportClientKeyDto request, CancellationToken cancellationToken = default)
         => ToActionResult(await _service.ImportAsync(request.PrivateKeyPem, cancellationToken));
+
+    /// <summary>
+    /// Repairs the Keycloak clients with a Keycloak master admin's username and password, used for this request only
+    /// (never stored or logged): what the setup step keycloak-bootstrap does, after setup. Optionally gives the
+    /// provisioning client a new key (<c>replaceProvisioningKey</c>, with <c>immediately</c> for a compromised one).
+    /// </summary>
+    [HttpPost("repair")]
+    public async Task<ActionResult<OperationResult<ClientKeysOverviewDto>>> Repair(
+        [FromBody] RepairClientKeysDto request, CancellationToken cancellationToken = default)
+        => ToActionResult(await _service.RepairAsync(request, cancellationToken));
 }

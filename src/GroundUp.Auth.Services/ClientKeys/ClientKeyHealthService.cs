@@ -54,7 +54,7 @@ internal sealed class ClientKeyHealthService : IClientKeyHealthService
         {
             return new ClientKeyHealthDto(
                 ClientKeyHealthStatus.Unhealthy,
-                "There is no Active sign-in key, so no sign-in to the identity provider works. Run the setup step keycloak-bootstrap again.",
+                "There is no Active sign-in key, so no sign-in to the identity provider works: repair the Keycloak clients with a master admin's sign-in (POST /api/system/client-keys/repair).",
                 Empty);
         }
 
@@ -94,7 +94,7 @@ internal sealed class ClientKeyHealthService : IClientKeyHealthService
         {
             var clients = active.TargetsBehind == 1 ? "1 client" : $"{active.TargetsBehind} clients";
             problems.Add($"{clients} did not carry the current keys at the last check ({active.LastVerifiedAt:u}); "
-                + "if this stays, run the setup step keycloak-bootstrap again.");
+                + "if this stays, repair the Keycloak clients with a master admin's sign-in (POST /api/system/client-keys/repair).");
         }
 
         if (ClientKeyDueDates.NeedsReplacement(active, now, warningDays))
@@ -107,13 +107,13 @@ internal sealed class ClientKeyHealthService : IClientKeyHealthService
             var provisioning = keys.FirstOrDefault(k => k.Purpose == ClientKeyPurpose.Provisioning && k.Status == ClientKeyStatus.Active);
             if (provisioning is null)
             {
-                problems.Add("The provisioning client has no Active key, so enterprise organizations cannot be created; run the setup step keycloak-bootstrap again.");
+                problems.Add("The provisioning client has no Active key, so enterprise organizations cannot be created: repair the Keycloak clients with a master admin's sign-in (POST /api/system/client-keys/repair).");
             }
             else if (ClientKeyDueDates.NeedsReplacement(provisioning, now, warningDays))
             {
                 data["provisioningKid"] = provisioning.Kid;
                 problems.Add($"The provisioning client's key {provisioning.Kid} is due on {provisioning.RotationDueAt:yyyy-MM-dd}: "
-                    + "run the setup step keycloak-bootstrap with replaceProvisioningKey.");
+                    + "give it a new key by repairing the Keycloak clients with replaceProvisioningKey (POST /api/system/client-keys/repair).");
             }
         }
 

@@ -69,3 +69,22 @@ export async function rotateClientKeys(immediately: boolean): Promise<ClientKeys
 export async function importClientKey(privateKeyPem: string): Promise<ClientKeysOverviewDto> {
   return (await apiFetch<ClientKeysOverviewDto>(`${BASE}/import`, { method: 'POST', body: { privateKeyPem } })).data;
 }
+
+/** What a repair of the Keycloak clients asks for. The credentials are used for the request only. */
+export interface RepairClientKeysRequest {
+  masterAdminUsername: string;
+  masterAdminPassword: string;
+  /** Gives the provisioning client a new key. */
+  replaceProvisioningKey: boolean;
+  /** With replaceProvisioningKey, removes the old provisioning key at once. */
+  immediately: boolean;
+}
+
+/**
+ * Repairs the Keycloak clients with a Keycloak master admin's sign-in (what the setup step keycloak-bootstrap does,
+ * after setup): every client gets the current keys, and on request the provisioning client a new key. 400
+ * keycloak_credentials_rejected for wrong credentials.
+ */
+export async function repairClientKeys(request: RepairClientKeysRequest): Promise<ClientKeysOverviewDto> {
+  return (await apiFetch<ClientKeysOverviewDto>(`${BASE}/repair`, { method: 'POST', body: request })).data;
+}

@@ -15,13 +15,17 @@ const ACTIVE = 1;
 const RETIRING = 2;
 const RETIRED = 3;
 const IMPORTED = 1;
+const PROVISIONING = 1;
 const PAGE = '/system/admin/sign-in-keys';
+const KEYCLOAK_ADMIN = process.env.E2E_KEYCLOAK_ADMIN ?? 'admin';
+const KEYCLOAK_ADMIN_PASSWORD = process.env.E2E_KEYCLOAK_ADMIN_PASSWORD ?? 'admin';
 
 /**
  * TESTING.md Part 17: sign-in keys (GU-143). Sam, a System Admin, opens System › Sign-in keys and rotates the key the
  * API signs in to Keycloak with: the new key is Active and the old one Retiring; then with "Remove the old key at
  * once" the old key is Retired; a key in the wrong format is refused with the reason; an imported key becomes Active;
- * Rotate now goes back to a generated key. After every change Sam signs in again in a fresh browser, which pushes the
+ * Rotate now goes back to a generated key; Repair with Keycloak admin gives the provisioning client a new key (after
+ * setup, the only way to). After every change Sam signs in again in a fresh browser, which pushes the
  * sign-in to Keycloak (PAR) and exchanges the code with the current key. The specs that run after this one sign in
  * with the rotated keys too.
  */
@@ -116,6 +120,26 @@ test.describe.serial('Part 17: sign-in keys', () => {
     const keys = await keysFrom(page, '/rotate', () => dialog.getByRole('button', { name: 'Rotate now' }).click());
 
     expect(only(keys, ACTIVE).origin).not.toBe(IMPORTED);
+    await signsInAgain(browser);
+  });
+
+  test('17.7 Repair with Keycloak admin gives the provisioning client a new key', async ({ browser }) => {
+    const { page } = sammy;
+    const provisioningRow = page.getByRole('table', { name: 'Sign-in keys' }).getByRole('row').filter({ hasText: 'Provisioning client' }).filter({ hasText: 'Active' });
+    const before = await provisioningRow.getAttribute('data-kid');
+    await page.getByRole('button', { name: 'Repair with Keycloak admin' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Repair with Keycloak admin' });
+    await dialog.getByLabel('Keycloak admin username').fill(KEYCLOAK_ADMIN);
+    await dialog.getByLabel('Keycloak admin password').fill(KEYCLOAK_ADMIN_PASSWORD);
+    await dialog.getByLabel('Give the provisioning client a new key').check();
+    await expect(dialog.getByText('stays on its client until the next repair')).toBeVisible();
+    const keys = await keysFrom(page, '/repair', () => dialog.getByRole('button', { name: 'Repair', exact: true }).click());
+
+    const provisioning = keys.filter((k) => k.purpose === PROVISIONING && k.status === ACTIVE);
+    expect(provisioning).toHaveLength(1);
+    expect(provisioning[0]!.kid).not.toBe(before);
+    expect(keys.find((k) => k.kid === before)?.status).toBe(RETIRING);
+    await expect(page.getByText('the provisioning client has a new key')).toBeVisible();
     await signsInAgain(browser);
   });
 

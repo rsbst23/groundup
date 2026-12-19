@@ -1,10 +1,10 @@
 using GroundUp.Auth.Tests.Common.Fixtures;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
-using GroundUp.Services.Bootstrap;
 using GroundUp.Tests.Host.Data;
 using GroundUp.Tests.Integration.Setup;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -35,16 +35,23 @@ public sealed class KeycloakSetupApiFactory : GroundUpAuthWebApplicationFactory<
         builder.UseSetting("GroundUp:Setup:Keycloak:ProvisioningClientId", ProvisioningClientId);
     }
 
+    /// <summary>The System and Tenant levels with the test ids, so tests can seed a System Admin (<see cref="Scopes.TestLevels"/>).</summary>
+    protected override async Task SeedBeforeHostStartAsync()
+    {
+        await using var context = new HostDbContext(
+            new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<HostDbContext>().UseNpgsql(ConnectionString).Options);
+        await Scopes.TestLevels.EnsureAsync(context);
+    }
+
     /// <inheritdoc />
     protected override void ConfigureTestServices(IServiceCollection services)
     {
-        // Setup mode throughout, the setup wizard's own user, and every setting read fresh (each test names its realm)
+        // Setup mode throughout (the setup endpoints accept the bootstrap token; the System Admin endpoints a test token,
+        // as after setup), and every setting read fresh (each test names its realm)
         services.RemoveAll<IBootstrapStateService>();
         services.AddScoped<IBootstrapStateService, SetupWizardTestBootstrapStateService>();
         services.RemoveAll<IMasterKeyProvider>();
         services.AddSingleton<IMasterKeyProvider>(new TestMasterKeyProvider(MasterKey));
-        services.RemoveAll<ICurrentUser>();
-        services.AddScoped<ICurrentUser>(_ => new SetupCurrentUser());
         services.Configure<SettingsCacheOptions>(o => o.CacheDuration = TimeSpan.Zero);
         services.RemoveAll<IScopeChainProvider>();
         services.AddScoped<IScopeChainProvider, SetupWizardTestScopeChainProvider>();
