@@ -137,8 +137,8 @@ public abstract class BaseRepository<TEntity, TDto> : IBaseRepository<TDto>
         // 2. Apply all filters
         query = ApplyFilters(query, filterParams);
 
-        // 3. Apply sorting
-        query = query.ApplyListOrder(filterParams.SortBy);
+        // 3. Apply sorting, ties (and no sort at all) broken by Id, so a page never depends on the database's row order
+        query = query.ApplyListOrder(filterParams.SortBy, IdOrder);
 
         // 4. Count after filtering, before paging
         var totalRecords = await query.CountAsync(cancellationToken);
@@ -189,7 +189,7 @@ public abstract class BaseRepository<TEntity, TDto> : IBaseRepository<TDto>
         if (queryShaper is not null)
             query = queryShaper(query);
 
-        var page = await query.ToPagedListAsync(filterParams, projection, options, cancellationToken);
+        var page = await query.ToPagedListAsync(filterParams, projection, WithIdTieBreaker(options), cancellationToken);
         return OperationResult<PaginatedData<TResult>>.Ok(page);
     }
 
@@ -351,8 +351,21 @@ public abstract class BaseRepository<TEntity, TDto> : IBaseRepository<TDto>
     /// <returns>The filtered and sorted queryable.</returns>
     protected IQueryable<TEntity> ApplyFilterParams(IQueryable<TEntity> query, FilterParams filterParams)
     {
-        return ApplyFilters(query, filterParams).ApplyListOrder(filterParams.SortBy);
+        return ApplyFilters(query, filterParams).ApplyListOrder(filterParams.SortBy, IdOrder);
     }
+
+    /// <summary>
+    /// The order every page ends with: by <c>Id</c> (UUID v7, so creation order). Without it a page taken with no sort,
+    /// or with a sort that ties, depends on the database's row order, which can change between calls, so a list could
+    /// skip or repeat rows (and EF Core warns about the query).
+    /// </summary>
+    private static readonly ListQueryOptions<TEntity> IdOrder = new() { TieBreaker = e => e.Id };
+
+    /// <summary><paramref name="options"/> with <c>Id</c> as the tie-breaker when it names none.</summary>
+    private static ListQueryOptions<TEntity> WithIdTieBreaker(ListQueryOptions<TEntity>? options)
+        => options is null ? IdOrder
+            : options.TieBreaker is not null ? options
+            : new ListQueryOptions<TEntity> { Fields = options.Fields, DefaultOrder = options.DefaultOrder, TieBreaker = e => e.Id };
 
     /// <summary>
     /// Applies paging (Skip/Take) to a query. Useful for derived repositories

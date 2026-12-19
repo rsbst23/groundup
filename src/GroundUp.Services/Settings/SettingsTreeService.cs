@@ -237,7 +237,7 @@ public sealed class SettingsTreeService : ISettingsTreeService
             return await SettingValueReader.ReadAsync(definition, effective.Value, _encryptionProvider, _secretResolver, cancellationToken);
         }
 
-        return definition.IsSecret && effective.Value is not null ? SettingValueReader.SecretMask : effective.Value;
+        return definition.IsSecret ? SettingValueReader.Mask(effective.Value) : effective.Value;
     }
 
     private static OperationResult<T> Refused<T>()

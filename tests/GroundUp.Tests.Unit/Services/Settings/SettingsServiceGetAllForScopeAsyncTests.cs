@@ -137,5 +137,45 @@ public sealed class SettingsServiceGetAllForScopeAsyncTests : IDisposable
         resolved.EffectiveValue.Should().Be("***REDACTED***");
     }
 
+    [Theory]
+    [InlineData("", "")]
+    [InlineData(null, null)]
+    public async Task GetAllForScopeAsync_SecretWithAnEmptyDefaultAndNoValue_IsNotSet(string? defaultValue, string? expected)
+    {
+        // auth.enterprise.smtp-password: a secret whose default is empty showed as "Set (secret)"
+        using var context = _fixture.CreateContext();
+        var levelId = await SettingsTestFixture.SeedLevelAsync(context, "System");
+        await SettingsTestFixture.SeedDefinitionAsync(context,
+            key: "EmptySecret",
+            dataType: SettingDataType.String,
+            defaultValue: defaultValue,
+            isSecret: true,
+            allowedLevelIds: levelId);
+        var service = _fixture.CreateService(context);
+
+        var result = await service.GetAllForScopeAsync([new SettingScopeEntry(levelId, ScopeIds.System)]);
+
+        result.Success.Should().BeTrue();
+        result.Data!.Single(r => r.Definition.Key == "EmptySecret").EffectiveValue.Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task GetAllForScopeAsync_SecretSetToEmpty_IsNotSet()
+    {
+        using var context = _fixture.CreateContext();
+        var levelId = await SettingsTestFixture.SeedLevelAsync(context, "System");
+        var definition = await SettingsTestFixture.SeedDefinitionAsync(context,
+            key: "ClearedSecret",
+            dataType: SettingDataType.String,
+            isSecret: true,
+            allowedLevelIds: levelId);
+        await SettingsTestFixture.SeedValueAsync(context, definition.Id, levelId, null, "");
+        var service = _fixture.CreateService(context);
+
+        var result = await service.GetAllForScopeAsync([new SettingScopeEntry(levelId, ScopeIds.System)]);
+
+        result.Data!.Single(r => r.Definition.Key == "ClearedSecret").EffectiveValue.Should().BeEmpty();
+    }
+
     public void Dispose() => _fixture.Dispose();
 }
