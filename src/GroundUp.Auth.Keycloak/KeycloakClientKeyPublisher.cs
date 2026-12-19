@@ -97,8 +97,9 @@ internal sealed class KeycloakClientKeyPublisher : IClientKeyPublisher
             return OperationResult.Fail($"Client {target.ClientId} does not exist in realm {target.Realm}.", 404, ErrorCodes.NotFound);
         }
 
-        // Keycloak's PUT replaces the client, so the whole representation read just now goes back with the keys changed
-        KeycloakClientKeys.Apply(client, keys);
+        // Keycloak's PUT replaces the client, so the whole representation read just now goes back with the keys changed;
+        // an app client also keeps requiring PAR (a client changed by hand is put right at the daily check)
+        KeycloakClientKeys.Apply(client, keys, requirePushedAuthorization: target.ClientId == _options.CurrentValue.AppClientId);
         var token = await TokenForAsync(target, cancellationToken);
         if (token is null)
         {

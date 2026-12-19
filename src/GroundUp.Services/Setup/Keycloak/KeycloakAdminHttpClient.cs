@@ -127,12 +127,18 @@ public sealed class KeycloakAdminHttpClient
     /// <summary>Keycloak's signed-JWT client authenticator (GU-143).</summary>
     public const string SignedJwtAuthenticator = "client-jwt";
 
+    /// <summary>Keycloak's client attribute that refuses an authorization request not pushed first (PAR, GU-143).</summary>
+    public const string RequirePushedAuthorizationAttribute = "require.pushed.authorization.requests";
+
     /// <summary>
     /// Makes a client confidential with signed-JWT authentication against <paramref name="jwks"/> inline (GU-143), the
     /// rest of the client unchanged: Keycloak's PUT replaces the client, so it is read first. No secret is read or kept.
+    /// With <paramref name="requirePushedAuthorization"/> (an app client), Keycloak also refuses an authorization
+    /// request that was not pushed first (PAR).
     /// </summary>
     public async Task ConfigureSignedJwtAsync(
-        string baseUrl, string realm, string accessToken, string clientInternalId, string jwks, CancellationToken ct)
+        string baseUrl, string realm, string accessToken, string clientInternalId, string jwks, CancellationToken ct,
+        bool requirePushedAuthorization = false)
     {
         var url = $"{baseUrl.TrimEnd('/')}/admin/realms/{Uri.EscapeDataString(realm)}/clients/{Uri.EscapeDataString(clientInternalId)}";
         var client = await SendAsync<System.Text.Json.Nodes.JsonObject>(HttpMethod.Get, url, accessToken, null, ct)
@@ -144,6 +150,11 @@ public sealed class KeycloakAdminHttpClient
         attributes["use.jwks.url"] = "false";
         attributes["use.jwks.string"] = "true";
         attributes["jwks.string"] = jwks;
+        if (requirePushedAuthorization)
+        {
+            attributes[RequirePushedAuthorizationAttribute] = "true";
+        }
+
         await SendAsync<object>(HttpMethod.Put, url, accessToken, client, ct);
         _logger.LogInformation("Client {ClientId} in realm {Realm} authenticates with the API's keys", client["clientId"]?.GetValue<string>(), realm);
     }

@@ -93,6 +93,7 @@ public sealed class EnterpriseRealmProvisioningTests
         client["implicitFlowEnabled"]!.GetValue<bool>().Should().BeFalse();
         client["directAccessGrantsEnabled"]!.GetValue<bool>().Should().BeFalse();
         client["attributes"]!["pkce.code.challenge.method"]!.GetValue<string>().Should().Be("S256");
+        client["attributes"]!["require.pushed.authorization.requests"]!.GetValue<string>().Should().Be("true", "every sign-in goes through PAR");
         client["redirectUris"]!.AsArray().Select(u => u!.GetValue<string>()).Should().Equal("http://acme.localhost:5173/auth/callback");
     }
 }

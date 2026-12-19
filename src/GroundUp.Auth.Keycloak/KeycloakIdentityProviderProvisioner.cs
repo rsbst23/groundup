@@ -290,12 +290,12 @@ internal sealed partial class KeycloakIdentityProviderProvisioner : IIdentityPro
 
     /// <summary>
     /// The app client representation (design §5): authorization code with PKCE only, exact addresses; confidential, the
-    /// API authenticating with its published keys (GU-143).
+    /// API authenticating with its published keys, and every authorization request pushed first (GU-143).
     /// </summary>
     internal static JsonObject BuildAppClient(AppClientSpec spec)
     {
         var client = BuildAppClientBase(spec);
-        KeycloakClientKeys.Apply(client, spec.PublishedKeys);
+        KeycloakClientKeys.Apply(client, spec.PublishedKeys, requirePushedAuthorization: true);
         return client;
     }
 

@@ -8,7 +8,9 @@ namespace GroundUp.Auth.Services;
 
 /// <summary>
 /// Builds Keycloak authorization URLs with state, nonce, PKCE, and realm routing.
-/// Generates all cryptographic parameters required for secure OAuth2/OIDC flows.
+/// Generates all cryptographic parameters required for secure OAuth2/OIDC flows. The request is pushed to the
+/// identity provider first (PAR, GU-143), so the URL the browser follows carries only the client id and a one-time
+/// reference: nothing in it can be read or changed on the way.
 /// </summary>
 public sealed class AuthUrlBuilderService : IAuthUrlBuilder
 {
@@ -23,18 +25,21 @@ public sealed class AuthUrlBuilderService : IAuthUrlBuilder
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~".ToCharArray();
 
     private readonly IOptions<KeycloakOptions> _keycloakOptions;
+    private readonly IIdentityProviderService _identityProvider;
 
     /// <summary>
     /// Initializes a new instance of <see cref="AuthUrlBuilderService"/>.
     /// </summary>
     /// <param name="keycloakOptions">Keycloak configuration options.</param>
-    public AuthUrlBuilderService(IOptions<KeycloakOptions> keycloakOptions)
+    /// <param name="identityProvider">The identity provider the request is pushed to.</param>
+    public AuthUrlBuilderService(IOptions<KeycloakOptions> keycloakOptions, IIdentityProviderService identityProvider)
     {
         _keycloakOptions = keycloakOptions;
+        _identityProvider = identityProvider;
     }
 
     /// <inheritdoc />
-    public Task<OperationResult<AuthUrlResult>> BuildAuthorizationUrlAsync(
+    public async Task<OperationResult<AuthUrlResult>> BuildAuthorizationUrlAsync(
         AuthUrlRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -43,20 +48,18 @@ public sealed class AuthUrlBuilderService : IAuthUrlBuilder
         // Validate required configuration
         if (string.IsNullOrWhiteSpace(options.PublicBaseUrl))
         {
-            return Task.FromResult(
-                OperationResult<AuthUrlResult>.Fail(
-                    "KeycloakOptions.PublicBaseUrl is not configured.",
-                    500,
-                    "MISSING_CONFIGURATION"));
+            return OperationResult<AuthUrlResult>.Fail(
+                "KeycloakOptions.PublicBaseUrl is not configured.",
+                500,
+                "MISSING_CONFIGURATION");
         }
 
         if (string.IsNullOrWhiteSpace(options.AppClientId))
         {
-            return Task.FromResult(
-                OperationResult<AuthUrlResult>.Fail(
-                    "KeycloakOptions.AppClientId is not configured.",
-                    500,
-                    "MISSING_CONFIGURATION"));
+            return OperationResult<AuthUrlResult>.Fail(
+                "KeycloakOptions.AppClientId is not configured.",
+                500,
+                "MISSING_CONFIGURATION");
         }
 
         // Generate cryptographic parameters
@@ -68,11 +71,8 @@ public sealed class AuthUrlBuilderService : IAuthUrlBuilder
         // Determine realm
         var realm = request.RealmOverride ?? options.SharedRealmName;
 
-        // Build authorization URL
-        var baseUrl = options.PublicBaseUrl.TrimEnd('/');
-        var authorizationEndpoint = $"{baseUrl}/realms/{realm}/protocol/openid-connect/auth";
-
-        var queryParams = new Dictionary<string, string>
+        // The authorization request, pushed to the identity provider rather than put in the URL
+        var parameters = new Dictionary<string, string>
         {
             ["response_type"] = "code",
             ["client_id"] = options.AppClientId,
@@ -89,32 +89,44 @@ public sealed class AuthUrlBuilderService : IAuthUrlBuilder
         // action for an existing account, "register" is not one, and Keycloak ignores it.
         if (request.IsSignup)
         {
-            queryParams["prompt"] = "create";
+            parameters["prompt"] = "create";
         }
         else if (request.ForceLogin)
         {
             // Ask for credentials even when the identity provider's SSO session is alive, so the
             // new ID token carries a fresh auth_time (used after REAUTH_REQUIRED).
-            queryParams["prompt"] = "login";
+            parameters["prompt"] = "login";
         }
 
         // Pre-fill the email field (invitations): the invitee does not have to type it
         if (!string.IsNullOrWhiteSpace(request.LoginHint))
         {
-            queryParams["login_hint"] = request.LoginHint;
+            parameters["login_hint"] = request.LoginHint;
         }
 
         // The identity provider re-authenticates a session older than this and must return
         // auth_time, so a silent single sign-on cannot outlive the absolute session lifetime.
         if (request.MaxAgeSeconds is > 0)
         {
-            queryParams["max_age"] = request.MaxAgeSeconds.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            parameters["max_age"] = request.MaxAgeSeconds.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        var queryString = string.Join("&", queryParams.Select(
-            kvp => $"{Uri.EscapeDataString(kvp.Key)}={Uri.EscapeDataString(kvp.Value)}"));
+        // PAR: a failure stops the sign-in here, before any redirect and before the flow state is written
+        var pushed = await _identityProvider.PushAuthorizationRequestAsync(realm, parameters, cancellationToken);
+        if (!pushed.Success)
+        {
+            return pushed.AsFailure<AuthUrlResult>();
+        }
 
-        var authorizationUrl = $"{authorizationEndpoint}?{queryString}";
+        var authorizationEndpoint = $"{options.PublicBaseUrl.TrimEnd('/')}/realms/{Uri.EscapeDataString(realm)}/protocol/openid-connect/auth";
+        var authorizationUrl = $"{authorizationEndpoint}?client_id={Uri.EscapeDataString(options.AppClientId)}&request_uri={Uri.EscapeDataString(pushed.Data!.RequestUri)}";
+
+        // Keycloak (26.3) opens its registration form only for prompt=create in the URL itself; pushed, it is ignored.
+        // The pushed request says the same, and the value only chooses which form is shown, so it is safe in the URL.
+        if (request.IsSignup)
+        {
+            authorizationUrl += "&prompt=create";
+        }
 
         var result = new AuthUrlResult(
             AuthorizationUrl: authorizationUrl,
@@ -123,7 +135,7 @@ public sealed class AuthUrlBuilderService : IAuthUrlBuilder
             CodeVerifier: codeVerifier,
             RedirectUri: request.RedirectUri);
 
-        return Task.FromResult(OperationResult<AuthUrlResult>.Ok(result));
+        return OperationResult<AuthUrlResult>.Ok(result);
     }
 
     /// <summary>

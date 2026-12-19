@@ -14,7 +14,8 @@ namespace GroundUp.Tests.Integration.Auth.Keycloak;
 /// <summary>
 /// GU-68 Requirement 7.2 against a real Keycloak: the pages the invitation and join-link flows send
 /// people to behave as the design assumes. The authorization URLs come from the real
-/// <see cref="AuthUrlBuilderService"/>; a cookie-keeping HttpClient stands in for the browser.
+/// <see cref="AuthUrlBuilderService"/>, which pushes each request to Keycloak first (PAR, GU-143), so these
+/// parameters reach the pages through PAR; a cookie-keeping HttpClient stands in for the browser.
 /// <list type="bullet">
 /// <item><c>prompt=create</c> opens registration; a new account comes back with a code and an
 /// unverified email (the invitation link is the proof of the email).</item>
@@ -122,7 +123,7 @@ public sealed class KeycloakInvitationPagesTests
     // ── Helpers ───────────────────────────────────────────────────
 
     private Task<AuthUrlResult> BuildUrlAsync(bool isSignup = false, bool forceLogin = false, string? loginHint = null)
-        => new AuthUrlBuilderService(Options.Create(_fixture.CreateRealmOptions()))
+        => new AuthUrlBuilderService(Options.Create(_fixture.CreateRealmOptions()), CreateIdentityProviderService())
             .BuildAuthorizationUrlAsync(new AuthUrlRequest(null, KeycloakFixture.AppRedirectUri, isSignup, null, forceLogin, loginHint))
             .ContinueWith(t => t.Result.Data!);
 

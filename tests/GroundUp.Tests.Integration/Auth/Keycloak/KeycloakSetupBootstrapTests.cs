@@ -85,6 +85,8 @@ public sealed class KeycloakSetupBootstrapTests : IClassFixture<KeycloakSetupApi
         (await ReadClientAsync(_realm, KeycloakSetupApiFactory.TestAdminClientId)).Should().BeEquivalentTo(SignedJwt(clients));
         (await ReadClientAsync(_realm, AppClientId)).Should().BeEquivalentTo(SignedJwt(clients));
         (await ReadClientAsync(KeycloakAdminHttpClient.MasterRealm, _factory.ProvisioningClientId)).Should().BeEquivalentTo(SignedJwt(provisioning));
+        (await RequiresPushedAuthorizationAsync(_realm, AppClientId)).Should().BeTrue("every sign-in goes through PAR (GU-143 task 7)");
+        (await RequiresPushedAuthorizationAsync(_realm, KeycloakSetupApiFactory.TestAdminClientId)).Should().BeFalse("the admin client makes no authorization requests");
 
         (await SignInAsync(ClientKeyPurpose.KeycloakClients, _realm, KeycloakSetupApiFactory.TestAdminClientId)).Status
             .Should().Be(HttpStatusCode.OK);
@@ -176,6 +178,13 @@ public sealed class KeycloakSetupBootstrapTests : IClassFixture<KeycloakSetupApi
             client["publicClient"]!.GetValue<bool>(),
             client["attributes"]?["use.jwks.string"]?.GetValue<string>(),
             KeycloakClientKeys.ReadKids(client));
+    }
+
+    private async Task<bool> RequiresPushedAuthorizationAsync(string realm, string clientId)
+    {
+        using var admin = Authorized(await _keycloak.GetAdminTokenAsync());
+        var found = await admin.GetFromJsonAsync<JsonArray>($"{_keycloak.BaseUrl}/admin/realms/{realm}/clients?clientId={clientId}");
+        return found![0]!["attributes"]?[KeycloakAdminHttpClient.RequirePushedAuthorizationAttribute]?.GetValue<string>() == "true";
     }
 
     private async Task<Dictionary<string, ClientAuthentication>> CarriedAsync() => new()

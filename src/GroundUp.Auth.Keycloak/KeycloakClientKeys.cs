@@ -20,8 +20,15 @@ internal static class KeycloakClientKeys
     /// <summary>The JWKS document of <paramref name="keys"/>: <c>{"keys":[...]}</c>, without empty members.</summary>
     public static string ToJwks(IEnumerable<JsonWebKeyDto> keys) => PublishedClientKeys.ToJwksDocument(keys);
 
-    /// <summary>Makes <paramref name="client"/> a confidential client that authenticates with signed JWTs against <paramref name="keys"/>.</summary>
-    public static void Apply(JsonObject client, IEnumerable<JsonWebKeyDto> keys)
+    /// <summary>Keycloak's client attribute that refuses an authorization request not pushed first (PAR).</summary>
+    public const string RequirePushedAuthorizationAttribute = "require.pushed.authorization.requests";
+
+    /// <summary>
+    /// Makes <paramref name="client"/> a confidential client that authenticates with signed JWTs against
+    /// <paramref name="keys"/>. For an app client, <paramref name="requirePushedAuthorization"/> also makes Keycloak
+    /// refuse a sign-in whose request was not pushed first (GU-143 design §10); other clients are left as they are.
+    /// </summary>
+    public static void Apply(JsonObject client, IEnumerable<JsonWebKeyDto> keys, bool requirePushedAuthorization = false)
     {
         client["publicClient"] = false;
         client["clientAuthenticatorType"] = SignedJwtAuthenticator;
@@ -30,6 +37,10 @@ internal static class KeycloakClientKeys
         attributes["use.jwks.url"] = "false";
         attributes["use.jwks.string"] = "true";
         attributes["jwks.string"] = ToJwks(keys);
+        if (requirePushedAuthorization)
+        {
+            attributes[RequirePushedAuthorizationAttribute] = "true";
+        }
     }
 
     /// <summary>

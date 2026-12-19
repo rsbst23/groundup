@@ -144,7 +144,7 @@ public sealed class SystemOnAnOrganizationsHostTests : TeamAccessTestBase
         var response = await Client.SendAsync(request);
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         var redirectUrl = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("redirectUrl").GetString()!;
-        var stateToken = Uri.UnescapeDataString(redirectUrl.Split("state=")[1].Split('&')[0]);
+        var stateToken = Fixture.PushedRequests.For(redirectUrl)["state"];
         await using var context = Fixture.CreateAuthDbContext();
         return await context.AuthFlowStates.AsNoTracking().SingleAsync(s => s.StateToken == stateToken);
     }

@@ -141,7 +141,7 @@ public sealed class CallbackReturnUrlTests : AuthFlowTestBase
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var redirectUrl = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("redirectUrl").GetString()!;
-        var stateToken = Uri.UnescapeDataString(redirectUrl.Split("state=")[1].Split('&')[0]);
+        var stateToken = Fixture.PushedRequests.For(redirectUrl)["state"];
         (await GetFlowStateByStateTokenAsync(stateToken))!.ReturnUrl.Should().Be("/session?tab=2");
     }
 

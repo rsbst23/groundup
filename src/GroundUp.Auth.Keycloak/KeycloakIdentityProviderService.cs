@@ -8,6 +8,7 @@ using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Keycloak.Models;
 using GroundUp.Auth.Services;
 using GroundUp.Auth.Services.Configuration;
+using GroundUp.Core.Results;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -112,6 +113,83 @@ internal sealed class KeycloakIdentityProviderService : IIdentityProviderService
             tokenResponse.ExpiresIn,
             tokenResponse.IdToken);
     }
+
+    /// <summary>Keycloak's PAR endpoint, under a realm.</summary>
+    internal const string ParEndpoint = "protocol/openid-connect/ext/par/request";
+
+    /// <inheritdoc />
+    public async Task<OperationResult<PushedAuthorizationRequestDto>> PushAuthorizationRequestAsync(
+        string realm, IReadOnlyDictionary<string, string> parameters, CancellationToken cancellationToken = default)
+    {
+        var clientId = parameters.TryGetValue("client_id", out var requested) && !string.IsNullOrWhiteSpace(requested)
+            ? requested
+            : _options.CurrentValue.AppClientId;
+
+        // The parameters (state, nonce, PKCE challenge) and the request_uri are never logged (Requirement 7.4)
+        KeycloakEndpointResponse response;
+        try
+        {
+            response = await _clientAuthentication.PostAsync(
+                "KeycloakIdp", realm, ParEndpoint, clientId, ClientKeyPurpose.KeycloakClients, parameters, cancellationToken);
+        }
+        catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            _logger.LogWarning(ex, "The pushed authorization request for realm {Realm} could not be sent", realm);
+            return IdpError();
+        }
+
+        if (response.Failure is { } failure)
+        {
+            // No usable key, or the issuer could not be read: already logged where it happened
+            return failure.AsFailure<PushedAuthorizationRequestDto>();
+        }
+
+        if (!response.IsSuccess)
+        {
+            _logger.LogWarning(
+                "Keycloak refused the pushed authorization request for realm {Realm}: HTTP {StatusCode} {Error}",
+                realm, (int?)response.Status, ErrorOf(response.Body));
+            return IdpError();
+        }
+
+        var pushed = JsonSerializer.Deserialize<KeycloakParResponse>(response.Body!, JsonOptions);
+        if (pushed is null || string.IsNullOrWhiteSpace(pushed.RequestUri))
+        {
+            _logger.LogWarning("Keycloak answered the pushed authorization request for realm {Realm} without a request_uri", realm);
+            return IdpError();
+        }
+
+        return OperationResult<PushedAuthorizationRequestDto>.Ok(new PushedAuthorizationRequestDto(pushed.RequestUri, pushed.ExpiresIn));
+    }
+
+    private static OperationResult<PushedAuthorizationRequestDto> IdpError() => OperationResult<PushedAuthorizationRequestDto>.Fail(
+        "The identity provider could not start the sign-in.", 502, GroundUp.Auth.Core.AuthErrorCodes.IdpError);
+
+    /// <summary>The OAuth <c>error</c> code of a refusal (never its description, which may echo the request).</summary>
+    private static string? ErrorOf(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("error", out var error)
+                ? error.GetString()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Keycloak's PAR response (RFC 9126 §2.2).</summary>
+    private sealed record KeycloakParResponse(
+        [property: System.Text.Json.Serialization.JsonPropertyName("request_uri")] string? RequestUri,
+        [property: System.Text.Json.Serialization.JsonPropertyName("expires_in")] int ExpiresIn);
 
     /// <inheritdoc />
     public async Task<bool> ValidateTokenAsync(string token)

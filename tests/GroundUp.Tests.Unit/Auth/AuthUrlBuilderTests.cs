@@ -1,13 +1,26 @@
 using FluentAssertions;
+using GroundUp.Auth.Core;
+using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Services;
 using GroundUp.Auth.Services.Configuration;
+using GroundUp.Auth.Tests.Common.Fixtures;
+using GroundUp.Core.Results;
 using Microsoft.Extensions.Options;
+using NSubstitute;
 
 namespace GroundUp.Tests.Unit.Auth;
 
+/// <summary>
+/// <see cref="AuthUrlBuilderService"/>: the authorization request it pushes to the identity provider (PAR, GU-143) and
+/// the short URL it returns. What used to be in the URL is read from the pushed parameters.
+/// </summary>
 public sealed class AuthUrlBuilderTests
 {
+    private const string Callback = "https://app.example.com/auth/callback";
+
     private readonly KeycloakOptions _keycloakOptions;
+    private readonly IIdentityProviderService _identityProvider = Substitute.For<IIdentityProviderService>();
+    private readonly PushedAuthorizationRequests _pushed;
     private readonly AuthUrlBuilderService _sut;
 
     public AuthUrlBuilderTests()
@@ -19,225 +32,155 @@ public sealed class AuthUrlBuilderTests
             AppClientId = "groundup-app"
         };
 
-        var options = Options.Create(_keycloakOptions);
-        _sut = new AuthUrlBuilderService(options);
+        _pushed = PushedAuthorizationRequests.Configure(_identityProvider);
+        _sut = new AuthUrlBuilderService(Options.Create(_keycloakOptions), _identityProvider);
     }
 
     [Fact]
-    public async Task BuildAuthorizationUrlAsync_EnterpriseTenantWithRealmName_UsesEnterpriseTenantRealm()
+    public async Task BuildAuthorizationUrlAsync_EnterpriseTenantWithRealmName_PushesToAndUsesEnterpriseTenantRealm()
     {
-        // Arrange
-        var request = new AuthUrlRequest(
-            RealmOverride: "bigco-realm",
-            RedirectUri: "https://bigco.example.com/auth/callback");
+        var result = await _sut.BuildAuthorizationUrlAsync(new AuthUrlRequest("bigco-realm", "https://bigco.example.com/auth/callback"));
 
-        // Act
-        var result = await _sut.BuildAuthorizationUrlAsync(request);
-
-        // Assert
         result.Success.Should().BeTrue();
         result.Data!.AuthorizationUrl.Should().Contain("/realms/bigco-realm/protocol/openid-connect/auth");
+        _pushed.PushedFor(result.Data.AuthorizationUrl).Realm.Should().Be("bigco-realm");
     }
 
     [Fact]
-    public async Task BuildAuthorizationUrlAsync_NullRealmOverride_UsesSharedRealmName()
+    public async Task BuildAuthorizationUrlAsync_NullRealmOverride_PushesToAndUsesSharedRealmName()
     {
-        // Arrange
-        var request = new AuthUrlRequest(
-            RealmOverride: null,
-            RedirectUri: "https://app.example.com/auth/callback");
+        var result = await _sut.BuildAuthorizationUrlAsync(new AuthUrlRequest(null, Callback));
 
-        // Act
-        var result = await _sut.BuildAuthorizationUrlAsync(request);
-
-        // Assert
         result.Success.Should().BeTrue();
         result.Data!.AuthorizationUrl.Should().Contain("/realms/shared-realm/protocol/openid-connect/auth");
+        _pushed.PushedFor(result.Data.AuthorizationUrl).Realm.Should().Be("shared-realm");
+    }
+
+    [Fact]
+    public async Task BuildAuthorizationUrlAsync_ValidConfig_UrlCarriesOnlyTheClientIdAndTheRequestUri()
+    {
+        var result = await _sut.BuildAuthorizationUrlAsync(new AuthUrlRequest(null, Callback, LoginHint: "ana@example.com"));
+
+        var url = new Uri(result.Data!.AuthorizationUrl);
+        url.GetLeftPart(UriPartial.Path).Should().Be("https://keycloak.example.com/realms/shared-realm/protocol/openid-connect/auth");
+        var query = System.Web.HttpUtility.ParseQueryString(url.Query);
+        query.AllKeys.Should().BeEquivalentTo(["client_id", "request_uri"]);
+        query["client_id"].Should().Be("groundup-app");
+        query["request_uri"].Should().StartWith(PushedAuthorizationRequests.RequestUriPrefix);
+    }
+
+    [Fact]
+    public async Task BuildAuthorizationUrlAsync_PushRefused_ReturnsTheFailure_AndNoUrl()
+    {
+        _identityProvider
+            .PushAuthorizationRequestAsync(Arg.Any<string>(), Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<PushedAuthorizationRequestDto>.Fail("The identity provider could not start the sign-in.", 502, AuthErrorCodes.IdpError));
+
+        var result = await _sut.BuildAuthorizationUrlAsync(new AuthUrlRequest(null, Callback));
+
+        result.Success.Should().BeFalse();
+        result.StatusCode.Should().Be(502);
+        result.ErrorCode.Should().Be(AuthErrorCodes.IdpError);
+        result.Data.Should().BeNull();
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public async Task BuildAuthorizationUrlAsync_PublicBaseUrlNullOrWhitespace_ReturnsFailure(string? publicBaseUrl)
+    public async Task BuildAuthorizationUrlAsync_PublicBaseUrlNullOrWhitespace_ReturnsFailure_AndPushesNothing(string? publicBaseUrl)
     {
-        // Arrange
         _keycloakOptions.PublicBaseUrl = publicBaseUrl!;
-        var request = new AuthUrlRequest(
-            RealmOverride: null,
-            RedirectUri: "https://app.example.com/auth/callback");
 
-        // Act
-        var result = await _sut.BuildAuthorizationUrlAsync(request);
+        var result = await _sut.BuildAuthorizationUrlAsync(new AuthUrlRequest(null, Callback));
 
-        // Assert
         result.Success.Should().BeFalse();
         result.ErrorCode.Should().Be("MISSING_CONFIGURATION");
         result.Message.Should().Contain("PublicBaseUrl");
+        await NothingPushedAsync();
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public async Task BuildAuthorizationUrlAsync_AppClientIdNullOrWhitespace_ReturnsFailure(string? appClientId)
+    public async Task BuildAuthorizationUrlAsync_AppClientIdNullOrWhitespace_ReturnsFailure_AndPushesNothing(string? appClientId)
     {
-        // Arrange
         _keycloakOptions.AppClientId = appClientId!;
-        var request = new AuthUrlRequest(
-            RealmOverride: null,
-            RedirectUri: "https://app.example.com/auth/callback");
 
-        // Act
-        var result = await _sut.BuildAuthorizationUrlAsync(request);
+        var result = await _sut.BuildAuthorizationUrlAsync(new AuthUrlRequest(null, Callback));
 
-        // Assert
         result.Success.Should().BeFalse();
         result.ErrorCode.Should().Be("MISSING_CONFIGURATION");
         result.Message.Should().Contain("AppClientId");
+        await NothingPushedAsync();
     }
 
     [Fact]
-    public async Task BuildAuthorizationUrlAsync_ValidConfig_UrlContainsResponseTypeCode()
+    public async Task BuildAuthorizationUrlAsync_ValidConfig_PushesResponseTypeCode()
     {
-        // Arrange
-        var request = new AuthUrlRequest(
-            RealmOverride: null,
-            RedirectUri: "https://app.example.com/auth/callback");
-
-        // Act
-        var result = await _sut.BuildAuthorizationUrlAsync(request);
-
-        // Assert
-        result.Success.Should().BeTrue();
-        result.Data!.AuthorizationUrl.Should().Contain("response_type=code");
+        (await PushedAsync(new AuthUrlRequest(null, Callback)))["response_type"].Should().Be("code");
     }
 
     [Fact]
-    public async Task BuildAuthorizationUrlAsync_ValidConfig_UrlContainsScopeOpenidEmailProfile()
+    public async Task BuildAuthorizationUrlAsync_ValidConfig_PushesScopeOpenidEmailProfile()
     {
-        // Arrange
-        var request = new AuthUrlRequest(
-            RealmOverride: null,
-            RedirectUri: "https://app.example.com/auth/callback");
-
-        // Act
-        var result = await _sut.BuildAuthorizationUrlAsync(request);
-
-        // Assert
-        result.Success.Should().BeTrue();
-        // scope is URL-encoded: "openid email profile" → "openid%20email%20profile"
-        result.Data!.AuthorizationUrl.Should().Contain("scope=openid%20email%20profile");
+        (await PushedAsync(new AuthUrlRequest(null, Callback)))["scope"].Should().Be("openid email profile");
     }
 
     [Fact]
-    public async Task BuildAuthorizationUrlAsync_ValidConfig_UrlContainsClientId()
+    public async Task BuildAuthorizationUrlAsync_ValidConfig_PushesClientId()
     {
-        // Arrange
         _keycloakOptions.AppClientId = "my-client-id";
-        var request = new AuthUrlRequest(
-            RealmOverride: null,
-            RedirectUri: "https://app.example.com/auth/callback");
 
-        // Act
-        var result = await _sut.BuildAuthorizationUrlAsync(request);
-
-        // Assert
-        result.Success.Should().BeTrue();
-        result.Data!.AuthorizationUrl.Should().Contain("client_id=my-client-id");
+        (await PushedAsync(new AuthUrlRequest(null, Callback)))["client_id"].Should().Be("my-client-id");
     }
 
     [Fact]
-    public async Task BuildAuthorizationUrlAsync_ValidConfig_UrlContainsNonEmptyState()
+    public async Task BuildAuthorizationUrlAsync_ValidConfig_PushesTheStateAndNonceItReturns()
     {
-        // Arrange
-        var request = new AuthUrlRequest(
-            RealmOverride: null,
-            RedirectUri: "https://app.example.com/auth/callback");
+        var result = await _sut.BuildAuthorizationUrlAsync(new AuthUrlRequest(null, Callback));
 
-        // Act
-        var result = await _sut.BuildAuthorizationUrlAsync(request);
-
-        // Assert
-        result.Success.Should().BeTrue();
-        result.Data!.StateToken.Should().NotBeNullOrWhiteSpace();
-        result.Data!.AuthorizationUrl.Should().Contain("state=");
+        var pushed = _pushed.For(result.Data!.AuthorizationUrl);
+        result.Data.StateToken.Should().NotBeNullOrWhiteSpace();
+        result.Data.Nonce.Should().NotBeNullOrWhiteSpace();
+        pushed["state"].Should().Be(result.Data.StateToken);
+        pushed["nonce"].Should().Be(result.Data.Nonce);
     }
 
     [Fact]
-    public async Task BuildAuthorizationUrlAsync_ValidConfig_UrlContainsNonEmptyNonce()
+    public async Task BuildAuthorizationUrlAsync_ValidConfig_PushesTheChallengeOfTheVerifierItReturns()
     {
-        // Arrange
-        var request = new AuthUrlRequest(
-            RealmOverride: null,
-            RedirectUri: "https://app.example.com/auth/callback");
+        var result = await _sut.BuildAuthorizationUrlAsync(new AuthUrlRequest(null, Callback));
 
-        // Act
-        var result = await _sut.BuildAuthorizationUrlAsync(request);
-
-        // Assert
-        result.Success.Should().BeTrue();
-        result.Data!.Nonce.Should().NotBeNullOrWhiteSpace();
-        result.Data!.AuthorizationUrl.Should().Contain("nonce=");
+        var pushed = _pushed.For(result.Data!.AuthorizationUrl);
+        pushed["code_challenge_method"].Should().Be("S256");
+        var expected = Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(result.Data.CodeVerifier)))
+            .Replace('+', '-').Replace('/', '_').TrimEnd('=');
+        pushed["code_challenge"].Should().Be(expected);
     }
 
     [Fact]
-    public async Task BuildAuthorizationUrlAsync_ValidConfig_UrlContainsCodeChallengeAndS256Method()
+    public async Task BuildAuthorizationUrlAsync_ValidConfig_PushesTheRedirectUri()
     {
-        // Arrange
-        var request = new AuthUrlRequest(
-            RealmOverride: null,
-            RedirectUri: "https://app.example.com/auth/callback");
+        var result = await _sut.BuildAuthorizationUrlAsync(new AuthUrlRequest(null, Callback));
 
-        // Act
-        var result = await _sut.BuildAuthorizationUrlAsync(request);
-
-        // Assert
-        result.Success.Should().BeTrue();
-        result.Data!.AuthorizationUrl.Should().Contain("code_challenge=");
-        result.Data!.AuthorizationUrl.Should().Contain("code_challenge_method=S256");
-    }
-
-    [Fact]
-    public async Task BuildAuthorizationUrlAsync_ValidConfig_RedirectUriInUrlMatchesConfiguredCallback()
-    {
-        // Arrange
-        var callbackUrl = "https://app.example.com/auth/callback";
-        var request = new AuthUrlRequest(
-            RealmOverride: null,
-            RedirectUri: callbackUrl);
-
-        // Act
-        var result = await _sut.BuildAuthorizationUrlAsync(request);
-
-        // Assert
-        result.Success.Should().BeTrue();
-        var encodedCallback = Uri.EscapeDataString(callbackUrl);
-        result.Data!.AuthorizationUrl.Should().Contain($"redirect_uri={encodedCallback}");
-        result.Data!.RedirectUri.Should().Be(callbackUrl);
+        _pushed.For(result.Data!.AuthorizationUrl)["redirect_uri"].Should().Be(Callback);
+        result.Data.RedirectUri.Should().Be(Callback);
     }
 
     [Fact]
     public async Task BuildAuthorizationUrlAsync_ValidConfig_ResultContainsAllGeneratedValues()
     {
-        // Arrange
-        var callbackUrl = "https://app.example.com/auth/callback";
-        var request = new AuthUrlRequest(
-            RealmOverride: null,
-            RedirectUri: callbackUrl);
+        var result = await _sut.BuildAuthorizationUrlAsync(new AuthUrlRequest(null, Callback));
 
-        // Act
-        var result = await _sut.BuildAuthorizationUrlAsync(request);
-
-        // Assert
         result.Success.Should().BeTrue();
         var data = result.Data!;
-
         data.AuthorizationUrl.Should().NotBeNullOrWhiteSpace();
         data.StateToken.Should().NotBeNullOrWhiteSpace();
         data.Nonce.Should().NotBeNullOrWhiteSpace();
         data.CodeVerifier.Should().NotBeNullOrWhiteSpace();
-        data.RedirectUri.Should().Be(callbackUrl);
+        data.RedirectUri.Should().Be(Callback);
 
         // State and Nonce should be distinct values
         data.StateToken.Should().NotBe(data.Nonce);
@@ -247,138 +190,94 @@ public sealed class AuthUrlBuilderTests
     }
 
     [Fact]
-    public async Task BuildAuthorizationUrlAsync_IsSignupTrue_UrlRequestsRegistrationWithPromptCreate()
+    public async Task BuildAuthorizationUrlAsync_IsSignupTrue_PushesPromptCreate()
     {
-        // Arrange
-        var request = new AuthUrlRequest(
-            RealmOverride: null,
-            RedirectUri: "https://app.example.com/auth/callback",
-            IsSignup: true);
+        // prompt=create (Keycloak 26.1+) opens the registration form directly
+        (await PushedAsync(new AuthUrlRequest(null, Callback, IsSignup: true)))["prompt"].Should().Be("create");
+    }
 
-        // Act
-        var result = await _sut.BuildAuthorizationUrlAsync(request);
+    [Fact]
+    public async Task BuildAuthorizationUrlAsync_IsSignupTrue_UrlAlsoCarriesPromptCreate()
+    {
+        // Keycloak 26.3 ignores a pushed prompt=create; only this one value is repeated in the URL
+        var result = await _sut.BuildAuthorizationUrlAsync(new AuthUrlRequest(null, Callback, IsSignup: true, LoginHint: "ana@example.com"));
 
-        // Assert — prompt=create (Keycloak 26.1+) opens the registration form directly
-        result.Success.Should().BeTrue();
         var query = System.Web.HttpUtility.ParseQueryString(new Uri(result.Data!.AuthorizationUrl).Query);
+        query.AllKeys.Should().BeEquivalentTo(["client_id", "request_uri", "prompt"]);
         query["prompt"].Should().Be("create");
     }
 
     [Fact]
     public async Task BuildAuthorizationUrlAsync_IsSignupTrue_DoesNotUseKcActionRegister()
     {
-        // Arrange — kc_action=register was the wrong mechanism: kc_action runs a required action
-        // for an existing account, and "register" is not one, so Keycloak ignored it
-        var request = new AuthUrlRequest(
-            RealmOverride: null,
-            RedirectUri: "https://app.example.com/auth/callback",
-            IsSignup: true);
-
-        // Act
-        var result = await _sut.BuildAuthorizationUrlAsync(request);
-
-        // Assert
-        result.Success.Should().BeTrue();
-        var query = System.Web.HttpUtility.ParseQueryString(new Uri(result.Data!.AuthorizationUrl).Query);
-        query["kc_action"].Should().BeNull();
+        // kc_action=register was the wrong mechanism: kc_action runs a required action for an existing account, and
+        // "register" is not one, so Keycloak ignored it
+        (await PushedAsync(new AuthUrlRequest(null, Callback, IsSignup: true))).Should().NotContainKey("kc_action");
     }
 
     [Fact]
-    public async Task BuildAuthorizationUrlAsync_IsSignupFalse_UrlHasNoPromptParameter()
+    public async Task BuildAuthorizationUrlAsync_IsSignupFalse_PushesNoPrompt()
     {
-        // Arrange
-        var request = new AuthUrlRequest(
-            RealmOverride: null,
-            RedirectUri: "https://app.example.com/auth/callback",
-            IsSignup: false);
-
-        // Act
-        var result = await _sut.BuildAuthorizationUrlAsync(request);
-
-        // Assert — login keeps Keycloak's standard login form
-        result.Success.Should().BeTrue();
-        var query = System.Web.HttpUtility.ParseQueryString(new Uri(result.Data!.AuthorizationUrl).Query);
-        query["prompt"].Should().BeNull();
+        // Login keeps Keycloak's standard login form
+        (await PushedAsync(new AuthUrlRequest(null, Callback, IsSignup: false))).Should().NotContainKey("prompt");
     }
 
     [Fact]
-    public async Task BuildAuthorizationUrlAsync_MaxAgeSet_UrlContainsMaxAge()
+    public async Task BuildAuthorizationUrlAsync_MaxAgeSet_PushesMaxAge()
     {
-        var request = new AuthUrlRequest(null, "https://app.example.com/auth/callback", MaxAgeSeconds: 28800);
-
-        var result = await _sut.BuildAuthorizationUrlAsync(request);
-
-        var query = System.Web.HttpUtility.ParseQueryString(new Uri(result.Data!.AuthorizationUrl).Query);
-        query["max_age"].Should().Be("28800");
+        (await PushedAsync(new AuthUrlRequest(null, Callback, MaxAgeSeconds: 28800)))["max_age"].Should().Be("28800");
     }
 
     [Fact]
-    public async Task BuildAuthorizationUrlAsync_MaxAgeNotSet_UrlHasNoMaxAge()
+    public async Task BuildAuthorizationUrlAsync_MaxAgeNotSet_PushesNoMaxAge()
     {
-        var request = new AuthUrlRequest(null, "https://app.example.com/auth/callback");
-
-        var result = await _sut.BuildAuthorizationUrlAsync(request);
-
-        var query = System.Web.HttpUtility.ParseQueryString(new Uri(result.Data!.AuthorizationUrl).Query);
-        query["max_age"].Should().BeNull();
+        (await PushedAsync(new AuthUrlRequest(null, Callback))).Should().NotContainKey("max_age");
     }
 
     [Fact]
-    public async Task BuildAuthorizationUrlAsync_ForceLogin_UrlContainsPromptLogin()
+    public async Task BuildAuthorizationUrlAsync_ForceLogin_PushesPromptLogin()
     {
-        var request = new AuthUrlRequest(null, "https://app.example.com/auth/callback", ForceLogin: true, MaxAgeSeconds: 600);
+        var pushed = await PushedAsync(new AuthUrlRequest(null, Callback, ForceLogin: true, MaxAgeSeconds: 600));
 
-        var result = await _sut.BuildAuthorizationUrlAsync(request);
-
-        var query = System.Web.HttpUtility.ParseQueryString(new Uri(result.Data!.AuthorizationUrl).Query);
-        query["prompt"].Should().Be("login");
-        query["max_age"].Should().Be("600");
+        pushed["prompt"].Should().Be("login");
+        pushed["max_age"].Should().Be("600");
     }
 
     [Fact]
     public async Task BuildAuthorizationUrlAsync_SignupWithForceLogin_KeepsPromptCreate()
     {
         // A sign-up form always asks for credentials; prompt=create wins over prompt=login.
-        var request = new AuthUrlRequest(null, "https://app.example.com/auth/callback", IsSignup: true, ForceLogin: true);
-
-        var result = await _sut.BuildAuthorizationUrlAsync(request);
-
-        var query = System.Web.HttpUtility.ParseQueryString(new Uri(result.Data!.AuthorizationUrl).Query);
-        query["prompt"].Should().Be("create");
+        (await PushedAsync(new AuthUrlRequest(null, Callback, IsSignup: true, ForceLogin: true)))["prompt"].Should().Be("create");
     }
 
     [Fact]
-    public async Task BuildAuthorizationUrlAsync_IsSignupDefault_UrlHasNoPromptParameter()
+    public async Task BuildAuthorizationUrlAsync_IsSignupDefault_PushesNoPrompt()
     {
-        // Arrange — IsSignup defaults to false
-        var request = new AuthUrlRequest(
-            RealmOverride: null,
-            RedirectUri: "https://app.example.com/auth/callback");
-
-        // Act
-        var result = await _sut.BuildAuthorizationUrlAsync(request);
-
-        // Assert
-        result.Success.Should().BeTrue();
-        var query = System.Web.HttpUtility.ParseQueryString(new Uri(result.Data!.AuthorizationUrl).Query);
-        query["prompt"].Should().BeNull();
+        (await PushedAsync(new AuthUrlRequest(null, Callback))).Should().NotContainKey("prompt");
     }
 
     [Fact]
-    public async Task BuildAuthorizationUrlAsync_LoginHint_IsAddedEscaped()
+    public async Task BuildAuthorizationUrlAsync_LoginHint_IsPushed_AndNotInTheUrl()
     {
-        var request = new AuthUrlRequest(null, "https://app.example.com/auth/callback", LoginHint: "ana+test@example.com");
+        var result = await _sut.BuildAuthorizationUrlAsync(new AuthUrlRequest(null, Callback, LoginHint: "ana+test@example.com"));
 
-        var result = await _sut.BuildAuthorizationUrlAsync(request);
-
-        result.Data!.AuthorizationUrl.Should().Contain("login_hint=ana%2Btest%40example.com");
+        _pushed.For(result.Data!.AuthorizationUrl)["login_hint"].Should().Be("ana+test@example.com");
+        result.Data.AuthorizationUrl.Should().NotContain("login_hint");
     }
 
     [Fact]
     public async Task BuildAuthorizationUrlAsync_NoLoginHint_LeavesItOut()
     {
-        var result = await _sut.BuildAuthorizationUrlAsync(new AuthUrlRequest(null, "https://app.example.com/auth/callback"));
-
-        result.Data!.AuthorizationUrl.Should().NotContain("login_hint");
+        (await PushedAsync(new AuthUrlRequest(null, Callback))).Should().NotContainKey("login_hint");
     }
+
+    private async Task<IReadOnlyDictionary<string, string>> PushedAsync(AuthUrlRequest request)
+    {
+        var result = await _sut.BuildAuthorizationUrlAsync(request);
+        result.Success.Should().BeTrue(result.Message);
+        return _pushed.For(result.Data!.AuthorizationUrl);
+    }
+
+    private Task NothingPushedAsync() => _identityProvider.DidNotReceiveWithAnyArgs()
+        .PushAuthorizationRequestAsync(default!, default!, default);
 }

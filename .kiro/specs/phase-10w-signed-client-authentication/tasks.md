@@ -39,11 +39,11 @@ Requirements and design approved (2026-12-18), with the gap analysis (design §1
 
 ## PR 3: PAR
 
-- [ ] 7. Pushed authorization requests
-  - [ ] 7.1 `IIdentityProviderService.PushAuthorizationRequestAsync` and the Keycloak implementation; `AuthUrlBuilderService` pushes and returns the short URL; a PAR failure is `IDP_ERROR` before any redirect (design §10, G13)
-  - [ ] 7.2 App clients require PAR: `realm.json`, the wizard, the publisher, the provisioner
-  - [ ] 7.3 Tests: unit (the pushed parameters, the URL); the existing URL tests read the pushed parameters; Keycloak integration: PAR accepted, a plain authorization request refused, the existing Keycloak page tests through PAR; API integration: a PAR failure
-  - [ ] 7.4 All suites and e2e green
+- [x] 7. Pushed authorization requests
+  - [x] 7.1 `IIdentityProviderService.PushAuthorizationRequestAsync` and the Keycloak implementation; `AuthUrlBuilderService` pushes and returns the short URL; a PAR failure is `IDP_ERROR` before any redirect (design §10, G13)
+  - [x] 7.2 App clients require PAR: `realm.json`, the wizard, the publisher, the provisioner
+  - [x] 7.3 Tests: unit (the pushed parameters, the URL); the existing URL tests read the pushed parameters; Keycloak integration: PAR accepted, a plain authorization request refused, the existing Keycloak page tests through PAR; API integration: a PAR failure
+  - [x] 7.4 All suites and e2e green
   - **Stop: Rob reviews PR 3. Open the PR.**
 
 ## PR 4: administration and the walkthrough
