@@ -30,11 +30,11 @@ Requirements and design approved (2026-12-18), with the gap analysis (design §1
   - [x] 5.1 `ISetupClientKeys` in `GroundUp.Core`; `SetupClientKeys` in Auth.Services (first key, provisioning key due or asked for, undecryptable Active key replaced, G3); `keycloak-bootstrap` configures the admin, app and provisioning clients and stores no secret; `replaceProvisioningKey` and `immediately` on the request (design §9)
   - [x] 5.2 The auth seeder removes `auth.keycloak.admin-client-secret` and `provisioning-client-secret` (G16); `realm.json`'s app client confidential with signed JWT; PAR required is set in task 7 (the Keycloak test fixture's clients moved to a test key in task 4, so the suites stay green)
   - [x] 5.3 Dev reset and setup; sign in by hand works (PAR comes in PR 3, so the app client's PAR requirement is set in PR 3, not here)
-- [ ] 6. Keycloak integration tests
-  - [ ] 6.1 Client credentials accepted with a published key; refused with an unpublished key, a Retired key, no assertion, `alg: none`, HS256, a reused assertion, and a `client_secret` (design §11, G16)
-  - [ ] 6.2 A full rotation ES256 → PS256 over the shared realm and two enterprise realms with an assertion at every step and none refused; `immediately`
-  - [ ] 6.3 The wizard step configures all three clients (read back), is idempotent, replaces the provisioning key on request
-  - [ ] 6.4 All suites and e2e green
+- [x] 6. Keycloak integration tests
+  - [x] 6.1 Client credentials accepted with a published key; refused with an unpublished key, a Retired key, no assertion, `alg: none`, HS256, a reused assertion, and a `client_secret` (design §11, G16)
+  - [x] 6.2 A full rotation ES256 → PS256 over the shared realm and two enterprise realms with an assertion at every step and none refused; `immediately`
+  - [x] 6.3 The wizard step configures all three clients (read back), is idempotent, replaces the provisioning key on request
+  - [x] 6.4 All suites and e2e green
   - **Stop: Rob reviews PR 2. Open the PR.**
 
 ## PR 3: PAR
