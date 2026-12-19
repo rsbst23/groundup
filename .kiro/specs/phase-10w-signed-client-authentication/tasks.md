@@ -62,6 +62,7 @@ Requirements and design approved (2026-12-18), with the gap analysis (design §1
   - [x] 10.2 ARCHITECTURE.md (signed client authentication, the keys table and providers, rotation, PAR, the master key and backups, G4); BUILD_PHASES.md; Jira comment on GU-143
   - [x] 10.3 All suites and e2e green
   - **Stop: Rob walks Part 17. Open the PR.**
+  - Walked 2026-12-19 (Claude in Chrome, Parts 15 to 17 on a reset stack): every step passed; 16.6 skipped (optional). Follow-ups fixed in PR 4: the repair's error codes upper case, the docs on Keycloak's unused internal secret, lists paged in a stable order, an empty secret shown as not set, the replaced-link message.
 
 ## After the last merge
 
