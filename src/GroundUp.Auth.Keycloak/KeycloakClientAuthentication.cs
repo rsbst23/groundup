@@ -101,10 +101,18 @@ internal sealed class KeycloakClientAuthentication
         }
     }
 
-    /// <summary>Whether Keycloak refused the client's authentication (400 or 401 with <c>invalid_client</c>).</summary>
+    /// <summary>
+    /// Whether Keycloak refused the client's authentication: any 401 from these endpoints (RFC 6749 §5.2; Keycloak's PAR
+    /// endpoint answers 401 <c>invalid_request</c> for a refused assertion), or a 400 with <c>invalid_client</c>.
+    /// </summary>
     internal static bool IsInvalidClient(HttpStatusCode status, string body)
     {
-        if (status is not (HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized) || string.IsNullOrWhiteSpace(body))
+        if (status == HttpStatusCode.Unauthorized)
+        {
+            return true;
+        }
+
+        if (status != HttpStatusCode.BadRequest || string.IsNullOrWhiteSpace(body))
         {
             return false;
         }

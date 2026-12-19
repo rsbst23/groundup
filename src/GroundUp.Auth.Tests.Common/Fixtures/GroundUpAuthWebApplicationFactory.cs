@@ -66,6 +66,21 @@ public abstract class GroundUpAuthWebApplicationFactory<TEntryPoint, TContext> :
     public IIdentityProviderService MockIdentityProviderService { get; } = Substitute.For<IIdentityProviderService>();
 
     /// <summary>
+    /// The identity provider's PAR endpoint (GU-143): every push succeeds and is recorded. Tests read what a sign-in
+    /// asked for (<c>state</c>, <c>prompt</c>, <c>login_hint</c>, <c>max_age</c>) with
+    /// <see cref="PushedAuthorizationRequests.For"/> on the URL it returned.
+    /// </summary>
+    public PushedAuthorizationRequests PushedRequests { get; }
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="GroundUpAuthWebApplicationFactory{TEntryPoint, TContext}"/>.
+    /// </summary>
+    protected GroundUpAuthWebApplicationFactory()
+    {
+        PushedRequests = PushedAuthorizationRequests.Configure(MockIdentityProviderService);
+    }
+
+    /// <summary>
     /// The identity provider's admin client. By default no account is found by email, so an invitee
     /// gets the registration page; tests change the answer per call.
     /// </summary>

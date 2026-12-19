@@ -249,6 +249,12 @@ public sealed record PushedAuthorizationRequest(string RequestUri, int ExpiresIn
 
 `AuthUrlBuilderService` builds the same parameters as today (response type, client id, redirect URI, scope, state, nonce, PKCE challenge, `prompt`, `login_hint`, `max_age`), pushes them, and returns `{PublicBaseUrl}/realms/{realm}/protocol/openid-connect/auth?client_id={id}&request_uri={uri}`. A PAR failure returns 502 `IDP_ERROR` before any redirect; the existing callers already map an `AuthUrlResult` failure to their responses, and the sign-in flow state is not created (it is created after the URL is built today; checked in tasks).
 
+Found while building it (Keycloak 26.3, pinned by `KeycloakPushedAuthorizationTests`):
+- A pushed `prompt=create` is ignored: the login form opens, not registration. For a sign-up the URL also carries `prompt=create` next to `request_uri`; it only chooses the form, and the pushed request says the same. `prompt=login`, `login_hint` and `max_age` work when pushed.
+- A refused assertion at the PAR endpoint is 401 `invalid_request` ("Authentication failed."), not `invalid_client`. The retry after a rotation (§5) treats any 401 from these endpoints as a refused client (RFC 6749 §5.2), and a 400 with `invalid_client` as before.
+- A plain authorization request to a client that requires PAR is sent back to the redirect URI with `error=invalid_request`.
+- A failure before the push (no usable key) keeps its own code (503 `CLIENT_KEY_UNAVAILABLE`); a refused or unreachable push is 502 `IDP_ERROR`.
+
 The `request_uri` lives 60 seconds at Keycloak and is used once, so a person who waits more than a minute on our page before Keycloak loads gets Keycloak's "expired" page; the sign-in buttons build the URL when clicked, so this does not happen in normal use.
 
 ## 11. Tests

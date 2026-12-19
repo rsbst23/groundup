@@ -106,12 +106,14 @@ public sealed class KeycloakClientAuthenticationTests
     [Theory]
     [InlineData(HttpStatusCode.BadRequest, """{"error":"invalid_client"}""", true)]
     [InlineData(HttpStatusCode.Unauthorized, """{"error":"invalid_client","error_description":"x"}""", true)]
+    [InlineData(HttpStatusCode.Unauthorized, """{"error":"invalid_request","error_description":"Authentication failed."}""", true)]
+    [InlineData(HttpStatusCode.Unauthorized, "", true)]
     [InlineData(HttpStatusCode.BadRequest, """{"error":"invalid_grant"}""", false)]
     [InlineData(HttpStatusCode.Forbidden, """{"error":"invalid_client"}""", false)]
     [InlineData(HttpStatusCode.BadRequest, "not json", false)]
     [InlineData(HttpStatusCode.BadRequest, "", false)]
     [InlineData(HttpStatusCode.BadRequest, "[]", false)]
-    public void IsInvalidClient_OnlyFor400Or401WithInvalidClient(HttpStatusCode status, string body, bool expected)
+    public void IsInvalidClient_Any401_Or400WithInvalidClient(HttpStatusCode status, string body, bool expected)
         => KeycloakClientAuthentication.IsInvalidClient(status, body).Should().Be(expected);
 
     private KeycloakClientAuthentication Create()

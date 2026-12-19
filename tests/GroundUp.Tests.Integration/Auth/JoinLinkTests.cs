@@ -135,10 +135,10 @@ public sealed class JoinLinkTests : AuthFlowTestBase
         var org = await SeedOrganizationAsync();
         var link = await CreateLinkAsync(org);
 
-        var url = await StartAsync(link.Token);
+        var pushed = await StartAsync(link.Token);
 
-        url.Should().NotContain("prompt=");
-        url.Should().NotContain("login_hint");
+        pushed.Should().NotContainKey("prompt");
+        pushed.Should().NotContainKey("login_hint");
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public sealed class JoinLinkTests : AuthFlowTestBase
         var org = await SeedOrganizationAsync();
         var link = await CreateLinkAsync(org);
 
-        (await StartAsync(link.Token, forceLogin: true)).Should().Contain("prompt=login");
+        (await StartAsync(link.Token, forceLogin: true))["prompt"].Should().Be("login");
     }
 
     [Fact]
@@ -399,14 +399,15 @@ public sealed class JoinLinkTests : AuthFlowTestBase
         return JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
     }
 
-    private async Task<string> StartAsync(string token, bool forceLogin = false)
+    /// <summary>Starts the join; what the sign-in pushed to the identity provider (PAR, GU-143).</summary>
+    private async Task<IReadOnlyDictionary<string, string>> StartAsync(string token, bool forceLogin = false)
     {
         var response = await Client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/auth/join-links/join")
         {
             Content = JsonContent.Create(new { token, forceLogin })
         });
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
-        return JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("redirectUrl").GetString()!;
+        return Fixture.PushedRequests.For(JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("redirectUrl").GetString()!);
     }
 
     private async Task<HttpResponseMessage> CallbackAsync(Guid joinLinkId, string sub, string email)

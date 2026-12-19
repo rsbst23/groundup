@@ -59,10 +59,10 @@ public sealed class InvitationAcceptanceTests : AuthFlowTestBase
     {
         var invite = await InviteAsync();
 
-        var url = await StartAsync(invite.Token);
+        var pushed = await StartAsync(invite.Token);
 
-        url.Should().Contain("prompt=create");
-        url.Should().Contain($"login_hint={Uri.EscapeDataString(invite.Email)}");
+        pushed["prompt"].Should().Be("create");
+        pushed["login_hint"].Should().Be(invite.Email);
     }
 
     [Fact]
@@ -101,10 +101,10 @@ public sealed class InvitationAcceptanceTests : AuthFlowTestBase
             .FindUserByEmailAsync(Arg.Any<string>(), invite.Email, Arg.Any<CancellationToken>())
             .Returns(OperationResult<IdentityProviderUserDto?>.Ok(new IdentityProviderUserDto("kc-x", invite.Email, true)));
 
-        var url = await StartAsync(invite.Token);
+        var pushed = await StartAsync(invite.Token);
 
-        url.Should().NotContain("prompt=");
-        url.Should().Contain("login_hint=");
+        pushed.Should().NotContainKey("prompt");
+        pushed["login_hint"].Should().Be(invite.Email);
     }
 
     [Fact]
@@ -113,9 +113,9 @@ public sealed class InvitationAcceptanceTests : AuthFlowTestBase
         var invite = await InviteAsync();
         var otherSession = Fixture.GenerateTestToken(Guid.NewGuid(), null, email: "someone-else@example.com");
 
-        var url = await StartAsync(invite.Token, sessionToken: otherSession);
+        var pushed = await StartAsync(invite.Token, sessionToken: otherSession);
 
-        url.Should().Contain("prompt=login");
+        pushed["prompt"].Should().Be("login");
     }
 
     [Fact]
@@ -124,9 +124,9 @@ public sealed class InvitationAcceptanceTests : AuthFlowTestBase
         var invite = await InviteAsync();
         var session = Fixture.GenerateTestToken(Guid.NewGuid(), null, email: invite.Email.ToUpperInvariant());
 
-        var url = await StartAsync(invite.Token, sessionToken: session);
+        var pushed = await StartAsync(invite.Token, sessionToken: session);
 
-        url.Should().NotContain("prompt=");
+        pushed.Should().NotContainKey("prompt");
     }
 
     [Fact]
@@ -134,9 +134,9 @@ public sealed class InvitationAcceptanceTests : AuthFlowTestBase
     {
         var invite = await InviteAsync();
 
-        var url = await StartAsync(invite.Token, forceLogin: true);
+        var pushed = await StartAsync(invite.Token, forceLogin: true);
 
-        url.Should().Contain("prompt=login");
+        pushed["prompt"].Should().Be("login");
     }
 
     [Fact]
@@ -368,7 +368,8 @@ public sealed class InvitationAcceptanceTests : AuthFlowTestBase
         return new Invite(org, id, Guid.Parse(data.GetProperty("userId").GetString()!), email, Fixture.InvitationEmails.TokenFor(id));
     }
 
-    private async Task<string> StartAsync(string token, string? sessionToken = null, bool forceLogin = false)
+    /// <summary>Starts the acceptance; what the sign-in pushed to the identity provider (PAR, GU-143).</summary>
+    private async Task<IReadOnlyDictionary<string, string>> StartAsync(string token, string? sessionToken = null, bool forceLogin = false)
     {
         var request = sessionToken is null
             ? CreateJsonPost("/auth/invitations/accept", new { token, forceLogin })
@@ -380,7 +381,7 @@ public sealed class InvitationAcceptanceTests : AuthFlowTestBase
 
         var response = await Client.SendAsync(request);
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
-        return JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("redirectUrl").GetString()!;
+        return Fixture.PushedRequests.For(JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("redirectUrl").GetString()!);
     }
 
     private async Task<HttpResponseMessage> CallbackAsync(Invite invite, string sub, string email)

@@ -233,7 +233,8 @@ public sealed class KeycloakFixture : IAsyncLifetime
         var createRealmResponse = await client.PostAsJsonAsync($"{BaseUrl}/admin/realms", realmBody);
         createRealmResponse.EnsureSuccessStatusCode();
 
-        // The groundup-app client as GroundUp configures it (GU-143): confidential, PKCE, signed-JWT authentication
+        // The groundup-app client as GroundUp configures it (GU-143): confidential, PKCE, signed-JWT authentication,
+        // every authorization request pushed first (PAR)
         var appClientBody = new
         {
             clientId = AppClientId,
@@ -247,6 +248,7 @@ public sealed class KeycloakFixture : IAsyncLifetime
             attributes = new Dictionary<string, string>
             {
                 ["pkce.code.challenge.method"] = "S256",
+                [KeycloakClientKeys.RequirePushedAuthorizationAttribute] = "true",
                 ["use.jwks.url"] = "false",
                 ["use.jwks.string"] = "true",
                 ["jwks.string"] = KeycloakClientKeys.ToJwks([Signer.Jwk])

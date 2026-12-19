@@ -95,6 +95,20 @@ public sealed class KeycloakClientKeyPublisherTests
         body["publicClient"]!.GetValue<bool>().Should().BeFalse();
         body["redirectUris"]!.AsArray().Should().ContainSingle("the rest of the client is kept");
         KeycloakClientKeys.ReadKids(body).Should().BeEquivalentTo(["kid-new"]);
+        body["attributes"]![KeycloakClientKeys.RequirePushedAuthorizationAttribute]!.GetValue<string>()
+            .Should().Be("true", "an app client keeps requiring PAR");
+    }
+
+    [Fact]
+    public async Task PublishAsync_TheAdminClient_LeavesPushedAuthorizationAlone()
+    {
+        // The admin client signs in with client credentials only: it has no authorization requests to push
+        _api.Client("shared", "shared-admin", Client(authenticator: "client-jwt", jwks: """{"keys":[]}"""));
+
+        await Create().PublishAsync(new ClientKeyTarget("shared", "shared-admin", false), [Key]);
+
+        _api.Puts.Single().Body["attributes"]!.AsObject()
+            .ContainsKey(KeycloakClientKeys.RequirePushedAuthorizationAttribute).Should().BeFalse();
     }
 
     [Fact]

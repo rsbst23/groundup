@@ -279,8 +279,8 @@ internal sealed class SetupWizardService : ISetupWizardService
 
             var keys = await _setupClientKeys.PrepareAsync(request.ReplaceProvisioningKey, request.Immediately, ct);
 
-            // 8. The admin client and the shared realm's app client sign in with them (G2: this also brings back clients
-            // that are out of step with the keys, as only the master admin can)
+            // 8. The admin client and the shared realm's app client sign in with them, the app client requiring PAR (G2:
+            // this also brings back clients that are out of step with the keys, as only the master admin can)
             await _keycloakClient.ConfigureSignedJwtAsync(baseUrl, realm, accessToken, client.Id, keys.ClientsJwks, ct);
 
             var appClientId = (await _settingsService.GetAsync<string>("auth.keycloak.app-client-id", ct)).Data;
@@ -295,7 +295,8 @@ internal sealed class SetupWizardService : ISetupWizardService
                     412, "precondition_step_missing");
             }
 
-            await _keycloakClient.ConfigureSignedJwtAsync(baseUrl, realm, accessToken, appClient.Id, keys.ClientsJwks, ct);
+            await _keycloakClient.ConfigureSignedJwtAsync(
+                baseUrl, realm, accessToken, appClient.Id, keys.ClientsJwks, ct, requirePushedAuthorization: true);
 
             // 9. Persist the client id
             await EnsureKeycloakBootstrapDefinitionsAsync(ct);

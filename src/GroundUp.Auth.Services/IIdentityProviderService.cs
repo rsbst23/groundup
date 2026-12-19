@@ -1,4 +1,5 @@
 using GroundUp.Auth.Core.Dtos;
+using GroundUp.Core.Results;
 
 namespace GroundUp.Auth.Services;
 
@@ -19,6 +20,18 @@ public interface IIdentityProviderService
     /// <param name="codeVerifier">The optional PKCE code verifier. When non-null, the request includes the code_verifier parameter for PKCE validation.</param>
     /// <returns>The token response containing access token, refresh token, and ID token; or null on failure.</returns>
     Task<TokenResponseDto?> ExchangeCodeForTokensAsync(string code, string redirectUri, string? realm = null, string? clientId = null, string? codeVerifier = null);
+
+    /// <summary>
+    /// Pushes an authorization request to the identity provider (PAR, RFC 9126, GU-143), server to server and
+    /// authenticated as the app client, and returns the reference the authorization URL carries instead of the
+    /// parameters. The parameters hold the state, nonce and PKCE challenge: implementations never log them.
+    /// </summary>
+    /// <param name="realm">The realm (the shared realm, or an enterprise organization's).</param>
+    /// <param name="parameters">The authorization request, including <c>client_id</c>.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The <c>request_uri</c>, or 502 <c>IDP_ERROR</c> when the identity provider refused or could not be reached.</returns>
+    Task<OperationResult<PushedAuthorizationRequestDto>> PushAuthorizationRequestAsync(
+        string realm, IReadOnlyDictionary<string, string> parameters, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Validates a token issued by the external identity provider.

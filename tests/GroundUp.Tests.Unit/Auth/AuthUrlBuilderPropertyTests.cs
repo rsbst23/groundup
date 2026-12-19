@@ -5,7 +5,9 @@ using FsCheck;
 using FsCheck.Xunit;
 using GroundUp.Auth.Services;
 using GroundUp.Auth.Services.Configuration;
+using GroundUp.Auth.Tests.Common.Fixtures;
 using Microsoft.Extensions.Options;
+using NSubstitute;
 
 namespace GroundUp.Tests.Unit.Auth;
 
@@ -20,6 +22,10 @@ public sealed class AuthUrlBuilderPropertyTests
     private static readonly Regex Base64UrlRegex = new("^[A-Za-z0-9_-]+$", RegexOptions.Compiled);
     private static readonly Regex CodeVerifierRegex = new("^[A-Za-z0-9._~-]+$", RegexOptions.Compiled);
 
+    // The request is pushed (PAR, GU-143): what used to be in the URL is read from what was pushed
+    private static readonly IIdentityProviderService IdentityProvider = Substitute.For<IIdentityProviderService>();
+    private static readonly PushedAuthorizationRequests Pushed = PushedAuthorizationRequests.Configure(IdentityProvider);
+
     private static AuthUrlBuilderService CreateSut(string publicBaseUrl = "https://keycloak.example.com", string appClientId = "groundup-app", string sharedRealm = "groundup")
     {
         var keycloakOptions = Options.Create(new KeycloakOptions
@@ -29,7 +35,7 @@ public sealed class AuthUrlBuilderPropertyTests
             SharedRealmName = sharedRealm
         });
 
-        return new AuthUrlBuilderService(keycloakOptions);
+        return new AuthUrlBuilderService(keycloakOptions, IdentityProvider);
     }
 
     // --- Property 5: Cryptographic Token Format (State and Nonce) ---
@@ -138,7 +144,7 @@ public sealed class AuthUrlBuilderPropertyTests
 
     /// <summary>
     /// Feature: phase-10c-api-alignment, Property: Signup Flag
-    /// When IsSignup is true, the authorization URL SHALL carry the query parameter prompt=create
+    /// When IsSignup is true, the authorization request SHALL carry the parameter prompt=create
     /// (Keycloak 26.1+), which opens the registration form directly.
     /// **Validates: Requirements 2.1**
     /// </summary>
@@ -152,14 +158,14 @@ public sealed class AuthUrlBuilderPropertyTests
         var result = sut.BuildAuthorizationUrlAsync(request).GetAwaiter().GetResult();
 
         return (result.Success
-            && QueryOf(result.Data!.AuthorizationUrl)["prompt"] == "create"
-            && QueryOf(result.Data.AuthorizationUrl)["kc_action"] is null)
+            && PushedOf(result.Data!.AuthorizationUrl).GetValueOrDefault("prompt") == "create"
+            && !PushedOf(result.Data.AuthorizationUrl).ContainsKey("kc_action"))
             .ToProperty();
     }
 
     /// <summary>
     /// Feature: phase-10c-api-alignment, Property: Signup Flag
-    /// When IsSignup is false (or default), the authorization URL SHALL NOT carry a prompt parameter.
+    /// When IsSignup is false (or default), the authorization request SHALL NOT carry a prompt parameter.
     /// **Validates: Requirements 2.1**
     /// </summary>
     [Property(MaxTest = 100, Arbitrary = new[] { typeof(AuthUrlBuilderArbitraries) },
@@ -172,16 +178,15 @@ public sealed class AuthUrlBuilderPropertyTests
         var result = sut.BuildAuthorizationUrlAsync(request).GetAwaiter().GetResult();
 
         return (result.Success
-            && QueryOf(result.Data!.AuthorizationUrl)["prompt"] is null)
+            && !PushedOf(result.Data!.AuthorizationUrl).ContainsKey("prompt"))
             .ToProperty();
     }
 
     /// <summary>
-    /// Parses the query string of an authorization URL so assertions look at parameter names,
+    /// The parameters pushed for an authorization URL, so assertions look at parameter names,
     /// not at substrings that a redirect URI could happen to contain.
     /// </summary>
-    private static System.Collections.Specialized.NameValueCollection QueryOf(string url) =>
-        System.Web.HttpUtility.ParseQueryString(new Uri(url).Query);
+    private static IReadOnlyDictionary<string, string> PushedOf(string url) => Pushed.For(url);
 
     // --- Property 6: PKCE Round-Trip Integrity ---
 
@@ -233,10 +238,8 @@ public sealed class AuthUrlBuilderPropertyTests
             .Replace('/', '_')
             .TrimEnd('=');
 
-        // Extract code_challenge from the authorization URL
-        var uri = new Uri(authorizationUrl);
-        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
-        var actualChallenge = query["code_challenge"];
+        // The code_challenge pushed with the request
+        var actualChallenge = PushedOf(authorizationUrl).GetValueOrDefault("code_challenge");
 
         return (result.Success
             && actualChallenge == expectedChallenge
@@ -265,10 +268,8 @@ public sealed class AuthUrlBuilderPropertyTests
         var challenge1 = ComputeCodeChallenge(verifier);
         var challenge2 = ComputeCodeChallenge(verifier);
 
-        // Extract actual challenge from URL
-        var uri = new Uri(result.Data.AuthorizationUrl);
-        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
-        var actualChallenge = query["code_challenge"];
+        // The challenge pushed with the request
+        var actualChallenge = PushedOf(result.Data.AuthorizationUrl).GetValueOrDefault("code_challenge");
 
         return (challenge1 == challenge2 && challenge1 == actualChallenge).ToProperty();
     }

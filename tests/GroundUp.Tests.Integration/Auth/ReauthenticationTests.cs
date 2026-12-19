@@ -134,10 +134,16 @@ public sealed class ReauthenticationTests : AuthFlowTestBase
         return (externalSub, flowState);
     }
 
-    private static async Task<System.Collections.Specialized.NameValueCollection> ReadRedirectQueryAsync(HttpResponseMessage response)
+    /// <summary>What the sign-in pushed to the identity provider (PAR, GU-143), by parameter name.</summary>
+    private async Task<System.Collections.Specialized.NameValueCollection> ReadRedirectQueryAsync(HttpResponseMessage response)
     {
         var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
-        var url = new Uri(json.GetProperty("redirectUrl").GetString()!);
-        return System.Web.HttpUtility.ParseQueryString(url.Query);
+        var query = new System.Collections.Specialized.NameValueCollection();
+        foreach (var (name, value) in Fixture.PushedRequests.For(json.GetProperty("redirectUrl").GetString()!))
+        {
+            query[name] = value;
+        }
+
+        return query;
     }
 }

@@ -132,18 +132,25 @@ public sealed class KeycloakCodeExchangeTests
             UseCookies = false
         }));
 
+        // The app client requires PAR (GU-143): the request is pushed, the browser gets only its reference
+        var pushed = await CreateService().PushAuthorizationRequestAsync(KeycloakFixture.TestRealmName, new Dictionary<string, string>
+        {
+            ["client_id"] = KeycloakFixture.AppClientId,
+            ["response_type"] = "code",
+            ["scope"] = "openid email profile",
+            ["redirect_uri"] = RedirectUri,
+            ["state"] = state,
+            ["nonce"] = nonce,
+            ["code_challenge"] = codeChallenge,
+            ["code_challenge_method"] = "S256"
+        });
+        pushed.Success.Should().BeTrue(pushed.Message);
         var authorizeUrl = QueryHelpers.AddQueryString(
             $"{_fixture.BaseUrl}/realms/{KeycloakFixture.TestRealmName}/protocol/openid-connect/auth",
             new Dictionary<string, string?>
             {
                 ["client_id"] = KeycloakFixture.AppClientId,
-                ["response_type"] = "code",
-                ["scope"] = "openid email profile",
-                ["redirect_uri"] = RedirectUri,
-                ["state"] = state,
-                ["nonce"] = nonce,
-                ["code_challenge"] = codeChallenge,
-                ["code_challenge_method"] = "S256"
+                ["request_uri"] = pushed.Data!.RequestUri
             });
 
         // The authorize endpoint renders the login page, possibly after redirects within Keycloak
