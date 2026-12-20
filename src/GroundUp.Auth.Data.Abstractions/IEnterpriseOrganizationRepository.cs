@@ -53,6 +53,21 @@ public interface IEnterpriseOrganizationRepository
     Task<IReadOnlyList<TenantDto>> ListActiveAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Active enterprise tenants whose first admin has accepted and whose realm is not yet known to have closed
+    /// registration (<c>RegistrationClosedAt</c> null): the sweep closes it (GU-69 part 2, design §7).
+    /// </summary>
+    Task<IReadOnlyList<TenantDto>> ListRegistrationToCloseAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The <c>sub</c>s of the tenant's TenantAdmins in its realm (GU-69 part 2, design §8): users of that realm, active,
+    /// signed in at least once, with an Active membership and the built-in Admin role at the tenant.
+    /// </summary>
+    Task<IReadOnlyList<string>> ListTenantAdminIdentitiesAsync(Guid tenantId, string realmName, CancellationToken cancellationToken = default);
+
+    /// <summary>Records that the tenant's realm closed registration; an earlier time already recorded stays.</summary>
+    Task MarkRegistrationClosedAsync(Guid tenantId, DateTime closedAt, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// The realm names of every enterprise organization that is Active or Provisioning, not deleted (GU-143): the realms
     /// whose app client carries the API's keys.
     /// </summary>

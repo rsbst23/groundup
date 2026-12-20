@@ -5,6 +5,7 @@ import {
   createEnterpriseOrganization,
   creationRefusal,
   getEnterpriseCreationOptions,
+  getEnterpriseRealmStatus,
   getFirstAdminInvitation,
   inviteFirstAdmin,
   resendFirstAdminInvitation,
@@ -25,6 +26,12 @@ const ok = (data: unknown, statusCode = 200) => () => jsonResponse(statusCode, {
 const csrf = () => jsonResponse(200, { token: 'csrf-1' });
 
 describe('enterprise organization endpoints (GU-69)', () => {
+  it('reads the realm status of an organization (GU-69 part 2)', async () => {
+    const status = { registrationClosedAt: '2026-12-21T10:00:00Z', consoleUrl: 'http://localhost:8080/admin/org-1/console/' };
+    mockFetch({ '/api/organizations/enterprise/t1/realm-status': [ok(status)] });
+    await expect(getEnterpriseRealmStatus('t1')).resolves.toEqual(status);
+  });
+
   it('reads the creation options', async () => {
     const options = { allowed: true, reasonCode: null, addressPattern: 'http://{slug}.localhost:5173' };
     mockFetch({ '/api/organizations/enterprise/creation': [ok(options)] });

@@ -29,6 +29,14 @@ export interface EnterpriseOrganizationDto {
   firstAdminInvitationSent: boolean;
 }
 
+/** GET /api/organizations/enterprise/{id}/realm-status (GU-69 part 2): the organization's realm, for System Admins. */
+export interface EnterpriseRealmStatus {
+  /** When registration closed after the first admin joined; null while it is open. */
+  registrationClosedAt: string | null;
+  /** The realm's own console, where its Tenant Admins connect the company's identity provider. */
+  consoleUrl: string | null;
+}
+
 const BASE = '/api/organizations/enterprise';
 
 export async function getEnterpriseCreationOptions(signal?: AbortSignal): Promise<EnterpriseCreationOptions> {
@@ -47,6 +55,11 @@ export async function createEnterpriseOrganization(organization: NewEnterpriseOr
 /** The organization's latest first-admin invitation (System Admins); 404 when it has none. */
 export async function getFirstAdminInvitation(tenantId: string, signal?: AbortSignal): Promise<InvitationDto> {
   return (await apiFetch<InvitationDto>(`${BASE}/${segment(tenantId)}/first-admin-invitation`, { signal })).data;
+}
+
+/** Whether the organization's realm has closed registration, and its console's address (System Admins). */
+export async function getEnterpriseRealmStatus(tenantId: string, signal?: AbortSignal): Promise<EnterpriseRealmStatus> {
+  return (await apiFetch<EnterpriseRealmStatus>(`${BASE}/${segment(tenantId)}/realm-status`, { signal })).data;
 }
 
 /** Sends the pending first-admin invitation again with a new link; the old link stops working. */

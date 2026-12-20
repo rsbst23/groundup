@@ -101,9 +101,9 @@ Development uses `localhost`, a single-label domain, so every cookie is host-onl
 
 ## 7. The first admin (Requirement 5)
 
-**Acceptance.** `InvitationAcceptanceService` drops its enterprise refusal. `ChoosePageAsync` keeps its account look-up only for a `FirstAdmin` invitation while `RegistrationClosedAt` is null; every other enterprise invitation gets the sign-in page (registration is closed, Requirement 6.4). `InvitationFlowHandler` resolves the user in `state.Realm` and accepts as today.
+**Acceptance.** `InvitationAcceptanceService` drops its enterprise refusal for the first admin (other enterprise invitations follow in PR 4), and refuses an enterprise invitation anywhere but its organization's host (403 `INVITATION_WRONG_ORGANIZATION`). `InvitationFlowHandler` refuses a sign-in that did not go through the host's realm (400 `WRONG_REALM`). `ChoosePageAsync` keeps its account look-up only for a `FirstAdmin` invitation while `RegistrationClosedAt` is null; every other enterprise invitation gets the sign-in page (registration is closed, Requirement 6.4). `InvitationFlowHandler` resolves the user in `state.Realm` and accepts as today.
 
-**Closing registration.** After the acceptance commits, `InvitationFlowHandler` calls `EnterpriseRealmMaintenance.CloseRegistrationAsync(tenant)` when the invitation is `FirstAdmin`:
+**Closing registration.** After the acceptance commits, `InvitationFlowHandler` publishes `InvitationAccepted` with the invitation's `Kind`; `FirstAdminAcceptedHandler` calls `EnterpriseRealmMaintenance.CloseRegistrationAsync(tenant)` for a `FirstAdmin` one:
 
 1. `IIdentityProviderProvisioner.SetRegistrationAllowedAsync(realm, false)` (new; a partial realm update of `registrationAllowed`).
 2. On success, `Tenant.RegistrationClosedAt = now`.
@@ -135,7 +135,7 @@ It runs:
 
 `IIdentityProviderProvisioner` gains `GetClientRoleHoldersAsync(realm, clientId, role)` and `SetClientRoleAsync(realm, userId, clientId, role, granted)`. The provisioning client administers the realms it created, so it may do this.
 
-**Other realm-management roles.** A TenantAdmin could add a provider mapper that grants a role to people signing in through it, including `realm-admin` of their own realm. The effect stays inside their organization: their realm's tokens reach only their organization (`RequestScopeResolver`). The 24-hour check lists the holders of every other `realm-management` role in the realm, logs a Warning with the organization's id and the role name, and removes them. A mapper would grant the role again at the person's next sign-in, so the warning is what matters; restricting mappers is Keycloak fine-grained admin permissions, a later story (R2).
+**Other realm-management roles.** A TenantAdmin could add a provider mapper that grants a role to people signing in through it, including `realm-admin` of their own realm. The effect stays inside their organization: their realm's tokens reach only their organization (`RequestScopeResolver`). The 24-hour check lists the holders of every other `realm-management` role in the realm, logs a Warning with the organization's id and the role name, and removes them. Keycloak lets the provisioning client unmap only roles it could hold itself, so `realm-admin` (which includes impersonation) cannot be removed: the daily warning reports it (confirmed against Keycloak 26.3). A mapper would grant the role again at the person's next sign-in, so the warning is what matters; restricting mappers is Keycloak fine-grained admin permissions, a later story (R2).
 
 ## 9. Invitations for enterprise organizations (Requirement 6)
 
@@ -204,8 +204,8 @@ It runs:
 
 | # | Risk | Handling |
 |---|---|---|
-| R1 | The console needs more roles than the three for the identity provider pages (Keycloak versions differ) | The Keycloak integration test drives the admin API with exactly these roles; the set is one constant |
-| R2 | A TenantAdmin grants their own users other `realm-management` roles through a provider mapper | Confined to their organization; the 24-hour check warns and removes; fine-grained admin permissions later |
+| R1 | The console needs more roles than the three for the identity provider pages (Keycloak versions differ) | Confirmed against Keycloak 26.3: with the three, a user lists and creates providers and is refused on clients, users, realm settings and keys (`view-realm` shows the public key list); the set is one constant |
+| R2 | A TenantAdmin grants their own users other `realm-management` roles through a provider mapper | Confined to their organization; the 24-hour check warns and removes what Keycloak lets it (not `realm-admin`); fine-grained admin permissions later |
 | R3 | `kc_idp_hint` not honoured in a pushed request, or an unknown alias not falling back to the sign-in page | Integration tests for both; fallback is sending the hint as a plain query parameter beside `request_uri` |
 | R4 | Browsers and `__Host-` cookies on `*.localhost` | Development uses no prefix (`CookieSecure = false`); the prefix is only with Secure, which needs https |
 | R5 | A company's provider sends an unverified email, so invitations do not match at sign-in | The admin guide (part 3) says to turn on Trust email; the invitation link still works, since it proves the person |

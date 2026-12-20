@@ -13,4 +13,10 @@ public sealed record InvitationAccepted : BaseEvent
 
     /// <summary>True when the invitee was already an active member; nothing changed but the invitation.</summary>
     public bool AlreadyMember { get; init; }
+
+    /// <summary>
+    /// The invitation's kind: <see cref="Core.Enums.InvitationKind.FirstAdmin"/> for an enterprise organization's first
+    /// admin (GU-69), whose acceptance closes the realm's registration.
+    /// </summary>
+    public Core.Enums.InvitationKind Kind { get; init; }
 }

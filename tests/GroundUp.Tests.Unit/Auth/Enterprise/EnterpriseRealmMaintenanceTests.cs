@@ -157,7 +157,10 @@ public sealed class EnterpriseRealmMaintenanceTests
         await sweeper.SweepOnceAsync(now.AddHours(24), CancellationToken.None);
 
         await _repository.Received(1).ListStaleProvisioningAsync(now.AddMinutes(-10), Arg.Any<CancellationToken>());
-        await _repository.Received(2).ListActiveAsync(Arg.Any<CancellationToken>());
+        // Twice per realm check: the settings, then the console rights (GU-69 part 2)
+        await _repository.Received(4).ListActiveAsync(Arg.Any<CancellationToken>());
+        // Registration closing runs on every sweep
+        await _repository.Received(3).ListRegistrationToCloseAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -225,6 +228,115 @@ public sealed class EnterpriseRealmMaintenanceTests
         await act.Should().NotThrowAsync("a settings write never fails because a realm could not be updated");
     }
 
+    // ── Registration after the first admin (GU-69 part 2) ─────────
+
+    [Fact]
+    public async Task CloseRegistration_ClosesTheRealmThenRecordsIt()
+    {
+        var tenant = Tenant();
+        _provisioner.SetRegistrationAllowedAsync(tenant.RealmName!, false, Arg.Any<CancellationToken>()).Returns(OperationResult.Ok());
+
+        var result = await _sut.CloseRegistrationAsync(tenant, CancellationToken.None);
+
+        result.Success.Should().BeTrue();
+        Received.InOrder(() =>
+        {
+            _provisioner.SetRegistrationAllowedAsync(tenant.RealmName!, false, Arg.Any<CancellationToken>());
+            _repository.MarkRegistrationClosedAsync(tenant.Id, Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact]
+    public async Task CloseRegistration_KeycloakFails_RecordsNothingSoTheSweepTriesAgain()
+    {
+        var tenant = Tenant();
+        _provisioner.SetRegistrationAllowedAsync(tenant.RealmName!, false, Arg.Any<CancellationToken>())
+            .Returns(OperationResult.Fail("down", 502, "IDP_ERROR"));
+
+        var result = await _sut.CloseRegistrationAsync(tenant, CancellationToken.None);
+
+        result.Success.Should().BeFalse();
+        await _repository.DidNotReceiveWithAnyArgs().MarkRegistrationClosedAsync(default, default, default);
+    }
+
+    [Fact]
+    public async Task CloseAllRegistration_ClosesEachListedRealm_AndOneFailureDoesNotStopTheOthers()
+    {
+        var failing = Tenant();
+        var closing = Tenant();
+        _repository.ListRegistrationToCloseAsync(Arg.Any<CancellationToken>()).Returns([failing, closing]);
+        _provisioner.SetRegistrationAllowedAsync(failing.RealmName!, false, Arg.Any<CancellationToken>())
+            .Throws(new HttpRequestException("down"));
+        _provisioner.SetRegistrationAllowedAsync(closing.RealmName!, false, Arg.Any<CancellationToken>()).Returns(OperationResult.Ok());
+
+        (await _sut.CloseAllRegistrationAsync(CancellationToken.None)).Should().Be(1);
+
+        await _repository.Received(1).MarkRegistrationClosedAsync(closing.Id, Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SyncAll_RegistrationClosedEarlier_KeepsItClosed()
+    {
+        var closed = Tenant() with { RegistrationClosedAt = DateTime.UtcNow.AddDays(-3) };
+        var open = Tenant();
+        _repository.ListActiveAsync(Arg.Any<CancellationToken>()).Returns([closed, open]);
+        _provisioner.SetRegistrationAllowedAsync(Arg.Any<string>(), false, Arg.Any<CancellationToken>()).Returns(OperationResult.Ok());
+        _provisioner.GetRealmSettingsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(OperationResult<EnterpriseRealmSettings>.Ok(Wanted));
+
+        await _sut.SyncAllAsync(CancellationToken.None);
+
+        await _provisioner.Received(1).SetRegistrationAllowedAsync(closed.RealmName!, false, Arg.Any<CancellationToken>());
+        await _provisioner.DidNotReceive().SetRegistrationAllowedAsync(open.RealmName!, Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task FirstAdminAccepted_ClosesRegistration()
+    {
+        var tenant = Tenant();
+        _repository.GetAsync(tenant.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<TenantDto>.Ok(tenant));
+        _provisioner.SetRegistrationAllowedAsync(tenant.RealmName!, false, Arg.Any<CancellationToken>()).Returns(OperationResult.Ok());
+
+        await CreateFirstAdminHandler().HandleAsync(Accepted(tenant.Id, InvitationKind.FirstAdmin));
+
+        await _provisioner.Received(1).SetRegistrationAllowedAsync(tenant.RealmName!, false, Arg.Any<CancellationToken>());
+        await _repository.Received(1).MarkRegistrationClosedAsync(tenant.Id, Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task InvitationAccepted_OtherKind_LeavesRegistration_ButBringsConsoleRightsInStep()
+    {
+        var tenant = Tenant() with { RegistrationClosedAt = DateTime.UtcNow };
+        _repository.GetAsync(tenant.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<TenantDto>.Ok(tenant));
+        _repository.ListTenantAdminIdentitiesAsync(tenant.Id, tenant.RealmName!, Arg.Any<CancellationToken>()).Returns(["kc-admin"]);
+        _provisioner.GetConsoleAccessAsync(tenant.RealmName!, false, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<RealmConsoleAccess>.Ok(new RealmConsoleAccess(new HashSet<string>(), new HashSet<string>(), [])));
+        _provisioner.SetIdentityProviderAdminAsync(tenant.RealmName!, "kc-admin", true, Arg.Any<CancellationToken>()).Returns(OperationResult.Ok());
+
+        await CreateFirstAdminHandler().HandleAsync(Accepted(tenant.Id, InvitationKind.Member));
+
+        await _provisioner.DidNotReceiveWithAnyArgs().SetRegistrationAllowedAsync(default!, default, default);
+        await _provisioner.Received(1).SetIdentityProviderAdminAsync(tenant.RealmName!, "kc-admin", true, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task FirstAdminAccepted_KeycloakDown_DoesNotThrow()
+    {
+        var tenant = Tenant();
+        _repository.GetAsync(tenant.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<TenantDto>.Ok(tenant));
+        _provisioner.SetRegistrationAllowedAsync(tenant.RealmName!, false, Arg.Any<CancellationToken>())
+            .Throws(new HttpRequestException("down"));
+
+        var act = () => CreateFirstAdminHandler().HandleAsync(Accepted(tenant.Id, InvitationKind.FirstAdmin));
+
+        await act.Should().NotThrowAsync("the acceptance is committed; the sweep closes registration later");
+    }
+
+    private EnterpriseInvitationAcceptedHandler CreateFirstAdminHandler()
+        => new(Services(withProvisioner: true), NullLogger<EnterpriseInvitationAcceptedHandler>.Instance);
+
+    private static GroundUp.Auth.Services.Events.InvitationAccepted Accepted(Guid tenantId, InvitationKind kind)
+        => new() { InvitationId = Guid.NewGuid(), Kind = kind, TenantId = tenantId };
+
     private ServiceProvider Services(bool withProvisioner)
     {
         var services = new ServiceCollection();
@@ -241,6 +353,7 @@ public sealed class EnterpriseRealmMaintenanceTests
 
         services.AddScoped<EnterpriseRealmSettingsResolver>();
         services.AddScoped<EnterpriseRealmMaintenance>();
+        services.AddScoped<EnterpriseConsoleRights>();
         return services.BuildServiceProvider();
     }
 

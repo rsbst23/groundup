@@ -114,6 +114,12 @@ public abstract class GroundUpAuthWebApplicationFactory<TEntryPoint, TContext> :
         mock.DeleteRealmAsync(default!, default).ReturnsForAnyArgs(OperationResult.Ok());
         mock.RealmExistsAsync(default!, default).ReturnsForAnyArgs(OperationResult<bool>.Ok(false));
         mock.UpdateRealmSettingsAsync(default!, default!, default).ReturnsForAnyArgs(OperationResult.Ok());
+        mock.SetRegistrationAllowedAsync(default!, default, default).ReturnsForAnyArgs(OperationResult.Ok());
+        mock.GetConsoleAccessAsync(default!, default, default).ReturnsForAnyArgs(
+            OperationResult<GroundUp.Auth.Core.Dtos.RealmConsoleAccess>.Ok(new GroundUp.Auth.Core.Dtos.RealmConsoleAccess(new HashSet<string>(), new HashSet<string>(), [])));
+        mock.SetIdentityProviderAdminAsync(default!, default!, default, default).ReturnsForAnyArgs(OperationResult.Ok());
+        mock.RemoveConsoleRightAsync(default!, default!, default!, default).ReturnsForAnyArgs(OperationResult.Ok());
+        mock.ConsoleUrl(default!).ReturnsForAnyArgs(ci => $"https://keycloak.test/admin/{ci.Arg<string>()}/console/");
     }
 
     /// <summary>The Postgres connection string, for direct database access in assertions.</summary>

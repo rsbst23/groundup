@@ -4,12 +4,14 @@ import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
+import Link from '@mui/material/Link';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
+  getEnterpriseRealmStatus,
   getFirstAdminInvitation,
   inviteFirstAdmin,
   resendFirstAdminInvitation,
@@ -20,7 +22,7 @@ import { invitationStatusLabel } from '../../api/labels';
 import type { InvitationDto } from '../../api/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { formatDateTime } from '../common/dates';
-import { firstAdminActions } from './firstAdmin';
+import { firstAdminActions, registrationText } from './firstAdmin';
 
 const EMAIL_MAX = 320;
 const FIELDS = ['email'] as const;
@@ -34,7 +36,7 @@ interface FirstAdminInvitationDialogProps {
 /**
  * An enterprise organization's first-admin invitation, for System Admins (GU-69): its status, Resend and Revoke
  * while it is pending or expired, and Invite with a new email after a revoke. Once the first admin has joined, the
- * organization's own admins invite everyone else.
+ * organization's own admins invite everyone else, and the dialog shows the realm's registration and its console (part 2).
  */
 export function FirstAdminInvitationDialog({ tenantId, organizationName, onClose }: FirstAdminInvitationDialogProps) {
   const queryClient = useQueryClient();
@@ -78,6 +80,12 @@ export function FirstAdminInvitationDialog({ tenantId, organizationName, onClose
   const { byField } = fieldErrorsFor(invite.error, FIELDS);
   const current = invitation.data ?? null;
   const actions = firstAdminActions(current?.status ?? null);
+  // GU-69 part 2: once the first admin has joined, the realm's registration and its console
+  const realm = useQuery({
+    queryKey: ['enterprise', 'realm-status', tenantId],
+    queryFn: ({ signal }) => getEnterpriseRealmStatus(tenantId, signal),
+    enabled: actions.accepted,
+  });
   const startAction = () => {
     setNotice(null);
     resend.reset();
@@ -107,9 +115,31 @@ export function FirstAdminInvitationDialog({ tenantId, organizationName, onClose
                 <Typography variant="body2">The organization has no first-admin invitation.</Typography>
               )}
               {actions.accepted && (
-                <Typography variant="body2" color="text.secondary">
-                  The first admin has joined. The organization&apos;s admins invite everyone else.
-                </Typography>
+                <Stack spacing={1}>
+                  <Typography variant="body2" color="text.secondary">
+                    The first admin has joined. The organization&apos;s admins invite everyone else.
+                  </Typography>
+                  {realm.isError && <ErrorPanel error={realm.error} title="Could not load the realm's status" />}
+                  {realm.data && (
+                    <>
+                      <Typography variant="body2" data-testid="realm-registration">
+                        {registrationText(realm.data.registrationClosedAt, formatDateTime)}
+                      </Typography>
+                      <Typography variant="body2">
+                        Next, the first admin connects the company&apos;s identity provider in the realm&apos;s console, signing in
+                        there with their account of this organization.
+                        {realm.data.consoleUrl && (
+                          <>
+                            {' '}
+                            <Link href={realm.data.consoleUrl} target="_blank" rel="noopener noreferrer">
+                              Open the realm&apos;s console
+                            </Link>
+                          </>
+                        )}
+                      </Typography>
+                    </>
+                  )}
+                </Stack>
               )}
               {notice && <Alert severity="success">{notice}</Alert>}
               {actions.invite && (

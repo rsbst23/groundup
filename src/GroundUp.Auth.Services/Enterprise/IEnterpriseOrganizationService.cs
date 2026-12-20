@@ -25,6 +25,10 @@ public interface IEnterpriseOrganizationService
     /// <summary>The organization's latest first-admin invitation (System Admins).</summary>
     Task<OperationResult<InvitationDto>> GetFirstAdminInvitationAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The organization's realm (System Admins, GU-69 part 2): whether registration has closed, and its console's address.
+    /// </summary>
+    Task<OperationResult<EnterpriseRealmStatusDto>> GetRealmStatusAsync(Guid tenantId, CancellationToken cancellationToken = default);
     /// <summary>Sends the pending first-admin invitation again with a new link (System Admins).</summary>
     Task<OperationResult<InvitationDto>> ResendFirstAdminInvitationAsync(Guid tenantId, CancellationToken cancellationToken = default);
 

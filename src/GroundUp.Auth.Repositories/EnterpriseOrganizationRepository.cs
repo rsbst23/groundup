@@ -186,4 +186,37 @@ public sealed class EnterpriseOrganizationRepository : IEnterpriseOrganizationRe
     /// <inheritdoc />
     public Task<bool> HasActiveMemberAsync(Guid tenantId, CancellationToken cancellationToken = default)
         => _context.Set<Membership>().AnyAsync(m => m.ScopeId == tenantId && m.Status == MembershipStatus.Active, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<TenantDto>> ListRegistrationToCloseAsync(CancellationToken cancellationToken = default)
+        => (await EnterpriseTenants.AsNoTracking()
+                .Where(t => t.IsActive && t.ProvisioningStartedAt == null && t.RealmName != null && t.RegistrationClosedAt == null)
+                .Where(t => _context.Set<Invitation>().Any(i =>
+                    i.TenantId == t.Id && i.Kind == InvitationKind.FirstAdmin && i.Status == InvitationStatus.Accepted))
+                .OrderBy(t => t.Id)
+                .ToListAsync(cancellationToken))
+            .Select(AuthTenantMapper.ToDto).ToList();
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> ListTenantAdminIdentitiesAsync(
+        Guid tenantId, string realmName, CancellationToken cancellationToken = default)
+        // A built-in role held at the tenant is its level's Admin (the System Admin is held at System)
+        => await (
+                from ur in _context.Set<UserRole>().AsNoTracking()
+                join r in _context.Set<Role>() on ur.RoleId equals r.Id
+                join m in _context.Set<Membership>() on new { ur.UserId, ur.ScopeId } equals new { m.UserId, m.ScopeId }
+                join u in _context.Set<User>() on ur.UserId equals u.Id
+                where ur.ScopeId == tenantId && r.IsBuiltIn && m.Status == MembershipStatus.Active
+                      && u.IsActive && u.RealmName == realmName && u.ExternalUserId != null
+                select u.ExternalUserId!)
+            .Distinct()
+            .OrderBy(id => id)
+            .ToListAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public async Task MarkRegistrationClosedAsync(Guid tenantId, DateTime closedAt, CancellationToken cancellationToken = default)
+        // ExecuteUpdate: only this column, whatever else a concurrent request changes on the row
+        => await _context.Set<Tenant>().IgnoreQueryFilters()
+            .Where(t => t.Id == tenantId && t.RegistrationClosedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RegistrationClosedAt, closedAt), cancellationToken);
 }
