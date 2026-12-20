@@ -252,6 +252,25 @@ internal sealed class EnterpriseOrganizationService : IEnterpriseOrganizationSer
     }
 
     /// <inheritdoc />
+    public async Task<OperationResult<EnterpriseRealmStatusDto>> GetRealmStatusAsync(Guid tenantId, CancellationToken cancellationToken = default)
+    {
+        var admin = await RequireSystemAdminAsync(cancellationToken);
+        if (!admin.Success)
+        {
+            return admin.AsFailure<EnterpriseRealmStatusDto>();
+        }
+
+        var tenant = await _repository.GetAsync(tenantId, cancellationToken);
+        if (!tenant.Success || tenant.Data is null)
+        {
+            return tenant.AsFailure<EnterpriseRealmStatusDto>();
+        }
+
+        var console = tenant.Data.RealmName is { } realmName ? _provisioner.ConsoleUrl(realmName) : null;
+        return OperationResult<EnterpriseRealmStatusDto>.Ok(new EnterpriseRealmStatusDto(tenant.Data.RegistrationClosedAt, console));
+    }
+
+    /// <inheritdoc />
     public async Task<OperationResult<InvitationDto>> ResendFirstAdminInvitationAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
         var context = await GetInvitationContextAsync(tenantId, cancellationToken);

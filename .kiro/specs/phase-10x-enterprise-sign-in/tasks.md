@@ -28,10 +28,10 @@ Requirements and design approved (2026-12-20), with the gap analysis (design §1
   - [x] 4.1 Provisioner: `GetClientRoleHoldersAsync`, `SetClientRoleAsync`; `EnterpriseConsoleRights.ReconcileAsync`, including other `realm-management` holders warned and removed (design §8)
   - [x] 4.2 Runs after acceptance, on `UserRoleDto` created and deleted events for the built-in Tenant Admin in an enterprise organization, and in the 24-hour check
   - [x] 4.3 Unit tests (reconcile); Keycloak integration: with the three roles a user can list and create an identity provider and is refused on the app client, realm settings and users (R1)
-- [ ] 5. Pages and e2e
-  - [ ] 5.1 System › Organizations › First admin panel: "Registration closed" and the console link (design §11.5)
-  - [ ] 5.2 Vitest; e2e: the first admin accepts on `{slug}.localhost:5173`, then the realm refuses registration
-  - [ ] 5.3 All suites and e2e green
+- [x] 5. Pages and e2e
+  - [x] 5.1 System › Organizations › First admin panel: "Registration closed" and the console link (design §11.5)
+  - [x] 5.2 Vitest; e2e: the first admin accepts on `{slug}.localhost:5173`, then the realm refuses registration
+  - [x] 5.3 All suites and e2e green
   - **Stop: Rob reviews PR 2. Open the PR.**
 
 ## PR 3: join policy and company sign-in

@@ -44,6 +44,12 @@ public sealed class EnterpriseOrganizationsController : BaseController
         Guid tenantId, CancellationToken cancellationToken = default)
         => ToActionResult(await _service.GetFirstAdminInvitationAsync(tenantId, cancellationToken));
 
+    /// <summary>The organization's realm: whether registration has closed, and its console's address (System Admins).</summary>
+    [HttpGet("{tenantId:guid}/realm-status")]
+    public async Task<ActionResult<OperationResult<EnterpriseRealmStatusDto>>> RealmStatus(
+        Guid tenantId, CancellationToken cancellationToken = default)
+        => ToActionResult(await _service.GetRealmStatusAsync(tenantId, cancellationToken));
+
     /// <summary>Invites a new first admin after a revoke, while the organization has no admin (System Admins).</summary>
     [HttpPost("{tenantId:guid}/first-admin-invitation")]
     public async Task<ActionResult<OperationResult<InvitationDto>>> InviteFirstAdmin(

@@ -95,6 +95,16 @@ internal sealed partial class KeycloakIdentityProviderProvisioner
     }
 
     /// <inheritdoc />
+    public string? ConsoleUrl(string realmName)
+    {
+        var baseUrl = _options.CurrentValue.PublicBaseUrl;
+        // A realm's own console: its users sign in there with their realm account
+        return string.IsNullOrWhiteSpace(baseUrl) || Refuse(realmName) is not null
+            ? null
+            : $"{baseUrl.TrimEnd('/')}/admin/{Uri.EscapeDataString(realmName)}/console/";
+    }
+
+    /// <inheritdoc />
     public Task<OperationResult> SetIdentityProviderAdminAsync(
         string realmName, string userId, bool granted, CancellationToken cancellationToken = default)
         => MapRolesAsync(realmName, userId, IdentityProviderRoles, granted, cancellationToken);

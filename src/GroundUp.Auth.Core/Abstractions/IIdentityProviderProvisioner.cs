@@ -54,6 +54,12 @@ public interface IIdentityProviderProvisioner
     Task<OperationResult> RemoveConsoleRightAsync(
         string realmName, string userId, string right, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The realm's administration console for its own users (GU-69 part 2), where a TenantAdmin manages identity
+    /// providers; null when the identity provider has no such address.
+    /// </summary>
+    string? ConsoleUrl(string realmName);
+
     /// <summary>Whether the realm exists.</summary>
     Task<OperationResult<bool>> RealmExistsAsync(string realmName, CancellationToken cancellationToken = default);
 

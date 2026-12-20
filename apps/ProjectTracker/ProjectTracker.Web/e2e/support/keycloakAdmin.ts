@@ -22,10 +22,13 @@ async function adminToken(): Promise<string> {
   return ((await response.json()) as { access_token: string }).access_token;
 }
 
-/** Creates the account (verified, with its password), or leaves an existing one as it is. */
-export async function ensureKeycloakUser(user: TestUser): Promise<void> {
+/**
+ * Creates the account (verified, with its password), or leaves an existing one as it is. In the shared realm, or in
+ * `realm` (an enterprise organization's, GU-69 part 2).
+ */
+export async function ensureKeycloakUser(user: TestUser, realm: string = REALM): Promise<void> {
   const token = await adminToken();
-  const response = await fetch(`${KEYCLOAK}/admin/realms/${REALM}/users`, {
+  const response = await fetch(`${KEYCLOAK}/admin/realms/${encodeURIComponent(realm)}/users`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({

@@ -95,6 +95,23 @@ public sealed class FirstAdminSignInTests : AuthFlowTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task RealmStatus_ShowsRegistrationOpenThenClosed_AndTheConsoleAddress_ForSystemAdminsOnly()
+    {
+        var org = await CreateOrganizationAsync();
+
+        var before = await RealmStatusAsync(org, org.SystemAdminToken);
+        (await CallbackAsync(org, $"kc-first-{Guid.NewGuid():N}", org.Realm)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var after = await RealmStatusAsync(org, org.SystemAdminToken);
+        var member = await Client.SendAsync(CreateBearerRequest(HttpMethod.Get,
+            $"/api/organizations/enterprise/{org.TenantId}/realm-status", Fixture.GenerateTestToken(Guid.NewGuid())));
+
+        before.GetProperty("registrationClosedAt").ValueKind.Should().Be(JsonValueKind.Null);
+        before.GetProperty("consoleUrl").GetString().Should().Be($"https://keycloak.test/admin/{org.Realm}/console/");
+        after.GetProperty("registrationClosedAt").ValueKind.Should().Be(JsonValueKind.String);
+        member.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task TenantAdmins_AreTheRealmsUsersWithTheBuiltInAdminRoleAndAnActiveMembership()
     {
         var org = await CreateOrganizationAsync();
@@ -197,6 +214,13 @@ public sealed class FirstAdminSignInTests : AuthFlowTestBase, IAsyncLifetime
         var request = CreateCallbackRequest("auth-code-first-admin", state.StateToken);
         request.Headers.Host = org.Host;
         return await Client.SendAsync(request);
+    }
+
+    private async Task<JsonElement> RealmStatusAsync(Org org, string token)
+    {
+        var response = await Client.SendAsync(CreateBearerRequest(HttpMethod.Get, $"/api/organizations/enterprise/{org.TenantId}/realm-status", token));
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        return JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("data");
     }
 
     private async Task<DateTime?> RegistrationClosedAtAsync(Org org)
