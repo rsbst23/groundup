@@ -6,6 +6,7 @@ namespace GroundUp.Services.Settings;
 /// <summary>
 /// A stored value as a reader sees it (GU-91): decrypted, its secret reference resolved, and masked
 /// when the setting is secret. Null when it cannot be read (no provider, an unresolved reference).
+/// An empty secret is not masked: it is not set, and the mask would say it is.
 /// </summary>
 internal static class SettingValueReader
 {
@@ -25,7 +26,7 @@ internal static class SettingValueReader
 
         if (definition.IsSecret)
         {
-            return SecretMask;
+            return Mask(stored);
         }
 
         var value = stored;
@@ -46,4 +47,7 @@ internal static class SettingValueReader
 
         return value;
     }
+
+    /// <summary>A secret's value as readers see it: the mask when it holds something, as it is when empty or null.</summary>
+    public static string? Mask(string? value) => string.IsNullOrEmpty(value) ? value : SecretMask;
 }

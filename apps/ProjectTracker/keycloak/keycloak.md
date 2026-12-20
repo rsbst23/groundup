@@ -16,7 +16,7 @@ Keycloak needs no manual setup in Project Tracker's dev environment. Everything 
 
 1. Stop the app, then run `.\scripts\dev-reset.ps1` from the repo root. It deletes the Postgres and Keycloak data, starts fresh containers (Keycloak imports the realm) and applies the migrations.
 2. Start the app (F5).
-3. Run `.\scripts\dev-setup.ps1`. It runs the setup wizard with the dev values and creates the first admin (`admin@example.com` / `Admin123!Admin`).
+3. Run `.\scripts\dev-setup.ps1`. It runs the setup wizard with the dev values and creates the first admin (`robertsbeck1979+admin@gmail.com` / `Admin123!Admin`).
 4. Restart the app. It starts with no Keycloak validation errors.
 
 The first time on a new PC, step 1 also works (there is nothing to delete). Keycloak admin console: http://localhost:8080 (admin / admin).

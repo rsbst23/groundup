@@ -23,3 +23,12 @@ export const EffectiveDecision = { Allowed: 0, Denied: 1, NotGranted: 2 } as con
 export const EffectiveReason = { SuperAdmin: 0, TenantAdmin: 1, Policy: 2, None: 3 } as const;
 
 export const effectiveDecisionLabel = labeller({ 0: 'Allowed', 1: 'Denied', 2: 'Not granted' });
+
+/** The API's sign-in keys (GU-143): which clients a key is for, its place in the rotation, who made it. */
+export const ClientKeyPurpose = { KeycloakClients: 0, Provisioning: 1 } as const;
+export const ClientKeyStatus = { New: 0, Active: 1, Retiring: 2, Retired: 3 } as const;
+export const ClientKeyOrigin = { Generated: 0, Imported: 1 } as const;
+
+export const clientKeyPurposeLabel = labeller({ 0: 'Keycloak clients', 1: 'Provisioning client' });
+export const clientKeyStatusLabel = labeller({ 0: 'New', 1: 'Active', 2: 'Retiring', 3: 'Retired' });
+export const clientKeyOriginLabel = labeller({ 0: 'Generated', 1: 'Imported' });

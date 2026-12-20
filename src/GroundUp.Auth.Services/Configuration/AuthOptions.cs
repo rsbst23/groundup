@@ -180,4 +180,10 @@ public sealed class AuthOptions
 
     /// <summary>How many identity provider clients a rotation updates at once (GU-143, G5). Default: 4.</summary>
     public int ClientKeyPublishConcurrency { get; set; } = 4;
+
+    /// <summary>
+    /// How long a rotation may stay on one step before the health check reports it stuck, in minutes (GU-143): a New
+    /// key not yet on every client, or a replaced key past its grace period still on one. Default: 60.
+    /// </summary>
+    public int ClientKeyRotationStuckMinutes { get; set; } = 60;
 }

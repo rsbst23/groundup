@@ -15,4 +15,4 @@ export function newUser(first: string): TestUser {
 }
 
 /** Sam, the first admin the setup wizard creates (scripts/dev-setup.ps1): a System Admin. */
-export const sam: TestUser = { first: 'Sam', last: 'Admin', email: 'admin@example.com', password: 'Admin123!Admin' };
+export const sam: TestUser = { first: 'Sam', last: 'Admin', email: 'robertsbeck1979+admin@gmail.com', password: 'Admin123!Admin' };

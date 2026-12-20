@@ -47,6 +47,10 @@ public static class AuthApiServiceCollectionExtensions
                     : CookieSecurePolicy.None;
             });
 
+        // GU-143: the sign-in keys (no Active key is unhealthy; a stuck rotation or a key near its date degraded)
+        services.AddHealthChecks()
+            .AddCheck<HealthChecks.ClientKeysHealthCheck>(HealthChecks.ClientKeysHealthCheck.Name, tags: ["auth"]);
+
         return services;
     }
 }

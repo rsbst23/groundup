@@ -374,8 +374,8 @@ public sealed class SettingsService : ISettingsService
                 SettingKey = key,
                 LevelId = levelId,
                 ScopeId = scopeId,
-                OldValue = isSecret && oldValue is not null ? SecretMask : oldValue,
-                NewValue = isSecret && newValue is not null ? SecretMask : newValue
+                OldValue = isSecret ? SettingValueReader.Mask(oldValue) : oldValue,
+                NewValue = isSecret ? SettingValueReader.Mask(newValue) : newValue
             }, cancellationToken);
         }
         catch
@@ -545,7 +545,8 @@ public sealed class SettingsService : ISettingsService
 
         // This is the HTTP read: a secret is masked for every caller, like the list reads. Internal
         // code that needs the value reads it with GetAsync<T>, which is not masked.
-        if (definition.IsSecret && typed.Success && typed.Data is not null)
+        // An empty secret is not set: masking it would say it is
+        if (definition.IsSecret && typed.Success && typed.Data is not null && !(typed.Data is string text && text.Length == 0))
         {
             return OperationResult<object?>.Ok(SecretMask);
         }
@@ -742,9 +743,9 @@ public sealed class SettingsService : ISettingsService
                 effectiveValue = await _secretResolver.ResolveAsync(effectiveValue, cancellationToken);
             }
 
-            if (definition.IsSecret && effectiveValue is not null)
+            if (definition.IsSecret)
             {
-                effectiveValue = SecretMask;
+                effectiveValue = SettingValueReader.Mask(effectiveValue);
             }
 
             var source = resolved.SourceLevelId is { } levelId && resolved.SourceScopeId is { } scopeId

@@ -24,7 +24,7 @@ export function acceptanceReturnUrl(kind: AcceptanceKind, token: string): string
 }
 
 const reasons: Record<string, string> = {
-  not_found: 'This link is not valid. Check that it was copied completely.',
+  not_found: 'This link is not valid. It may have been replaced by a newer one (ask for it again), or not copied completely.',
   revoked: 'This was withdrawn by the organization.',
   expired: 'This has expired. Ask the organization for a new one.',
   accepted: 'This invitation was already used.',

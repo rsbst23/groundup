@@ -291,6 +291,9 @@ public static class AuthServiceCollectionExtensions
         services.AddScoped<PublishedClientKeys>();
         // The setup wizard (GroundUp.Services) reaches the keys through this Core seam
         services.AddScoped<ISetupClientKeys, SetupClientKeys>();
+        // System Admins' list, Rotate now and import (design §8); the health check's view of the table (§8, G11)
+        services.AddScoped<IClientKeyAdministrationService, ClientKeyAdministrationService>();
+        services.AddScoped<IClientKeyHealthService, ClientKeyHealthService>();
         services.AddHostedService<ReservedSlugStartupCheck>();
     }
 }

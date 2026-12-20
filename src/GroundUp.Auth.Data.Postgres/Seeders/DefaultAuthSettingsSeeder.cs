@@ -309,7 +309,7 @@ public sealed class DefaultAuthSettingsSeeder : IDataSeeder
             DataType: SettingDataType.Int,
             DefaultValue: ClientKeySettingKeys.WarningDaysDefault.ToString(CultureInfo.InvariantCulture),
             DisplayName: "Sign-in Key Warning (Days)",
-            Description: "How many days before its rotation date GroundUp starts warning about a key it cannot replace itself: an imported key, or the provisioning client's key (replaced by running the setup step keycloak-bootstrap again).",
+            Description: "How many days before its rotation date GroundUp starts warning about a key it cannot replace itself: an imported key, or the provisioning client's key (replaced by repairing the Keycloak clients with replaceProvisioningKey, POST /api/system/client-keys/repair).",
             Category: "Security",
             GroupKey: "auth.client-keys",
             GroupDisplayName: "Sign-in Keys",

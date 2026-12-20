@@ -81,7 +81,7 @@ internal sealed class ClientAssertionSigner : IClientAssertionSigner
         catch (CryptographicException ex)
         {
             // The master key changed (G3) or the provider refused: no sign-in works until this is fixed
-            _logger.LogError(ex, "Client key {Kid} for {Purpose} could not sign; run the setup step keycloak-bootstrap again if the master key changed", key.Kid, purpose);
+            _logger.LogError(ex, "Client key {Kid} for {Purpose} could not sign; if the master key changed, repair the Keycloak clients with a master admin's sign-in (POST /api/system/client-keys/repair)", key.Kid, purpose);
             _keys.Invalidate(purpose);
             return Unavailable();
         }

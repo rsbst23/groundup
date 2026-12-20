@@ -204,6 +204,7 @@ The automatic rotation (§6.3 first row) applies only to **generated** Active ke
 | `GET /api/system/client-keys` | | `ClientKeysOverviewDto` |
 | `POST /api/system/client-keys/rotate` | `{ immediately: bool }` | `ClientKeysOverviewDto` |
 | `POST /api/system/client-keys/import` | `{ privateKeyPem: string }` | `ClientKeysOverviewDto` |
+| `POST /api/system/client-keys/repair` | `{ masterAdminUsername, masterAdminPassword, replaceProvisioningKey, immediately }` | `ClientKeysOverviewDto` |
 
 `ClientKeysOverviewDto`: `keys` (each `ClientKeyDto`: kid, purpose, provider, algorithm, status, origin, createdAt, activatedAt, retiringAt, retiredAt, rotationDueAt, publicJwk), `rotationInProgress`, `lastVerifiedAt`, `targetsBehind` (how many clients did not have the latest set at the last check).
 
@@ -306,3 +307,7 @@ Spike on Keycloak 26.3 for this analysis: after `jwks.string` changes, a newly p
 | G17 | **Integration tests without Keycloak** register no publisher, but the auth factory starts the hosted services. | G1's rule (no publisher, no sweep). The factory's tests that need keys get one created and activated by a test helper. |
 
 Changes to the design from this table: `Thumbprint`, `LastVerifiedAt` and `TargetsBehind` columns (§3); `iat` 5 seconds in the past (§5); `ClientKeyPublishConcurrency` (§6.5); Provisioning step (d) (§6.3); the health check message for G2 (§8); `PrepareAsync` for an undecryptable key (§9).
+
+**Changes found while building PR 4 (2026-12-19):**
+- **Repair after setup.** Once setup is complete the bootstrap token is refused, so the setup step `keycloak-bootstrap` cannot run again: the way back of G2 and G3, and the only replacement of the provisioning key (D10), did not exist on a live deployment. Added (Rob, option A): `POST /api/system/client-keys/repair` (System Admin, checked in the service) with a Keycloak master admin's username and password for that request only, never stored or logged, and `replaceProvisioningKey` / `immediately`. It runs `KeycloakClientsConfigurator` (GroundUp.Services), which the wizard's step now uses too, then checks every client. Project Tracker: **Repair with Keycloak admin** on System › Sign-in keys. Every message that said "run keycloak-bootstrap again" now points to the repair.
+- **Health: clients behind is Degraded, not Unhealthy** (Rob agreed). The table only shows that some clients were behind at the last check, which also happens briefly when Keycloak or one realm is unreachable, and a restart fixes neither. Unhealthy is kept for no Active key.

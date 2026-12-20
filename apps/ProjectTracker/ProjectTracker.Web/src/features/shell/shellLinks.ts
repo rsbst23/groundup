@@ -48,6 +48,7 @@ const systemPages: readonly PageDef[] = [
   { label: 'Settings', page: 'admin/settings' },
   { label: 'Settings definitions', page: 'admin/settings-definitions' },
   { label: 'Organizations', page: 'admin/organizations' },
+  { label: 'Sign-in keys', page: 'admin/sign-in-keys' },
 ];
 
 function itemsFor(defs: readonly PageDef[], scope: ScopeItemDto, chain: readonly ScopeItemDto[], me: MeDto | null): ShellItem[] {

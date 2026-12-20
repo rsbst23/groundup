@@ -270,7 +270,7 @@ public sealed class ClientKeyRotator
             if (await _keys.EraseAsync(key.Id, cancellationToken))
             {
                 await EraseFromProviderAsync(key, cancellationToken);
-                _logger.LogInformation("Provisioning client key {Kid} erased; it stays on the client until the setup step keycloak-bootstrap runs again", key.Kid);
+                _logger.LogInformation("Provisioning client key {Kid} erased; it stays on the client until the Keycloak clients are next repaired (POST /api/system/client-keys/repair)", key.Kid);
                 erased = true;
             }
         }
