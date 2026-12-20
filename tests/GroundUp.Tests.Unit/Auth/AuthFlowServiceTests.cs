@@ -255,6 +255,37 @@ public sealed class AuthFlowServiceTests
             Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData(FlowType.SystemLogin)]
+    [InlineData(FlowType.NewOrganization)]
+    [InlineData(FlowType.SimpleSignup)]
+    [InlineData(FlowType.JoinLink)]
+    public async Task InitiateFlowAsync_FlowNotOfferedOnEnterpriseHost_Returns404AndStartsNothing(FlowType flowType)
+    {
+        // GU-69 part 2: an enterprise organization's host offers its own sign-in and invitations only
+        _hostResolvedTenant.Tenant = CreateEnterpriseTenant("bigco-realm");
+
+        var result = await _sut.InitiateFlowAsync(new FlowInitiationRequest(flowType), CreateHttpContext());
+
+        result.StatusCode.Should().Be(404);
+        await _authUrlBuilder.DidNotReceiveWithAnyArgs().BuildAuthorizationUrlAsync(default!, default);
+        await _authFlowStateService.DidNotReceiveWithAnyArgs().InitiateAsync(default!, default);
+    }
+
+    [Theory]
+    [InlineData(FlowType.SystemLogin)]
+    [InlineData(FlowType.NewOrganization)]
+    public async Task InitiateFlowAsync_FlowOnStandardOrganizationsHost_IsNotRefused(FlowType flowType)
+    {
+        _hostResolvedTenant.Tenant = CreateStandardTenant();
+        SetupSuccessfulUrlBuild();
+        SetupSuccessfulStateCreation();
+
+        var result = await _sut.InitiateFlowAsync(new FlowInitiationRequest(flowType, OrganizationName: "Org"), CreateHttpContext());
+
+        result.Success.Should().BeTrue();
+    }
+
     [Fact]
     public async Task InitiateFlowAsync_Success_SetsStateCookieInResponse()
     {

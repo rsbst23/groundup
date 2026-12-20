@@ -68,6 +68,19 @@ public sealed class AuthOptions
     public string IdTokenCookieName { get; set; } = "IdToken";
 
     /// <summary>
+    /// The name of the authentication cookie on an enterprise organization's host (GU-69 part 2): host-only, and
+    /// prefixed with <c>__Host-</c> when <see cref="CookieSecure"/> is true (<see cref="AuthCookieNaming"/>).
+    /// Must differ from <see cref="CookieName"/>. Default: "OrgAuthToken".
+    /// </summary>
+    public string EnterpriseCookieName { get; set; } = "OrgAuthToken";
+
+    /// <summary>
+    /// The name of the id_token cookie on an enterprise organization's host (GU-69 part 2), like
+    /// <see cref="EnterpriseCookieName"/>. Must differ from <see cref="IdTokenCookieName"/>. Default: "OrgIdToken".
+    /// </summary>
+    public string EnterpriseIdTokenCookieName { get; set; } = "OrgIdToken";
+
+    /// <summary>
     /// Whether the authentication cookie requires HTTPS. Default: true.
     /// </summary>
     public bool CookieSecure { get; set; } = true;

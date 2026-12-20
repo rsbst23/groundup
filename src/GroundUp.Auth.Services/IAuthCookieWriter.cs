@@ -4,9 +4,10 @@ namespace GroundUp.Auth.Services;
 
 /// <summary>
 /// Abstraction for writing and clearing the authentication cookie.
-/// Implementations MUST honour <see cref="Configuration.AuthOptions.CookieName"/>,
+/// Implementations MUST honour the host's cookie names (<see cref="AuthCookieNaming"/>),
 /// <see cref="Configuration.AuthOptions.CookieSecure"/>, and
-/// <see cref="Configuration.AuthOptions.CookieSameSite"/>.
+/// <see cref="Configuration.AuthOptions.CookieSameSite"/>. On an enterprise organization's host
+/// (GU-69 part 2) the cookies are always host-only.
 /// <para>
 /// Implementations MUST derive the cookie's Domain attribute from the
 /// <c>auth.application.default-domain</c> system setting:

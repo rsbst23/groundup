@@ -16,6 +16,8 @@ namespace GroundUp.Auth.Services;
 ///   warning: browsers refuse a cookie whose Domain is a single label on subdomain hosts, so
 ///   <see cref="AuthCookieWriter"/> writes host-only cookies and each subdomain signs in on its own.
 ///   Use a two-part domain such as <c>example.test</c> to share the cookie across subdomains.</item>
+///   <item>The enterprise host's cookie names (GU-69 part 2) must be set and differ from the shared ones and from
+///   each other, or the two sessions would read each other's cookies: the application stops.</item>
 /// </list>
 /// </summary>
 public sealed class AuthCookieStartupValidator : IHostedService
@@ -52,6 +54,8 @@ public sealed class AuthCookieStartupValidator : IHostedService
     /// </exception>
     public async Task StartAsync(CancellationToken cancellationToken)
     {
+        ValidateCookieNames(_options.Value);
+
         if (!_options.Value.CookieSecure)
         {
             if (!_environment.IsDevelopment())
@@ -70,6 +74,24 @@ public sealed class AuthCookieStartupValidator : IHostedService
 
     /// <inheritdoc />
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>
+    /// Checks that the four sign-in cookie names are set and all different (case-insensitive, as browsers compare
+    /// them case-sensitively but a typo in case is still a mistake).
+    /// </summary>
+    /// <param name="options">The auth options.</param>
+    /// <exception cref="InvalidOperationException">A name is empty or two names are the same.</exception>
+    public static void ValidateCookieNames(AuthOptions options)
+    {
+        string?[] names = [options.CookieName, options.IdTokenCookieName, options.EnterpriseCookieName, options.EnterpriseIdTokenCookieName];
+        if (names.Any(string.IsNullOrWhiteSpace)
+            || names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Length)
+        {
+            throw new InvalidOperationException(
+                "GroundUp:Auth:CookieName, IdTokenCookieName, EnterpriseCookieName and EnterpriseIdTokenCookieName must all be set " +
+                "and all different: an enterprise organization's host keeps its sign-in cookies apart from the shared ones.");
+        }
+    }
 
     /// <summary>
     /// True when <paramref name="domain"/> is non-empty and has no dot (for example <c>localhost</c>).

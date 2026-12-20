@@ -9,13 +9,13 @@ Requirements and design approved (2026-12-20), with the gap analysis (design §1
   - [x] 1.2 `GetByExternalUserIdAsync` takes the realm; `SignInUserResolver` takes the realm per call, and `FindAsync` resolves without creating; every caller passes `state.Realm` or null (design §3)
   - [x] 1.3 `GetUserInfoAsync(accessToken, realm)`; the flow handlers pass `state.Realm`; the bearer fallback passes nothing (D11)
   - [x] 1.4 Unit tests (resolver per realm, `FindAsync`, userinfo per realm); integration: the same `sub` in two realms makes two users, in one realm one
-- [ ] 2. Cookies, sign-out and flows on the host
-  - [ ] 2.1 `AuthCookieNaming`; `AuthOptions.EnterpriseCookieName` and `EnterpriseIdTokenCookieName`; `AuthCookieWriter` and `JwtAuthenticationMiddleware` use them; the startup validator checks the names differ (design §4)
-  - [ ] 2.2 `AuthController.Logout`: the host's realm and the host's ID token cookie (design §3)
-  - [ ] 2.3 `AuthFlowService`: System sign-in, new organization, sign-up and join link return 404 on an enterprise host (design §6)
-  - [ ] 2.4 `LoginFlowHandler`: the 501 branch becomes `EnterpriseSignIn` for Active members only (the policy branch is task 6); refusals for no membership use `INVITATION_REQUIRED` until then
-  - [ ] 2.5 Unit tests (naming, refused flows); API integration on `example.test`: the two sessions kept apart, sign-out of one keeps the other, refresh writes the enterprise cookie, the refused flows, an Active member signs in on the host
-  - [ ] 2.6 All suites green
+- [x] 2. Cookies, sign-out and flows on the host
+  - [x] 2.1 `AuthCookieNaming`; `AuthOptions.EnterpriseCookieName` and `EnterpriseIdTokenCookieName`; `AuthCookieWriter` and `JwtAuthenticationMiddleware` use them; the startup validator checks the names differ (design §4)
+  - [x] 2.2 `AuthController.Logout`: the host's realm and the host's ID token cookie (design §3)
+  - [x] 2.3 `AuthFlowService`: System sign-in, new organization, sign-up and join link return 404 on an enterprise host (design §6)
+  - [x] 2.4 `LoginFlowHandler`: the 501 branch becomes `EnterpriseSignIn` for Active members only (the policy branch is task 6); refusals for no membership use `INVITATION_REQUIRED` until then
+  - [x] 2.5 Unit tests (naming, refused flows); API integration on `example.test`: the two sessions kept apart, sign-out of one keeps the other, refresh writes the enterprise cookie, the refused flows, an Active member signs in on the host
+  - [x] 2.6 All suites green
   - **Stop: Rob reviews PR 1. Open the PR.**
 
 ## PR 2: the first admin
