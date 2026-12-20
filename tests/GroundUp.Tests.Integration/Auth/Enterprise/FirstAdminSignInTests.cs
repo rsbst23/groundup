@@ -148,6 +148,37 @@ public sealed class FirstAdminSignInTests : AuthFlowTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task SignIn_OnTheHostWithTheInvitedVerifiedEmail_AcceptsThePendingInvitationWithoutTheLink()
+    {
+        // GU-69 part 2, Requirement 4.4: the verified email claims the invitation's pending user; Pre-registered only
+        var org = await CreateOrganizationAsync();
+        await using (var context = Fixture.CreateAuthDbContext())
+        {
+            await context.Tenants.Where(t => t.Id == org.TenantId)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.JoinPolicy, JoinPolicy.PreRegisteredOnly));
+        }
+
+        var sub = $"kc-first-{Guid.NewGuid():N}";
+        var state = await CreatePendingFlowStateAsync(FlowType.Login, tenantId: org.TenantId, realm: org.Realm);
+        SetupSuccessfulCodeExchange(sub, state.Nonce, org.Email);
+        Fixture.MockIdentityProviderService.GetUserInfoAsync(Arg.Any<string>(), Arg.Any<string?>())
+            .Returns(new GroundUp.Auth.Core.Dtos.ExternalUserInfo(sub, org.Email, "First Admin",
+                new Dictionary<string, string> { ["email_verified"] = "true" }));
+        var request = CreateCallbackRequest("auth-code-login", state.StateToken);
+        request.Headers.Host = org.Host;
+
+        var response = await Client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        await using var check = Fixture.CreateAuthDbContext();
+        (await check.Invitations.AsNoTracking().SingleAsync(i => i.Id == org.InvitationId)).Status.Should().Be(InvitationStatus.Accepted);
+        var user = await check.Users.AsNoTracking().SingleAsync(u => u.ExternalUserId == sub);
+        (await check.Memberships.AsNoTracking().SingleAsync(m => m.UserId == user.Id && m.ScopeId == org.TenantId))
+            .Status.Should().Be(MembershipStatus.Active);
+        await _fixture.MockProvisioner.Received(1).SetRegistrationAllowedAsync(org.Realm, false, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Callback_ThroughTheSharedRealm_Refused()
     {
         var org = await CreateOrganizationAsync();

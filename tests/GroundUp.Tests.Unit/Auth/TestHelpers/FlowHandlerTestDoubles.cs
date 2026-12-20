@@ -67,6 +67,37 @@ internal static class FlowHandlerTestDoubles
             NullLogger<DefaultRoleAssigner>.Instance);
     }
 
+    /// <summary>
+    /// The real enterprise sign-in (GU-69 part 2) over the given repositories. Unless given, no invitation is pending,
+    /// no default role is set, and an acceptance's transaction is a substitute.
+    /// </summary>
+    public static GroundUp.Auth.Services.Enterprise.EnterpriseSignIn EnterpriseSignIn(
+        IUserRepository userRepository,
+        IUserTenantRepository userTenantRepository,
+        IInvitationRepository? invitationRepository = null,
+        DefaultRoleAssigner? defaultRoleAssigner = null,
+        TenantContext? tenantContext = null,
+        GroundUp.Data.Abstractions.IUnitOfWork? unitOfWork = null)
+    {
+        var invitations = invitationRepository ?? Substitute.For<IInvitationRepository>();
+        var acceptor = new GroundUp.Auth.Services.Invitations.InvitationAcceptor(
+            invitations,
+            userTenantRepository,
+            new RoleGrantPolicy(Substitute.For<IUserRoleRepository>(), Substitute.For<IRoleRepository>(),
+                Substitute.For<IPermissionService>(), ScopeStubs.Chains(), ScopeStubs.Registry(), []),
+            unitOfWork ?? Substitute.For<GroundUp.Data.Abstractions.IUnitOfWork>(),
+            AccessRevoker(),
+            NullLogger<GroundUp.Auth.Services.Invitations.InvitationAcceptor>.Instance);
+        return new GroundUp.Auth.Services.Enterprise.EnterpriseSignIn(
+            UserResolver(userRepository),
+            userTenantRepository,
+            invitations,
+            acceptor,
+            defaultRoleAssigner ?? DefaultRoleAssigner(),
+            tenantContext ?? new TenantContext(),
+            NullLogger<GroundUp.Auth.Services.Enterprise.EnterpriseSignIn>.Instance);
+    }
+
     /// <summary>An access revoker over an in-memory store and cache, with no event bus.</summary>
     public static ScopeAccessRevoker AccessRevoker() =>
         new(Substitute.For<ITokenRevocationStore>(),

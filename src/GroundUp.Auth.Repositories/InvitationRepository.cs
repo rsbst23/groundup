@@ -90,6 +90,16 @@ public sealed class InvitationRepository : IInvitationRepository
     }
 
     /// <inheritdoc />
+    public async Task<InvitationDto?> GetPendingForUserAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken = default)
+    {
+        var now = DateTime.UtcNow;
+        return await Project(Invitations.AsNoTracking()
+                .Where(i => i.UserId == userId && i.TenantId == tenantId && i.Status == InvitationStatus.Pending && i.ExpiresAt > now)
+                .OrderByDescending(i => i.CreatedAt))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task<OperationResult<InvitationDto>> GetByTokenHashAsync(
         string tokenHash, CancellationToken cancellationToken = default)
     {

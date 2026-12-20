@@ -19,6 +19,7 @@ public sealed class LoginFlowHandlerTests
     private readonly IUserTenantRepository _userTenantRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly ITokenService _tokenService;
+    private readonly IInvitationRepository _invitationRepository = Substitute.For<IInvitationRepository>();
     private readonly IAuthCookieWriter _authCookieWriter;
     private readonly IAuthFlowStateService _authFlowStateService;
     private readonly ISettingsService _settingsService;
@@ -83,7 +84,8 @@ public sealed class LoginFlowHandlerTests
             GroundUp.Tests.Unit.Auth.TestHelpers.FlowHandlerTestDoubles.DefaultRoleAssigner(),
             _httpContextAccessor,
             _tenantContext,
-            _logger);
+            _logger,
+            GroundUp.Tests.Unit.Auth.TestHelpers.FlowHandlerTestDoubles.EnterpriseSignIn(_userRepository, _userTenantRepository, _invitationRepository, tenantContext: _tenantContext));
 
     #region HandledFlowType
 
@@ -738,7 +740,7 @@ public sealed class LoginFlowHandlerTests
     [Fact]
     public async Task HandleCallbackAsync_EnterpriseHostUnknownPerson_IsRefusedAndNoUserIsCreated()
     {
-        var enterpriseTenant = CreateEnterpriseTenantDto(TestTenantId1, "enterprise", "Enterprise Corp", "enterprise-realm");
+        var enterpriseTenant = CreateEnterpriseTenantDto(TestTenantId1, "enterprise", "Enterprise Corp", "enterprise-realm") with { JoinPolicy = JoinPolicy.PreRegisteredOnly };
         var context = CreateCallbackContext(hostResolvedTenant: enterpriseTenant, realm: "enterprise-realm");
         SetupSuccessfulCodeExchange();
         SetupSuccessfulUserInfo();
@@ -758,7 +760,7 @@ public sealed class LoginFlowHandlerTests
     [Fact]
     public async Task HandleCallbackAsync_EnterpriseHostMemberOfAnotherTenantOnly_IsRefused()
     {
-        var enterpriseTenant = CreateEnterpriseTenantDto(TestTenantId1, "enterprise", "Enterprise Corp", "enterprise-realm");
+        var enterpriseTenant = CreateEnterpriseTenantDto(TestTenantId1, "enterprise", "Enterprise Corp", "enterprise-realm") with { JoinPolicy = JoinPolicy.PreRegisteredOnly };
         var context = CreateCallbackContext(hostResolvedTenant: enterpriseTenant, realm: "enterprise-realm");
         SetupSuccessfulCodeExchange();
         SetupSuccessfulUserInfo();

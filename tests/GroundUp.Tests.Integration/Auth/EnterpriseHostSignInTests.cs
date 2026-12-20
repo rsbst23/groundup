@@ -3,6 +3,7 @@ using System.Text.Json;
 using FluentAssertions;
 using GroundUp.Auth.Core;
 using GroundUp.Auth.Core.Enums;
+using Microsoft.EntityFrameworkCore;
 
 namespace GroundUp.Tests.Integration.Auth;
 
@@ -69,6 +70,80 @@ public sealed class EnterpriseHostSignInTests : AuthFlowTestBase
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await ParseErrorResponseAsync(response))!.ErrorCode.Should().Be(AuthErrorCodes.InvitationRequired);
+    }
+
+    // ── The join policy (Requirement 4) ─────────────────────────────
+
+    [Fact]
+    public async Task Callback_Open_SomeoneNew_JoinsAsAUserOfTheRealm()
+    {
+        var org = await SeedEnterpriseAsync(JoinPolicy.Open);
+        var sub = NewSub();
+
+        var response = await CallbackOnAsync(org.Host, sub, org.Realm, org.Id);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        (await GetUserByExternalIdAsync(sub))!.RealmName.Should().Be(org.Realm);
+        (await MembershipsOfAsync(sub, org.Id)).Should().ContainSingle().Which.Status.Should().Be(MembershipStatus.Active);
+        SetCookie(response, EnterpriseCookie).Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Callback_Open_ASecondSignIn_MakesNoSecondMembership()
+    {
+        var org = await SeedEnterpriseAsync(JoinPolicy.Open);
+        var sub = NewSub();
+
+        (await CallbackOnAsync(org.Host, sub, org.Realm, org.Id)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await CallbackOnAsync(org.Host, sub, org.Realm, org.Id)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await MembershipsOfAsync(sub, org.Id)).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Callback_Open_TwoFirstSignInsAtOnce_MakeOneUserAndOneMembership()
+    {
+        var org = await SeedEnterpriseAsync(JoinPolicy.Open);
+        var sub = NewSub();
+        var first = await CreatePendingFlowStateAsync(FlowType.Login, tenantId: org.Id, realm: org.Realm);
+        var second = await CreatePendingFlowStateAsync(FlowType.Login, tenantId: org.Id, realm: org.Realm);
+        // One ID token serves both: the test validator only compares the nonce, so give both states the same one
+        await using (var context = Fixture.CreateAuthDbContext())
+        {
+            await context.AuthFlowStates.Where(s => s.Id == second.Id).ExecuteUpdateAsync(s => s.SetProperty(f => f.Nonce, first.Nonce));
+        }
+
+        SetupFullSuccessfulCallback(sub, first.Nonce, $"{sub}@example.com");
+        var requests = new[] { first, second }.Select(state =>
+        {
+            var request = CreateCallbackRequest("auth-code", state.StateToken);
+            request.Headers.Host = org.Host;
+            return Client.SendAsync(request);
+        });
+
+        var responses = await Task.WhenAll(requests);
+
+        responses.Select(r => r.StatusCode).Should().OnlyContain(s => s == HttpStatusCode.OK);
+        await using var check = Fixture.CreateAuthDbContext();
+        (await check.Users.CountAsync(u => u.ExternalUserId == sub)).Should().Be(1);
+        (await MembershipsOfAsync(sub, org.Id)).Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData(JoinPolicy.Open)]
+    [InlineData(JoinPolicy.PreRegisteredOnly)]
+    public async Task Callback_RemovedMember_IsRefused_AndNotAddedAgain(JoinPolicy policy)
+    {
+        var org = await SeedEnterpriseAsync(policy);
+        var sub = NewSub();
+        var userId = await SeedUserAsync(sub, $"{sub}@example.com", realmName: org.Realm);
+        await SeedMembershipAsync(userId, org.Id, isActive: false);
+
+        var response = await CallbackOnAsync(org.Host, sub, org.Realm, org.Id);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ParseErrorResponseAsync(response))!.ErrorCode.Should().Be(AuthErrorCodes.AccessRemoved);
+        (await MembershipsOfAsync(sub, org.Id)).Should().ContainSingle().Which.Status.Should().Be(MembershipStatus.Inactive);
     }
 
     [Fact]
@@ -185,13 +260,27 @@ public sealed class EnterpriseHostSignInTests : AuthFlowTestBase
 
     private static string NewSub() => $"kc-ent-{Guid.NewGuid():N}";
 
-    private async Task<EnterpriseOrg> SeedEnterpriseAsync()
+    /// <summary>An enterprise organization; Pre-registered only unless asked, so only members get in.</summary>
+    private async Task<EnterpriseOrg> SeedEnterpriseAsync(JoinPolicy joinPolicy = JoinPolicy.PreRegisteredOnly)
     {
         var suffix = Guid.NewGuid().ToString("N")[..10];
         var slug = $"ent-{suffix}";
         var realm = $"org-{suffix}";
         var id = await SeedTenantAsync("Enterprise Inc", slug, TenantType.Enterprise, realm);
+        await using (var context = Fixture.CreateAuthDbContext())
+        {
+            await context.Tenants.Where(t => t.Id == id)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.JoinPolicy, joinPolicy));
+        }
+
         return new EnterpriseOrg(id, realm, $"{slug}.{AuthFlowTestFixture.TestDefaultDomain}");
+    }
+
+    private async Task<List<GroundUp.Auth.Core.Entities.Membership>> MembershipsOfAsync(string sub, Guid tenantId)
+    {
+        await using var context = Fixture.CreateAuthDbContext();
+        var userIds = await context.Users.Where(u => u.ExternalUserId == sub).Select(u => u.Id).ToListAsync();
+        return await context.Memberships.AsNoTracking().Where(m => userIds.Contains(m.UserId) && m.ScopeId == tenantId).ToListAsync();
     }
 
     private async Task<HttpResponseMessage> CallbackOnAsync(string? host, string sub, string? realm, Guid? tenantId)
