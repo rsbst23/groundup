@@ -402,7 +402,7 @@ public abstract class AuthFlowTestBase
         var userInfo = new ExternalUserInfo(sub, email, displayName, null);
 
         Fixture.MockIdentityProviderService
-            .GetUserInfoAsync(Arg.Any<string>())
+            .GetUserInfoAsync(Arg.Any<string>(), Arg.Any<string?>())
             .Returns(Task.FromResult<ExternalUserInfo?>(userInfo));
     }
 
@@ -412,7 +412,7 @@ public abstract class AuthFlowTestBase
     protected void SetupFailedUserInfo()
     {
         Fixture.MockIdentityProviderService
-            .GetUserInfoAsync(Arg.Any<string>())
+            .GetUserInfoAsync(Arg.Any<string>(), Arg.Any<string?>())
             .Returns(Task.FromResult<ExternalUserInfo?>(null));
     }
 

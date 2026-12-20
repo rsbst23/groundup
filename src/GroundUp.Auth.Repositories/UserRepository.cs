@@ -28,10 +28,11 @@ public sealed class UserRepository : BaseRepository<User, UserDto>, IUserReposit
     /// <inheritdoc />
     public async Task<OperationResult<UserDto>> GetByExternalUserIdAsync(
         string externalUserId,
+        string? realmName,
         CancellationToken cancellationToken = default)
     {
         var entity = await DbSet.AsNoTracking()
-            .FirstOrDefaultAsync(u => u.ExternalUserId == externalUserId, cancellationToken);
+            .FirstOrDefaultAsync(u => u.ExternalUserId == externalUserId && u.RealmName == realmName, cancellationToken);
 
         if (entity is null)
             return OperationResult<UserDto>.NotFound();

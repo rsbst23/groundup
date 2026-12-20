@@ -100,7 +100,7 @@ internal sealed class NewOrganizationFlowHandler : IFlowHandler
         }
 
         // 3. Retrieve user information
-        var userInfo = await _identityProviderService.GetUserInfoAsync(tokenResponse.AccessToken);
+        var userInfo = await _identityProviderService.GetUserInfoAsync(tokenResponse.AccessToken, state.Realm);
 
         if (userInfo is null)
         {
@@ -111,7 +111,7 @@ internal sealed class NewOrganizationFlowHandler : IFlowHandler
 
         // 4. Resolve or create the founding user (claims a pending user whose email the IdP verified).
         //    This happens before provisioning: the provisioning service never creates users.
-        var userId = (await _userResolver.ResolveAsync(userInfo)).Id;
+        var userId = (await _userResolver.ResolveAsync(userInfo, state.Realm)).Id;
 
         // 5. Provision the organization (tenant, membership, Tenant Admin role, role assignment)
         var organizationName = state.OrganizationName ?? "Organization";

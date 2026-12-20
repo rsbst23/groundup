@@ -109,7 +109,7 @@ internal sealed class InvitationFlowHandler : IFlowHandler
             return systemCapReached;
         }
 
-        var userInfo = await _identityProviderService.GetUserInfoAsync(tokenResponse.AccessToken);
+        var userInfo = await _identityProviderService.GetUserInfoAsync(tokenResponse.AccessToken, state.Realm);
         if (userInfo is null)
         {
             return await FailAsync(state.Id, "USERINFO_FAILED", "Failed to retrieve user information from identity provider.", 400);
@@ -148,7 +148,7 @@ internal sealed class InvitationFlowHandler : IFlowHandler
         _tenantContext.TenantId = tenantId;
 
         // 5. Claim the pending user, or merge it into the signed-in existing user
-        var user = await _userResolver.ResolveAsync(userInfo, invitation.UserId);
+        var user = await _userResolver.ResolveAsync(userInfo, state.Realm, invitation.UserId);
 
         // 6. Already an active member: sign in, close the invitation, change no roles
         var membership = await GetMembershipAsync(user.Id, tenantId);

@@ -4,11 +4,11 @@ Requirements and design approved (2026-12-20), with the gap analysis (design §1
 
 ## PR 1: identity and cookies per realm
 
-- [ ] 1. Users per realm
-  - [ ] 1.1 Migration `EnterpriseSignIn` (`AuthDbContext`): the (`RealmName`, `ExternalUserId`) unique index, nulls not distinct, filtered on `ExternalUserId IS NOT NULL`; `Tenant.JoinPolicy` (default Open), `Tenant.IdentityProviderAlias`, `Tenant.RegistrationClosedAt`; the `JoinPolicy` enum; `TenantDto` carries the three (design §2)
-  - [ ] 1.2 `GetByExternalUserIdAsync` takes the realm; `SignInUserResolver` takes the realm per call and `createIfMissing`; every caller passes `state.Realm` or null (design §3)
-  - [ ] 1.3 `GetUserInfoAsync(accessToken, realm)`; the flow handlers pass `state.Realm`; the bearer fallback passes nothing (D11)
-  - [ ] 1.4 Unit tests (resolver per realm, `createIfMissing`); integration: the same `sub` in two realms makes two users, in one realm one
+- [x] 1. Users per realm
+  - [x] 1.1 Migration `EnterpriseSignIn` (`AuthDbContext`): the (`RealmName`, `ExternalUserId`) unique index, nulls not distinct, filtered on `ExternalUserId IS NOT NULL`; `Tenant.JoinPolicy` (default Open), `Tenant.IdentityProviderAlias`, `Tenant.RegistrationClosedAt`; the `JoinPolicy` enum; `TenantDto` carries the three (design §2)
+  - [x] 1.2 `GetByExternalUserIdAsync` takes the realm; `SignInUserResolver` takes the realm per call, and `FindAsync` resolves without creating; every caller passes `state.Realm` or null (design §3)
+  - [x] 1.3 `GetUserInfoAsync(accessToken, realm)`; the flow handlers pass `state.Realm`; the bearer fallback passes nothing (D11)
+  - [x] 1.4 Unit tests (resolver per realm, `FindAsync`, userinfo per realm); integration: the same `sub` in two realms makes two users, in one realm one
 - [ ] 2. Cookies, sign-out and flows on the host
   - [ ] 2.1 `AuthCookieNaming`; `AuthOptions.EnterpriseCookieName` and `EnterpriseIdTokenCookieName`; `AuthCookieWriter` and `JwtAuthenticationMiddleware` use them; the startup validator checks the names differ (design §4)
   - [ ] 2.2 `AuthController.Logout`: the host's realm and the host's ID token cookie (design §3)

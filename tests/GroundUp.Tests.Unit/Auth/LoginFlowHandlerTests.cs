@@ -901,7 +901,7 @@ public sealed class LoginFlowHandlerTests
             DisplayName: TestDisplayName,
             Attributes: null);
 
-        _identityProviderService.GetUserInfoAsync(Arg.Any<string>())
+        _identityProviderService.GetUserInfoAsync(Arg.Any<string>(), Arg.Any<string?>())
             .Returns(userInfo);
     }
 
@@ -914,7 +914,7 @@ public sealed class LoginFlowHandlerTests
             DisplayName: TestDisplayName,
             IsActive: true);
 
-        _userRepository.GetByExternalUserIdAsync(TestExternalUserId, Arg.Any<CancellationToken>())
+        _userRepository.GetByExternalUserIdAsync(TestExternalUserId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<UserDto>.Ok(user));
     }
 

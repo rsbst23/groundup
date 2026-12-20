@@ -14,12 +14,15 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
     {
         builder.ToTable("AuthUsers");
 
-        // Null for a pending user who has not signed in yet. Unique among users who have.
+        // Null for a pending user who has not signed in yet. Unique per realm among users who have
+        // (GU-69 part 2): a person is a realm and a sub. Nulls not distinct, so the shared realm (null)
+        // counts as one realm.
         builder.Property(e => e.ExternalUserId)
             .HasMaxLength(200);
 
-        builder.HasIndex(e => e.ExternalUserId)
+        builder.HasIndex(e => new { e.RealmName, e.ExternalUserId })
             .IsUnique()
+            .AreNullsDistinct(false)
             .HasFilter("\"ExternalUserId\" IS NOT NULL");
 
         builder.Property(e => e.Email)

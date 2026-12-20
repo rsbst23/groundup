@@ -44,6 +44,9 @@ public interface IIdentityProviderService
     /// Retrieves user information from the external identity provider using an access token.
     /// </summary>
     /// <param name="accessToken">A valid access token for the identity provider's userinfo endpoint.</param>
+    /// <param name="realm">
+    /// The realm that issued the token (GU-69 part 2): the sign-in flow's realm. Null for the shared realm.
+    /// </param>
     /// <returns>The external user information if available; otherwise null.</returns>
-    Task<ExternalUserInfo?> GetUserInfoAsync(string accessToken);
+    Task<ExternalUserInfo?> GetUserInfoAsync(string accessToken, string? realm = null);
 }

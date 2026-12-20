@@ -376,7 +376,7 @@ public sealed class SimpleSignupFlowHandlerTests
         var context = CreateCallbackContext();
         SetupSuccessfulCodeExchange();
 
-        _identityProviderService.GetUserInfoAsync(Arg.Any<string>())
+        _identityProviderService.GetUserInfoAsync(Arg.Any<string>(), Arg.Any<string?>())
             .Returns((ExternalUserInfo?)null);
 
         // Act
@@ -462,7 +462,7 @@ public sealed class SimpleSignupFlowHandlerTests
             DisplayName: TestDisplayName,
             Attributes: null);
 
-        _identityProviderService.GetUserInfoAsync(Arg.Any<string>())
+        _identityProviderService.GetUserInfoAsync(Arg.Any<string>(), Arg.Any<string?>())
             .Returns(userInfo);
     }
 
@@ -475,14 +475,14 @@ public sealed class SimpleSignupFlowHandlerTests
             DisplayName: TestDisplayName,
             IsActive: true);
 
-        _userRepository.GetByExternalUserIdAsync(TestExternalUserId, Arg.Any<CancellationToken>())
+        _userRepository.GetByExternalUserIdAsync(TestExternalUserId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<UserDto>.Ok(user));
     }
 
     private void SetupNewUserCreation()
     {
         // No existing user
-        _userRepository.GetByExternalUserIdAsync(TestExternalUserId, Arg.Any<CancellationToken>())
+        _userRepository.GetByExternalUserIdAsync(TestExternalUserId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<UserDto>.Fail("Not found", 404));
 
         // Create succeeds

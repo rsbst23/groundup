@@ -58,7 +58,7 @@ public sealed class AuthSessionServiceTests
     [Fact]
     public async Task SetTenantForExternalUserAsync_UnknownSubject_404WithUserNotFoundCode()
     {
-        _userRepository.GetByExternalUserIdAsync("kc|unknown", Arg.Any<CancellationToken>())
+        _userRepository.GetByExternalUserIdAsync("kc|unknown", Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<UserDto>.NotFound());
 
         var result = await _sut.SetTenantForExternalUserAsync("kc|unknown", null);
@@ -71,7 +71,7 @@ public sealed class AuthSessionServiceTests
     [Fact]
     public async Task SetTenantForExternalUserAsync_KnownSubject_SelectsTenantForThatUser()
     {
-        _userRepository.GetByExternalUserIdAsync("kc|known", Arg.Any<CancellationToken>())
+        _userRepository.GetByExternalUserIdAsync("kc|known", Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<UserDto>.Ok(new UserDto(_userId, "kc|known", "u@example.com", "U", true)));
         var tenantId = Guid.NewGuid();
         SetupMemberships(new List<UserTenantDto> { new(Guid.NewGuid(), _userId, tenantId, "kc|known", MembershipStatus.Active) });

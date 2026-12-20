@@ -133,12 +133,12 @@ public sealed class SimpleSignupFlowHandlerPropertyTests
         // Userinfo
         if (userinfoSucceeds)
         {
-            identityProviderService.GetUserInfoAsync(Arg.Any<string>())
+            identityProviderService.GetUserInfoAsync(Arg.Any<string>(), Arg.Any<string?>())
                 .Returns(new ExternalUserInfo("ext-user-id", "user@test.com", "Test User", null));
         }
         else
         {
-            identityProviderService.GetUserInfoAsync(Arg.Any<string>())
+            identityProviderService.GetUserInfoAsync(Arg.Any<string>(), Arg.Any<string?>())
                 .Returns((ExternalUserInfo?)null);
         }
 
@@ -148,12 +148,12 @@ public sealed class SimpleSignupFlowHandlerPropertyTests
 
         if (userExists)
         {
-            userRepository.GetByExternalUserIdAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            userRepository.GetByExternalUserIdAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
                 .Returns(OperationResult<UserDto>.Ok(userDto));
         }
         else
         {
-            userRepository.GetByExternalUserIdAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            userRepository.GetByExternalUserIdAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
                 .Returns(OperationResult<UserDto>.Fail("Not found", 404));
             userRepository.AddAsync(Arg.Any<UserDto>(), Arg.Any<CancellationToken>())
                 .Returns(OperationResult<UserDto>.Ok(userDto));

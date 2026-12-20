@@ -20,16 +20,13 @@ namespace GroundUp.Auth.Services.Identity;
 /// <item>Otherwise a new user.</item>
 /// </list>
 /// Linking does not activate any pending membership; only accepting the invitation does.
-/// <para>Realms (GU-69): only pending users of the sign-in's realm are claimed or merged. Every sign-in
-/// is through the shared realm until enterprise sign-in (GU-69 part 2) passes its realm here, so an
-/// enterprise organization's pending first admin is never claimed through the shared realm.</para>
+/// <para>Realms (GU-69): a person is a realm and a subject. Every step looks in the sign-in's realm only (the realm
+/// the flow went through, null for the shared realm), so a sign-in never finds, claims, merges or creates a user
+/// of another realm.</para>
 /// </summary>
 internal sealed class SignInUserResolver
 {
     private const string EmailVerifiedAttribute = "email_verified";
-
-    /// <summary>The realm sign-ins come through: the shared realm (null) until GU-69 part 2.</summary>
-    private const string? SignInRealm = null;
 
     private readonly IUserRepository _userRepository;
     private readonly ScopeAccessRevoker _accessRevoker;
@@ -46,9 +43,10 @@ internal sealed class SignInUserResolver
     }
 
     /// <summary>
-    /// Resolves the user for <paramref name="userInfo"/>.
+    /// Resolves the user for <paramref name="userInfo"/>, creating one when none is found.
     /// </summary>
     /// <param name="userInfo">The signed-in identity.</param>
+    /// <param name="realmName">The realm the sign-in went through: null for the shared realm.</param>
     /// <param name="invitedPendingUserId">
     /// The pending user of the invitation being accepted, when the sign-in comes through one.
     /// The invitation link proves the identity owns it.
@@ -57,11 +55,29 @@ internal sealed class SignInUserResolver
     /// <exception cref="InvalidOperationException">The user could be neither found nor created.</exception>
     public async Task<UserDto> ResolveAsync(
         ExternalUserInfo userInfo,
+        string? realmName,
+        Guid? invitedPendingUserId = null,
+        CancellationToken cancellationToken = default)
+        => await FindAsync(userInfo, realmName, invitedPendingUserId, cancellationToken)
+           ?? await CreateAsync(userInfo, realmName, cancellationToken);
+
+    /// <summary>
+    /// Finds the user for <paramref name="userInfo"/> as <see cref="ResolveAsync"/> does (known identity, invitation
+    /// claim, verified-email claim) without creating one: null when none is found. Enterprise sign-in uses it so a
+    /// person its join policy refuses leaves no user behind (GU-69 part 2).
+    /// </summary>
+    /// <param name="userInfo">The signed-in identity.</param>
+    /// <param name="realmName">The realm the sign-in went through: null for the shared realm.</param>
+    /// <param name="invitedPendingUserId">The pending user of the invitation being accepted, if any.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    public async Task<UserDto?> FindAsync(
+        ExternalUserInfo userInfo,
+        string? realmName,
         Guid? invitedPendingUserId = null,
         CancellationToken cancellationToken = default)
     {
         // An invitation's pending user of another realm is never claimed or merged through this one
-        if (invitedPendingUserId is { } invitedPending && !await IsInSignInRealmAsync(invitedPending, cancellationToken))
+        if (invitedPendingUserId is { } invitedPending && !await IsInRealmAsync(invitedPending, realmName, cancellationToken))
         {
             _logger.LogWarning(
                 "Sign-in: invited pending user {UserId} is not a user of this realm (or no longer exists); not claimed", invitedPending);
@@ -69,7 +85,7 @@ internal sealed class SignInUserResolver
         }
 
         // 1. Known identity
-        var known = await FindByIdentityAsync(userInfo.ExternalUserId, cancellationToken);
+        var known = await FindByIdentityAsync(userInfo.ExternalUserId, realmName, cancellationToken);
         if (known is not null)
         {
             if (invitedPendingUserId is { } pendingId && pendingId != known.Id)
@@ -83,7 +99,7 @@ internal sealed class SignInUserResolver
         // 2. Invitation claim
         if (invitedPendingUserId is { } invitedId)
         {
-            var linked = await TryLinkAsync(invitedId, userInfo, cancellationToken);
+            var linked = await TryLinkAsync(invitedId, userInfo, realmName, cancellationToken);
             if (linked is not null)
             {
                 return linked;
@@ -93,10 +109,10 @@ internal sealed class SignInUserResolver
         // 3. Verified-email claim
         if (IsEmailVerified(userInfo) && !string.IsNullOrWhiteSpace(userInfo.Email))
         {
-            var pending = await _userRepository.GetUnlinkedByEmailAsync(userInfo.Email, SignInRealm, cancellationToken);
+            var pending = await _userRepository.GetUnlinkedByEmailAsync(userInfo.Email, realmName, cancellationToken);
             if (pending.Success && pending.Data is [var only])
             {
-                var linked = await TryLinkAsync(only.Id, userInfo, cancellationToken);
+                var linked = await TryLinkAsync(only.Id, userInfo, realmName, cancellationToken);
                 if (linked is not null)
                 {
                     return linked;
@@ -110,19 +126,18 @@ internal sealed class SignInUserResolver
             }
         }
 
-        // 4. New user
-        return await CreateAsync(userInfo, cancellationToken);
+        return null;
     }
 
-    private async Task<bool> IsInSignInRealmAsync(Guid userId, CancellationToken cancellationToken)
+    private async Task<bool> IsInRealmAsync(Guid userId, string? realmName, CancellationToken cancellationToken)
     {
         var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
-        return user is { Success: true, Data: not null } && user.Data.RealmName == SignInRealm;
+        return user is { Success: true, Data: not null } && user.Data.RealmName == realmName;
     }
 
-    private async Task<UserDto?> FindByIdentityAsync(string externalUserId, CancellationToken cancellationToken)
+    private async Task<UserDto?> FindByIdentityAsync(string externalUserId, string? realmName, CancellationToken cancellationToken)
     {
-        var result = await _userRepository.GetByExternalUserIdAsync(externalUserId, cancellationToken);
+        var result = await _userRepository.GetByExternalUserIdAsync(externalUserId, realmName, cancellationToken);
         return result.Success ? result.Data : null;
     }
 
@@ -130,7 +145,7 @@ internal sealed class SignInUserResolver
     /// Links the pending user to the identity. Null when it can no longer be linked (claimed by a
     /// concurrent sign-in, or already linked); a concurrent claim by the same identity is re-read.
     /// </summary>
-    private async Task<UserDto?> TryLinkAsync(Guid pendingUserId, ExternalUserInfo userInfo, CancellationToken cancellationToken)
+    private async Task<UserDto?> TryLinkAsync(Guid pendingUserId, ExternalUserInfo userInfo, string? realmName, CancellationToken cancellationToken)
     {
         var linked = await _userRepository.LinkIdentityAsync(
             pendingUserId, userInfo.ExternalUserId, userInfo.DisplayName, cancellationToken);
@@ -140,7 +155,7 @@ internal sealed class SignInUserResolver
             return linked.Data;
         }
 
-        return await FindByIdentityAsync(userInfo.ExternalUserId, cancellationToken);
+        return await FindByIdentityAsync(userInfo.ExternalUserId, realmName, cancellationToken);
     }
 
     private async Task MergeAsync(Guid pendingUserId, Guid userId, CancellationToken cancellationToken)
@@ -168,10 +183,11 @@ internal sealed class SignInUserResolver
         _logger.LogInformation("Sign-in: pending user {PendingUserId} merged into {UserId}", pendingUserId, userId);
     }
 
-    private async Task<UserDto> CreateAsync(ExternalUserInfo userInfo, CancellationToken cancellationToken)
+    private async Task<UserDto> CreateAsync(ExternalUserInfo userInfo, string? realmName, CancellationToken cancellationToken)
     {
         var created = await _userRepository.AddAsync(
-            new UserDto(Guid.Empty, userInfo.ExternalUserId, userInfo.Email, userInfo.DisplayName ?? userInfo.Email, IsActive: true),
+            new UserDto(Guid.Empty, userInfo.ExternalUserId, userInfo.Email, userInfo.DisplayName ?? userInfo.Email, IsActive: true,
+                RealmName: realmName),
             cancellationToken);
         if (created.Success && created.Data is not null)
         {
@@ -180,7 +196,7 @@ internal sealed class SignInUserResolver
         }
 
         // A concurrent first sign-in created the same identity: re-read it
-        var existing = await FindByIdentityAsync(userInfo.ExternalUserId, cancellationToken);
+        var existing = await FindByIdentityAsync(userInfo.ExternalUserId, realmName, cancellationToken);
         return existing ?? throw new InvalidOperationException(
             $"Failed to resolve or create user for external ID '{userInfo.ExternalUserId}'.");
     }

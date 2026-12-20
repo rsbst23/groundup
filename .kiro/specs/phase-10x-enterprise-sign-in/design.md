@@ -41,10 +41,10 @@ Existing rows: every user keeps its `sub`; no two current users share one (they 
 
 **Repository.** `IUserRepository.GetByExternalUserIdAsync(string externalUserId, string? realmName, CancellationToken)`: the realm becomes a parameter, like the email lookups of part 1. `LinkIdentityAsync` keeps its signature; the pending user it links already has its realm.
 
-**`SignInUserResolver`.** `ResolveAsync(ExternalUserInfo userInfo, string? realmName, Guid? invitedPendingUserId = null, bool createIfMissing = true, CancellationToken)`:
+**`SignInUserResolver`.** `ResolveAsync(ExternalUserInfo userInfo, string? realmName, Guid? invitedPendingUserId = null, CancellationToken)`, and `FindAsync` with the same parameters:
 
 - The constant `SignInRealm` goes; every step uses `realmName`: the known-identity lookup, the invited pending user's realm check, the verified-email claim (`GetUnlinkedByEmailAsync(email, realmName)`), and the new user (`RealmName = realmName`).
-- `createIfMissing: false` returns null instead of creating a user. The enterprise sign-in uses it, so a refused person leaves no row (Requirement 4.3).
+- `FindAsync` runs the same steps but returns null instead of creating a user; `ResolveAsync` is `FindAsync`, then create. The enterprise sign-in uses `FindAsync`, so a refused person leaves no row (Requirement 4.3).
 - Callers pass `state.Realm` (null for the shared realm): the realm the flow went through, saved with the flow state, so a callback can never resolve users of another realm.
 
 **Userinfo.** `IIdentityProviderService.GetUserInfoAsync(string accessToken, string? realm = null)`. `KeycloakIdentityProviderService` uses `realm ?? SharedRealmName` in the URL, as `ExchangeCodeForTokensAsync` already does. Every flow handler passes `state.Realm`. The bearer-token fallback in `JwtAuthenticationMiddleware` passes nothing (D11).
@@ -79,14 +79,14 @@ Development uses `localhost`, a single-label domain, so every cookie is host-onl
 
 `LoginFlowHandler`, after the ID token and userinfo, replaces the 501 branch with `EnterpriseSignIn.HandleAsync(userInfo, hostTenant, idToken, authTime)`, a new internal class in `GroundUp.Auth.Services/Enterprise`:
 
-1. **Resolve** the user with `realmName: hostTenant.RealmName`, `createIfMissing: false`. The verified-email claim inside the resolver links a pending user of that realm (an invitation's).
+1. **Find** the user with `FindAsync(userInfo, hostTenant.RealmName)`. The verified-email claim inside the resolver links a pending user of that realm (an invitation's).
 2. **Membership** of the user in the organization:
    - **Active:** sign in.
    - **Pending** (an invitation is waiting) and a pending invitation for this user in this organization: accept it (§9.4), then sign in. Under either policy.
    - **Inactive** (removed): refuse, 403 `ACCESS_REMOVED`. Never re-added under Open (Requirement 3.4).
    - **None:**
      - `PreRegisteredOnly`: refuse, 403 `INVITATION_REQUIRED`. No user is created.
-     - `Open`: create the user if step 1 found none (the resolver again with `createIfMissing: true`), add an Active membership, and grant the default role through `DefaultRoleAssigner` (nothing when none is set). Then sign in.
+     - `Open`: create the user if step 1 found none (`ResolveAsync`), add an Active membership, and grant the default role through `DefaultRoleAssigner` (nothing when none is set). Then sign in.
 3. **Sign in:** `TokenService.GenerateTokenAsync(userId, tenantId, [auth_time])` as the host-pinned sign-in does today, the tenant's session guard, `AuthCookieWriter` (enterprise names), the ID token cookie. No picker.
 
 **Two first sign-ins at once (Requirement 4.2).** The membership's unique index (user, level, scope) decides: the second `AddForTenantAsync` gets 409, and the handler re-reads the membership and signs in. The user row is protected by the new identity index: the second insert gets 409 and the resolver re-reads by identity.
@@ -174,7 +174,7 @@ It runs:
 ## 13. Tests
 
 **Unit (`GroundUp.Tests.Unit`, NSubstitute):**
-- `SignInUserResolver` per realm: a `sub` known in another realm is not found; `createIfMissing: false` creates nothing; the verified-email claim stays in the realm.
+- `SignInUserResolver` per realm: a `sub` known in another realm is not found; `FindAsync` creates nothing; the verified-email claim stays in the realm.
 - `EnterpriseSignIn`: Active; Pending with an invitation (both policies); Inactive; none under each policy; Open with and without a default role; the 409 re-read.
 - `AuthCookieNaming`: shared, standard subdomain, enterprise, Secure prefix.
 - `AuthFlowService`: the refused flows on an enterprise host; the hint and `passwordSignIn`.
@@ -217,7 +217,7 @@ It runs:
 |---|---|---|
 | G1 | Jira's "a second acceptance returns 409": the same link returns 410 today, like every used invitation | §7: 409 for a new first-admin invitation (the existing index), 410 for the used link; Jira's criterion reworded |
 | G2 | GroundUp has no built-in Member role, so "Open joins with the default role (Member)" has no role to set | Open grants the default role when one is set, as join links do; no role is created (requirements D2, 4.2) |
-| G3 | The resolver creates a user before the join policy is known | `createIfMissing: false` (§3, §5) |
+| G3 | The resolver creates a user before the join policy is known | `FindAsync` (§3, §5) |
 | G4 | A refused person's realm session makes the next sign-in fail silently again | The refusal page's Sign out ends the realm session (§5) |
 | G5 | Sign-up, new-organization and join-link flows were never considered on an enterprise host | Refused with 404 (§6) |
 | G6 | Console rights could be left behind when a TenantAdmin is removed and the event handler fails | The 24-hour reconcile (§8) |

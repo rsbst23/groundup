@@ -116,7 +116,7 @@ internal sealed class LoginFlowHandler : IFlowHandler
         }
 
         // 3. Retrieve user information
-        var userInfo = await _identityProviderService.GetUserInfoAsync(tokenResponse.AccessToken);
+        var userInfo = await _identityProviderService.GetUserInfoAsync(tokenResponse.AccessToken, state.Realm);
 
         if (userInfo is null)
         {
@@ -126,7 +126,7 @@ internal sealed class LoginFlowHandler : IFlowHandler
         }
 
         // 4. Resolve or create the user (claims a pending user whose email the IdP verified)
-        var user = await _userResolver.ResolveAsync(userInfo);
+        var user = await _userResolver.ResolveAsync(userInfo, state.Realm);
 
         // 5. A System Admin's sign-in (GU-117): a session with no organization, whatever the host
         if (state.FlowType == FlowType.SystemLogin)

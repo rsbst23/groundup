@@ -112,14 +112,16 @@ public abstract class AuthIntegrationTestBase
     protected async Task<Guid> SeedUserAsync(
         string externalUserId,
         string email,
-        string displayName = "Test User")
+        string displayName = "Test User",
+        string? realmName = null)
     {
         var user = new GroundUp.Auth.Core.Entities.User
         {
             ExternalUserId = externalUserId,
             Email = email,
             DisplayName = displayName,
-            IsActive = true
+            IsActive = true,
+            RealmName = realmName
         };
         DbContext.Users.Add(user);
         await DbContext.SaveChangesAsync();

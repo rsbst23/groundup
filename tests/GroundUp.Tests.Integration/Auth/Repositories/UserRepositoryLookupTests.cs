@@ -22,7 +22,7 @@ public sealed class UserRepositoryLookupTests : AuthIntegrationTestBase
         var repo = CreateUserRepository();
 
         // Act
-        var result = await repo.GetByExternalUserIdAsync(externalId);
+        var result = await repo.GetByExternalUserIdAsync(externalId, realmName: null);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -38,13 +38,52 @@ public sealed class UserRepositoryLookupTests : AuthIntegrationTestBase
         var repo = CreateUserRepository();
 
         // Act
-        var result = await repo.GetByExternalUserIdAsync("auth0|nonexistent");
+        var result = await repo.GetByExternalUserIdAsync("auth0|nonexistent", realmName: null);
 
         // Assert
         result.Success.Should().BeFalse();
         result.StatusCode.Should().Be(404);
     }
 
+    [Fact]
+    public async Task GetByExternalUserIdAsync_SameSubInTwoRealms_ReturnsEachRealmsUser()
+    {
+        // GU-69 part 2: a person is a realm and a sub
+        var sub = Guid.NewGuid().ToString();
+        var shared = await SeedUserAsync(sub, $"user-{Guid.NewGuid():N}@test.com");
+        var enterprise = await SeedUserAsync(sub, $"user-{Guid.NewGuid():N}@test.com", realmName: "org-a");
+        var repo = CreateUserRepository();
+
+        (await repo.GetByExternalUserIdAsync(sub, realmName: null)).Data!.Id.Should().Be(shared);
+        (await repo.GetByExternalUserIdAsync(sub, "org-a")).Data!.Id.Should().Be(enterprise);
+        (await repo.GetByExternalUserIdAsync(sub, "org-b")).StatusCode.Should().Be(404);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("org-a")]
+    public async Task SaveChanges_SameSubTwiceInOneRealm_IsRefusedByTheIndex(string? realmName)
+    {
+        // Nulls not distinct: the shared realm (null) counts as one realm
+        var sub = Guid.NewGuid().ToString();
+        await SeedUserAsync(sub, $"user-{Guid.NewGuid():N}@test.com", realmName: realmName);
+
+        var second = () => SeedUserAsync(sub, $"user-{Guid.NewGuid():N}@test.com", realmName: realmName);
+
+        await second.Should().ThrowAsync<Microsoft.EntityFrameworkCore.DbUpdateException>();
+    }
+
+    [Fact]
+    public async Task SaveChanges_TwoPendingUsersOfOneRealm_AreAllowed()
+    {
+        // Pending users have no sub yet; the filter keeps them out of the index
+        DbContext.Users.Add(new GroundUp.Auth.Core.Entities.User { Email = $"p-{Guid.NewGuid():N}@test.com", DisplayName = "P", RealmName = "org-a" });
+        DbContext.Users.Add(new GroundUp.Auth.Core.Entities.User { Email = $"p-{Guid.NewGuid():N}@test.com", DisplayName = "P", RealmName = "org-a" });
+
+        var save = () => DbContext.SaveChangesAsync();
+
+        await save.Should().NotThrowAsync();
+    }
     [Fact]
     public async Task GetByEmailAsync_ExactCase_ReturnsUser()
     {
