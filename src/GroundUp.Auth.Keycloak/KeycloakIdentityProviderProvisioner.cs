@@ -408,7 +408,7 @@ internal sealed partial class KeycloakIdentityProviderProvisioner : IIdentityPro
         return OperationResult.Fail($"The identity provider could not {action}.", 502, AuthErrorCodes.IdpError);
     }
 
-    private async Task<KeycloakResponse> SendAsync(HttpMethod method, string path, JsonObject? body, CancellationToken cancellationToken)
+    private async Task<KeycloakResponse> SendAsync(HttpMethod method, string path, JsonNode? body, CancellationToken cancellationToken)
     {
         var token = await _provisioningToken.GetTokenAsync(cancellationToken);
         if (token is null)

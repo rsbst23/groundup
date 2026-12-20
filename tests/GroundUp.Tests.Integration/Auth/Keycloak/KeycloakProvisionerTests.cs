@@ -252,6 +252,86 @@ public sealed class KeycloakProvisionerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task IdentityProviderAdmin_CanManageIdentityProviders_AndNothingElse()
+    {
+        // GU-69 part 2, design §8 (R1): exactly these rights are enough for the provider pages, and no more
+        var realmName = NewRealm();
+        (await _sut.CreateRealmAsync(new EnterpriseRealmSpec(realmName, "Acme", Settings))).Success.Should().BeTrue();
+        (await _sut.CreateAppClientAsync(realmName, Client)).Success.Should().BeTrue();
+        var (userId, password) = await CreateRealmUserAsync(realmName, "tenant-admin");
+
+        (await _sut.SetIdentityProviderAdminAsync(realmName, userId, true)).Success.Should().BeTrue();
+        (await _sut.SetIdentityProviderAdminAsync(realmName, userId, true)).Success.Should().BeTrue("granting twice is fine");
+
+        var access = await _sut.GetConsoleAccessAsync(realmName, includeOtherRights: true);
+        access.Data!.IdentityProviderAdmins.Should().BeEquivalentTo([userId]);
+        access.Data.PartialIdentityProviderAdmins.Should().BeEmpty();
+        access.Data.OtherRights.Should().BeEmpty();
+
+        using var asAdmin = Authorized(await RealmUserTokenAsync(realmName, "tenant-admin", password));
+        var api = $"{_fixture.BaseUrl}/admin/realms/{realmName}";
+        (await asAdmin.GetAsync($"{api}/identity-provider/instances")).StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+        (await asAdmin.PostAsJsonAsync($"{api}/identity-provider/instances", new
+        {
+            alias = "corp",
+            providerId = "oidc",
+            enabled = true,
+            config = new Dictionary<string, string>
+            {
+                ["authorizationUrl"] = "https://idp.example.test/auth",
+                ["tokenUrl"] = "https://idp.example.test/token",
+                ["clientId"] = "project-tracker",
+                ["clientSecret"] = "secret",
+                ["clientAuthMethod"] = "client_secret_post"
+            }
+        })).StatusCode.Should().Be(System.Net.HttpStatusCode.Created);
+        (await asAdmin.GetAsync($"{api}")).StatusCode.Should().Be(System.Net.HttpStatusCode.OK, "the console shows the realm read-only");
+
+        (await asAdmin.GetAsync($"{api}/clients")).StatusCode.Should().Be(System.Net.HttpStatusCode.Forbidden, "not the app client");
+        (await asAdmin.PutAsJsonAsync($"{api}", new { registrationAllowed = true })).StatusCode
+            .Should().Be(System.Net.HttpStatusCode.Forbidden, "not the realm's login rules");
+        (await asAdmin.GetAsync($"{api}/users")).StatusCode.Should().Be(System.Net.HttpStatusCode.Forbidden, "not its users");
+        // view-realm shows the realm's public key list; changing keys needs manage-realm
+        (await asAdmin.PostAsJsonAsync($"{api}/components", new
+        {
+            name = "extra-key",
+            providerId = "rsa-generated",
+            providerType = "org.keycloak.keys.KeyProvider",
+            config = new Dictionary<string, string[]> { ["priority"] = ["200"] }
+        })).StatusCode.Should().Be(System.Net.HttpStatusCode.Forbidden, "not its keys");
+
+        (await _sut.SetIdentityProviderAdminAsync(realmName, userId, false)).Success.Should().BeTrue();
+        (await _sut.GetConsoleAccessAsync(realmName, includeOtherRights: false)).Data!.IdentityProviderAdmins.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ConsoleAccess_FindsARightGroundUpDidNotGrant_AndRemoveConsoleRightRemovesIt()
+    {
+        var realmName = NewRealm();
+        (await _sut.CreateRealmAsync(new EnterpriseRealmSpec(realmName, "Acme", Settings))).Success.Should().BeTrue();
+        var (userId, _) = await CreateRealmUserAsync(realmName, "someone");
+        await GrantWithMasterAsync(realmName, userId, "manage-clients");
+        await GrantWithMasterAsync(realmName, userId, "realm-admin");
+
+        var access = await _sut.GetConsoleAccessAsync(realmName, includeOtherRights: true);
+        access.Data!.OtherRights.Should().ContainEquivalentOf(new RealmConsoleRight(userId, "manage-clients"));
+        access.Data.OtherRights.Should().ContainEquivalentOf(new RealmConsoleRight(userId, "realm-admin"));
+        (await _sut.GetConsoleAccessAsync(realmName, includeOtherRights: false)).Data!.OtherRights
+            .Should().BeEmpty("other rights are read only when asked for");
+
+        (await _sut.RemoveConsoleRightAsync(realmName, userId, "manage-clients")).Success.Should().BeTrue();
+        (await _sut.RemoveConsoleRightAsync(realmName, userId, "manage-clients")).Success.Should().BeTrue("a right not held counts as removed");
+
+        // Keycloak lets an admin unmap only roles it could hold itself: the provisioning client cannot remove realm-admin
+        // (which includes impersonation). The daily check's warning is what reports it (design §8, R2)
+        var realmAdmin = await _sut.RemoveConsoleRightAsync(realmName, userId, "realm-admin");
+        realmAdmin.ErrorCode.Should().Be(AuthErrorCodes.IdpError);
+
+        (await _sut.GetConsoleAccessAsync(realmName, includeOtherRights: true)).Data!.OtherRights
+            .Should().BeEquivalentTo([new RealmConsoleRight(userId, "realm-admin")]);
+    }
+
+    [Fact]
     public async Task DeleteRealmAsync_DeletesIt_AndASecondDeleteIsDone()
     {
         var realmName = NewRealm();
@@ -285,6 +365,47 @@ public sealed class KeycloakProvisionerTests : IAsyncLifetime
         var name = EnterpriseRealmNames.For(Guid.NewGuid());
         _created.Add(name);
         return name;
+    }
+
+    /// <summary>A password account in the realm that can sign in at once (email verified, no required actions).</summary>
+    private async Task<(string UserId, string Password)> CreateRealmUserAsync(string realmName, string username)
+    {
+        const string password = "Long-enough-password-1";
+        using var client = Authorized(await _fixture.GetAdminTokenAsync());
+        (await client.PostAsJsonAsync($"{_fixture.BaseUrl}/admin/realms/{realmName}/users", new
+        {
+            username,
+            email = $"{username}@acme.example",
+            emailVerified = true,
+            enabled = true,
+            firstName = "Test",
+            lastName = "User",
+            credentials = new[] { new { type = "password", value = password, temporary = false } }
+        })).EnsureSuccessStatusCode();
+        var users = await ReadArrayAsync($"admin/realms/{realmName}/users?username={username}&exact=true");
+        return (users.Single().GetProperty("id").GetString()!, password);
+    }
+
+    /// <summary>The user's own token from the realm (admin-cli, password grant), as the realm's console signs in.</summary>
+    private async Task<string> RealmUserTokenAsync(string realmName, string username, string password)
+    {
+        using var client = _fixture.CreateHttpClient();
+        var response = await client.PostAsync($"{_fixture.BaseUrl}/realms/{realmName}/protocol/openid-connect/token",
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["grant_type"] = "password", ["client_id"] = "admin-cli", ["username"] = username, ["password"] = password
+            }));
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("access_token").GetString()!;
+    }
+
+    private async Task GrantWithMasterAsync(string realmName, string userId, string role)
+    {
+        using var client = Authorized(await _fixture.GetAdminTokenAsync());
+        var management = (await ReadArrayAsync($"admin/realms/{realmName}/clients?clientId=realm-management")).Single().GetProperty("id").GetString();
+        var roleRep = await ReadAsync($"admin/realms/{realmName}/clients/{management}/roles/{role}");
+        (await client.PostAsJsonAsync($"{_fixture.BaseUrl}/admin/realms/{realmName}/users/{userId}/role-mappings/clients/{management}",
+            new[] { new { id = roleRep.GetProperty("id").GetString(), name = role } })).EnsureSuccessStatusCode();
     }
 
     private async Task<JsonElement> ReadAsync(string path)

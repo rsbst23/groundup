@@ -93,6 +93,8 @@ public sealed class EnterpriseProvisioningSweeper : BackgroundService
             if (now - _lastRealmCheck >= TimeSpan.FromHours(options.EnterpriseRealmCheckIntervalHours))
             {
                 var changed = await maintenance.SyncAllAsync(stoppingToken);
+                // GU-69 part 2: console rights as the TenantAdmins say, and no other console rights
+                await scope.ServiceProvider.GetRequiredService<EnterpriseConsoleRights>().ReconcileAllAsync(stoppingToken);
                 _lastRealmCheck = now;
                 if (changed > 0)
                 {

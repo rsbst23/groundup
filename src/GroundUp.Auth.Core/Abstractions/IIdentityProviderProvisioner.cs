@@ -36,6 +36,24 @@ public interface IIdentityProviderProvisioner
     /// </summary>
     Task<OperationResult> SetRegistrationAllowedAsync(string realmName, bool allowed, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Who may use the realm's administration console (GU-69 part 2): the users with the identity-provider rights, and,
+    /// when <paramref name="includeOtherRights"/>, every other console right a realm user holds.
+    /// </summary>
+    Task<OperationResult<RealmConsoleAccess>> GetConsoleAccessAsync(
+        string realmName, bool includeOtherRights, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Grants or removes, for one realm user (by <c>sub</c>), the console rights to manage the realm's identity providers
+    /// and nothing else (view the realm, view and manage identity providers). Idempotent.
+    /// </summary>
+    Task<OperationResult> SetIdentityProviderAdminAsync(
+        string realmName, string userId, bool granted, CancellationToken cancellationToken = default);
+
+    /// <summary>Removes one console right from a realm user (one GroundUp did not grant). A right not held counts as removed.</summary>
+    Task<OperationResult> RemoveConsoleRightAsync(
+        string realmName, string userId, string right, CancellationToken cancellationToken = default);
+
     /// <summary>Whether the realm exists.</summary>
     Task<OperationResult<bool>> RealmExistsAsync(string realmName, CancellationToken cancellationToken = default);
 

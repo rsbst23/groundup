@@ -58,6 +58,12 @@ public interface IEnterpriseOrganizationRepository
     /// </summary>
     Task<IReadOnlyList<TenantDto>> ListRegistrationToCloseAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The <c>sub</c>s of the tenant's TenantAdmins in its realm (GU-69 part 2, design §8): users of that realm, active,
+    /// signed in at least once, with an Active membership and the built-in Admin role at the tenant.
+    /// </summary>
+    Task<IReadOnlyList<string>> ListTenantAdminIdentitiesAsync(Guid tenantId, string realmName, CancellationToken cancellationToken = default);
+
     /// <summary>Records that the tenant's realm closed registration; an earlier time already recorded stays.</summary>
     Task MarkRegistrationClosedAsync(Guid tenantId, DateTime closedAt, CancellationToken cancellationToken = default);
 

@@ -157,7 +157,10 @@ public sealed class EnterpriseRealmMaintenanceTests
         await sweeper.SweepOnceAsync(now.AddHours(24), CancellationToken.None);
 
         await _repository.Received(1).ListStaleProvisioningAsync(now.AddMinutes(-10), Arg.Any<CancellationToken>());
-        await _repository.Received(2).ListActiveAsync(Arg.Any<CancellationToken>());
+        // Twice per realm check: the settings, then the console rights (GU-69 part 2)
+        await _repository.Received(4).ListActiveAsync(Arg.Any<CancellationToken>());
+        // Registration closing runs on every sweep
+        await _repository.Received(3).ListRegistrationToCloseAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -300,12 +303,19 @@ public sealed class EnterpriseRealmMaintenanceTests
     }
 
     [Fact]
-    public async Task FirstAdminAccepted_OtherInvitationKinds_ChangeNothing()
+    public async Task InvitationAccepted_OtherKind_LeavesRegistration_ButBringsConsoleRightsInStep()
     {
-        await CreateFirstAdminHandler().HandleAsync(Accepted(Guid.NewGuid(), InvitationKind.Member));
+        var tenant = Tenant() with { RegistrationClosedAt = DateTime.UtcNow };
+        _repository.GetAsync(tenant.Id, Arg.Any<CancellationToken>()).Returns(OperationResult<TenantDto>.Ok(tenant));
+        _repository.ListTenantAdminIdentitiesAsync(tenant.Id, tenant.RealmName!, Arg.Any<CancellationToken>()).Returns(["kc-admin"]);
+        _provisioner.GetConsoleAccessAsync(tenant.RealmName!, false, Arg.Any<CancellationToken>())
+            .Returns(OperationResult<RealmConsoleAccess>.Ok(new RealmConsoleAccess(new HashSet<string>(), new HashSet<string>(), [])));
+        _provisioner.SetIdentityProviderAdminAsync(tenant.RealmName!, "kc-admin", true, Arg.Any<CancellationToken>()).Returns(OperationResult.Ok());
+
+        await CreateFirstAdminHandler().HandleAsync(Accepted(tenant.Id, InvitationKind.Member));
 
         await _provisioner.DidNotReceiveWithAnyArgs().SetRegistrationAllowedAsync(default!, default, default);
-        await _repository.DidNotReceiveWithAnyArgs().GetAsync(default, default);
+        await _provisioner.Received(1).SetIdentityProviderAdminAsync(tenant.RealmName!, "kc-admin", true, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -321,8 +331,8 @@ public sealed class EnterpriseRealmMaintenanceTests
         await act.Should().NotThrowAsync("the acceptance is committed; the sweep closes registration later");
     }
 
-    private FirstAdminAcceptedHandler CreateFirstAdminHandler()
-        => new(Services(withProvisioner: true), NullLogger<FirstAdminAcceptedHandler>.Instance);
+    private EnterpriseInvitationAcceptedHandler CreateFirstAdminHandler()
+        => new(Services(withProvisioner: true), NullLogger<EnterpriseInvitationAcceptedHandler>.Instance);
 
     private static GroundUp.Auth.Services.Events.InvitationAccepted Accepted(Guid tenantId, InvitationKind kind)
         => new() { InvitationId = Guid.NewGuid(), Kind = kind, TenantId = tenantId };
@@ -343,6 +353,7 @@ public sealed class EnterpriseRealmMaintenanceTests
 
         services.AddScoped<EnterpriseRealmSettingsResolver>();
         services.AddScoped<EnterpriseRealmMaintenance>();
+        services.AddScoped<EnterpriseConsoleRights>();
         return services.BuildServiceProvider();
     }
 

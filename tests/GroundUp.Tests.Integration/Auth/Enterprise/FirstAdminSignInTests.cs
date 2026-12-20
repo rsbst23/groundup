@@ -90,6 +90,23 @@ public sealed class FirstAdminSignInTests : AuthFlowTestBase, IAsyncLifetime
             .Status.Should().Be(MembershipStatus.Active);
         (await context.Tenants.AsNoTracking().SingleAsync(t => t.Id == org.TenantId)).RegistrationClosedAt.Should().NotBeNull();
         await _fixture.MockProvisioner.Received(1).SetRegistrationAllowedAsync(org.Realm, false, Arg.Any<CancellationToken>());
+        // The first admin may now connect the company's identity provider in the realm's console (design §8)
+        await _fixture.MockProvisioner.Received(1).SetIdentityProviderAdminAsync(org.Realm, sub, true, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task TenantAdmins_AreTheRealmsUsersWithTheBuiltInAdminRoleAndAnActiveMembership()
+    {
+        var org = await CreateOrganizationAsync();
+        var sub = $"kc-first-{Guid.NewGuid():N}";
+        using var scope = Fixture.Services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<GroundUp.Auth.Data.Abstractions.IEnterpriseOrganizationRepository>();
+
+        (await repository.ListTenantAdminIdentitiesAsync(org.TenantId, org.Realm)).Should().BeEmpty("the first admin has not signed in yet");
+        (await CallbackAsync(org, sub, org.Realm)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await repository.ListTenantAdminIdentitiesAsync(org.TenantId, org.Realm)).Should().BeEquivalentTo([sub]);
+        (await repository.ListTenantAdminIdentitiesAsync(org.TenantId, "org-another-realm")).Should().BeEmpty();
     }
 
     [Fact]
