@@ -112,7 +112,59 @@ internal sealed class EnterpriseRealmMaintenance
     }
 
     /// <summary>
-    /// <see cref="SyncAsync"/> for every Active enterprise organization. One that fails is logged and the others still run.
+    /// Closes registration in the organization's realm once its first admin has accepted (GU-69 part 2, design §7), and
+    /// records it. Idempotent; a failure is logged and returned, and the sweep tries again.
+    /// </summary>
+    public async Task<OperationResult> CloseRegistrationAsync(TenantDto tenant, CancellationToken cancellationToken)
+    {
+        if (tenant.RealmName is not { } realmName)
+        {
+            return OperationResult.Ok();
+        }
+
+        var closed = await _provisioner.SetRegistrationAllowedAsync(realmName, false, cancellationToken);
+        if (!closed.Success)
+        {
+            _logger.LogWarning(
+                "Registration in realm {RealmName} of {TenantId} could not be closed ({Reason}); the sweep tries again",
+                realmName, tenant.Id, closed.Message);
+            return closed;
+        }
+
+        await _repository.MarkRegistrationClosedAsync(tenant.Id, DateTime.UtcNow, cancellationToken);
+        _logger.LogInformation("Registration closed in realm {RealmName} of {TenantId}", realmName, tenant.Id);
+        return OperationResult.Ok();
+    }
+
+    /// <summary>
+    /// <see cref="CloseRegistrationAsync"/> for every organization whose first admin accepted and whose realm is not yet
+    /// known to be closed. One that fails is logged and the others still run.
+    /// </summary>
+    /// <returns>How many were closed.</returns>
+    public async Task<int> CloseAllRegistrationAsync(CancellationToken cancellationToken)
+    {
+        var closed = 0;
+        foreach (var tenant in await _repository.ListRegistrationToCloseAsync(cancellationToken))
+        {
+            try
+            {
+                if ((await CloseRegistrationAsync(tenant, cancellationToken)).Success)
+                {
+                    closed++;
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "Registration in realm {RealmName} of {TenantId} could not be closed", tenant.RealmName, tenant.Id);
+            }
+        }
+
+        return closed;
+    }
+
+    /// <summary>
+    /// <see cref="SyncAsync"/> for every Active enterprise organization, and registration kept closed where it was closed
+    /// (a realm changed by hand). One that fails is logged and the others still run.
     /// </summary>
     /// <returns>How many realms were changed.</returns>
     public async Task<int> SyncAllAsync(CancellationToken cancellationToken)
@@ -122,6 +174,16 @@ internal sealed class EnterpriseRealmMaintenance
         {
             try
             {
+                if (tenant.RegistrationClosedAt is not null)
+                {
+                    var stillClosed = await _provisioner.SetRegistrationAllowedAsync(tenant.RealmName!, false, cancellationToken);
+                    if (!stillClosed.Success)
+                    {
+                        _logger.LogWarning("Registration in realm {RealmName} of {TenantId} could not be kept closed: {Reason}",
+                            tenant.RealmName, tenant.Id, stillClosed.Message);
+                    }
+                }
+
                 var result = await SyncAsync(tenant, cancellationToken);
                 if (result is { Success: true, Data: true })
                 {

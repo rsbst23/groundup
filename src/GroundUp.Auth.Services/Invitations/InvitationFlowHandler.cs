@@ -129,6 +129,16 @@ internal sealed class InvitationFlowHandler : IFlowHandler
             return await FailAsync(state.Id, AuthErrorCodes.InvitationAlreadyUsed, "This invitation has already been used.", 410);
         }
 
+        // GU-69 part 2: the sign-in went through the host's realm (the shared realm off enterprise hosts), and an
+        // enterprise organization's host accepts only its own invitations
+        var hostRealm = context.HostResolvedTenant?.RealmName;
+        if (!string.Equals(state.Realm, hostRealm, StringComparison.Ordinal)
+            || (hostRealm is not null && context.HostResolvedTenant!.Id != invitation.TenantId))
+        {
+            _logger.LogWarning("Invitation {InvitationId} refused: the sign-in did not go through its organization's realm", invitation.Id);
+            return await FailAsync(state.Id, AuthErrorCodes.WrongRealm, "This sign-in is for another organization. Please open the invitation link again.", 400);
+        }
+
         // 3. The signed-in email must be the invited one; the link counts as proof of it unless the
         //    application requires the identity provider's verification as well
         if (!string.Equals(userInfo.Email?.Trim(), invitation.Email.Trim(), StringComparison.OrdinalIgnoreCase))
@@ -155,7 +165,7 @@ internal sealed class InvitationFlowHandler : IFlowHandler
         if (membership is { Status: MembershipStatus.Active })
         {
             await _invitationRepository.TryAcceptAsync(invitation.Id, user.Id);
-            await PublishAcceptedAsync(invitation.Id, tenantId, user.Id, alreadyMember: true);
+            await PublishAcceptedAsync(invitation, user.Id, alreadyMember: true);
             return await SignInAsync(state.Id, user.Id, tenantId, authTime, tokenResponse.IdToken, alreadyMember: true);
         }
 
@@ -217,7 +227,7 @@ internal sealed class InvitationFlowHandler : IFlowHandler
 
         // 10. After commit: the roles now count; sign in
         _accessRevoker.EvictPermissions(user.Id, tenantId);
-        await PublishAcceptedAsync(invitation.Id, tenantId, user.Id, alreadyMember: false);
+        await PublishAcceptedAsync(invitation, user.Id, alreadyMember: false);
         _logger.LogInformation("Invitation {InvitationId} accepted by user {UserId}", invitation.Id, user.Id);
         return await SignInAsync(state.Id, user.Id, tenantId, authTime, tokenResponse.IdToken, alreadyMember: false);
     }
@@ -251,9 +261,16 @@ internal sealed class InvitationFlowHandler : IFlowHandler
         return FlowResult.Error(errorCode, message, status);
     }
 
-    private Task PublishAcceptedAsync(Guid invitationId, Guid tenantId, Guid userId, bool alreadyMember)
+    private Task PublishAcceptedAsync(InvitationDto invitation, Guid userId, bool alreadyMember)
         => _accessRevoker.PublishSafelyAsync(
-            new InvitationAccepted { InvitationId = invitationId, AlreadyMember = alreadyMember, TenantId = tenantId, UserId = userId },
+            new InvitationAccepted
+            {
+                InvitationId = invitation.Id,
+                AlreadyMember = alreadyMember,
+                Kind = invitation.Kind,
+                TenantId = invitation.TenantId,
+                UserId = userId
+            },
             CancellationToken.None);
 
     private async Task<UserTenantDto?> GetMembershipAsync(Guid userId, Guid tenantId)

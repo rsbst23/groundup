@@ -20,10 +20,10 @@ Requirements and design approved (2026-12-20), with the gap analysis (design §1
 
 ## PR 2: the first admin
 
-- [ ] 3. Accepting and closing registration
-  - [ ] 3.1 `InvitationAcceptanceService` and `InvitationFlowHandler` accept a first-admin invitation on the host (realm user; the page choice of design §7)
-  - [ ] 3.2 `IIdentityProviderProvisioner.SetRegistrationAllowedAsync`; `EnterpriseRealmMaintenance.CloseRegistrationAsync` after acceptance; the sweeper's 5-minute close and the 24-hour check (design §7)
-  - [ ] 3.3 Unit tests (acceptance, close on failure and retry); Keycloak integration: registration closed; a new realm's first broker login has `idp-confirm-link`
+- [x] 3. Accepting and closing registration
+  - [x] 3.1 `InvitationAcceptanceService` and `InvitationFlowHandler` accept a first-admin invitation on the host (realm user; the page choice of design §7)
+  - [x] 3.2 `IIdentityProviderProvisioner.SetRegistrationAllowedAsync`; `EnterpriseRealmMaintenance.CloseRegistrationAsync` after acceptance; the sweeper's 5-minute close and the 24-hour check (design §7)
+  - [x] 3.3 Unit tests (acceptance, close on failure and retry); Keycloak integration: registration closed; a new realm's first broker login has `idp-confirm-link`
 - [ ] 4. Console rights
   - [ ] 4.1 Provisioner: `GetClientRoleHoldersAsync`, `SetClientRoleAsync`; `EnterpriseConsoleRights.ReconcileAsync`, including other `realm-management` holders warned and removed (design §8)
   - [ ] 4.2 Runs after acceptance, on `UserRoleDto` created and deleted events for the built-in Tenant Admin in an enterprise organization, and in the 24-hour check

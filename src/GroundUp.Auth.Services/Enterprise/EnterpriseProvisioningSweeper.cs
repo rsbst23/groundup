@@ -10,7 +10,8 @@ namespace GroundUp.Auth.Services.Enterprise;
 /// <summary>
 /// Background service for enterprise organizations (GU-69, design §9 and §9a): every
 /// <see cref="AuthOptions.EnterpriseSweepIntervalMinutes"/> it removes organizations left in Provisioning longer than
-/// <see cref="AuthOptions.EnterpriseProvisioningTimeoutMinutes"/>, with their realms; every
+/// <see cref="AuthOptions.EnterpriseProvisioningTimeoutMinutes"/>, with their realms, and closes registration where a first
+/// admin accepted but closing it failed (GU-69 part 2); every
 /// <see cref="AuthOptions.EnterpriseRealmCheckIntervalHours"/> it also brings every realm in step with the settings.
 /// Does nothing while the provisioning credential is not configured. Multi-instance safe: every step is idempotent.
 /// </summary>
@@ -80,6 +81,13 @@ public sealed class EnterpriseProvisioningSweeper : BackgroundService
             if (removed > 0)
             {
                 _logger.LogWarning("Enterprise provisioning sweep: removed {Count} unfinished organizations", removed);
+            }
+
+            // GU-69 part 2: registration closed where the first admin accepted but closing it then failed
+            var closed = await maintenance.CloseAllRegistrationAsync(stoppingToken);
+            if (closed > 0)
+            {
+                _logger.LogInformation("Enterprise provisioning sweep: closed registration in {Count} realms", closed);
             }
 
             if (now - _lastRealmCheck >= TimeSpan.FromHours(options.EnterpriseRealmCheckIntervalHours))

@@ -101,9 +101,9 @@ Development uses `localhost`, a single-label domain, so every cookie is host-onl
 
 ## 7. The first admin (Requirement 5)
 
-**Acceptance.** `InvitationAcceptanceService` drops its enterprise refusal. `ChoosePageAsync` keeps its account look-up only for a `FirstAdmin` invitation while `RegistrationClosedAt` is null; every other enterprise invitation gets the sign-in page (registration is closed, Requirement 6.4). `InvitationFlowHandler` resolves the user in `state.Realm` and accepts as today.
+**Acceptance.** `InvitationAcceptanceService` drops its enterprise refusal for the first admin (other enterprise invitations follow in PR 4), and refuses an enterprise invitation anywhere but its organization's host (403 `INVITATION_WRONG_ORGANIZATION`). `InvitationFlowHandler` refuses a sign-in that did not go through the host's realm (400 `WRONG_REALM`). `ChoosePageAsync` keeps its account look-up only for a `FirstAdmin` invitation while `RegistrationClosedAt` is null; every other enterprise invitation gets the sign-in page (registration is closed, Requirement 6.4). `InvitationFlowHandler` resolves the user in `state.Realm` and accepts as today.
 
-**Closing registration.** After the acceptance commits, `InvitationFlowHandler` calls `EnterpriseRealmMaintenance.CloseRegistrationAsync(tenant)` when the invitation is `FirstAdmin`:
+**Closing registration.** After the acceptance commits, `InvitationFlowHandler` publishes `InvitationAccepted` with the invitation's `Kind`; `FirstAdminAcceptedHandler` calls `EnterpriseRealmMaintenance.CloseRegistrationAsync(tenant)` for a `FirstAdmin` one:
 
 1. `IIdentityProviderProvisioner.SetRegistrationAllowedAsync(realm, false)` (new; a partial realm update of `registrationAllowed`).
 2. On success, `Tenant.RegistrationClosedAt = now`.

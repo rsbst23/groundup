@@ -114,6 +114,7 @@ public abstract class GroundUpAuthWebApplicationFactory<TEntryPoint, TContext> :
         mock.DeleteRealmAsync(default!, default).ReturnsForAnyArgs(OperationResult.Ok());
         mock.RealmExistsAsync(default!, default).ReturnsForAnyArgs(OperationResult<bool>.Ok(false));
         mock.UpdateRealmSettingsAsync(default!, default!, default).ReturnsForAnyArgs(OperationResult.Ok());
+        mock.SetRegistrationAllowedAsync(default!, default, default).ReturnsForAnyArgs(OperationResult.Ok());
     }
 
     /// <summary>The Postgres connection string, for direct database access in assertions.</summary>

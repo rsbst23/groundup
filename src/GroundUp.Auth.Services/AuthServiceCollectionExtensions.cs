@@ -241,6 +241,8 @@ public static class AuthServiceCollectionExtensions
         // Unfinished creations removed and realms kept in step with the settings (design §9, §9a)
         services.AddHostedService<EnterpriseProvisioningSweeper>();
         services.AddScoped<IEventHandler<SettingChangedEvent>, EnterpriseRealmSettingsSync>();
+        // GU-69 part 2: the first admin's acceptance closes the realm's registration (the sweep retries)
+        services.AddScoped<IEventHandler<Events.InvitationAccepted>, FirstAdminAcceptedHandler>();
         // Join links (GU-68): admin service behind the proxy, public start, callback
         services.AddScoped<IValidator<CreateJoinLinkDto>, CreateJoinLinkDtoValidator>();
         services.AddAuthorized<IJoinLinkService, JoinLinkService>();

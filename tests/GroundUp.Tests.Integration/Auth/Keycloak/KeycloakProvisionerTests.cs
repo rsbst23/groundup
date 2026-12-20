@@ -221,6 +221,37 @@ public sealed class KeycloakProvisionerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SetRegistrationAllowedAsync_ClosesRegistration_LeavesTheRest_AndTwiceIsFine()
+    {
+        // GU-69 part 2: closed once the first admin has accepted
+        var realmName = NewRealm();
+        (await _sut.CreateRealmAsync(new EnterpriseRealmSpec(realmName, "Acme", Settings))).Success.Should().BeTrue();
+
+        (await _sut.SetRegistrationAllowedAsync(realmName, false)).Success.Should().BeTrue();
+        (await _sut.SetRegistrationAllowedAsync(realmName, false)).Success.Should().BeTrue();
+
+        var realm = await ReadAsync($"admin/realms/{realmName}");
+        realm.GetProperty("registrationAllowed").GetBoolean().Should().BeFalse();
+        realm.GetProperty("verifyEmail").GetBoolean().Should().BeTrue("fields the update does not carry are left as they were");
+        realm.GetProperty("passwordPolicy").GetString().Should().StartWith("length(15)");
+        (await _sut.SetRegistrationAllowedAsync("master", false)).StatusCode.Should().Be(400, "only enterprise realms");
+    }
+
+    [Fact]
+    public async Task CreateRealmAsync_KeepsKeycloaksFirstBrokerLogin_WhichLinksAnExistingAccountAfterConfirmation()
+    {
+        // GU-69 part 2, design §7: the first admin's password account and their company sign-in become one account
+        var realmName = NewRealm();
+        (await _sut.CreateRealmAsync(new EnterpriseRealmSpec(realmName, "Acme", Settings))).Success.Should().BeTrue();
+
+        var realm = await ReadAsync($"admin/realms/{realmName}");
+        realm.GetProperty("firstBrokerLoginFlow").GetString().Should().Be("first broker login");
+        var executions = await ReadArrayAsync($"admin/realms/{realmName}/authentication/flows/first%20broker%20login/executions");
+        executions.Select(e => e.TryGetProperty("providerId", out var p) ? p.GetString() : null)
+            .Should().Contain("idp-confirm-link");
+    }
+
+    [Fact]
     public async Task DeleteRealmAsync_DeletesIt_AndASecondDeleteIsDone()
     {
         var realmName = NewRealm();

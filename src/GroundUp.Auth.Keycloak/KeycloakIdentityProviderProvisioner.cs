@@ -192,6 +192,32 @@ internal sealed partial class KeycloakIdentityProviderProvisioner : IIdentityPro
     }
 
     /// <inheritdoc />
+    public async Task<OperationResult> SetRegistrationAllowedAsync(string realmName, bool allowed, CancellationToken cancellationToken = default)
+    {
+        if (Refuse(realmName) is { } refused)
+        {
+            return refused;
+        }
+
+        // A partial update: Keycloak changes only registrationAllowed
+        var update = new JsonObject { ["registrationAllowed"] = allowed };
+        var response = await SendAsync(HttpMethod.Put, $"admin/realms/{realmName}", update, cancellationToken);
+        if (response.Failure is { } failure)
+        {
+            return failure;
+        }
+
+        if (response.Status == HttpStatusCode.NotFound)
+        {
+            return OperationResult.NotFound($"Realm '{realmName}' not found");
+        }
+
+        return response.Status == HttpStatusCode.NoContent
+            ? OperationResult.Ok()
+            : Error("update the realm's registration", realmName, response.Status);
+    }
+
+    /// <inheritdoc />
     public async Task<OperationResult<bool>> RealmExistsAsync(string realmName, CancellationToken cancellationToken = default)
     {
         if (Refuse(realmName) is { } refused)

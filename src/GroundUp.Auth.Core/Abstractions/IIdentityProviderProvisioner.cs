@@ -30,6 +30,12 @@ public interface IIdentityProviderProvisioner
     /// <summary>Sets the realm's password length and session times.</summary>
     Task<OperationResult> UpdateRealmSettingsAsync(string realmName, EnterpriseRealmSettings settings, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Opens or closes registration in the realm (GU-69 part 2: closed once the first admin has accepted). Setting the
+    /// value it already has succeeds.
+    /// </summary>
+    Task<OperationResult> SetRegistrationAllowedAsync(string realmName, bool allowed, CancellationToken cancellationToken = default);
+
     /// <summary>Whether the realm exists.</summary>
     Task<OperationResult<bool>> RealmExistsAsync(string realmName, CancellationToken cancellationToken = default);
 
