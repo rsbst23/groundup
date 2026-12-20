@@ -714,43 +714,76 @@ public sealed class LoginFlowHandlerTests
 
     #endregion
 
-    #region Enterprise Tenant → Not Yet Implemented
+    #region Enterprise organization's host (GU-69 part 2)
 
     [Fact]
-    public async Task HandleCallbackAsync_EnterpriseTenantHostResolved_ReturnsNotYetImplemented()
+    public async Task HandleCallbackAsync_EnterpriseHostActiveMember_SignsInToThatTenant()
     {
-        // Arrange
         var enterpriseTenant = CreateEnterpriseTenantDto(TestTenantId1, "enterprise", "Enterprise Corp", "enterprise-realm");
-        var context = CreateCallbackContext(hostResolvedTenant: enterpriseTenant);
+        var context = CreateCallbackContext(hostResolvedTenant: enterpriseTenant, realm: "enterprise-realm");
         SetupSuccessfulCodeExchange();
         SetupSuccessfulUserInfo();
         SetupExistingUser();
+        SetupSingleActiveMembership(TestTenantId1);
+        SetupSuccessfulTokenGeneration();
 
-        // Act
         var result = await _sut.HandleCallbackAsync(context);
 
-        // Assert
-        result.IsSuccess.Should().BeFalse();
-        result.ErrorCode.Should().Be("NOT_YET_IMPLEMENTED");
-        result.HttpStatus.Should().Be(501);
+        result.IsSuccess.Should().BeTrue();
+        await _tokenService.Received(1).GenerateTokenAsync(TestUserId, TestTenantId1, Arg.Any<IEnumerable<System.Security.Claims.Claim>?>());
+        await _userRepository.Received(1).GetByExternalUserIdAsync(TestExternalUserId, "enterprise-realm", Arg.Any<CancellationToken>());
+        await _identityProviderService.Received(1).GetUserInfoAsync(TestAccessToken, "enterprise-realm");
     }
 
     [Fact]
-    public async Task HandleCallbackAsync_EnterpriseTenantHostResolved_DoesNotQueryMemberships()
+    public async Task HandleCallbackAsync_EnterpriseHostUnknownPerson_IsRefusedAndNoUserIsCreated()
     {
-        // Arrange
         var enterpriseTenant = CreateEnterpriseTenantDto(TestTenantId1, "enterprise", "Enterprise Corp", "enterprise-realm");
-        var context = CreateCallbackContext(hostResolvedTenant: enterpriseTenant);
+        var context = CreateCallbackContext(hostResolvedTenant: enterpriseTenant, realm: "enterprise-realm");
+        SetupSuccessfulCodeExchange();
+        SetupSuccessfulUserInfo();
+        _userRepository.GetByExternalUserIdAsync(TestExternalUserId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<UserDto>.NotFound());
+        _userRepository.GetUnlinkedByEmailAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<List<UserDto>>.Ok([]));
+
+        var result = await _sut.HandleCallbackAsync(context);
+
+        result.IsSuccess.Should().BeFalse();
+        result.ErrorCode.Should().Be(GroundUp.Auth.Core.AuthErrorCodes.InvitationRequired);
+        result.HttpStatus.Should().Be(403);
+        await _userRepository.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task HandleCallbackAsync_EnterpriseHostMemberOfAnotherTenantOnly_IsRefused()
+    {
+        var enterpriseTenant = CreateEnterpriseTenantDto(TestTenantId1, "enterprise", "Enterprise Corp", "enterprise-realm");
+        var context = CreateCallbackContext(hostResolvedTenant: enterpriseTenant, realm: "enterprise-realm");
+        SetupSuccessfulCodeExchange();
+        SetupSuccessfulUserInfo();
+        SetupExistingUser();
+        SetupSingleActiveMembership(TestTenantId2);
+
+        var result = await _sut.HandleCallbackAsync(context);
+
+        result.ErrorCode.Should().Be(GroundUp.Auth.Core.AuthErrorCodes.InvitationRequired);
+    }
+
+    [Fact]
+    public async Task HandleCallbackAsync_EnterpriseHostFlowThroughAnotherRealm_IsRefusedBeforeAnyLookup()
+    {
+        var enterpriseTenant = CreateEnterpriseTenantDto(TestTenantId1, "enterprise", "Enterprise Corp", "enterprise-realm");
+        var context = CreateCallbackContext(hostResolvedTenant: enterpriseTenant, realm: null);
         SetupSuccessfulCodeExchange();
         SetupSuccessfulUserInfo();
         SetupExistingUser();
 
-        // Act
-        await _sut.HandleCallbackAsync(context);
+        var result = await _sut.HandleCallbackAsync(context);
 
-        // Assert
-        await _userTenantRepository.DidNotReceive()
-            .GetAllMembershipsForUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        result.ErrorCode.Should().Be(GroundUp.Auth.Core.AuthErrorCodes.WrongRealm);
+        result.HttpStatus.Should().Be(400);
+        await _userRepository.DidNotReceiveWithAnyArgs().GetByExternalUserIdAsync(default!, default, default);
     }
 
     #endregion
@@ -843,7 +876,7 @@ public sealed class LoginFlowHandlerTests
 
     #region Helper Methods
 
-    private static FlowCallbackContext CreateCallbackContext(TenantDto? hostResolvedTenant = null)
+    private static FlowCallbackContext CreateCallbackContext(TenantDto? hostResolvedTenant = null, string? realm = null)
     {
         var consumedState = new AuthFlowStateDto(
             Id: TestFlowStateId,
@@ -852,7 +885,7 @@ public sealed class LoginFlowHandlerTests
             TenantId: null,
             InvitationId: null,
             JoinLinkId: null,
-            Realm: null,
+            Realm: realm,
             ReturnUrl: null,
             StateToken: "state-token",
             CodeVerifier: TestCodeVerifier,
@@ -901,7 +934,7 @@ public sealed class LoginFlowHandlerTests
             DisplayName: TestDisplayName,
             Attributes: null);
 
-        _identityProviderService.GetUserInfoAsync(Arg.Any<string>())
+        _identityProviderService.GetUserInfoAsync(Arg.Any<string>(), Arg.Any<string?>())
             .Returns(userInfo);
     }
 
@@ -914,7 +947,7 @@ public sealed class LoginFlowHandlerTests
             DisplayName: TestDisplayName,
             IsActive: true);
 
-        _userRepository.GetByExternalUserIdAsync(TestExternalUserId, Arg.Any<CancellationToken>())
+        _userRepository.GetByExternalUserIdAsync(TestExternalUserId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<UserDto>.Ok(user));
     }
 

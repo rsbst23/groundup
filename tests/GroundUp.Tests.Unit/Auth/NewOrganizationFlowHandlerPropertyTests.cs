@@ -95,7 +95,7 @@ public sealed class NewOrganizationFlowHandlerPropertyTests
             DisplayName: "Test Founder",
             Attributes: null);
 
-        idpService.GetUserInfoAsync(Arg.Any<string>())
+        idpService.GetUserInfoAsync(Arg.Any<string>(), Arg.Any<string?>())
             .Returns(Task.FromResult<ExternalUserInfo?>(userInfo));
 
         var authFlowStateService = Substitute.For<IAuthFlowStateService>();
@@ -124,7 +124,7 @@ public sealed class NewOrganizationFlowHandlerPropertyTests
                 UpdatedAt: DateTime.UtcNow)));
 
         var userRepository = Substitute.For<IUserRepository>();
-        userRepository.GetByExternalUserIdAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        userRepository.GetByExternalUserIdAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<UserDto>.Fail("Not found", 404));
         userRepository.AddAsync(Arg.Any<UserDto>(), Arg.Any<CancellationToken>())
             .Returns(callInfo =>

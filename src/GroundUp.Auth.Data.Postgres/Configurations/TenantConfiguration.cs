@@ -56,5 +56,15 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(e => e.DefaultRoleId);
+
+        // Enterprise sign-in (GU-69 part 2)
+        builder.Property(e => e.JoinPolicy)
+            .HasConversion<int>();
+
+        builder.Property(e => e.IdentityProviderAlias)
+            .HasMaxLength(100);
+
+        // Null until the realm's registration is known to be closed; the sweep finds those to close
+        builder.Property(e => e.RegistrationClosedAt);
     }
 }

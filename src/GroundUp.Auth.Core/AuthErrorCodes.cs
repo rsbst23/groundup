@@ -95,7 +95,8 @@ public static class AuthErrorCodes
 
     /// <summary>
     /// People cannot be added directly at this scope: its level's membership rule is None, so they join
-    /// by invitation (400, GU-105 task 13; invitations to any scope are GU-109).
+    /// by invitation (400, GU-105 task 13; invitations to any scope are GU-109). Also a sign-in on an enterprise
+    /// organization's host by someone who is not a member and may not join without an invitation (403, GU-69 part 2).
     /// </summary>
     public const string InvitationRequired = "INVITATION_REQUIRED";
 
@@ -142,4 +143,9 @@ public static class AuthErrorCodes
 
     /// <summary>An imported client key is not accepted: its format, algorithm or size, or it is already in use (400, GU-143).</summary>
     public const string ClientKeyInvalid = "CLIENT_KEY_INVALID";
+    /// <summary>
+    /// A sign-in callback that came back to an enterprise organization's host from another realm than its own (400,
+    /// GU-69 part 2).
+    /// </summary>
+    public const string WrongRealm = "WRONG_REALM";
 }

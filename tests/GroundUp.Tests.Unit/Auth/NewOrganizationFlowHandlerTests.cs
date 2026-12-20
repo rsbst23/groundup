@@ -218,7 +218,7 @@ public sealed class NewOrganizationFlowHandlerTests
         // Arrange
         var context = CreateCallbackContext();
         SetupSuccessfulCodeExchange();
-        _identityProviderService.GetUserInfoAsync(Arg.Any<string>())
+        _identityProviderService.GetUserInfoAsync(Arg.Any<string>(), Arg.Any<string?>())
             .Returns((ExternalUserInfo?)null);
 
         // Act
@@ -235,7 +235,7 @@ public sealed class NewOrganizationFlowHandlerTests
         // Arrange
         var context = CreateCallbackContext();
         SetupSuccessfulCodeExchange();
-        _identityProviderService.GetUserInfoAsync(Arg.Any<string>())
+        _identityProviderService.GetUserInfoAsync(Arg.Any<string>(), Arg.Any<string?>())
             .Returns((ExternalUserInfo?)null);
 
         // Act
@@ -312,7 +312,7 @@ public sealed class NewOrganizationFlowHandlerTests
 
         // Assert
         await _userRepository.Received(1).GetByExternalUserIdAsync(
-            TestExternalUserId, Arg.Any<CancellationToken>());
+            TestExternalUserId, Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -341,7 +341,7 @@ public sealed class NewOrganizationFlowHandlerTests
         // Arrange
         var context = CreateCallbackContext();
         SetupHappyPath();
-        _userRepository.GetByExternalUserIdAsync(TestExternalUserId, Arg.Any<CancellationToken>())
+        _userRepository.GetByExternalUserIdAsync(TestExternalUserId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<UserDto>.Ok(CreateExistingUserDto()));
 
         // Act
@@ -549,7 +549,7 @@ public sealed class NewOrganizationFlowHandlerTests
         // First lookup finds nothing, the insert hits a unique constraint (concurrent creation),
         // the second lookup returns the user created by the other request.
         var getUserCallCount = 0;
-        _userRepository.GetByExternalUserIdAsync(TestExternalUserId, Arg.Any<CancellationToken>())
+        _userRepository.GetByExternalUserIdAsync(TestExternalUserId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(callInfo =>
             {
                 getUserCallCount++;
@@ -568,7 +568,7 @@ public sealed class NewOrganizationFlowHandlerTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         await _userRepository.Received(2).GetByExternalUserIdAsync(
-            TestExternalUserId, Arg.Any<CancellationToken>());
+            TestExternalUserId, Arg.Any<string?>(), Arg.Any<CancellationToken>());
         await _organizationProvisioningService.Received(1).ProvisionAsync(
             Arg.Is<OrganizationProvisioningRequest>(r => r.UserId == TestUserId),
             Arg.Any<CancellationToken>());
@@ -654,13 +654,13 @@ public sealed class NewOrganizationFlowHandlerTests
             DisplayName: TestDisplayName,
             Attributes: null);
 
-        _identityProviderService.GetUserInfoAsync(Arg.Any<string>())
+        _identityProviderService.GetUserInfoAsync(Arg.Any<string>(), Arg.Any<string?>())
             .Returns(userInfo);
     }
 
     private void SetupNewUser()
     {
-        _userRepository.GetByExternalUserIdAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _userRepository.GetByExternalUserIdAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<UserDto>.NotFound("Not found"));
 
         _userRepository.AddAsync(Arg.Any<UserDto>(), Arg.Any<CancellationToken>())

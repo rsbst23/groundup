@@ -46,7 +46,7 @@ public sealed class InvitationFlowHandlerTests
             .ReturnsForAnyArgs(new TokenResponseDto("access", "refresh", 300, IdTokenWithNonce("nonce-1")));
 
         // Past the email checks, the run stops at a recognizable point: the role cannot be found
-        _users.GetByExternalUserIdAsync(Sub, Arg.Any<CancellationToken>())
+        _users.GetByExternalUserIdAsync(Sub, Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<UserDto>.Ok(new UserDto(_invitation.UserId, Sub, Email, "Ana", true)));
         _userTenants.GetAllMembershipsForUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<List<UserTenantDto>>.Ok([]));
@@ -140,7 +140,7 @@ public sealed class InvitationFlowHandlerTests
             .Returns(OperationResult<bool>.Ok(value));
 
     private void GivenUserInfo(bool verified)
-        => _idp.GetUserInfoAsync(Arg.Any<string>()).Returns(new ExternalUserInfo(Sub, Email, "Ana",
+        => _idp.GetUserInfoAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(new ExternalUserInfo(Sub, Email, "Ana",
             new Dictionary<string, string> { ["email_verified"] = verified ? "true" : "false" }));
 
     private FlowCallbackContext Context()

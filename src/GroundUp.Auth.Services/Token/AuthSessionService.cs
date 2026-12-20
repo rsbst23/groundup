@@ -80,7 +80,7 @@ public sealed class AuthSessionService : IAuthSessionService
     public async Task<OperationResult<SetTenantResponseDto>> SetTenantForExternalUserAsync(
         string externalUserId, Guid? tenantId, CancellationToken cancellationToken = default)
     {
-        var userResult = await _userRepository.GetByExternalUserIdAsync(externalUserId, cancellationToken);
+        var userResult = await _userRepository.GetByExternalUserIdAsync(externalUserId, realmName: null, cancellationToken);
         if (!userResult.Success || userResult.Data is null)
         {
             return OperationResult<SetTenantResponseDto>.Fail("User not found.", 404, ErrorCodes.UserNotFound);

@@ -66,4 +66,4 @@ Requirements and design approved (2026-12-18), with the gap analysis (design §1
 
 ## After the last merge
 
-- [ ] 11. Switch to main and pull; tick this list; delete merged branches; GU-143 Done; next: GU-69 part 2's spec.
+- [x] 11. Switch to main and pull; tick this list; delete merged branches; GU-143 Done; next: GU-69 part 2's spec.

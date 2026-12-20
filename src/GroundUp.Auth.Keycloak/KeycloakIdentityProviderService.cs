@@ -238,10 +238,11 @@ internal sealed class KeycloakIdentityProviderService : IIdentityProviderService
     }
 
     /// <inheritdoc />
-    public async Task<ExternalUserInfo?> GetUserInfoAsync(string accessToken)
+    public async Task<ExternalUserInfo?> GetUserInfoAsync(string accessToken, string? realm = null)
     {
         var opts = _options.CurrentValue;
-        var userinfoUrl = $"{opts.InternalBaseUrl.TrimEnd('/')}/realms/{opts.SharedRealmName}/protocol/openid-connect/userinfo";
+        var effectiveRealm = string.IsNullOrWhiteSpace(realm) ? opts.SharedRealmName : realm;
+        var userinfoUrl = $"{opts.InternalBaseUrl.TrimEnd('/')}/realms/{Uri.EscapeDataString(effectiveRealm)}/protocol/openid-connect/userinfo";
 
         var client = _httpClientFactory.CreateClient("KeycloakIdp");
 

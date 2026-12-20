@@ -719,6 +719,10 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
                     b.Property<string>("DeletedBy")
                         .HasColumnType("text");
 
+                    b.Property<string>("IdentityProviderAlias")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -726,6 +730,9 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
+
+                    b.Property<int>("JoinPolicy")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -744,6 +751,9 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
                     b.Property<string>("RealmName")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("RegistrationClosedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Slug")
                         .IsRequired()
@@ -820,9 +830,11 @@ namespace GroundUp.Auth.Data.Postgres.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ExternalUserId")
+                    b.HasIndex("RealmName", "ExternalUserId")
                         .IsUnique()
                         .HasFilter("\"ExternalUserId\" IS NOT NULL");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("RealmName", "ExternalUserId"), false);
 
                     b.ToTable("AuthUsers", (string)null);
                 });

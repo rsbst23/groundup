@@ -15,6 +15,10 @@ namespace GroundUp.Auth.Services;
 /// so the cookie follows the effective session policy without a second lookup. The id_token
 /// cookie expires with the auth cookie written earlier in the same request.
 /// </para>
+/// <para>
+/// On an enterprise organization's host (GU-69 part 2) the cookies are host-only, with the names
+/// <see cref="AuthCookieNaming"/> gives them, so that host's session and the shared one never touch.
+/// </para>
 /// </summary>
 public sealed class AuthCookieWriter : IAuthCookieWriter
 {
@@ -23,19 +27,25 @@ public sealed class AuthCookieWriter : IAuthCookieWriter
 
     private readonly ISettingsService _settingsService;
     private readonly IOptions<AuthOptions> _options;
+    private readonly HostResolvedTenant? _hostTenant;
 
     /// <summary>
     /// Initializes a new instance of <see cref="AuthCookieWriter"/>.
     /// </summary>
     /// <param name="settingsService">The settings resolution service.</param>
     /// <param name="options">Auth configuration options.</param>
+    /// <param name="hostTenant">The organization the request's host names; null outside a request pipeline.</param>
     public AuthCookieWriter(
         ISettingsService settingsService,
-        IOptions<AuthOptions> options)
+        IOptions<AuthOptions> options,
+        HostResolvedTenant? hostTenant = null)
     {
         _settingsService = settingsService;
         _options = options;
+        _hostTenant = hostTenant;
     }
+
+    private AuthCookieNames Names => AuthCookieNaming.For(_hostTenant?.Tenant, _options.Value);
 
     /// <inheritdoc />
     public Task WriteAuthCookieAsync(HttpContext httpContext, string token)
@@ -59,7 +69,7 @@ public sealed class AuthCookieWriter : IAuthCookieWriter
         cookieOptions.Expires = expires;
         httpContext.Items[AuthCookieExpiryItemKey] = expires;
 
-        httpContext.Response.Cookies.Append(authOptions.CookieName, token, cookieOptions);
+        httpContext.Response.Cookies.Append(Names.Token, token, cookieOptions);
     }
 
     /// <inheritdoc />
@@ -79,7 +89,7 @@ public sealed class AuthCookieWriter : IAuthCookieWriter
                 ? authExpiry
                 : DateTimeOffset.UtcNow.AddMinutes(authOptions.TokenExpirationMinutes);
 
-        httpContext.Response.Cookies.Append(authOptions.IdTokenCookieName, idToken, cookieOptions);
+        httpContext.Response.Cookies.Append(Names.IdToken, idToken, cookieOptions);
     }
 
     /// <inheritdoc />
@@ -88,7 +98,7 @@ public sealed class AuthCookieWriter : IAuthCookieWriter
         var authOptions = _options.Value;
         var cookieOptions = await BuildCookieOptionsAsync(authOptions);
         cookieOptions.Expires = DateTimeOffset.UtcNow.AddDays(-1);
-        httpContext.Response.Cookies.Append(authOptions.IdTokenCookieName, string.Empty, cookieOptions);
+        httpContext.Response.Cookies.Append(Names.IdToken, string.Empty, cookieOptions);
     }
 
     /// <inheritdoc />
@@ -100,7 +110,7 @@ public sealed class AuthCookieWriter : IAuthCookieWriter
         // Set expiration in the past to delete the cookie.
         cookieOptions.Expires = DateTimeOffset.UtcNow.AddDays(-1);
 
-        httpContext.Response.Cookies.Append(authOptions.CookieName, string.Empty, cookieOptions);
+        httpContext.Response.Cookies.Append(Names.Token, string.Empty, cookieOptions);
     }
 
     private async Task<CookieOptions> BuildCookieOptionsAsync(AuthOptions authOptions)
@@ -112,6 +122,12 @@ public sealed class AuthCookieWriter : IAuthCookieWriter
             SameSite = authOptions.CookieSameSite,
             Path = "/"
         };
+
+        // An enterprise organization's host keeps its cookies to itself (GU-69 part 2)
+        if (Names.HostOnly)
+        {
+            return cookieOptions;
+        }
 
         // A single-label domain (localhost) stays host-only: browsers refuse Domain=.localhost on
         // subdomain hosts, so each host keeps its own cookie instead of none.

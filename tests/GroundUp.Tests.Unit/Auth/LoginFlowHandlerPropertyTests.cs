@@ -80,7 +80,7 @@ public sealed class LoginFlowHandlerPropertyTests
             DisplayName: user.DisplayName,
             Attributes: null);
 
-        idpService.GetUserInfoAsync(Arg.Any<string>())
+        idpService.GetUserInfoAsync(Arg.Any<string>(), Arg.Any<string?>())
             .Returns(Task.FromResult<ExternalUserInfo?>(userInfo));
 
         var authFlowStateService = Substitute.For<IAuthFlowStateService>();
@@ -103,7 +103,7 @@ public sealed class LoginFlowHandlerPropertyTests
                 UpdatedAt: DateTime.UtcNow)));
 
         var userRepository = Substitute.For<IUserRepository>();
-        userRepository.GetByExternalUserIdAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        userRepository.GetByExternalUserIdAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(OperationResult<UserDto>.Ok(user));
 
         var userTenantRepository = Substitute.For<IUserTenantRepository>();

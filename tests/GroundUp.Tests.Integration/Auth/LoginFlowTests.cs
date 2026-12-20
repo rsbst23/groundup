@@ -9,7 +9,7 @@ namespace GroundUp.Tests.Integration.Auth;
 /// <summary>
 /// Integration tests for the Login flow (FlowType.Login) through the full HTTP pipeline.
 /// Validates Requirements 15.3, 15.4, 15.5, 15.6 — single-membership auto-select,
-/// multi-membership picker, host-pinned login (member + non-member), enterprise stub,
+/// multi-membership picker, host-pinned login (member + non-member),
 /// and zero-memberships access denied.
 /// </summary>
 [Collection("AuthFlow")]
@@ -183,36 +183,6 @@ public sealed class LoginFlowTests : AuthFlowTestBase
 
         // Assert — 403 access denied
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-    }
-
-    // ────────────────────────────────────────────────────────────────────────
-    // Test 5: Enterprise routing stub
-    // ────────────────────────────────────────────────────────────────────────
-
-    [Fact]
-    public async Task Callback_EnterpriseHostResolved_Returns501NotImplemented()
-    {
-        // Arrange — seed an enterprise tenant (RealmName set)
-        var suffix = Guid.NewGuid().ToString("N")[..8];
-        var tenantSlug = $"ent-{suffix}";
-        var tenantId = await SeedTenantAsync(
-            "Enterprise Inc", tenantSlug,
-            tenantType: TenantType.Standard, realmName: "enterprise-realm");
-
-        var externalSub = $"kc-enterprise-{suffix}";
-        await SeedUserAsync(externalSub, $"enterprise-{suffix}@example.com");
-
-        var flowState = await CreatePendingFlowStateAsync(
-            FlowType.Login, tenantId: tenantId, realm: "enterprise-realm");
-        SetupFullSuccessfulCallback(externalSub, flowState.Nonce, $"enterprise-{suffix}@example.com");
-
-        // Act — callback with Host header matching the enterprise tenant
-        var request = CreateCallbackRequest("auth-code-enterprise", flowState.StateToken);
-        request.Headers.Host = $"{tenantSlug}.{AuthFlowTestFixture.TestDefaultDomain}";
-        var response = await Client.SendAsync(request);
-
-        // Assert — 501 Not Implemented (enterprise flow not yet available)
-        response.StatusCode.Should().Be(HttpStatusCode.NotImplemented);
     }
 
     // ────────────────────────────────────────────────────────────────────────

@@ -204,7 +204,8 @@ public sealed class HostTokenReconciliationIntegrationTests : AuthFlowTestBase
         // Act — Host resolves to the enterprise tenant
         var request = new HttpRequestMessage(HttpMethod.Get, "/api/data");
         request.Headers.Host = $"{enterpriseSlug}.{AuthFlowTestFixture.TestDefaultDomain}";
-        request.Headers.Add("Cookie", $"AuthToken={token}");
+        // A bearer token: the shared cookie is never read on an enterprise host (GU-69 part 2)
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         var response = await Client.SendAsync(request);
 
         // Assert — 401 Unauthorized with REAUTH_REQUIRED
@@ -319,7 +320,8 @@ public sealed class HostTokenReconciliationIntegrationTests : AuthFlowTestBase
         // Act — /auth/me with enterprise host mismatch
         var request = new HttpRequestMessage(HttpMethod.Get, "/auth/me");
         request.Headers.Host = $"{enterpriseSlug}.{AuthFlowTestFixture.TestDefaultDomain}";
-        request.Headers.Add("Cookie", $"AuthToken={token}");
+        // A bearer token: the shared cookie is never read on an enterprise host (GU-69 part 2)
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         var response = await Client.SendAsync(request);
 
         // Assert — should NOT be 401 from reconciliation (it's an auth path)

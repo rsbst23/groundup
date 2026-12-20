@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using GroundUp.Auth.Core;
 using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Abstractions;
@@ -116,7 +117,7 @@ internal sealed class LoginFlowHandler : IFlowHandler
         }
 
         // 3. Retrieve user information
-        var userInfo = await _identityProviderService.GetUserInfoAsync(tokenResponse.AccessToken);
+        var userInfo = await _identityProviderService.GetUserInfoAsync(tokenResponse.AccessToken, state.Realm);
 
         if (userInfo is null)
         {
@@ -125,25 +126,22 @@ internal sealed class LoginFlowHandler : IFlowHandler
             return FlowResult.Error("USERINFO_FAILED", "Failed to retrieve user information from identity provider.");
         }
 
-        // 4. Resolve or create the user (claims a pending user whose email the IdP verified)
-        var user = await _userResolver.ResolveAsync(userInfo);
+        // 4. An enterprise organization's host (GU-69 part 2): its own realm only, and no user is created for
+        //    someone who may not join
+        if (context.HostResolvedTenant is { RealmName: not null } enterpriseTenant && state.FlowType != FlowType.SystemLogin)
+        {
+            return await HandleEnterpriseHostAsync(userInfo, enterpriseTenant, state, tokenResponse.IdToken, authTime);
+        }
 
-        // 5. A System Admin's sign-in (GU-117): a session with no organization, whatever the host
+        // 5. Resolve or create the user (claims a pending user whose email the IdP verified)
+        var user = await _userResolver.ResolveAsync(userInfo, state.Realm);
+
+        // 6. A System Admin's sign-in (GU-117): a session with no organization (never started on an enterprise host)
         if (state.FlowType == FlowType.SystemLogin)
         {
             return await HandleSystemSignInAsync(user, tokenResponse.IdToken, authTime);
         }
 
-        // 6. Check for enterprise host-resolved tenant (not yet implemented)
-        if (context.HostResolvedTenant is { RealmName: not null })
-        {
-            _logger.LogInformation(
-                "Login flow: enterprise tenant {TenantSlug} detected, returning not-yet-implemented for state {StateId}",
-                context.HostResolvedTenant.Slug, state.Id);
-            return FlowResult.Error("NOT_YET_IMPLEMENTED",
-                "Enterprise tenant login is not yet implemented. This feature will be available in a future release.",
-                httpStatus: 501);
-        }
 
         // 7. Query active memberships
         var membershipsResult = await _userTenantRepository.GetAllMembershipsForUserAsync(user.Id);
@@ -193,6 +191,38 @@ internal sealed class LoginFlowHandler : IFlowHandler
         await WriteIdTokenCookieAsync(idToken);
         _logger.LogInformation("System sign-in for System Admin {UserId}", user.Id);
         return FlowResult.Success(token);
+    }
+
+    /// <summary>
+    /// Sign-in on an enterprise organization's host (GU-69 part 2): the flow must have gone through the organization's
+    /// realm; the user is looked up in that realm without being created; an Active member is signed in. Anyone else
+    /// is refused and nothing is written (the join policy comes in task 6 of the spec).
+    /// </summary>
+    private async Task<FlowResult> HandleEnterpriseHostAsync(
+        ExternalUserInfo userInfo, TenantDto hostTenant, AuthFlowStateDto state, string? idToken, DateTimeOffset authTime)
+    {
+        if (!string.Equals(state.Realm, hostTenant.RealmName, StringComparison.Ordinal))
+        {
+            _logger.LogWarning(
+                "Login flow refused: state {StateId} went through another realm than tenant {TenantId}'s", state.Id, hostTenant.Id);
+            return FlowResult.Error(AuthErrorCodes.WrongRealm, "This sign-in is for another organization. Please sign in again.", httpStatus: 400);
+        }
+
+        var user = await _userResolver.FindAsync(userInfo, hostTenant.RealmName);
+        var membership = user is null
+            ? null
+            : (await _userTenantRepository.GetAllMembershipsForUserAsync(user.Id)).Data?
+                .FirstOrDefault(m => m.TenantId == hostTenant.Id && m.IsActive);
+        if (user is null || membership is null)
+        {
+            _logger.LogInformation(
+                "Enterprise sign-in refused ({ErrorCode}) in tenant {TenantId} for user {UserId}",
+                AuthErrorCodes.InvitationRequired, hostTenant.Id, user?.Id);
+            return FlowResult.Error(AuthErrorCodes.InvitationRequired,
+                $"{hostTenant.Name} lets in invited people only. Ask an administrator to invite you.", httpStatus: 403);
+        }
+
+        return await HandleHostPinnedAsync(user, [membership], hostTenant, idToken, authTime);
     }
 
     /// <summary>

@@ -351,7 +351,7 @@ public sealed class DefaultTenantFlowTests : AuthFlowTestBase
         var userInfo = new ExternalUserInfo(sub, email, "Claimed User",
             new Dictionary<string, string> { ["email_verified"] = verified ? "true" : "false" });
         Fixture.MockIdentityProviderService
-            .GetUserInfoAsync(Arg.Any<string>())
+            .GetUserInfoAsync(Arg.Any<string>(), Arg.Any<string?>())
             .Returns(Task.FromResult<ExternalUserInfo?>(userInfo));
     }
 

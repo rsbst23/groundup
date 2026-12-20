@@ -13,6 +13,9 @@ namespace GroundUp.Auth.Core.Dtos;
 /// <param name="ParentTenantId">The parent tenant identifier for hierarchical relationships.</param>
 /// <param name="RealmName">The IdP realm name for enterprise SSO routing.</param>
 /// <param name="IsActive">Whether the tenant is active.</param>
+/// <param name="JoinPolicy">Who joins an enterprise organization at their first sign-in (GU-69).</param>
+/// <param name="IdentityProviderAlias">The company's identity provider in the organization's realm, or null (GU-69).</param>
+/// <param name="RegistrationClosedAt">When the organization's realm closed registration, or null (GU-69).</param>
 public record TenantDto(
     Guid Id,
     string Name,
@@ -21,4 +24,7 @@ public record TenantDto(
     OnboardingMode OnboardingMode,
     Guid? ParentTenantId,
     string? RealmName,
-    bool IsActive);
+    bool IsActive,
+    JoinPolicy JoinPolicy = JoinPolicy.Open,
+    string? IdentityProviderAlias = null,
+    DateTime? RegistrationClosedAt = null);

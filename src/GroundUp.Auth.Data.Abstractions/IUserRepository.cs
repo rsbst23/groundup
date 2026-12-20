@@ -11,13 +11,16 @@ namespace GroundUp.Auth.Data.Abstractions;
 public interface IUserRepository : IBaseRepository<UserDto>
 {
     /// <summary>
-    /// Retrieves a user by their external identity provider identifier.
+    /// Retrieves a user of one realm by their external identity provider identifier: a person is a realm and a
+    /// subject (GU-69 part 2).
     /// </summary>
     /// <param name="externalUserId">The external identity provider user identifier.</param>
+    /// <param name="realmName">The realm: null for the shared realm. Users of other realms are never returned.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The matching user DTO or a NotFound result.</returns>
     Task<OperationResult<UserDto>> GetByExternalUserIdAsync(
         string externalUserId,
+        string? realmName,
         CancellationToken cancellationToken = default);
 
     /// <summary>

@@ -145,8 +145,11 @@ public class JwtAuthenticationMiddleware
 
     private static (string? Token, string? Source) ExtractToken(HttpContext context, AuthOptions options)
     {
-        // Cookie takes precedence over Authorization header
-        if (context.Request.Cookies.TryGetValue(options.CookieName, out var cookieToken)
+        // Cookie takes precedence over Authorization header. Only the host's own cookie (GU-69 part 2): on an
+        // enterprise organization's host the shared cookie, which the browser also sends there, is never read.
+        var hostTenant = context.RequestServices.GetService<HostResolvedTenant>()?.Tenant;
+        var cookieName = AuthCookieNaming.For(hostTenant, options).Token;
+        if (context.Request.Cookies.TryGetValue(cookieName, out var cookieToken)
             && !string.IsNullOrWhiteSpace(cookieToken))
         {
             return (cookieToken, "cookie");

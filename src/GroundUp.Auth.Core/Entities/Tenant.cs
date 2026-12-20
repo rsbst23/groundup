@@ -73,6 +73,24 @@ public sealed class Tenant : BaseEntity, IAuditable, ISoftDeletable
     /// </summary>
     public Role? DefaultRole { get; set; }
 
+    /// <summary>
+    /// Who joins an enterprise organization at their first sign-in on its host (GU-69). Standard organizations
+    /// ignore it.
+    /// </summary>
+    public JoinPolicy JoinPolicy { get; set; } = JoinPolicy.Open;
+
+    /// <summary>
+    /// The company's identity provider as its alias in the organization's realm (GU-69). When set, sign-in on the
+    /// organization's host goes straight to it (<c>kc_idp_hint</c>). Null for none.
+    /// </summary>
+    public string? IdentityProviderAlias { get; set; }
+
+    /// <summary>
+    /// When the organization's realm closed registration after its first admin accepted (GU-69). Null while it is
+    /// open or not yet known to be closed; the enterprise sweep closes it then.
+    /// </summary>
+    public DateTime? RegistrationClosedAt { get; set; }
+
     /// <inheritdoc />
     public DateTime CreatedAt { get; set; }
 

@@ -215,9 +215,10 @@ public abstract class AuthFlowTestBase
         HttpMethod method,
         string url,
         string token,
-        string? host = null)
+        string? host = null,
+        string authCookieName = "AuthToken")
     {
-        var (requestToken, csrfCookie) = await GetCsrfTokenAsync(token, host);
+        var (requestToken, csrfCookie) = await GetCsrfTokenAsync(token, host, authCookieName);
 
         var request = new HttpRequestMessage(method, url);
         if (host is not null)
@@ -225,7 +226,7 @@ public abstract class AuthFlowTestBase
             request.Headers.Host = host;
         }
 
-        request.Headers.Add("Cookie", $"AuthToken={token}; CsrfToken={csrfCookie}");
+        request.Headers.Add("Cookie", $"{authCookieName}={token}; CsrfToken={csrfCookie}");
         request.Headers.Add("X-CSRF-Token", requestToken);
         return request;
     }
@@ -234,7 +235,8 @@ public abstract class AuthFlowTestBase
     /// Calls <c>GET /auth/csrf</c> with the auth cookie and returns the request token from the body
     /// and the antiforgery cookie value from <c>Set-Cookie</c>.
     /// </summary>
-    protected async Task<(string RequestToken, string CookieToken)> GetCsrfTokenAsync(string token, string? host = null)
+    protected async Task<(string RequestToken, string CookieToken)> GetCsrfTokenAsync(
+        string token, string? host = null, string authCookieName = "AuthToken")
     {
         var csrfRequest = new HttpRequestMessage(HttpMethod.Get, "/auth/csrf");
         if (host is not null)
@@ -242,7 +244,7 @@ public abstract class AuthFlowTestBase
             csrfRequest.Headers.Host = host;
         }
 
-        csrfRequest.Headers.Add("Cookie", $"AuthToken={token}");
+        csrfRequest.Headers.Add("Cookie", $"{authCookieName}={token}");
         var response = await Client.SendAsync(csrfRequest);
         response.EnsureSuccessStatusCode();
 
@@ -402,7 +404,7 @@ public abstract class AuthFlowTestBase
         var userInfo = new ExternalUserInfo(sub, email, displayName, null);
 
         Fixture.MockIdentityProviderService
-            .GetUserInfoAsync(Arg.Any<string>())
+            .GetUserInfoAsync(Arg.Any<string>(), Arg.Any<string?>())
             .Returns(Task.FromResult<ExternalUserInfo?>(userInfo));
     }
 
@@ -412,7 +414,7 @@ public abstract class AuthFlowTestBase
     protected void SetupFailedUserInfo()
     {
         Fixture.MockIdentityProviderService
-            .GetUserInfoAsync(Arg.Any<string>())
+            .GetUserInfoAsync(Arg.Any<string>(), Arg.Any<string?>())
             .Returns(Task.FromResult<ExternalUserInfo?>(null));
     }
 
@@ -476,7 +478,8 @@ public abstract class AuthFlowTestBase
     protected async Task<Guid> SeedUserAsync(
         string externalUserId,
         string email,
-        string displayName = "Test User")
+        string displayName = "Test User",
+        string? realmName = null)
     {
         await using var context = Fixture.CreateAuthDbContext();
         var user = new GroundUp.Auth.Core.Entities.User
@@ -484,7 +487,8 @@ public abstract class AuthFlowTestBase
             ExternalUserId = externalUserId,
             Email = email,
             DisplayName = displayName,
-            IsActive = true
+            IsActive = true,
+            RealmName = realmName
         };
         context.Users.Add(user);
         await context.SaveChangesAsync();

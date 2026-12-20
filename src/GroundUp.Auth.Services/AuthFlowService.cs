@@ -74,6 +74,17 @@ public sealed class AuthFlowService : IAuthFlowService
                 "The return URL must be a path on this site.", 400, AuthErrorCodes.InvalidReturnUrl);
         }
 
+        // GU-69 part 2: an enterprise organization's host offers its own sign-in and invitations only. The System
+        // sign-in (shared realm), creating an organization and join links are not there: an unknown route
+        if (!string.IsNullOrEmpty(_hostResolvedTenant.Tenant?.RealmName)
+            && request.FlowType is not (FlowType.Login or FlowType.Invitation))
+        {
+            _logger.LogInformation(
+                "Auth flow refused: {FlowType} is not available on enterprise tenant {TenantId}'s host",
+                request.FlowType, _hostResolvedTenant.Tenant.Id);
+            return OperationResult<FlowInitiationResult>.NotFound("Not found.");
+        }
+
         // GU-117: a System Admin's sign-in ignores the host's organization: the shared realm, System's lifetime
         var tenant = request.FlowType == FlowType.SystemLogin ? null : _hostResolvedTenant.Tenant;
 

@@ -198,6 +198,21 @@ public sealed class KeycloakIdentityProviderServiceTests
     }
 
     /// <summary>
+    /// GU-69 part 2: userinfo goes to the realm that issued the token; without one, the shared realm.
+    /// </summary>
+    [Theory]
+    [InlineData("org-abc", "/realms/org-abc/protocol/openid-connect/userinfo")]
+    [InlineData(null, "/realms/groundup/protocol/openid-connect/userinfo")]
+    public async Task GetUserInfo_Realm_CallsThatRealmsEndpoint(string? realm, string expectedPath)
+    {
+        var (service, handler) = CreateService(HttpStatusCode.OK, """{"sub":"s","email":"a@example.com"}""");
+
+        await service.GetUserInfoAsync("token", realm);
+
+        handler.LastRequest!.RequestUri!.AbsolutePath.Should().EndWith(expectedPath);
+    }
+
+    /// <summary>
     /// ExchangeCodeForTokensAsync throws when 200 response has malformed JSON.
     /// **Validates: Requirement 5.3**
     /// </summary>

@@ -75,16 +75,31 @@ public sealed class SystemOnAnOrganizationsHostTests : TeamAccessTestBase
     // ── Signing in as a System Admin ─────────────────────────────
 
     [Fact]
-    public async Task Login_System_OnAHostWhoseOrganizationHasARealm_UsesTheSharedRealm()
+    public async Task Login_OnAHostWhoseOrganizationHasARealm_GoesThroughThatRealm_AndTheSystemSignInIsNotThere()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var slug = $"realm-org-{suffix}";
         await SeedTenantAsync($"Realm Org {suffix}", slug, TenantType.Enterprise, realmName: $"realm-{suffix}");
 
         var normal = await StartLoginAsync("/auth/login", slug);
-        var system = await StartLoginAsync("/auth/login?system=true", slug);
+        var system = new HttpRequestMessage(HttpMethod.Post, "/auth/login?system=true");
+        system.Headers.Host = $"{slug}.{AuthFlowTestFixture.TestDefaultDomain}";
+        var systemResponse = await Client.SendAsync(system);
 
         normal.Realm.Should().Be($"realm-{suffix}", "an ordinary sign-in on this host goes through the organization's realm");
+        systemResponse.StatusCode.Should().Be(HttpStatusCode.NotFound,
+            "an enterprise organization's host offers its own sign-in only (GU-69 part 2); System Admins sign in on the shared host");
+    }
+
+    [Fact]
+    public async Task Login_System_OnAStandardOrganizationsHost_UsesTheSharedRealm()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var slug = $"std-org-{suffix}";
+        await SeedTenantAsync($"Std Org {suffix}", slug);
+
+        var system = await StartLoginAsync("/auth/login?system=true", slug);
+
         system.FlowType.Should().Be(FlowType.SystemLogin);
         system.Realm.Should().BeNull("a System Admin signs in through the shared realm");
         system.TenantId.Should().BeNull();

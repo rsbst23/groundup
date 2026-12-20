@@ -337,7 +337,7 @@ public sealed class JoinLinkTests : AuthFlowTestBase
         // Three different people (the mocked identity provider answers per call, in order)
         var subs = Enumerable.Range(0, 3).Select(i => $"kc-last-{i}-{org.Suffix}").ToArray();
         SetupSuccessfulCodeExchange(subs[0], nonce, $"last-0-{org.Suffix}@example.com");
-        Fixture.MockIdentityProviderService.GetUserInfoAsync(Arg.Any<string>()).Returns(
+        Fixture.MockIdentityProviderService.GetUserInfoAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(
             new ExternalUserInfo(subs[0], $"last-0-{org.Suffix}@example.com", "L0", null),
             new ExternalUserInfo(subs[1], $"last-1-{org.Suffix}@example.com", "L1", null),
             new ExternalUserInfo(subs[2], $"last-2-{org.Suffix}@example.com", "L2", null));

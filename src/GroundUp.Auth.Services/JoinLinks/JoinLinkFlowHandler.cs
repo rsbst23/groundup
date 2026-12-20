@@ -106,7 +106,7 @@ internal sealed class JoinLinkFlowHandler : IFlowHandler
             return systemCapReached;
         }
 
-        var userInfo = await _identityProviderService.GetUserInfoAsync(tokenResponse.AccessToken);
+        var userInfo = await _identityProviderService.GetUserInfoAsync(tokenResponse.AccessToken, state.Realm);
         if (userInfo is null)
         {
             return await FailAsync(state.Id, "USERINFO_FAILED", "Failed to retrieve user information from identity provider.", 400);
@@ -125,7 +125,7 @@ internal sealed class JoinLinkFlowHandler : IFlowHandler
         _tenantContext.TenantId = tenantId;
 
         // 3. The user (claims a pending user whose email the identity provider verified)
-        var user = await _userResolver.ResolveAsync(userInfo);
+        var user = await _userResolver.ResolveAsync(userInfo, state.Realm);
 
         // 4. Already an active member: sign in, change nothing
         var membership = await GetMembershipAsync(user.Id, tenantId);
