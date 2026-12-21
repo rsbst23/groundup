@@ -32,4 +32,4 @@ Requirements and design approved (2026-12-21). One numbered task at a time, then
   - [x] 2.4 BUILD_PHASES.md: 92D done; tick this list
   - [x] 2.5 All suites green; push
   - **Stop: Rob reviews PR 2. Open the PR.**
-- [ ] 3. After the merge: switch to main and pull; GU-92 to Done with a comment; GU-114's next story
+- [x] 3. After the merge: switch to main and pull; GU-92 to Done with a comment; GU-114's next story
