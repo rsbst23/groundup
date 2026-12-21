@@ -621,9 +621,9 @@ You need a user who does not exist yet: `verify@example.com` (Mailpit), or your 
 
 ### 13.4 The link is used after the sign-up flow can no longer continue
 
-The signup flow is only valid for `FlowStateExpirationMinutes` (10 by default). A user may also open the email on another device. In both cases Keycloak verifies the address, but the app's original sign-up can't finish.
+The signup flow is only valid for `FlowStateExpirationMinutes` (30 by default, Keycloak's default Login timeout). A user may also open the email on another device. In both cases Keycloak verifies the address, but the app's original sign-up can't finish.
 
-1. Use the unverified user from 13.3. Open the verification link from Mailpit **in a private window** (a different browser session), or wait more than 10 minutes and open it in the original browser. To avoid waiting, you can set `"FlowStateExpirationMinutes": 1` in `appsettings.Development.json`, restart the app, and repeat 13.3 first (restore it to `10` afterwards).
+1. Use the unverified user from 13.3. Open the verification link from Mailpit **in a private window** (a different browser session), or wait more than 30 minutes and open it in the original browser. To avoid waiting, you can set `"FlowStateExpirationMinutes": 1` in `appsettings.Development.json`, restart the app, and repeat 13.3 first (restore it to `30` afterwards).
 2. **Expected:** Keycloak says the address is verified. If it sends the browser back to `/auth/callback`, the callback returns an error such as `FLOW_EXPIRED` (flow has expired) or `CSRF_STATE_MISMATCH` (different browser), and **no account is created**.
 3. Now log in normally: log out fully (Recipe 2), then `POST /auth/login` and sign in as `unverified@example.com`. This time Keycloak lets you through.
 4. **Expected callback:** the user has no organization and there is no default tenant, so you are signed in with no current tenant:
@@ -632,7 +632,7 @@ The signup flow is only valid for `FlowStateExpirationMinutes` (10 by default). 
    ```
 5. Create the organization now, from the tenantless session (as in Part 10): `POST /auth/organizations` `{ "organizationName": "Never Verified Org" }` → 201, then `POST /auth/set-tenant` → 200.
 
-> **Known behavior to decide on:** the organization name typed at signup is lost when the sign-up flow cannot finish, so the user must enter it again in step 5. That is acceptable for now, but a later change could keep a pending signup until verification.
+> **Decided (GU-74, GU-75):** the organization name typed at signup is lost when the sign-up flow cannot finish, so the user enters it again in step 5. A pending signup kept until verification was rejected, because the app does not know which account is signing up until the callback. See ARCHITECTURE.md, Email Verification.
 
 ### 13.5 Already-verified users are not affected
 
@@ -645,7 +645,7 @@ Set the default tenant (Recipe 3, `my-test-org`), restart, log out fully, then `
 ### 13.7 Turn it off again
 
 1. Keycloak → **Realm settings → Login** → toggle **Verify email** Off.
-2. If you changed `FlowStateExpirationMinutes`, set it back to `10` and restart.
+2. If you changed `FlowStateExpirationMinutes`, set it back to `30` and restart.
 
 ---
 

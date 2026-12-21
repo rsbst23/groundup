@@ -63,4 +63,4 @@ Requirements and design approved (2026-12-20, with D8: the creator manages the f
   - [x] 8.2 ARCHITECTURE.md (Copy link, self-service in Project Tracker, the guide's link); BUILD_PHASES.md part 3 built; a Jira comment on GU-69
   - [x] 8.3 All suites and e2e green
   - **Stop: Rob reviews PR 4. Open the PR.**
-- [ ] 9. After the merge: switch to main and pull; tick this list; delete the merged branch; GU-69 and its epic's open items to Done (GU-9 stays as its own phase decides).
+- [x] 9. After the merge: switch to main and pull; tick this list; delete the merged branch; GU-69 and its epic's open items to Done (GU-9 stays as its own phase decides).
