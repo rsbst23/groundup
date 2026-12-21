@@ -403,6 +403,8 @@ Applications can add rules with `IRoleAssignmentRule`. The last Tenant Admin of 
 
 ## Enterprise Organizations (GU-69)
 
+Diagrams: [creating one](docs/auth-flows.md#creating-an-enterprise-organization), [the first admin](docs/auth-flows.md#the-first-admin), [signing in on the organization's address](docs/auth-flows.md#signing-in-on-the-organizations-address), [inviting someone](docs/auth-flows.md#inviting-someone-into-an-enterprise-organization), [one person, two accounts](docs/auth-flows.md#one-person-two-accounts), [someone leaves the company](docs/auth-flows.md#someone-leaves-the-company).
+
 An **enterprise organization** (`TenantType.Enterprise`) has its own identity provider realm, so its users, passwords, sessions, signing keys, identity providers and login rules are its own, and offboarding it deletes the realm. A **standard organization** stays in the shared realm. Part 1 creates the organization, its realm and its app client, and invites its first admin; part 2 signs people in on the organization's host (below). Join links stay refused for enterprise organizations (`422 ENTERPRISE_NOT_SUPPORTED`).
 
 **Why a realm each, not Keycloak Organizations.** Keycloak's Organizations feature keeps every customer in one realm: one set of signing keys, one user store, one admin console. A realm per customer keeps their keys, users and audit events apart, which a FedRAMP-style review asks for.

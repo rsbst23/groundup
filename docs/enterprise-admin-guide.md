@@ -12,6 +12,8 @@ An enterprise organization is for a company that keeps its own accounts in its o
 4. Your people open the organization's address and sign in with their work accounts. Nobody registers: Keycloak makes their account from your sign-in system's the first time, and the app makes them a member.
 5. Your sign-in system decides who can sign in at all (for example, only people in a group you assign the app to). The app decides what they can do once in, with roles.
 
+For your developers: each of these steps is drawn, request by request, in [auth-flows.md](auth-flows.md#enterprise-organizations).
+
 ## 1. Create the organization
 
 If the app lets you create one yourself, it is on your **Session** page: **Create an enterprise organization**. Otherwise ask the app's administrators.

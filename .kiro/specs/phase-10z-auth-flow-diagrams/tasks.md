@@ -36,15 +36,16 @@ Requirements and design approved (2026-12-21). One numbered task at a time, then
 
 ## PR 2: Enterprise organizations, during a session
 
-- [ ] 4. Enterprise organizations
-  - [ ] 4.1 Creating an enterprise organization; the first admin; signing in on the organization's address; inviting someone; one person, two accounts; someone leaves the company
-  - [ ] 4.2 Each flow checked against its code and its tests (as 2.3)
-  - [ ] 4.3 ARCHITECTURE.md "Enterprise Organizations" and `docs/enterprise-admin-guide.md` link the flows
-  - [ ] 4.4 Unit suite green
+- [x] 4. Enterprise organizations
+  - [x] 4.1 Creating an enterprise organization; the first admin; signing in on the organization's address; inviting someone; one person, two accounts; someone leaves the company
+  - [x] 4.2 Each flow checked against its code and its tests (as 2.3)
+  - [x] 4.3 ARCHITECTURE.md "Enterprise Organizations" and `docs/enterprise-admin-guide.md` link the flows
+  - [x] 4.4 Unit suite green
+  - No gaps: linking two accounts and a leaver are Keycloak's and the company's; e2e 16B.5 and 16B.7 walk them, and `KeycloakProvisionerTests` proves the realm keeps the first broker login that links.
   - **Stop: Rob reviews.**
-- [ ] 5. During a session
-  - [ ] 5.1 Switching organizations; each tab in its own scope; leaving and being removed; token refresh; signing out
-  - [ ] 5.2 Each flow checked against its code and its tests (as 2.3); the contents no longer say "to come"
-  - [ ] 5.3 BUILD_PHASES.md: GU-84 done; the gaps found, with their stories
-  - [ ] 5.4 All suites green; push; the diagrams draw on GitHub
+- [x] 5. During a session
+  - [x] 5.1 Switching organizations; each tab in its own scope; leaving and being removed; token refresh; signing out
+  - [x] 5.2 Each flow checked against its code and its tests (as 2.3); the contents no longer say "to come"
+  - [x] 5.3 BUILD_PHASES.md: GU-84 done; the gaps found, with their stories
+  - [x] 5.4 All suites green; push; the diagrams draw on GitHub
   - **Stop: Rob reviews PR 2. Open the PR.** After the merge: GU-84 and GU-9 to Done.
