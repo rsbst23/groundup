@@ -58,9 +58,9 @@ Requirements and design approved (2026-12-20, with D8: the creator manages the f
   - [x] 7.1 Part 16 rewritten (design §8): the S0 check, the names each run, 16.1 to 16.12, Starting mid-part, What it leaves behind; Keycloak 26.3 labels
   - [x] 7.2 Run once from a reset environment and once more on the same data; fix what does not work as written
     - **Kiro's run (2026-12-20):** every step in one browser context on the dev stack (not reset, to keep Rob's data; ten runs on the same data). Found and fixed: the first admin's invitation opened the sign-in page, not registration (the account look-up in the organization's realm got 403 from the shared realm's admin client; now registration with no look-up, test reproduces it); the Invite dialog's help text said links are never shown. Written to what Keycloak 26.3 shows: registration fills only Username; the realm cannot send email without `auth.enterprise.smtp-password`, so the tester marks Ada verified in the console; a refused person's Sign out asks "Do you want to log out?"; signing out on the host ends the Corp session, so one window works; a Member cannot create projects, so Ada opens an Open project and Ana creates an issue. **Claude's run (2026-12-20, Acme 12202306):** every step passed but 16.3 step 1. Fixed from its report: the gear had no Sign-in (an organization resolved from its address lost its `enterprise` tag; the tags now flow through the scope chain and `/api/scopes/resolve`, tested, and e2e 16B opens Sign-in from the gear); the default-role list offered project roles (now only roles people receive in the organization); the Session row "Signed in with password" is "Signed in at" (it is the identity provider's sign-in time, however the person signed in); steps that start on Session now open the organization first (the gear lists its pages only there). Claude's check of the four fixes on Acme 12202306: all pass; from it, the Session page no longer says "Not switchable here" for the organization the session is in.
-- [ ] 8. The guide and wrap-up
-  - [ ] 8.1 `docs/enterprise-admin-guide.md` (design §9)
-  - [ ] 8.2 ARCHITECTURE.md (Copy link, self-service in Project Tracker, the guide's link); BUILD_PHASES.md part 3 built; a Jira comment on GU-69
-  - [ ] 8.3 All suites and e2e green
+- [x] 8. The guide and wrap-up
+  - [x] 8.1 `docs/enterprise-admin-guide.md` (design §9)
+  - [x] 8.2 ARCHITECTURE.md (Copy link, self-service in Project Tracker, the guide's link); BUILD_PHASES.md part 3 built; a Jira comment on GU-69
+  - [x] 8.3 All suites and e2e green
   - **Stop: Rob reviews PR 4. Open the PR.**
 - [ ] 9. After the merge: switch to main and pull; tick this list; delete the merged branch; GU-69 and its epic's open items to Done (GU-9 stays as its own phase decides).
