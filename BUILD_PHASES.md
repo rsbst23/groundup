@@ -895,6 +895,11 @@ GU-143 (built before part 2 in four PRs: #135 the keys table, provider, signer a
 
 Verification: creating an enterprise organization creates a working realm and client, and a failure leaves nothing behind; the first-admin invitation works once (then 409, registration closed); sign-in on the organization's host uses its realm only, with no picker; Open joins a first sign-in with the default role and never twice; Pre-registered only refuses others; an enterprise account never reaches a standard organization's data and a shared-realm token never reaches an enterprise organization.
 
+#### Phase 10 close-out: email verification and the flow diagrams (GU-74, GU-75, GU-84)
+
+- **GU-74 and GU-75 (done, PR #147; spec `.kiro/specs/phase-10z-email-verification/`):** no app-wide refusal of unverified emails; Keycloak's Verify email decides, and GroundUp reads `email_verified` in four places (ARCHITECTURE.md, Email Verification). The sign-in window `FlowStateExpirationMinutes` is 30 minutes (was 10), Keycloak's default Login timeout; a verification link opened in another browser is documented, not built around.
+- **GU-84 (done, PR #148 and its part 2; spec `.kiro/specs/phase-10z-auth-flow-diagrams/`):** `docs/auth-flows.md`, 21 flows and the sign-in callback, each with what is written, the errors and the tests that prove it; `AuthFlowsDocTests` fails when a named test, e2e title, TESTING.md part or linked heading no longer exists. The unused `FlowType` values 3, 4 and 6 were removed. One gap, left without a story: `POST /setup/complete` succeeding over HTTP has no test of its own (`BootstrapConcurrencyTests` covers the service, and every e2e run starts from `dev-setup.ps1`, which calls it). Native and Bearer clients and API keys get their diagrams with GU-79 and GU-80 (Phase 26, GU-152).
+
 ### Manual Verification (full suite, validated in 10e)
 1. Standard tenant creation + first user signup via Keycloak (10c)
 2. Invitation flow — invite a user, accept via Keycloak (10d)

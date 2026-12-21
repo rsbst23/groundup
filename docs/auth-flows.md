@@ -43,7 +43,12 @@ Every sign-in goes through Keycloak and back to `GET /auth/callback`; [The Sign-
   - [Inviting Someone into an Enterprise Organization](#inviting-someone-into-an-enterprise-organization)
   - [One Person, Two Accounts](#one-person-two-accounts)
   - [Someone Leaves the Company](#someone-leaves-the-company)
-- **During a session:** switching organizations, each tab in its own scope, leaving and being removed, token refresh, signing out (to come)
+- [During a Session](#during-a-session)
+  - [Switching Organizations](#switching-organizations)
+  - [Each Tab in Its Own Scope](#each-tab-in-its-own-scope)
+  - [Leaving, and Being Removed](#leaving-and-being-removed)
+  - [Token Refresh](#token-refresh)
+  - [Signing Out](#signing-out)
 
 ## The Sign-in Callback
 
@@ -646,13 +651,13 @@ sequenceDiagram
     API-->>App: allowed or why not, the address pattern
     App->>API: POST /api/organizations/enterprise (name, slug, firstAdminEmail)
     API->>API: who may create, and the limits (under a lock)
-    API->>DB: Tenant Provisioning (inactive), realm org-{id}
+    API->>DB: Tenant Provisioning (inactive), realm org-{tenantId}
     API->>KC: as the provisioning client: create the realm, then its app client (redirect to the host's /auth/callback)
     API->>DB: the first admin: pending User of the realm, Membership Pending, TenantAdmin, Invitation FirstAdmin
     API->>DB: Tenant Active
     API->>API: email the link on the organization's host
     API-->>App: 201 the organization and firstAdminAcceptUrl (Copy link)
-    alt a step fails
+    opt instead, when a step fails
         API->>KC: undo, newest first (delete the realm)
         API->>DB: delete the rows
         API-->>App: the step's error, for example 502 IDP_ERROR
@@ -665,7 +670,7 @@ What an undo cannot remove, `EnterpriseProvisioningSweeper` removes: a tenant st
 
 | Row | Change |
 |---|---|
-| `Tenant` | Enterprise, `RealmName` `org-{id}`, Provisioning, then Active |
+| `Tenant` | Enterprise, `RealmName` `org-{tenantId}`, Provisioning, then Active |
 | Keycloak | the realm (registration open, email verification, brute-force protection, the session settings) and its app client |
 | `User`, `Membership`, `UserRole`, `Invitation` | the first admin's: a pending user of the realm, Pending, TenantAdmin, `Kind` FirstAdmin |
 
@@ -887,4 +892,187 @@ sequenceDiagram
 
 ## During a Session
 
-To come (GU-84, PR 2).
+Flows that change a session someone already has. Rules: [ARCHITECTURE.md, Sessions](../ARCHITECTURE.md#sessions-administrator-notes) and [Scoped Access](../ARCHITECTURE.md#scoped-access-gu-105).
+
+### Switching Organizations
+
+A person in several standard organizations moves between them without signing in again. An enterprise organization is a different account, on its own address: the person opens that address and signs in there, and both sessions live side by side in their own cookies.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as Person
+    participant App
+    participant API
+    participant DB as Database
+    App->>API: GET /auth/me/tenants
+    API-->>App: the organizations, current, switchable (an enterprise one false, with its address)
+    Note over P: profile menu, Switch organization (or the picker after a sign-in)
+    App->>API: POST /auth/set-tenant with tenantId
+    API->>DB: an Active membership there, or the right to enter (an Admin above, a System Admin)
+    API->>API: auth_time kept, within that organization's absolute lifetime
+    API-->>App: a new AuthToken for the organization (roles of that organization)
+    Note over P: the organization's For you page
+```
+
+Switching keeps `auth_time`, so it never restarts the session. On an organization's own address a session for another organization answers `409 TENANT_SWITCH_REQUIRED` until the person switches ([Signing In on an Organization's Own Address](#signing-in-on-an-organizations-own-address)).
+
+**Written:** nothing. The new token carries the organization (`tid`) and its roles.
+
+**Errors**
+
+| Code | Why |
+|---|---|
+| `403` | no membership there and no right to enter |
+| `REAUTH_REQUIRED` (401) | the session is past that organization's absolute lifetime (it can be shorter than the current one's) |
+| `401` | not signed in |
+
+**Proved by:** `MyTenantsTests.GetMyTenants_MultipleTenants_OnlyCurrentTenantHasCurrentFlag`, `MyTenantsTests.GetMyTenants_EnterpriseTenant_MarkedSwitchableFalse`, `TenantlessSessionTests.SetTenant_FromTenantlessSession_IssuesTenantScopedTokenAndPreservesAuthTime`, `TenantlessSessionTests.SetTenant_FromTenantlessSession_NotAMember_Returns403AndWritesNoCookie`, `AuthControllerTests.SetTenant_GroundUpTokenWithTid_PreservesAuthTime`, `SessionPolicyIntegrationTests.SetTenant_TenantAbsoluteCapStricterThanSessionAge_Returns401ReauthRequired`, `HostTokenReconciliationIntegrationTests.StandardMismatch_UserCanSwitchViaSetTenant_WithoutReAuth`, `EnterpriseHostSignInTests.Me_BothCookies_EachHostReadsItsOwn`; TESTING.md 3.3.
+
+### Each Tab in Its Own Scope
+
+One sign-in, several tabs, each in its own scope (an organization, or a project inside one). The tab names its scope on every request; the token only holds the default for new tabs.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as Person
+    participant App
+    participant API
+    participant DB as Database
+    Note over P: tab 1 on /acme/projects/ALPHA, tab 2 on /acme/projects/BETA
+    App->>API: GET /api/... with X-GroundUp-Scope project:{Alpha's id} (tab 1)
+    API->>DB: may this person enter Alpha? (cached two minutes, cleared by a permission change)
+    API-->>App: the answer, in Alpha
+    App->>API: GET /api/... with X-GroundUp-Scope project:{Beta's id} (tab 2)
+    API-->>App: the answer, in Beta
+    Note over P: Make this my default
+    App->>API: POST /auth/set-scope (levelKey, scopeId)
+    API-->>App: a new AuthToken whose scp is the project: the default for new tabs, open tabs unchanged
+```
+
+Without the header the token's defaults apply: `scp`, else `tid`, else System. The header is ignored on `/auth/*` (except `GET /auth/me`) and `/setup/*`.
+
+**Written:** nothing.
+
+**Errors**
+
+| Code | Why |
+|---|---|
+| `400 INVALID_SCOPE` | a malformed header |
+| `404 SCOPE_NOT_FOUND` | a scope that does not exist, or one the person may not enter (the same answer) |
+| `401 REAUTH_REQUIRED` | a scope in an enterprise organization, or past that organization's lifetime |
+| `401` | the session was revoked in that organization |
+| `403` | on an organization's own address, a scope of another organization |
+
+**Proved by:** `RequestScopeApiTests.Members_TwoTeamsOneToken_EachRequestListsItsTeam`, `RequestScopeApiTests.Me_TwoOrganizationsOneToken_EachRequestDescribesItsScope`, `RequestScopeApiTests.Header_ScopeNotAllowedOrUnknown_SameNotFound`, `RequestScopeApiTests.Header_Malformed_BadRequest`, `RequestScopeApiTests.Header_AccessRemoved_NextRequestNotFound`, `RequestScopeApiTests.Header_EnterpriseOrganization_ReauthRequired`, `RequestScopeApiTests.Header_ScopeOfAnotherOrganizationThanTheHost_Forbidden`, `RequestScopeApiTests.Header_OnAuthAndSetupPaths_Ignored`, `ScopeSessionTests.SetScope_IntoATeamTheyAreAMemberOf_IssuesTidAndScp_AndMeShowsTheTeamAndItsChain`, `ScopeSessionTests.SetScope_TeamOfTheirTenantButNotTheirs_Returns403`; e2e `scope-per-tab.spec.ts` "8.2 Two tabs, two projects: an action in one leaves the other"; e2e `scope-per-tab.spec.ts` "8.3 Make this my default: new tabs open there; open tabs stay"; e2e `scope-per-tab.spec.ts` "8.5 Sam, System Admin, in two organizations in two tabs"; TESTING.md Part 8.
+
+### Leaving, and Being Removed
+
+A member leaves an organization, or an admin removes them. Either way, every token the person holds for that organization stops working at once.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as Person
+    actor A as Admin
+    participant App
+    participant API
+    participant DB as Database
+    alt the person leaves
+        Note over P: Session page, Leave
+        App->>API: POST /auth/tenants/{tenantId}/leave
+        API->>API: not the last Tenant Admin
+    else an admin removes them
+        Note over A: Members, Remove
+        App->>API: DELETE /api/members/{userId} (auth.members.delete, the right to remove each role)
+    end
+    API->>DB: Membership Inactive, their roles there removed (a removal also ends their memberships below it)
+    API->>API: reject their tokens for that organization issued before now, evict their cached permissions
+    API-->>App: 200 (a leaver whose current organization it was: currentTenantId null, a session with no organization)
+    Note over P: their next request with an old token for it: 401. A refresh: refused
+```
+
+The cut-off is immediate on the instance that handled it. Other instances accept such a token until it expires, at most the token lifetime (default 15 minutes), until the caching module shares revocations (GU-47). Tokens for the person's other organizations keep working. Rejoining (an invitation, a join link, the default tenant) reuses the same membership row.
+
+**Written**
+
+| Row | Change |
+|---|---|
+| `Membership` | Inactive |
+| `UserRole` | the person's roles in that organization removed |
+| `Invitation` | a pending one for a removed pending member, revoked |
+| in memory | the revocation cut-off for (user, organization); the cached permissions evicted |
+
+**Errors**
+
+| Code | Why |
+|---|---|
+| `403` | the last Tenant Admin cannot leave (`LAST_ADMIN` when removing their role) |
+| `404` | not a member |
+| `403` (removing) | the admin lacks `auth.members.delete`, or the right to remove one of the roles |
+
+**Proved by:** `LeaveTenantTests.LeaveTenant_NonCurrentTenant_DeactivatesMembership_Returns200`, `LeaveTenantTests.LeaveTenant_CurrentTenant_BecomesTenantlessAndIsNotMovedToAnotherTenant`, `LeaveTenantTests.LeaveTenant_SoleTenantAdmin_Returns403Forbidden`, `LeaveTenantTests.LeaveTenant_RemovesTheLeavingUsersRolesInThatTenantOnly`, `LeaveTenantTests.LeaveTenant_NotAMember_Returns404`, `MembersApiTests.Remove_AsTenantAdmin_DeactivatesTheMemberAndRevokesTheirToken`, `MembersApiTests.Remove_PendingMember_DeactivatesIt`, `InvitationsApiTests.RemovingThePendingMember_RevokesTheirInvitation`, `TokenRevocationIntegrationTests.CookieTokenHeldBeforeLeave_IsRejectedAfterwards`, `TokenRevocationIntegrationTests.BearerTokenHeldBeforeLeave_IsRejectedAfterwards`, `TokenRevocationIntegrationTests.LeavingOneTenant_TokenForTheOtherTenantKeepsWorking`, `TokenRevocationIntegrationTests.RevokedToken_CannotBeRefreshed`, `TokenRevocationIntegrationTests.LeaveRejoinAndSignInAgain_NewTokenWorks`, `TokenRevocationIntegrationTests.Leave_EvictsCachedPermissionsForThatTenant`; TESTING.md 3.4, 3.6 and 10.9.
+
+### Token Refresh
+
+The session token lives `auth.session.token-lifetime-minutes` (default 15), which is also the inactivity timeout. While the person is active, the API reissues it in the app, without Keycloak.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant App
+    participant API
+    participant DB as Database
+    App->>API: any request, the token past half its lifetime
+    API->>API: TokenRefreshMiddleware: the session has an organization, and is within the absolute lifetime
+    API->>DB: the membership is still Active (or the person may still enter)
+    alt still a member
+        API->>DB: the roles now, the scope still under the organization
+        API-->>App: the response, with a new AuthToken (same auth_time, scp kept)
+    else not any more
+        API-->>App: the response, the cookie cleared, so the next request is refused
+    end
+    Note over App,API: POST /auth/refresh does the same on demand, and answers 401 REAUTH_REQUIRED past the limit
+```
+
+A refresh never extends the session past `auth_time` plus the absolute lifetime: the new token's expiry stops there, and once it is reached nothing refreshes ([Signing In Again After the Session Limit](#signing-in-again-after-the-session-limit)). A session with no organization is not refreshed. On an enterprise host the refreshed token goes in that host's own cookie.
+
+**Written:** nothing.
+
+**Errors**
+
+| Code | Why |
+|---|---|
+| `REAUTH_REQUIRED` (401, `POST /auth/refresh`) | past the absolute lifetime |
+| `403` (`POST /auth/refresh`), the cookie cleared | the membership is gone |
+
+**Proved by:** `TokenRefreshIntegrationTests.AuthenticatedRequest_TokenPast50Percent_RefreshesWithNewCookie`, `TokenRefreshIntegrationTests.AuthenticatedRequest_PastAbsoluteSessionCap_DoesNotRefreshToken`, `SessionPolicyIntegrationTests.Refresh_SessionPastAbsoluteLifetime_Returns401ReauthRequired`, `SessionPolicyIntegrationTests.SetTenant_SessionNearCap_TokenExpiryStopsAtCap`, `ScopeSessionTests.Refresh_InATeam_KeepsScp`, `ScopeSessionTests.Refresh_TeamDeleted_DropsScp`, `TokenRevocationIntegrationTests.RevokedToken_CannotBeRefreshed`, `EnterpriseHostSignInTests.Refresh_OnEnterpriseHost_WritesTheEnterpriseCookie`; TESTING.md 3.10.
+
+### Signing Out
+
+Signing out ends the app's session and Keycloak's, so the next sign-in asks for credentials again.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as Person
+    participant App
+    participant API
+    participant KC as Keycloak
+    Note over P: profile menu, Sign out
+    App->>API: POST /auth/logout
+    API->>API: clear AuthToken, IdToken and the antiforgery cookie (on an enterprise host, its own cookies)
+    API-->>App: logoutUrl (the host's realm, id_token_hint, back to this host's /)
+    App->>KC: the browser goes to logoutUrl
+    KC->>KC: ends its session (and, through the company's provider, theirs when it supports it)
+    KC-->>P: back to the app's / (with no id_token_hint: Keycloak asks Do you want to log out?)
+```
+
+**Sign out of this app** on the Session page calls the same endpoint but does not go to `logoutUrl`, so Keycloak's session stays and the next sign-in is silent (used to test single sign-on). Revocation is not needed: the cookie is gone, and the token it held expires within the token lifetime.
+
+**Written:** nothing.
+
+**Errors:** none.
+
+**Proved by:** `AuthControllerTests.Logout_ClearsCookieAndReturns200WithLogoutUrl`, `AuthControllerTests.Logout_ExpiresTheAntiforgeryCookie`, `AuthControllerTests.Logout_LogoutUrlContainsRealmFromKeycloakOptions`, `TenantlessSessionTests.Logout_TenantlessSession_ReturnsLogoutUrlAndClearsCookie`, `EnterpriseHostSignInTests.Logout_OnEnterpriseHost_EndsTheRealmsSessionAndClearsOnlyItsCookies`; TESTING.md 3.2 and 3.10.
