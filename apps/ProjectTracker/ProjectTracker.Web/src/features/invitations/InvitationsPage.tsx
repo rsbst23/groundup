@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { InvitationStatus, invitationStatusLabel } from '../../api/labels';
 import type { InvitationDto } from '../../api/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
+import { ShowLinkDialog } from '../../components/ShowLinkDialog';
 import { PermissionButton } from '../access/PermissionButton';
 import { PermissionKeys } from '../access/permissions';
 import { RequirePermission } from '../access/RequirePermission';
@@ -54,6 +55,8 @@ function InvitationsTable() {
   const [dialogKey, setDialogKey] = useState(0);
   const [revoking, setRevoking] = useState<InvitationDto | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // The new link after Resend, shown once (GU-69 part 3)
+  const [resentLink, setResentLink] = useState<{ email: string; url: string } | null>(null);
   const [actionError, setActionError] = useState<{ title: string; error: unknown } | null>(null);
 
   const invitations = useQuery(invitationsQueryOptions(tenantId, view.state));
@@ -91,7 +94,10 @@ function InvitationsTable() {
               onClick={() => {
                 setActionError(null);
                 actions.resend.mutate(invitation, {
-                  onSuccess: () => setNotice(`A new invitation was sent to ${invitation.email}. The old link no longer works.`),
+                  onSuccess: (sent) => {
+                    setNotice(`A new invitation was sent to ${invitation.email}. The old link no longer works.`);
+                    setResentLink({ email: invitation.email, url: sent.acceptUrl });
+                  },
                   onError: (error) => setActionError({ title: `Could not resend to ${invitation.email}`, error }),
                 });
               }}
@@ -172,6 +178,12 @@ function InvitationsTable() {
         }}
       />
 
+      <ShowLinkDialog
+        url={resentLink?.url ?? null}
+        title="New invitation link"
+        warning={`This link is shown only now. Send it to ${resentLink?.email ?? 'the person'}: it works only for their email. The old link no longer works; Resend gives another.`}
+        onClose={() => setResentLink(null)}
+      />
       <ConfirmDialog
         open={revoking !== null}
         title="Revoke invitation"

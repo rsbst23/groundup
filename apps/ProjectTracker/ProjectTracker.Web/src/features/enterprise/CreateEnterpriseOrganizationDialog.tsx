@@ -11,7 +11,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { addressOf, createEnterpriseOrganization, suggestSlug } from '../../api/enterprise';
 import { fieldErrorsFor } from '../../api/errors';
+import { CopyLinkField } from '../../components/CopyLinkField';
 import { ErrorPanel } from '../../components/ErrorPanel';
+import { createdByMeKey } from './useEnterpriseCreation';
 
 /** The API's limits (CreateEnterpriseOrganizationDtoValidator). */
 const NAME_MAX = 200;
@@ -42,6 +44,7 @@ export function CreateEnterpriseOrganizationDialog({ addressPattern, onClose }: 
     mutationFn: () => createEnterpriseOrganization({ name: name.trim(), slug: slug.trim(), firstAdminEmail: email.trim() }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['scopes'] });
+      await queryClient.invalidateQueries({ queryKey: createdByMeKey });
     },
   });
   const { byField } = fieldErrorsFor(create.error, FIELDS);
@@ -72,12 +75,17 @@ export function CreateEnterpriseOrganizationDialog({ addressPattern, onClose }: 
               <Typography variant="body2">
                 Its address: <strong>{created.address}</strong>. Its people sign in there, with the organization's own sign-in.
               </Typography>
+              <Typography variant="body2">
+                Send this link to the first admin. It is not shown again, and it works only for their email; the
+                organization's <strong>First admin</strong> › <strong>Resend</strong> gives a new one.
+              </Typography>
+              <CopyLinkField url={created.firstAdminAcceptUrl} label="First admin's link" />
             </Stack>
           ) : (
             <Stack spacing={2} sx={{ mt: 1 }}>
               <Typography variant="body2" color="text.secondary">
                 It gets its own sign-in (an identity provider realm), so its accounts are separate from every other
-                organization's. You do not become a member: its first admin is invited by email.
+                organization's. You do not become a member: its first admin gets an invitation link, which you can also send them yourself.
               </Typography>
               <TextField
                 label="Organization name"

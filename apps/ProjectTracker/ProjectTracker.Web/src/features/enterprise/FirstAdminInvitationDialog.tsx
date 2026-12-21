@@ -20,9 +20,11 @@ import {
 import { ApiError, fieldErrorsFor } from '../../api/errors';
 import { invitationStatusLabel } from '../../api/labels';
 import type { InvitationDto } from '../../api/types';
+import { CopyLinkField } from '../../components/CopyLinkField';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { formatDateTime } from '../common/dates';
 import { firstAdminActions, registrationText } from './firstAdmin';
+import { createdByMeKey } from './useEnterpriseCreation';
 
 const EMAIL_MAX = 320;
 const FIELDS = ['email'] as const;
@@ -34,15 +36,19 @@ interface FirstAdminInvitationDialogProps {
 }
 
 /**
- * An enterprise organization's first-admin invitation, for System Admins (GU-69): its status, Resend and Revoke
+ * An enterprise organization's first-admin invitation, for System Admins and, until a first admin joins, the organization's
+ * creator (GU-69): its status, Resend and Revoke
  * while it is pending or expired, and Invite with a new email after a revoke. Once the first admin has joined, the
  * organization's own admins invite everyone else, and the dialog shows the realm's registration and its console (part 2).
+ * The link of an invitation just sent or resent is shown once, to copy (part 3).
  */
 export function FirstAdminInvitationDialog({ tenantId, organizationName, onClose }: FirstAdminInvitationDialogProps) {
   const queryClient = useQueryClient();
   const queryKey = ['enterprise', 'first-admin', tenantId] as const;
   const [email, setEmail] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  // The link of an invitation just sent, shown once (GU-69 part 3)
+  const [link, setLink] = useState<string | null>(null);
 
   const invitation = useQuery({
     queryKey,
@@ -65,10 +71,14 @@ export function FirstAdminInvitationDialog({ tenantId, organizationName, onClose
       queryClient.setQueryData(queryKey, data);
     }
     await queryClient.invalidateQueries({ queryKey });
+    await queryClient.invalidateQueries({ queryKey: createdByMeKey });
   };
   const resend = useMutation({
     mutationFn: () => resendFirstAdminInvitation(tenantId),
-    onSuccess: (data) => settle('The invitation was sent again with a new link.')(data.invitation),
+    onSuccess: async (data) => {
+      await settle('The invitation was sent again with a new link.')(data.invitation);
+      setLink(data.acceptUrl);
+    },
   });
   const revoke = useMutation({ mutationFn: () => revokeFirstAdminInvitation(tenantId), onSuccess: settle('The invitation was revoked; its link no longer works.') });
   const invite = useMutation({
@@ -76,6 +86,7 @@ export function FirstAdminInvitationDialog({ tenantId, organizationName, onClose
     onSuccess: async (data) => {
       setEmail('');
       await settle(`An invitation was sent to ${data.invitation.email}.`)(data.invitation);
+      setLink(data.acceptUrl);
     },
   });
   const failed = [resend, revoke, invite].find((mutation) => mutation.isError);
@@ -91,6 +102,7 @@ export function FirstAdminInvitationDialog({ tenantId, organizationName, onClose
   });
   const startAction = () => {
     setNotice(null);
+    setLink(null);
     resend.reset();
     revoke.reset();
     invite.reset();
@@ -145,6 +157,14 @@ export function FirstAdminInvitationDialog({ tenantId, organizationName, onClose
                 </Stack>
               )}
               {notice && <Alert severity="success">{notice}</Alert>}
+              {link && (
+                <Stack spacing={1}>
+                  <Typography variant="body2">
+                    Send this link to the first admin. It is not shown again, and it works only for their email.
+                  </Typography>
+                  <CopyLinkField url={link} label="First admin's link" />
+                </Stack>
+              )}
               {actions.invite && (
                 <form
                   id="first-admin-invite"

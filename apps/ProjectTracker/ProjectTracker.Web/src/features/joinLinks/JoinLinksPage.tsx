@@ -22,7 +22,7 @@ import { useSession } from '../session/sessionQuery';
 import { CreateJoinLinkDialog } from './CreateJoinLinkDialog';
 import { isActive, joinLinksQueryOptions, useJoinLinkActions } from './joinLinksQuery';
 import { joinUrl, usesText } from './joinUrl';
-import { ShowLinkDialog } from './ShowLinkDialog';
+import { ShowLinkDialog } from '../../components/ShowLinkDialog';
 
 /** The current organization's join links: create, regenerate, revoke. */
 export function JoinLinksPage() {
@@ -196,7 +196,12 @@ function JoinLinksTable() {
         }
       />
 
-      <ShowLinkDialog url={shownUrl} onClose={() => setShownUrl(null)} />
+      <ShowLinkDialog
+        url={shownUrl}
+        title="Join link"
+        warning="This link is shown only now. Anyone with it can join with its role. Regenerate to get a new one."
+        onClose={() => setShownUrl(null)}
+      />
 
       <ConfirmDialog
         open={confirming !== null}
