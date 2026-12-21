@@ -5,6 +5,7 @@ using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services;
 using GroundUp.Auth.Services.Enterprise;
+using GroundUp.Auth.Services.Roles;
 using GroundUp.Core.Results;
 using GroundUp.Data.Abstractions;
 using GroundUp.Tests.Unit.Auth.TestHelpers;
@@ -27,6 +28,7 @@ public sealed class EnterpriseSignInTests
     private readonly IInvitationRepository _invitations = Substitute.For<IInvitationRepository>();
     private readonly ITenantRepository _tenants = Substitute.For<ITenantRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+    private readonly IRoleGrantWriter _grants = Substitute.For<IRoleGrantWriter>();
     private readonly TenantDto _open = new(Guid.NewGuid(), "Acme", "acme", TenantType.Enterprise, OnboardingMode.InviteOnly, null, Realm, true);
     private readonly UserDto _ana = new(Guid.NewGuid(), Sub, Email, "Ana", true, RealmName: Realm);
     private readonly EnterpriseSignIn _sut;
@@ -50,8 +52,11 @@ public sealed class EnterpriseSignInTests
                 return OperationResult.Ok();
             });
 
+        _grants.RemoveBySourceAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<RoleAssignmentSource>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult.Ok());
         _sut = FlowHandlerTestDoubles.EnterpriseSignIn(
-            _users, _memberships, _invitations, FlowHandlerTestDoubles.DefaultRoleAssigner(_tenants), unitOfWork: _unitOfWork);
+            _users, _memberships, _invitations, FlowHandlerTestDoubles.DefaultRoleAssigner(_tenants), unitOfWork: _unitOfWork,
+            roleGrantWriter: _grants);
     }
 
     [Fact]
@@ -163,15 +168,44 @@ public sealed class EnterpriseSignInTests
     }
 
     [Fact]
-    public async Task Join_Open_PendingMembershipWhoseInvitationExpired_JoinsThroughTheSameRow()
+    public async Task Join_Open_PendingMembershipWhoseInvitationExpired_DropsTheInvitationsRole_AndJoinsThroughTheSameRow()
     {
         GivenKnown(MembershipStatus.Pending);
 
         var join = await JoinAsync(_open);
 
         join.Refusal.Should().BeNull();
-        await _memberships.Received(1).ReactivateMembershipAsync(_ana.Id, _open.Id, Arg.Any<CancellationToken>());
+        Received.InOrder(() =>
+        {
+            _grants.RemoveBySourceAsync(_ana.Id, _open.Id, RoleAssignmentSource.Invitation, Arg.Any<CancellationToken>());
+            _memberships.ReactivateMembershipAsync(_ana.Id, _open.Id, Arg.Any<CancellationToken>());
+        });
         await _memberships.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+        await _tenants.Received(1).GetDefaultRoleIdAsync(_open.Id, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Join_Open_ExpiredInvitationsRoleCannotBeRemoved_FailsWithoutJoining()
+    {
+        GivenKnown(MembershipStatus.Pending);
+        _grants.RemoveBySourceAsync(_ana.Id, _open.Id, RoleAssignmentSource.Invitation, Arg.Any<CancellationToken>())
+            .Returns(OperationResult.Fail("db down", 500));
+
+        var join = await JoinAsync(_open);
+
+        join.User.Should().BeNull();
+        join.Refusal!.ErrorCode.Should().Be("AUTO_JOIN_FAILED");
+        await _memberships.DidNotReceiveWithAnyArgs().ReactivateMembershipAsync(default, default, default);
+    }
+
+    [Fact]
+    public async Task Join_Open_NewMember_RemovesNoRoles()
+    {
+        GivenKnown(null);
+
+        (await JoinAsync(_open)).Refusal.Should().BeNull();
+
+        await _grants.DidNotReceiveWithAnyArgs().RemoveBySourceAsync(default, default, default, default);
     }
 
     private const string ErrorCodesReauth = "REAUTH_REQUIRED";

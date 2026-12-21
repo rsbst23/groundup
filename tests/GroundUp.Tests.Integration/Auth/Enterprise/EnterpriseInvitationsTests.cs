@@ -100,6 +100,30 @@ public sealed class EnterpriseInvitationsTests : AuthFlowTestBase, IAsyncLifetim
     }
 
     [Fact]
+    public async Task SignIn_Open_AfterTheInvitationExpired_JoinsWithoutTheInvitationsRole()
+    {
+        var org = await CreateOrganizationWithAdminAsync(JoinPolicy.Open);
+        var email = $"fay-{Guid.NewGuid():N}@acme.example";
+        var invitation = await InviteAsync(org, email);
+        await using (var expire = Fixture.CreateAuthDbContext())
+        {
+            await expire.Invitations.Where(i => i.Id == invitation.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.ExpiresAt, DateTime.UtcNow.AddHours(-1)));
+        }
+
+        var sub = $"kc-fay-{Guid.NewGuid():N}";
+        var response = await SignInAsync(org, sub, email);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        await using var context = Fixture.CreateAuthDbContext();
+        var user = await context.Users.AsNoTracking().SingleAsync(u => u.ExternalUserId == sub);
+        (await context.Memberships.AsNoTracking().SingleAsync(m => m.UserId == user.Id && m.ScopeId == org.TenantId))
+            .Status.Should().Be(MembershipStatus.Active);
+        (await context.UserRoles.AsNoTracking().AnyAsync(r => r.UserId == user.Id && r.RoleId == org.EditorRoleId))
+            .Should().BeFalse("an expired invitation's role is not kept; Open gives the default role only");
+    }
+
+    [Fact]
     public async Task Bulk_InvitesEachEmail_WithAResultEach()
     {
         var org = await CreateOrganizationWithAdminAsync();

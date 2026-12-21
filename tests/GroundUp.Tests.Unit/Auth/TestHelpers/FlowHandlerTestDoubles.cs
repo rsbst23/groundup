@@ -77,8 +77,16 @@ internal static class FlowHandlerTestDoubles
         IInvitationRepository? invitationRepository = null,
         DefaultRoleAssigner? defaultRoleAssigner = null,
         TenantContext? tenantContext = null,
-        GroundUp.Data.Abstractions.IUnitOfWork? unitOfWork = null)
+        GroundUp.Data.Abstractions.IUnitOfWork? unitOfWork = null,
+        IRoleGrantWriter? roleGrantWriter = null)
     {
+        if (roleGrantWriter is null)
+        {
+            roleGrantWriter = Substitute.For<IRoleGrantWriter>();
+            roleGrantWriter.RemoveBySourceAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<GroundUp.Auth.Core.Enums.RoleAssignmentSource>(), Arg.Any<CancellationToken>())
+                .Returns(OperationResult.Ok());
+        }
+
         var invitations = invitationRepository ?? Substitute.For<IInvitationRepository>();
         var acceptor = new GroundUp.Auth.Services.Invitations.InvitationAcceptor(
             invitations,
@@ -94,6 +102,7 @@ internal static class FlowHandlerTestDoubles
             invitations,
             acceptor,
             defaultRoleAssigner ?? DefaultRoleAssigner(),
+            roleGrantWriter,
             tenantContext ?? new TenantContext(),
             NullLogger<GroundUp.Auth.Services.Enterprise.EnterpriseSignIn>.Instance);
     }
