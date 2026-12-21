@@ -191,6 +191,8 @@ Settings are cached in memory. A change made through `ISettingsService` clears t
 
 ## Sessions (Administrator Notes)
 
+Diagrams: [signing in](docs/auth-flows.md#signing-in), [on an organization's own address](docs/auth-flows.md#signing-in-on-an-organizations-own-address), [a System Admin's sign-in](docs/auth-flows.md#a-system-admins-sign-in), [signing in again after the session limit](docs/auth-flows.md#signing-in-again-after-the-session-limit), [the sign-in callback](docs/auth-flows.md#the-sign-in-callback).
+
 **Two timeouts, as runtime settings** (group "Security > Sessions"):
 
 | Setting | Range | Default | Meaning |
@@ -273,6 +275,8 @@ With a default domain such as `example.com`, the cookie is shared by `example.co
 
 ## Email Verification (GU-74, GU-75)
 
+Diagram: [sign-up that creates an organization](docs/auth-flows.md#sign-up-that-creates-an-organization).
+
 **Keycloak decides who may sign in with an unverified email.** A realm with **Verify email** on (Realm settings › Login) holds a new registration, or a sign-in by an unverified account, until the person clicks the link Keycloak emails them; the app's callback is not reached before then. Enterprise realms are created with it on. Project Tracker's dev realm has it off (`KC_VERIFY_EMAIL`, default `false` in `docker-compose.keycloak.yml`) so tests and quick runs need no mailbox; `.env` turns it on.
 
 **GroundUp reads `email_verified` in four places, and only there**, each because an email is what links the person to something they did not create:
@@ -347,6 +351,8 @@ The last active System Admin, and the last active Tenant Admin of a top-level te
 **Renames.** `UserTenant` became `Membership` (`AuthMemberships`), SuperAdmin became System Admin (`AuthRoleNames.SystemAdmin`; the `LAST_SUPERADMIN` code is kept), TenantAdmin became Tenant Admin (`AuthRoleNames.AdminOf(levelName)`), `[RequiresRole]` became `[RequiresSystemAdmin]`, `settings.manage.tenant` became `settings.manage` (GU-105; GU-118 then split it into `settings.update` and `settings.delete`), `HasPermissionForTenantAsync` became `HasPermissionAtScopeAsync`, and the System tenant row is gone (System is a scope).
 
 ## Members, Invitations and Join Links (GU-68)
+
+Diagrams: [accepting an invitation](docs/auth-flows.md#accepting-an-invitation), [joining through a join link](docs/auth-flows.md#joining-through-a-join-link), [simple sign-up into the default tenant](docs/auth-flows.md#simple-sign-up-into-the-default-tenant).
 
 **Membership status.** `Membership.Status` is `Active`, `Inactive` or `Pending`. A pending membership is created when someone is invited; it becomes `Active` when they accept. Only roles held through an `Active` membership at the role assignment's own scope count for permissions (GU-105: memberships exist at every level, see **Scoped Access**). Each role grant records its `Source` (`Manual`, `Invitation`, `JoinLink`, `DefaultRole`, `Provisioning`), so the same role can be held for more than one reason and removing one grant leaves the others.
 

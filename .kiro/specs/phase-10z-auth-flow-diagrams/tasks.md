@@ -26,11 +26,12 @@ Requirements and design approved (2026-12-21). One numbered task at a time, then
   - [x] 2.4 Unit suite green (the reference check)
   - Gap found (for the PR): `POST /setup/complete` succeeding over HTTP has no test of its own; `BootstrapConcurrencyTests` covers the service and every e2e run starts from `dev-setup.ps1`, which calls it. No story: the coverage is enough.
   - **Stop: Rob reviews.**
-- [ ] 3. Standard organizations: signing in
-  - [ ] 3.1 Signing in (one, several, no organization); on an organization's own address; a System Admin's sign-in; signing in again after the session limit
-  - [ ] 3.2 Each flow checked against its code and its tests (as 2.3)
-  - [ ] 3.3 ARCHITECTURE.md: the links in "Sessions (Administrator Notes)", "Email Verification" and "Members, Invitations and Join Links"
-  - [ ] 3.4 All suites green; push; the diagrams draw on GitHub
+- [x] 3. Standard organizations: signing in
+  - [x] 3.1 Signing in (one, several, no organization); on an organization's own address; a System Admin's sign-in; signing in again after the session limit
+  - [x] 3.2 Each flow checked against its code and its tests (as 2.3)
+  - [x] 3.3 ARCHITECTURE.md: the links in "Sessions (Administrator Notes)", "Email Verification" and "Members, Invitations and Join Links"
+  - [x] 3.4 All suites green; push; the diagrams draw on GitHub
+  - The diagrams were also rendered with Mermaid 11 in Chromium (all 13 draw, no errors); no new gaps in task 3.
   - **Stop: Rob reviews PR 1. Open the PR.**
 
 ## PR 2: Enterprise organizations, during a session

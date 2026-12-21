@@ -32,7 +32,10 @@ Every sign-in goes through Keycloak and back to `GET /auth/callback`; [The Sign-
   - [Creating Another Organization](#creating-another-organization)
   - [Accepting an Invitation](#accepting-an-invitation)
   - [Joining Through a Join Link](#joining-through-a-join-link)
-  - Signing in, on an organization's own address, a System Admin's sign-in, signing in again after the session limit (to come)
+  - [Signing In](#signing-in)
+  - [Signing In on an Organization's Own Address](#signing-in-on-an-organizations-own-address)
+  - [A System Admin's Sign-in](#a-system-admins-sign-in)
+  - [Signing In Again After the Session Limit](#signing-in-again-after-the-session-limit)
 - **Enterprise organizations** (their own realm): creating one, the first admin, signing in on the organization's address, inviting someone, one person with two accounts, someone leaves the company (to come)
 - **During a session:** switching organizations, each tab in its own scope, leaving and being removed, token refresh, signing out (to come)
 
@@ -355,7 +358,7 @@ sequenceDiagram
     API->>DB: claim the pending User, or merge it into the signed-in one
     alt already an Active member
         API->>DB: Invitation Accepted, no role changes
-    else
+    else not yet an Active member
         API->>API: the inviter may still grant the role
         API->>DB: Invitation Accepted and Membership Active (one transaction, once)
     end
@@ -443,7 +446,178 @@ A pending member (invited, not yet accepted) who joins by link keeps the invitat
 
 **Proved by:** `JoinLinkTests.Create_ReturnsTheTokenOnce_AndStoresOnlyItsHash`, `JoinLinkTests.Create_EnterpriseTenant_Unprocessable`, `JoinLinkTests.Lookup_ReportsExpiredAndUsedUp`, `JoinLinkTests.Join_OpensTheSignInPageWithoutAnEmailHint`, `JoinLinkTests.Join_OnAnotherOrganizationsHost_Forbidden`, `JoinLinkTests.Callback_NewUser_JoinsActiveWithTheRoleAndCountsTheUse`, `JoinLinkTests.Callback_FormerMember_RejoinsThroughTheSameRow`, `JoinLinkTests.Callback_PendingMember_BecomesActiveKeepsTheInvitationRoleAndClosesTheInvitation`, `JoinLinkTests.Callback_AlreadyActiveMember_SignsInWithoutCountingOrGranting`, `JoinLinkTests.Callback_LinkRevokedDuringSignIn_Gone`, `JoinLinkTests.Callback_CreatorMayNoLongerGrantTheRole_RefusedWithoutJoining`, `JoinLinkTests.Callback_ConcurrentLastUse_NeverExceedsTheMaximum`; TESTING.md 5.8 and 5.9.
 
-The sign-in flows (signing in, an organization's own address, a System Admin, signing in again) are to come (GU-84, PR 1).
+### Signing In
+
+An existing person signs in on the app's address. Where they land depends on their memberships and on the System setting `auth.application.default-tenant-slug`. Enterprise organizations never appear: their members are accounts of the organization's own realm, not of the shared realm.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as Person
+    participant App
+    participant API
+    participant KC as Keycloak
+    participant DB as Database
+    Note over P: Sign in (top bar or Session page), from any page
+    App->>API: POST /auth/login with returnUrl (the page)
+    API-->>App: redirectUrl (Login, max_age the absolute lifetime)
+    P->>KC: signs in, or Keycloak's session signs them in silently
+    KC->>API: GET /auth/callback (see The Sign-in Callback)
+    API->>DB: find or create the User, then the active memberships
+    alt one organization
+        API-->>App: AuthToken for it, result=signed_in
+        Note over P: back on the page
+    else several
+        API-->>App: AuthToken with no organization, result=tenant_picker
+        Note over P: the page, with Choose an organization open
+        P->>App: picks one
+        App->>API: POST /auth/set-tenant (see Switching Organizations)
+    else none, and a default tenant is set
+        API->>DB: Membership Active in the default tenant, its default role
+        API-->>App: AuthToken for it, result=signed_in
+    else none, and no default tenant
+        API-->>App: AuthToken with no organization, result=no_tenant
+        Note over P: Session page, You do not belong to any organization yet
+    end
+```
+
+A session with no organization (`tid` absent) proves who the person is and nothing more: no roles, and organization endpoints answer `403 TENANT_REQUIRED`. It can create an organization, pick one, accept an invitation, or sign out.
+
+**Written**
+
+| Row | Change |
+|---|---|
+| `User` | created on a first sign-in, or a pending one claimed by a verified email |
+| `Membership`, `UserRole` | only when joining the default tenant (new, or the same row reactivated, with the tenant's default role) |
+
+**Errors**
+
+| Code | The person sees | Why |
+|---|---|---|
+| `REAUTH_REQUIRED` (401) | Sign in again (see [Signing In Again After the Session Limit](#signing-in-again-after-the-session-limit)) | Keycloak's session is older than the absolute lifetime |
+| `ACCESS_DENIED` (403) | the error | the default tenant setting names no active tenant |
+
+**Proved by:** `LoginFlowTests.Callback_SingleMembership_RedirectsWithAuthCookieAndCorrectTid`, `LoginFlowTests.Callback_MultipleMemberships_ReturnsTenantListWithoutEnterpriseTenants`, `LoginFlowTests.Callback_ZeroMembershipsNoDefaultTenant_IssuesTenantlessSession`, `PendingSelectionTests.Callback_MultiMembership_WritesTenantlessGroundUpTokenInCookie_NotKeycloakToken`, `TenantlessSessionTests.Picker_CallbackCookieCanBeUsedToSetTenant`, `TenantlessSessionTests.Me_TenantlessSession_ReturnsIdentityWithNullTenantAndNoRoles`, `TenantlessSessionTests.TenantScopedEndpoint_TenantlessSession_Returns403TenantRequired`, `DefaultTenantFlowTests.Callback_Login_ZeroMemberships_AutoJoinsDefaultTenant`, `DefaultTenantFlowTests.Callback_Login_UserPreviouslyLeftDefaultTenant_ReactivatesTheSameMembershipRow`, `DefaultTenantFlowTests.Callback_Login_VerifiedEmailOfAPendingUser_ClaimsThatUser`, `DefaultTenantFlowTests.Callback_Login_UnverifiedEmailOfAPendingUser_CreatesANewUser`, `CallbackReturnUrlTests.Callback_NoMembershipsWithReturnUrl_RedirectsNoTenant`; TESTING.md 3.2, 3.3 and 3.8.
+
+### Signing In on an Organization's Own Address
+
+A standard organization can be opened on its own host, `{slug}.{auth.application.default-domain}`. The host names the organization, so a sign-in there lands in it, with no picker. The host also checks every request's session against it.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as Person
+    participant App
+    participant API
+    participant KC as Keycloak
+    participant DB as Database
+    P->>App: opens my-test-org.example.com/projects/GAM/issues
+    Note over P: Sign in to open this page
+    App->>API: POST /auth/login (the host names My Test Org)
+    API-->>App: redirectUrl (Login, the shared realm, the host's own callback address)
+    P->>KC: signs in, often silently
+    KC->>API: GET my-test-org.example.com/auth/callback
+    API->>DB: the person's active memberships
+    alt a member of My Test Org
+        API-->>App: AuthToken for My Test Org, result=signed_in
+    else not a member
+        API-->>App: ACCESS_DENIED (403), no session
+    end
+    Note over P,API: later requests on this host with a session for another organization
+    App->>API: GET /api/... with a session for Second Org
+    API-->>App: 409 TENANT_SWITCH_REQUIRED (a member here) or 403 (not a member)
+```
+
+On this host the organization's own pages and those of organizations under it open; others answer as if they did not exist. `/auth/*` is not checked against the host, so the person can always sign in, switch or sign out.
+
+**Cookies.** With a default domain such as `example.com`, the `AuthToken` cookie is shared by the app's address and every organization's host. With a single-label domain such as `localhost` (development), each host keeps its own cookie, and the second sign-in is silent through Keycloak's session.
+
+**Written:** nothing (the `User`, if it is a first sign-in).
+
+**Errors**
+
+| Code | The person sees | Why |
+|---|---|---|
+| `ACCESS_DENIED` (403) | the error | not a member of the host's organization |
+| `TENANT_SWITCH_REQUIRED` (409) | switch to this organization | a session for another organization; `POST /auth/set-tenant` switches without signing in again |
+| `403` | refused | a session for another organization, and the person is not a member of this one |
+| `REAUTH_REQUIRED` (401) | Sign in again | a session for an enterprise organization, on this host |
+
+**Proved by:** `LoginFlowTests.Callback_HostPinnedMember_RedirectsWithTokenScopedToHostTenant`, `LoginFlowTests.Callback_HostPinnedNonMember_Returns403Forbidden`, `HostTokenReconciliationIntegrationTests.Request_HostMatchesTokenTenant_ProceedsNormally`, `HostTokenReconciliationIntegrationTests.StandardMismatch_UserIsMember_Returns409TenantSwitchRequired`, `HostTokenReconciliationIntegrationTests.NonMemberMismatch_Returns403Forbidden`, `HostTokenReconciliationIntegrationTests.AuthPaths_AreExemptFromReconciliation_DespiteMismatch`, `HostTokenReconciliationIntegrationTests.StandardMismatch_UserCanSwitchViaSetTenant_WithoutReAuth`, `SystemOnAnOrganizationsHostTests.HostCheck_AChildOrganizationOnItsParentsHost_Passes`, `SystemOnAnOrganizationsHostTests.HostCheck_AnUnrelatedOrganizationOnTheHost_Refused`, `SecurityControlsTests.Callback_Login_CookieDomainAttribute_IsDotPrefixedDefaultDomain`; TESTING.md 11.5.
+
+### A System Admin's Sign-in
+
+System administration (System members, System settings, the sign-in keys) needs a session with no organization, for a System Admin. It goes through the shared realm on any host, an organization's included, so an organization's admin cannot reach System pages by signing in there.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as Person
+    participant App
+    participant API
+    participant KC as Keycloak
+    participant DB as Database
+    P->>App: opens /system/admin/members
+    Note over P: Sign in as a System Admin
+    App->>API: POST /auth/login?system=true with returnUrl
+    API-->>App: redirectUrl (SystemLogin, the shared realm, the System lifetime)
+    P->>KC: signs in
+    KC->>API: GET /auth/callback (see The Sign-in Callback)
+    API->>DB: the User, then is it a System Admin?
+    alt a System Admin
+        API-->>App: AuthToken with no organization, result=signed_in
+        Note over P: System members, the top bar System
+    else anyone else
+        API-->>App: SYSTEM_ADMIN_REQUIRED (403), no session
+    end
+```
+
+On an enterprise organization's host there is no System sign-in (`POST /auth/login?system=true` answers 404): the host signs in through the organization's realm only.
+
+**Written:** nothing.
+
+**Errors**
+
+| Code | The person sees | Why |
+|---|---|---|
+| `SYSTEM_ADMIN_REQUIRED` (403) | the sign-in did not complete | signed in, but not a System Admin; no session is written |
+
+**Proved by:** `SystemOnAnOrganizationsHostTests.Callback_SystemSignIn_ASystemAdmin_ASessionWithNoOrganization`, `SystemOnAnOrganizationsHostTests.Callback_SystemSignIn_SomeoneElse_RefusedWithoutASession`, `SystemOnAnOrganizationsHostTests.Login_System_OnAStandardOrganizationsHost_UsesTheSharedRealm`, `SystemOnAnOrganizationsHostTests.Login_OnAHostWhoseOrganizationHasARealm_GoesThroughThatRealm_AndTheSystemSignInIsNotThere`, `SystemOnAnOrganizationsHostTests.HostCheck_ASystemAdminAtSystem_OnAnOrganizationsHost_Passes`, `SystemOnAnOrganizationsHostTests.HostCheck_SomeoneElseAtSystem_Refused`; TESTING.md 11.6.
+
+### Signing In Again After the Session Limit
+
+A session lasts at most `auth.session.absolute-lifetime-minutes` (default 480) from the person's last real sign-in at Keycloak (`auth_time`), however active they are. Refreshing never extends it. Rules: [ARCHITECTURE.md, Sessions](../ARCHITECTURE.md#sessions-administrator-notes).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as Person
+    participant App
+    participant API
+    participant KC as Keycloak
+    App->>API: POST /auth/refresh, /auth/set-tenant or /auth/set-scope
+    API->>API: now minus auth_time past the organization's absolute lifetime
+    API-->>App: 401 REAUTH_REQUIRED, no new token
+    Note over App,API: any other request gets a plain 401 once the token expires, and no token outlives the limit
+    Note over P: Sign in again
+    App->>API: POST /auth/login?forceLogin=true with returnUrl
+    API-->>App: redirectUrl (prompt=login)
+    P->>KC: enters the password (no silent sign-in)
+    KC->>API: GET /auth/callback with a new auth_time
+    API-->>App: a new session, result=signed_in
+```
+
+Every sign-in also carries `max_age` (the absolute lifetime), so Keycloak asks for the password when its own session is older. If Keycloak still returns an `auth_time` past the limit, the callback refuses it (`REAUTH_REQUIRED`) and writes nothing. A silent sign-in within the limit keeps Keycloak's `auth_time`, so it does not restart the session. **Sign in and ask for my password** on the Session page starts the forced sign-in by choice.
+
+**Written:** nothing.
+
+**Errors**
+
+| Code | The person sees | Why |
+|---|---|---|
+| `REAUTH_REQUIRED` (401) | Sign in again | the session reached its absolute lifetime (the organization's, which can only be shorter than System's) |
+
+**Proved by:** `ReauthenticationTests.Callback_SilentLoginWithinLifetime_TokenKeepsIdentityProviderAuthTime`, `ReauthenticationTests.Callback_SilentLoginPastLifetime_Returns401ReauthRequiredAndNoCookie`, `ReauthenticationTests.Login_RedirectUrlCarriesMaxAgeAndNoPrompt`, `ReauthenticationTests.Login_ForceLogin_RedirectUrlCarriesPromptLogin`, `SessionPolicyIntegrationTests.Refresh_SessionPastAbsoluteLifetime_Returns401ReauthRequired`, `SessionPolicyIntegrationTests.SetTenant_TenantAbsoluteCapStricterThanSessionAge_Returns401ReauthRequired`, `TenantlessSessionTests.SetTenant_SessionPastAbsoluteLifetime_Returns401AndWritesNoCookie`; TESTING.md 3.10.
 
 ## Enterprise Organizations
 
