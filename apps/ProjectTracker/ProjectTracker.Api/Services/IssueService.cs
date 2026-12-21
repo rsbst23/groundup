@@ -55,6 +55,81 @@ public sealed class IssueService : BaseService
         return await _repository.ListAsync(projectId, filter, ct);
     }
 
+    /// <summary>The most people one list across projects may name (GU-92D).</summary>
+    public const int MaxAssignees = 20;
+
+    /// <summary>
+    /// A page of the current organization's issues assigned to the people in <c>assigneeId</c> (GU-92D), from
+    /// every project whose issues the caller may read; other projects' issues are left out of the rows and the
+    /// total. Anyone's issues may be asked for. An empty value (Unassigned) may go with people: it adds the
+    /// unassigned issues of the projects that hold those people's issues, never the whole organization's.
+    /// 400 <see cref="ProjectTrackerErrorCodes.AssigneeRequired"/> with no person, only Unassigned, more than
+    /// <see cref="MaxAssignees"/> values, or a value that is not an id.
+    /// </summary>
+    public async Task<OperationResult<PaginatedData<IssueDto>>> ListAcrossAsync(FilterParams filter, CancellationToken ct = default)
+    {
+        var people = AssigneesOf(filter);
+        if (people is null)
+            return OperationResult<PaginatedData<IssueDto>>.FieldFailure(
+                "assigneeId",
+                $"Name between 1 and {MaxAssignees} assignees by id; Unassigned may only go with them.",
+                "AssigneeRequired",
+                400,
+                ProjectTrackerErrorCodes.AssigneeRequired);
+        var candidates = await _repository.ProjectsWithIssuesOfAsync(people, ct);
+        if (!candidates.Success || candidates.Data is null)
+            return candidates.AsFailure<PaginatedData<IssueDto>>();
+        // Only the projects that hold these people's issues are checked, so the cost follows them, not the organization
+        var allowed = new List<Guid>();
+        foreach (var projectId in candidates.Data)
+        {
+            if (await _projectAccess.CanAsync(ProjectPermissionKeys.IssuesRead, projectId, ct))
+                allowed.Add(projectId);
+        }
+        if (allowed.Count == 0)
+            return OperationResult<PaginatedData<IssueDto>>.Ok(new PaginatedData<IssueDto>
+            {
+                Items = [],
+                PageNumber = filter.PageNumber,
+                PageSize = filter.PageSize,
+                TotalRecords = 0
+            });
+        return await _repository.ListAcrossAsync(allowed, filter, ct);
+    }
+
+    /// <summary>
+    /// The people named under <c>assigneeId</c> in <c>filters</c> and <c>multiValueFilters</c> (the key in any
+    /// casing, as the field map matches it), or null when the request is not allowed: no person, more than
+    /// <see cref="MaxAssignees"/> values, or a value neither an id nor empty.
+    /// </summary>
+    private static List<Guid>? AssigneesOf(FilterParams filter)
+    {
+        var values = new List<string>();
+        foreach (var (field, value) in filter.Filters)
+        {
+            if (string.Equals(field, "assigneeId", StringComparison.OrdinalIgnoreCase))
+                values.Add(value);
+        }
+        foreach (var (field, list) in filter.MultiValueFilters)
+        {
+            if (string.Equals(field, "assigneeId", StringComparison.OrdinalIgnoreCase))
+                values.AddRange(list);
+        }
+        if (values.Count > MaxAssignees)
+            return null;
+        var people = new List<Guid>();
+        foreach (var value in values)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                continue;
+            if (!Guid.TryParse(value, out var id))
+                return null;
+            if (!people.Contains(id))
+                people.Add(id);
+        }
+        return people.Count == 0 ? null : people;
+    }
+
     /// <summary>One issue by its key, <c>WEB-12</c>, <c>web-12</c> or with an old project key; it carries the current key.</summary>
     public async Task<OperationResult<IssueDto>> GetAsync(string key, CancellationToken ct = default)
     {

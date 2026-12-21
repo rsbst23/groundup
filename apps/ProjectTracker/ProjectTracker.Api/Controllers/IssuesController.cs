@@ -41,6 +41,17 @@ public sealed class IssuesController : BaseController
         return ToActionResult(result);
     }
 
+    /// <summary>The organization's issues assigned to the people in <c>assigneeId</c>, from the projects the caller may read (GU-92D).</summary>
+    [HttpGet("issues")]
+    public async Task<ActionResult<OperationResult<PaginatedData<IssueDto>>>> ListAcross(
+        [FromQuery] FilterParams filterParams, CancellationToken ct = default)
+    {
+        var result = await _service.ListAcrossAsync(filterParams, ct);
+        if (result.Success && result.Data is not null)
+            AddPaginationHeaders(result.Data);
+        return ToActionResult(result);
+    }
+
     [HttpGet("issues/{key}")]
     public async Task<ActionResult<OperationResult<IssueDto>>> Get(
         string key, CancellationToken ct = default)

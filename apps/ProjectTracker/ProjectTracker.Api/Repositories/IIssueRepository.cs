@@ -17,6 +17,16 @@ public interface IIssueRepository : IBaseRepository<IssueDto>
     /// </summary>
     Task<OperationResult<PaginatedData<IssueDto>>> ListAsync(Guid projectId, FilterParams filter, CancellationToken cancellationToken = default);
 
+    /// <summary>The projects of the current organization that hold issues assigned to any of <paramref name="people"/> (GU-92D).</summary>
+    Task<OperationResult<IReadOnlyList<Guid>>> ProjectsWithIssuesOfAsync(IReadOnlyCollection<Guid> people, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// A page of the issues of <paramref name="projects"/> (GU-92D), newest update first unless sorted. A search term
+    /// `WEB-12` finds that project's issue 12 by its current key (an old key is not matched here; the issue's page
+    /// still opens by it), `12` issue 12 of any of them; other text searches the title.
+    /// </summary>
+    Task<OperationResult<PaginatedData<IssueDto>>> ListAcrossAsync(IReadOnlyCollection<Guid> projects, FilterParams filter, CancellationToken cancellationToken = default);
+
     /// <summary>The issue with <paramref name="number"/> in the project that has or had <paramref name="projectKey"/> (upper case); 404 when there is none.</summary>
     Task<OperationResult<IssueDto>> FindByKeyAsync(string projectKey, int number, CancellationToken cancellationToken = default);
 }

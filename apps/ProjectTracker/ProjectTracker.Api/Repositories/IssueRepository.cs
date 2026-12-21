@@ -22,6 +22,7 @@ public sealed class IssueRepository : BaseTenantRepository<Issue, IssueDto>, IIs
         ProjectId = i.ProjectId,
         Number = i.Number,
         Key = i.Project!.Key + "-" + i.Number.ToString(),
+        ProjectName = i.Project!.Name,
         Title = i.Title,
         Description = i.Description,
         Type = i.Type,
@@ -54,8 +55,18 @@ public sealed class IssueRepository : BaseTenantRepository<Issue, IssueDto>, IIs
             .SortAndFilter("updatedAt", i => i.UpdatedAt)
             .SortAndFilter("createdAt", i => i.CreatedAt)
             .SortAndFilter("dueDate", i => i.DueDate)
+            // The project's name, a nested field (GU-92D): one value on a project's list, the Project column across projects
+            .SortAndFilter("projectName", i => i.Project!.Name)
             .Search(i => i.Title),
         DefaultOrder = q => q.OrderByDescending(i => i.CreatedAt),
+        TieBreaker = i => i.Id
+    };
+
+    /// <summary>The list across projects (GU-92D): the same fields, newest update first (an issue never updated by its creation).</summary>
+    private static readonly ListQueryOptions<Issue> AcrossOptions = new()
+    {
+        Fields = ListOptions.Fields,
+        DefaultOrder = q => q.OrderByDescending(i => i.UpdatedAt ?? i.CreatedAt),
         TieBreaker = i => i.Id
     };
 
@@ -78,6 +89,47 @@ public sealed class IssueRepository : BaseTenantRepository<Issue, IssueDto>, IIs
             q => number is null ? q.Where(i => i.ProjectId == projectId) : q.Where(i => i.ProjectId == projectId && i.Number == number),
             Row,
             ListOptions,
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<IReadOnlyList<Guid>>> ProjectsWithIssuesOfAsync(IReadOnlyCollection<Guid> people, CancellationToken cancellationToken = default)
+    {
+        if (!HasTenant)
+            return TenantRequired<IReadOnlyList<Guid>>();
+        var tenantId = TenantContext.TenantId;
+        var ids = people.ToList();
+        // The (TenantId, AssigneeId) index (92A, for this list)
+        var projects = await DbSet.AsNoTracking()
+            .Where(i => i.TenantId == tenantId && i.AssigneeId != null && ids.Contains(i.AssigneeId.Value))
+            .Select(i => i.ProjectId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return OperationResult<IReadOnlyList<Guid>>.Ok(projects);
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<PaginatedData<IssueDto>>> ListAcrossAsync(
+        IReadOnlyCollection<Guid> projects, FilterParams filter, CancellationToken cancellationToken = default)
+    {
+        var ids = projects.ToList();
+        // Across projects a key names its project: WEB-12 is WEB's issue 12 (the current key); 12 alone is issue 12 of any
+        string? projectKey = null;
+        int? number = IssueKeys.TryParse(filter.SearchTerm?.Trim(), out var key, out var parsed) ? parsed : null;
+        if (number is not null)
+            projectKey = key;
+        else
+            number = IssueKeys.SearchedNumber(filter.SearchTerm);
+        var filters = number is null ? filter : filter with { SearchTerm = null };
+        return await GetAllAsync(
+            filters,
+            q => number is null
+                ? q.Where(i => ids.Contains(i.ProjectId))
+                : projectKey is null
+                    ? q.Where(i => ids.Contains(i.ProjectId) && i.Number == number)
+                    : q.Where(i => ids.Contains(i.ProjectId) && i.Number == number && i.Project!.Key == projectKey),
+            Row,
+            AcrossOptions,
             cancellationToken);
     }
 

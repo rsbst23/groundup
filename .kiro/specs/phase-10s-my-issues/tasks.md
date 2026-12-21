@@ -13,14 +13,14 @@ Requirements and design approved (2026-12-21). One numbered task at a time, then
 
 ## PR 1: The API
 
-- [ ] 1. The organization-wide list
-  - [ ] 1.1 `IssueDto.ProjectName` (in `Row`; ignored by `IssueMapper`); `projectName` in the field maps
-  - [ ] 1.2 `IIssueRepository.ProjectsWithIssuesOfAsync` and `ListAcrossAsync` (the search across projects, newest update first)
-  - [ ] 1.3 `IssueService.ListAcrossAsync`: the people from `assigneeId`, `400 ASSIGNEE_REQUIRED`, the candidates, `CanAsync` per candidate, the page; `ProjectTrackerErrorCodes.AssigneeRequired`
-  - [ ] 1.4 `IssuesController`: `GET /api/issues` with the pagination headers
-  - [ ] 1.5 Unit tests (`IssueServiceTests`): the checks per candidate only, the 400 cases, the empty page
-  - [ ] 1.6 Integration tests (`IssueAcrossApiTests`, design §3)
-  - [ ] 1.7 All suites green; push
+- [x] 1. The organization-wide list
+  - [x] 1.1 `IssueDto.ProjectName` (in `Row`; ignored by `IssueMapper`); `projectName` in the field maps
+  - [x] 1.2 `IIssueRepository.ProjectsWithIssuesOfAsync` and `ListAcrossAsync` (the search across projects, newest update first)
+  - [x] 1.3 `IssueService.ListAcrossAsync`: the people from `assigneeId`, `400 ASSIGNEE_REQUIRED`, the candidates, `CanAsync` per candidate, the page; `ProjectTrackerErrorCodes.AssigneeRequired`
+  - [x] 1.4 `IssuesController`: `GET /api/issues` with the pagination headers
+  - [x] 1.5 Unit tests (`IssueServiceTests`): the checks per candidate only, the 400 cases, the empty page
+  - [x] 1.6 Integration tests (`IssueAcrossApiTests`, design §3)
+  - [x] 1.7 All suites green; push
   - **Stop: Rob reviews PR 1. Open the PR.**
 
 ## PR 2: For you

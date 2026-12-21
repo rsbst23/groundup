@@ -161,6 +161,108 @@ public sealed class IssueServiceTests
         (await CreateSut().GetAsync("WEB-12")).StatusCode.Should().Be(404);
     }
 
+    // ── the list across projects (GU-92D) ──────────────────────────────────
+
+    private static FilterParams AssignedTo(params string[] values) => new()
+    {
+        MultiValueFilters = new Dictionary<string, List<string>> { ["assigneeId"] = [.. values] }
+    };
+
+    private void GivenCandidates(params Guid[] projects)
+        => _repository.ProjectsWithIssuesOfAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<IReadOnlyList<Guid>>.Ok(projects));
+
+    private void GivenRead(Guid projectId)
+        => _permissions.HasPermissionAtScopeAsync(_userId, ProjectPermissionKeys.IssuesRead, new ScopeRef(ProjectLevel.Id, projectId), Arg.Any<CancellationToken>()).Returns(true);
+
+    [Fact]
+    public async Task ListAcrossAsync_ChecksEachCandidateOnly_AndListsTheReadableOnes()
+    {
+        var readable = Guid.NewGuid();
+        var hidden = Guid.NewGuid();
+        GivenCandidates(readable, hidden);
+        GivenRead(readable);
+        var page = new PaginatedData<IssueDto> { Items = [], PageNumber = 1, PageSize = 10, TotalRecords = 0 };
+        _repository.ListAcrossAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<FilterParams>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<PaginatedData<IssueDto>>.Ok(page));
+        var filter = AssignedTo(_assigneeId.ToString());
+
+        var result = await CreateSut().ListAcrossAsync(filter);
+
+        result.Success.Should().BeTrue();
+        await _repository.Received(1).ProjectsWithIssuesOfAsync(
+            Arg.Is<IReadOnlyCollection<Guid>>(p => p.SequenceEqual(new[] { _assigneeId })), Arg.Any<CancellationToken>());
+        await _repository.Received(1).ListAcrossAsync(
+            Arg.Is<IReadOnlyCollection<Guid>>(p => p.SequenceEqual(new[] { readable })), filter, Arg.Any<CancellationToken>());
+        var checkedProjects = _permissions.ReceivedCalls()
+            .Where(c => c.GetMethodInfo().Name == nameof(IPermissionService.HasPermissionAtScopeAsync))
+            .Where(c => (string)c.GetArguments()[1]! == ProjectPermissionKeys.IssuesRead)
+            .Select(c => ((ScopeRef)c.GetArguments()[2]!).ScopeId)
+            .ToList();
+        checkedProjects.Should().BeEquivalentTo(new[] { readable, hidden });
+    }
+
+    [Fact]
+    public async Task ListAcrossAsync_NoReadableCandidate_IsAnEmptyPage_WithoutAListQuery()
+    {
+        GivenCandidates(Guid.NewGuid());
+        var filter = AssignedTo(_assigneeId.ToString()) with { PageSize = 25 };
+
+        var result = await CreateSut().ListAcrossAsync(filter);
+
+        result.Success.Should().BeTrue();
+        result.Data!.Items.Should().BeEmpty();
+        result.Data.TotalRecords.Should().Be(0);
+        result.Data.PageSize.Should().Be(25);
+        await _repository.DidNotReceive().ListAcrossAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<FilterParams>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ListAcrossAsync_ThePersonInFiltersInAnyCasing_IsRead()
+    {
+        GivenCandidates();
+        var filter = new FilterParams { Filters = new Dictionary<string, string> { ["AssigneeID"] = _assigneeId.ToString() } };
+
+        var result = await CreateSut().ListAcrossAsync(filter);
+
+        result.Success.Should().BeTrue();
+        await _repository.Received(1).ProjectsWithIssuesOfAsync(
+            Arg.Is<IReadOnlyCollection<Guid>>(p => p.SequenceEqual(new[] { _assigneeId })), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ListAcrossAsync_UnassignedWithAPerson_IsAllowed_AndTheCandidatesAreThePersons()
+    {
+        GivenCandidates();
+
+        var result = await CreateSut().ListAcrossAsync(AssignedTo(_assigneeId.ToString(), ""));
+
+        result.Success.Should().BeTrue();
+        await _repository.Received(1).ProjectsWithIssuesOfAsync(
+            Arg.Is<IReadOnlyCollection<Guid>>(p => p.SequenceEqual(new[] { _assigneeId })), Arg.Any<CancellationToken>());
+    }
+
+    public static TheoryData<string, FilterParams> RefusedAssignees => new()
+    {
+        { "no assignee", new FilterParams() },
+        { "only Unassigned", AssignedTo("") },
+        { "21 values", AssignedTo([.. Enumerable.Range(0, 21).Select(_ => Guid.NewGuid().ToString())]) },
+        { "not an id", AssignedTo(Guid.NewGuid().ToString(), "me") }
+    };
+
+    [Theory]
+    [MemberData(nameof(RefusedAssignees))]
+    public async Task ListAcrossAsync_WithoutAValidAssignee_Is400AssigneeRequired_BeforeAnyQuery(string scenario, FilterParams filter)
+    {
+        var result = await CreateSut().ListAcrossAsync(filter);
+
+        result.StatusCode.Should().Be(400, scenario);
+        result.ErrorCode.Should().Be(ProjectTrackerErrorCodes.AssigneeRequired);
+        result.FieldErrors.Should().ContainSingle(e => e.Field == "assigneeId");
+        await _repository.DidNotReceive().ProjectsWithIssuesOfAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+        await _permissions.DidNotReceive().HasPermissionAtScopeAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<ScopeRef>(), Arg.Any<CancellationToken>());
+    }
+
     // ── create ──────────────────────────────────────────────────────────────
 
     [Fact]
