@@ -2,7 +2,8 @@
 # Usage: docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d
 #
 # The project-tracker realm is imported from keycloak/realm.json on first start (a new Keycloak volume):
-# the app's client, redirect URIs, sessions, email. The values below fill its ${...} placeholders;
+# the app's client, redirect URIs, sessions, email. The dev-only corp-idp realm (a pretend company sign-in system)
+# comes from keycloak/corp-idp.json on any start where it does not exist yet. The values below fill realm.json's ${...} placeholders;
 # override them in a .env file next to this one (see .env.example). The app's admin client is
 # created by the setup wizard (scripts/dev-setup.ps1) with the admin / admin login below. See
 # keycloak/keycloak.md.
@@ -33,6 +34,9 @@ services:
       - "8080:8080"
     volumes:
       - ./keycloak/realm.json:/opt/keycloak/data/import/realm.json
+      # Development only: corp-idp plays a company's sign-in system for enterprise organizations (GU-69); imported
+      # on any start where it does not exist yet, so `up -d keycloak` adds it to an existing volume. See keycloak/keycloak.md.
+      - ./keycloak/corp-idp.json:/opt/keycloak/data/import/corp-idp.json
       - kcdata:/opt/keycloak/data
     depends_on:
       postgres:

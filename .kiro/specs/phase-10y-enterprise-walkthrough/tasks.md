@@ -40,15 +40,16 @@ Requirements and design approved (2026-12-20, with D8: the creator manages the f
 
 ## PR 3: `corp-idp` and the company e2e
 
-- [ ] 5. `corp-idp` and the creator
-  - [ ] 5.1 `keycloak/corp-idp.json` and its mount in `docker-compose.keycloak.yml` (design §5); `keycloak.md`'s `corp-idp` section
-  - [ ] 5.2 `dev-setup.ps1` creates or updates Olive Owner, verified, on every run (design §6)
-  - [ ] 5.3 Checked on the dev stack: a Keycloak restart imports `corp-idp`; `dev-setup.ps1` run twice leaves one verified Olive
-- [ ] 6. A company on `corp-idp` in e2e
-  - [ ] 6.1 `keycloakAdmin.ts`: `connectCorpIdp`, `ensureKeycloakUser` in `corp-idp`, `setKeycloakUserEnabled`, `deleteKeycloakUser`
-  - [ ] 6.2 Part 16B in `enterprise.spec.ts` (design §7, steps 1 to 7), cleaning up its realm, organization and `corp-idp` employees
-  - [ ] 6.3 R1 and R2 checked on the way: the linking screens of Keycloak 26.3, and whether the console needs another view role (if so, the role is added to part 2's rights with its test, and ARCHITECTURE.md says so)
-  - [ ] 6.4 All suites and e2e green
+- [x] 5. `corp-idp` and the creator
+  - [x] 5.1 `keycloak/corp-idp.json` and its mount in `docker-compose.keycloak.yml` (design §5); `keycloak.md`'s `corp-idp` section
+  - [x] 5.2 `dev-setup.ps1` creates or updates Olive Owner, verified, on every run (design §6)
+  - [x] 5.3 Checked on the dev stack: recreating the Keycloak container (`up -d keycloak`) imports `corp-idp`; `dev-setup.ps1` run twice leaves one verified Olive
+- [x] 6. A company on `corp-idp` in e2e
+  - [x] 6.1 `keycloakAdmin.ts`: `connectCorpIdp`, `ensureKeycloakUser` in `corp-idp`, `setKeycloakUserEnabled`, `deleteKeycloakUser`
+  - [x] 6.2 Part 16B in `enterprise.spec.ts` (design §7, steps 1 to 7), cleaning up its realm, organization and `corp-idp` employees
+  - [x] 6.3 R1 and R2 checked on the way: the linking screens of Keycloak 26.3, and whether the console needs another view role (if so, the role is added to part 2's rights with its test, and ARCHITECTURE.md says so)
+    - **Found (Keycloak 26.3):** R1: linking goes Account already exists › **Add to existing account** › Keycloak first tries to confirm by email (with the dev SMTP copied without its password: "Failed to send email") › **Try Another Way** › **Username and password** ("Link your account by logging in.") › the realm account's password. The guide and TESTING.md say so, and that a realm with working email sends a confirmation email instead. R2: no change: with part 2's rights the Tenant Admin's console shows Identity providers, Add provider and a provider's settings (also Realm roles, Realm settings and User federation to view).
+  - [x] 6.4 All suites and e2e green
   - **Stop: Rob reviews PR 3. Open the PR.**
 
 ## PR 4: the walkthrough and the guide

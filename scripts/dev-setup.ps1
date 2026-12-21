@@ -3,6 +3,8 @@
 # realm comes from apps/ProjectTracker/keycloak/realm.json, and the wizard's Keycloak step creates the app's admin client
 # (project-tracker-admin) with the Keycloak master login. It also gives the Keycloak console admin an
 # email address (KC_ADMIN_EMAIL or KC_SMTP_FROM from apps/ProjectTracker/.env), for Test connection. See apps/ProjectTracker/keycloak/keycloak.md.
+# It also creates the walkthrough's creator, Olive Owner (robertsbeck1979+owner@gmail.com / Owner123!Owner), verified,
+# on every run (TESTING.md Part 16).
 #
 # Usage, from anywhere, with the app running (F5):
 #   .\scripts\dev-setup.ps1
@@ -18,6 +20,11 @@ param(
     [string]$FirstAdminEmail = 'robertsbeck1979+admin@gmail.com',
     [string]$FirstAdminDisplayName = 'Sam Admin',
     [string]$FirstAdminPassword = 'Admin123!Admin',
+    [string]$SharedRealm = 'project-tracker',
+    [string]$CreatorEmail = 'robertsbeck1979+owner@gmail.com',
+    [string]$CreatorFirstName = 'Olive',
+    [string]$CreatorLastName = 'Owner',
+    [string]$CreatorPassword = 'Owner123!Owner',
     [int]$WaitSeconds = 120
 )
 
@@ -80,7 +87,44 @@ function Set-KeycloakAdminEmail {
     }
 }
 
+# The walkthrough's creator (TESTING.md Part 16, GU-69 part 3): an ordinary account of the shared realm whose email
+# Keycloak reports as verified, so it may create an enterprise organization from the Session page (self-service).
+# Dev Keycloak asks nobody to verify their email, so a person who signs up is unverified; this account is made
+# verified instead. Created or updated on every run (also after setup is complete), so its password and state are
+# always the documented ones. It gets a GroundUp user on its first sign-in, like anyone else.
+function Set-WalkthroughCreator {
+    Write-Host "=== Walkthrough creator ($CreatorEmail) ===" -ForegroundColor Cyan
+    try {
+        $token = (Invoke-RestMethod -Method Post -Uri "$KeycloakUrl/realms/master/protocol/openid-connect/token" -Body @{
+            grant_type = 'password'; client_id = 'admin-cli'; username = $KeycloakAdminUsername; password = $KeycloakAdminPassword
+        }).access_token
+        $kcHeaders = @{ Authorization = "Bearer $token" }
+        $realmUsers = "$KeycloakUrl/admin/realms/$SharedRealm/users"
+        $account = @{
+            username = $CreatorEmail; email = $CreatorEmail; firstName = $CreatorFirstName; lastName = $CreatorLastName
+            enabled = $true; emailVerified = $true; requiredActions = @()
+        }
+        $user = Invoke-RestMethod -Uri "$($realmUsers)?email=$([uri]::EscapeDataString($CreatorEmail))&exact=true" -Headers $kcHeaders | Select-Object -First 1
+        if ($user) {
+            $account.Remove('username')
+            Invoke-RestMethod -Method Put -Uri "$realmUsers/$($user.id)" -Headers $kcHeaders -ContentType 'application/json' -Body ($account | ConvertTo-Json -Compress) | Out-Null
+            $userId = $user.id
+        }
+        else {
+            Invoke-RestMethod -Method Post -Uri $realmUsers -Headers $kcHeaders -ContentType 'application/json' -Body ($account | ConvertTo-Json -Compress) | Out-Null
+            $userId = (Invoke-RestMethod -Uri "$($realmUsers)?email=$([uri]::EscapeDataString($CreatorEmail))&exact=true" -Headers $kcHeaders | Select-Object -First 1).id
+        }
+        $password = @{ type = 'password'; value = $CreatorPassword; temporary = $false } | ConvertTo-Json -Compress
+        Invoke-RestMethod -Method Put -Uri "$realmUsers/$userId/reset-password" -Headers $kcHeaders -ContentType 'application/json' -Body $password | Out-Null
+        Write-Host "$CreatorEmail / $CreatorPassword (email verified)"
+    }
+    catch {
+        Write-Warning "Could not create the walkthrough creator: $($_.Exception.Message). TESTING.md Part 16 needs it; run this script again once Keycloak is up."
+    }
+}
+
 Set-KeycloakAdminEmail
+Set-WalkthroughCreator
 
 Write-Host "=== Waiting for the app at $ApiBaseUrl ===" -ForegroundColor Cyan
 $deadline = (Get-Date).AddSeconds($WaitSeconds)
