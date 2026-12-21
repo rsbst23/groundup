@@ -98,9 +98,11 @@ public sealed class AuthOptions
     public int AbsoluteSessionLifetimeMinutes { get; set; } = 480;
 
     /// <summary>
-    /// Duration in minutes for AuthFlowState expiration. Default: 10.
+    /// How long a sign-in can take, in minutes: the lifetime of the AuthFlowState and of the
+    /// state cookie. Default: 30, Keycloak's default Login timeout, so a person who verifies their
+    /// email while Keycloak still holds the registration can still finish the sign-up (GU-75).
     /// </summary>
-    public int FlowStateExpirationMinutes { get; set; } = 10;
+    public int FlowStateExpirationMinutes { get; set; } = 30;
 
     /// <summary>
     /// Name of the state cookie for browser-binding CSRF protection.

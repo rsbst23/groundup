@@ -25,7 +25,6 @@ public sealed class AuthFlowServicePropertyTests
     private static readonly AuthOptions DefaultOptions = new()
     {
         StateCookieName = "AuthState",
-        FlowStateExpirationMinutes = 10,
         CallbackPath = "/auth/callback"
     };
 

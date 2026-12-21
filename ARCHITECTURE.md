@@ -247,7 +247,7 @@ Settings are cached in memory. A change made through `ISettingsService` clears t
 |---|---|---|---|---|
 | `AuthToken` | GroundUp session token | `CookieSameSite` (default Strict) | `.{auth.application.default-domain}` | with the token |
 | `IdToken` | `id_token_hint` for logout | as `AuthToken` | as `AuthToken` | with the auth cookie |
-| `AuthState` | login flow state across the redirect to Keycloak | Lax (Strict would drop it on the return from Keycloak) | host only | 10 minutes |
+| `AuthState` | login flow state across the redirect to Keycloak | Lax (Strict would drop it on the return from Keycloak) | host only | 30 minutes (`FlowStateExpirationMinutes`) |
 | `CsrfToken` | antiforgery cookie token | Strict | host only | browser session |
 
 With a default domain such as `example.com`, the cookie is shared by `example.com` and every `{slug}.example.com`; on an organization's host, the host check answers a session for another organization with `409 TENANT_SWITCH_REQUIRED` (`401 REAUTH_REQUIRED` for an enterprise organization). A single-label default domain such as `localhost` logs a warning and the cookies stay host-only, because browsers refuse `Domain=.localhost` on `acme.localhost`. Each host then keeps its own sign-in; Keycloak's session makes the second sign-in silent. This is the dev setup (`dev-setup.ps1` sets `localhost`).
@@ -270,6 +270,25 @@ With a default domain such as `example.com`, the cookie is shared by `example.co
 - **Without a return URL** (and when the state is unknown) the callback answers JSON as before. The one change for JSON clients: an identity-provider error now gives `400 IDP_ERROR` instead of "Missing code or state", and the flow state is marked failed.
 - **Identity-provider errors** mark the flow failed only when the request carries the matching state cookie and the flow is still pending, so a state token alone cannot end someone else's sign-in. The provider's `error` is passed on only if it matches `^[a-z_]{1,64}$`; `error_description` is logged (up to 200 characters) and never returned.
 - Logout is unchanged: it returns to `/`, because Keycloak needs each post-logout address registered.
+
+## Email Verification (GU-74, GU-75)
+
+**Keycloak decides who may sign in with an unverified email.** A realm with **Verify email** on (Realm settings › Login) holds a new registration, or a sign-in by an unverified account, until the person clicks the link Keycloak emails them; the app's callback is not reached before then. Enterprise realms are created with it on. Project Tracker's dev realm has it off (`KC_VERIFY_EMAIL`, default `false` in `docker-compose.keycloak.yml`) so tests and quick runs need no mailbox; `.env` turns it on.
+
+**GroundUp reads `email_verified` in four places, and only there**, each because an email is what links the person to something they did not create:
+
+| Where | Why | Without a verified email |
+|---|---|---|
+| `SignInUserResolver` | a sign-in claims a pending user record (made by an invitation) by email | the pending user is not claimed; a new user is created |
+| `InvitationFlowHandler`, with `auth.invitations.require-verified-email` on | accepting an invitation by email | `EMAIL_NOT_VERIFIED` |
+| `EnterpriseSignIn` (through `SignInUserResolver`) | on an enterprise host, the pending user claimed by email carries the invitation | the invitation is not found: Pre-registered only refuses (`INVITATION_REQUIRED`); Open joins with the default role |
+| `EnterpriseOrganizationService.HasVerifiedSharedRealmEmailAsync`, with `auth.enterprise.creation` = `verified-users` | each organization costs a realm, so only a reachable person creates one | `EMAIL_NOT_VERIFIED` |
+
+Nothing else refuses an unverified email: there is no GroundUp setting that repeats the realm's Verify email. A new feature that trusts an email to link a person to existing data reads `email_verified` too, and is added to this table.
+
+**The sign-up window.** A sign-in's flow state (with the organization name typed at sign-up) and its `AuthState` cookie last `GroundUp:Auth:FlowStateExpirationMinutes`, default 30: Keycloak's default **Login timeout**, the time it keeps an unfinished registration open while the person verifies (the email's link expires sooner, and Keycloak offers to resend it). A longer value would not help, since Keycloak gives up first; keep it in step if the realm's Login timeout changes. After it, the callback answers `FLOW_EXPIRED`.
+
+**Another browser.** A verification link opened in another browser or device verifies the email, but Keycloak has no registration there to finish, so the callback is never reached and nothing is created. The person signs in and creates the organization again. Keeping a pending sign-up until verification was rejected: the app does not know which account is signing up until the callback.
 
 ## Scoped Access (GU-105)
 

@@ -8,6 +8,7 @@ using GroundUp.Core.Results;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.Net.Http.Headers;
 using NSubstitute;
 
 namespace GroundUp.Tests.Unit.Auth;
@@ -44,7 +45,6 @@ public sealed class AuthFlowServiceTests
         _authOptions = new AuthOptions
         {
             StateCookieName = "AuthState",
-            FlowStateExpirationMinutes = 10,
             CallbackPath = "/auth/callback"
         };
 
@@ -340,6 +340,37 @@ public sealed class AuthFlowServiceTests
         setCookieHeader.Should().Contain("path=/");
     }
 
+    [Fact]
+    public void AuthOptions_Default_FlowStateExpirationIs30Minutes()
+    {
+        // Keycloak's default Login timeout: a sign-up waiting on email verification can finish (GU-75)
+        new AuthOptions().FlowStateExpirationMinutes.Should().Be(30);
+    }
+
+    [Fact]
+    public async Task InitiateFlowAsync_DefaultOptions_FlowStateAndCookieLast30Minutes()
+    {
+        // Arrange
+        var httpContext = CreateHttpContext();
+        SetupSuccessfulUrlBuild();
+        SetupSuccessfulStateCreation();
+        var before = DateTimeOffset.UtcNow;
+
+        // Act
+        await _sut.InitiateFlowAsync(
+            new FlowInitiationRequest(FlowType.NewOrganization, OrganizationName: "Acme Corp"), httpContext);
+
+        // Assert — the flow state's lifetime
+        await _authFlowStateService.Received(1).InitiateAsync(
+            Arg.Is<InitiateAuthFlowRequest>(r => r.Lifetime == TimeSpan.FromMinutes(30)),
+            Arg.Any<CancellationToken>());
+
+        // Assert — the AuthState cookie expires 30 minutes later
+        var cookie = SetCookieHeaderValue.ParseList(httpContext.Response.Headers.SetCookie.ToArray())
+            .Single(c => c.Name == "AuthState");
+        cookie.Expires.Should().NotBeNull();
+        cookie.Expires!.Value.Should().BeCloseTo(before.AddMinutes(30), TimeSpan.FromSeconds(5));
+    }
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

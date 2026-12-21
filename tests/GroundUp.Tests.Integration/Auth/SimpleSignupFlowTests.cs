@@ -1,7 +1,10 @@
 using System.Net;
 using System.Text.Json;
 using FluentAssertions;
+using GroundUp.Auth.Core.Entities;
 using GroundUp.Auth.Core.Enums;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Net.Http.Headers;
 
 namespace GroundUp.Tests.Integration.Auth;
 
@@ -132,5 +135,43 @@ public sealed class SimpleSignupFlowTests : AuthFlowTestBase
         json.RootElement.TryGetProperty("redirectUrl", out var redirectUrlElement).Should().BeTrue(
             "POST /auth/signup with organizationName should return a redirectUrl for NewOrganization flow");
         redirectUrlElement.GetString().Should().NotBeNullOrEmpty();
+    }
+
+    // ────────────────────────────────────────────────────────────────────────
+    // 5. The sign-up window — the flow state and the AuthState cookie last 30 minutes (GU-75)
+    // ────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Signup_WithOrganizationName_FlowStateAndCookieLast30Minutes()
+    {
+        // Arrange — 30 minutes is Keycloak's default Login timeout, so a sign-up that waits
+        // on email verification can still finish
+        var request = new HttpRequestMessage(HttpMethod.Post, "/auth/signup")
+        {
+            Content = new StringContent(
+                """{"organizationName":"Window Corp"}""",
+                System.Text.Encoding.UTF8,
+                "application/json")
+        };
+        var before = DateTime.UtcNow;
+
+        // Act
+        var response = await Client.SendAsync(request);
+
+        // Assert — the AuthState cookie expires 30 minutes later
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var cookie = SetCookieHeaderValue.ParseList(response.Headers.GetValues("Set-Cookie").ToList())
+            .Single(c => c.Name == "AuthState");
+        cookie.Expires.Should().NotBeNull();
+        cookie.Expires!.Value.UtcDateTime.Should().BeCloseTo(before.AddMinutes(30), TimeSpan.FromSeconds(10));
+
+        // Assert — the flow state it names expires 30 minutes after it was created
+        var stateToken = cookie.Value.ToString();
+        await using var context = Fixture.CreateAuthDbContext();
+        var flowState = await context.Set<AuthFlowState>().AsNoTracking()
+            .SingleAsync(s => s.StateToken == stateToken);
+        flowState.FlowType.Should().Be(FlowType.NewOrganization);
+        flowState.OrganizationName.Should().Be("Window Corp");
+        flowState.ExpiresAt.Should().BeCloseTo(flowState.CreatedAt.AddMinutes(30), TimeSpan.FromSeconds(5));
     }
 }

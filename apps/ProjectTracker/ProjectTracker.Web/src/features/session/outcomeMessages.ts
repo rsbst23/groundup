@@ -7,7 +7,7 @@ const messages: Record<string, string> = {
   CSRF_STATE_MISMATCH:
     'The sign-in was finished in a different browser or tab from the one that started it, or took too long. Start again.',
   FLOW_ALREADY_CONSUMED: 'This sign-in was already completed. Start again if you are not signed in.',
-  FLOW_EXPIRED: 'The sign-in took too long (over 10 minutes). Start again.',
+  FLOW_EXPIRED: 'The sign-in took too long (over 30 minutes). Start again.',
   FLOW_FAILED: 'This sign-in already failed. Start again.',
   IDP_ERROR: 'Keycloak reported an error.',
   ACCESS_DENIED: 'You are not a member of this organization.',
