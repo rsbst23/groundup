@@ -36,7 +36,13 @@ Every sign-in goes through Keycloak and back to `GET /auth/callback`; [The Sign-
   - [Signing In on an Organization's Own Address](#signing-in-on-an-organizations-own-address)
   - [A System Admin's Sign-in](#a-system-admins-sign-in)
   - [Signing In Again After the Session Limit](#signing-in-again-after-the-session-limit)
-- **Enterprise organizations** (their own realm): creating one, the first admin, signing in on the organization's address, inviting someone, one person with two accounts, someone leaves the company (to come)
+- [Enterprise Organizations](#enterprise-organizations) (their own realm)
+  - [Creating an Enterprise Organization](#creating-an-enterprise-organization)
+  - [The First Admin](#the-first-admin)
+  - [Signing In on the Organization's Address](#signing-in-on-the-organizations-address)
+  - [Inviting Someone into an Enterprise Organization](#inviting-someone-into-an-enterprise-organization)
+  - [One Person, Two Accounts](#one-person-two-accounts)
+  - [Someone Leaves the Company](#someone-leaves-the-company)
 - **During a session:** switching organizations, each tab in its own scope, leaving and being removed, token refresh, signing out (to come)
 
 ## The Sign-in Callback
@@ -621,7 +627,263 @@ Every sign-in also carries `max_age` (the absolute lifetime), so Keycloak asks f
 
 ## Enterprise Organizations
 
-To come (GU-84, PR 2).
+An enterprise organization has its own Keycloak realm, reached only on its own address (`acme.example.com`), where its people sign in through the company's own sign-in system. Rules: [ARCHITECTURE.md, Enterprise Organizations](../ARCHITECTURE.md#enterprise-organizations-gu-69). For the customer's IT admin: [enterprise-admin-guide.md](enterprise-admin-guide.md).
+
+### Creating an Enterprise Organization
+
+A System Admin creates one, or, with `auth.enterprise.creation` = `verified-users`, any shared-realm account with a verified email (self-service). The creator names the first admin, who is invited; the creator does not become a member.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as Person
+    participant App
+    participant API
+    participant KC as Keycloak
+    participant DB as Database
+    Note over P: Session page, Create an enterprise organization (or System, Organizations)
+    App->>API: GET /api/organizations/enterprise/creation
+    API-->>App: allowed or why not, the address pattern
+    App->>API: POST /api/organizations/enterprise (name, slug, firstAdminEmail)
+    API->>API: who may create, and the limits (under a lock)
+    API->>DB: Tenant Provisioning (inactive), realm org-{id}
+    API->>KC: as the provisioning client: create the realm, then its app client (redirect to the host's /auth/callback)
+    API->>DB: the first admin: pending User of the realm, Membership Pending, TenantAdmin, Invitation FirstAdmin
+    API->>DB: Tenant Active
+    API->>API: email the link on the organization's host
+    API-->>App: 201 the organization and firstAdminAcceptUrl (Copy link)
+    alt a step fails
+        API->>KC: undo, newest first (delete the realm)
+        API->>DB: delete the rows
+        API-->>App: the step's error, for example 502 IDP_ERROR
+    end
+```
+
+What an undo cannot remove, `EnterpriseProvisioningSweeper` removes: a tenant still Provisioning after 10 minutes, with its realm. A Provisioning organization cannot be entered or reached by its host. The creator manages the first admin's invitation (read, resend, revoke, invite again) until a first admin joins.
+
+**Written**
+
+| Row | Change |
+|---|---|
+| `Tenant` | Enterprise, `RealmName` `org-{id}`, Provisioning, then Active |
+| Keycloak | the realm (registration open, email verification, brute-force protection, the session settings) and its app client |
+| `User`, `Membership`, `UserRole`, `Invitation` | the first admin's: a pending user of the realm, Pending, TenantAdmin, `Kind` FirstAdmin |
+
+**Errors**
+
+| Code | Why |
+|---|---|
+| `SYSTEM_ADMIN_REQUIRED` (403), `EMAIL_NOT_VERIFIED` (403) | not allowed to create one |
+| `ENTERPRISE_NOT_CONFIGURED`, `INVITATION_URL_NOT_CONFIGURED` (422) | no `auth.application.public-url`, no provisioning client, or no accept page |
+| `ENTERPRISE_LIMIT_REACHED` (422) | `auth.enterprise.max-organizations`, or `max-per-creator` for a non-System-Admin |
+| `SLUG_COLLISION` (409) | the slug is someone's host already |
+| `IDP_ERROR` (502) | Keycloak failed; everything is undone |
+| `400` | field errors |
+
+**Proved by:** `EnterpriseOrganizationsApiTests.Create_SystemAdmin_201_WithTheOrganization_AndItsFirstAdminInvitedOnItsHost`, `EnterpriseOrganizationsApiTests.Create_SelfService_VerifiedEmail_Once_ThenTheirLimit`, `EnterpriseOrganizationsApiTests.Create_SelfService_UnverifiedEmail_403`, `EnterpriseOrganizationsApiTests.Create_NotASystemAdmin_SelfServiceOff_403SystemAdminRequired`, `EnterpriseOrganizationsApiTests.Create_DeploymentLimitReached_422_AndNothingWritten`, `EnterpriseOrganizationsApiTests.Create_SlugTaken_409`, `EnterpriseOrganizationsApiTests.Create_TwoAtOnceWithOneSlug_OneSucceeds_OneRealm`, `EnterpriseOrganizationsApiTests.Create_TheClientStepFails_502_AndNothingIsLeftBehind`, `EnterpriseOrganizationsApiTests.AnOrganizationBeingCreated_IsNotResolvedByItsHostOrAddress`, `EnterpriseOrganizationsApiTests.FirstAdminInvitation_TheSelfServiceCreator_ListsAndResendsIt_UntilAFirstAdminJoins`, `EnterpriseRealmMaintenanceTests.Sweeper_RemovesWhatIsOlderThanTheTimeout_AndChecksRealmsOncePerInterval`, `KeycloakProvisionerTests.CreateRealmAsync_HasEveryDefault`; e2e `enterprise.spec.ts` "16.1 Sam creates an enterprise organization"; e2e `enterprise.spec.ts` "16B.1 An ordinary person creates the organization from the Session page and copies its first admin's link"; TESTING.md 16.1 and 16.10.
+
+### The First Admin
+
+The first admin accepts on the organization's address and registers a password account in its realm. That closes the realm's registration: from then on accounts come from the company's sign-in system.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as First admin
+    participant App
+    participant API
+    participant KC as Keycloak
+    participant DB as Database
+    P->>App: opens acme.example.com/invite/{token}
+    App->>API: POST /auth/invitations/lookup, then /auth/invitations/accept
+    API-->>App: redirectUrl (Invitation, the realm's registration form, no account look-up)
+    Note over P,KC: realm acme, Register
+    P->>KC: registers, and verifies the email
+    KC->>API: GET acme.example.com/auth/callback (see The Sign-in Callback)
+    API->>API: the sign-in went through this organization's realm, the email is the invited one
+    API->>DB: claim the pending User, Invitation Accepted, Membership Active (no inviter re-check for a first admin)
+    API->>KC: close registration, give the realm console rights to connect identity providers
+    API-->>App: OrgAuthToken cookie (this host only), result=signed_in
+    Note over P: Invitation page, You joined Acme
+    Note over P,KC: then the realm console: connect the company's sign-in, and name it on Organization, Sign-in
+```
+
+Closing registration runs after the acceptance (`EnterpriseInvitationAcceptedHandler`); if Keycloak fails, the acceptance stands and the sweeper closes it within 5 minutes, and the daily realm check keeps it closed.
+
+**Written**
+
+| Row | Change |
+|---|---|
+| `Invitation` | Accepted; a new first-admin invitation is refused from now on |
+| `User`, `Membership` | the realm's account linked, Active, TenantAdmin |
+| Keycloak | registration closed; the console rights `view-realm`, `view-identity-providers`, `manage-identity-providers` |
+
+**Errors**
+
+| Code | The person sees | Why |
+|---|---|---|
+| `INVITATION_WRONG_ORGANIZATION` (403) | for a different organization | the link opened on the shared address (the page moves to the host on its own) |
+| `WRONG_REALM` (400) | open the link again | the sign-in did not go through the organization's realm |
+| `INVITATION_ALREADY_USED` (410), `409` | used | the first admin joined already |
+
+**Proved by:** `FirstAdminSignInTests.Accept_OnTheOrganizationsHost_OpensTheRealmsRegistration`, `FirstAdminSignInTests.Accept_OnTheSharedHost_Forbidden`, `FirstAdminSignInTests.Callback_OnTheHost_MakesTheFirstAdminAMemberOfTheRealm_AndClosesRegistration`, `FirstAdminSignInTests.Callback_ThroughTheSharedRealm_Refused`, `FirstAdminSignInTests.Callback_KeycloakFailsToCloseRegistration_TheAcceptanceStands_AndTheSweepClosesItLater`, `FirstAdminSignInTests.AfterAcceptance_TheLinkIsUsed_AndNoNewFirstAdminInvitation`, `FirstAdminSignInTests.TenantAdmins_AreTheRealmsUsersWithTheBuiltInAdminRoleAndAnActiveMembership`, `InvitationFlowHandlerTests.Callback_FirstAdminInvitation_SkipsTheCreatorReCheck`, `KeycloakProvisionerTests.IdentityProviderAdmin_CanManageIdentityProviders_AndNothingElse`; e2e `enterprise.spec.ts` "16.6 The first admin accepts on the organization's host; the realm closes registration (part 2)"; e2e `enterprise.spec.ts` "16B.2 The first admin accepts on the host and registers; registration closes"; e2e `enterprise.spec.ts` "16B.3 The first admin connects the company sign-in, sets a default role and opens a project"; TESTING.md 16.2, 16.3 and 16.4.
+
+### Signing In on the Organization's Address
+
+Everyone after the first admin signs in on the organization's host through its realm, usually straight to the company's sign-in. Who gets in depends on their membership and the organization's join policy.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as Person
+    participant App
+    participant API
+    participant KC as Keycloak
+    participant Co as Company sign-in
+    participant DB as Database
+    P->>App: opens acme.example.com, Sign in
+    App->>API: POST /auth/login (the host names Acme)
+    API-->>App: redirectUrl (the realm, kc_idp_hint the company's alias)
+    P->>Co: signs in with the work account
+    Co->>KC: the person (first time: Keycloak makes the realm account)
+    KC->>API: GET acme.example.com/auth/callback (see The Sign-in Callback)
+    API->>DB: the realm's User and its Membership in Acme (no User created yet)
+    alt Active
+        Note over API: in
+    else Inactive (removed by an admin)
+        API-->>App: ACCESS_REMOVED (403)
+    else Pending, with a pending invitation, the email verified
+        API->>DB: Invitation Accepted with its role, Membership Active
+    else Open join policy
+        API->>DB: User of the realm, Membership Active, the default role
+    else Invited people only
+        API-->>App: INVITATION_REQUIRED (403), nothing written
+    end
+    API-->>App: OrgAuthToken cookie (this host only), result=signed_in
+```
+
+**Sign in with a password account** (`POST /auth/login?passwordSignIn=true`) skips the hint and shows the realm's own sign-in page, for the first admin's password account. An unknown alias shows that page too.
+
+**Cookies.** The enterprise host uses its own host-only cookies (`OrgAuthToken`, `OrgIdToken`, with the `__Host-` prefix when secure), so the shared cookie the browser also sends is never read there, and the enterprise session never reaches another address.
+
+**Written**
+
+| Row | Change |
+|---|---|
+| `User` | a user of the realm, only when the person may join |
+| `Membership`, `UserRole` | Open: Active with the default role. A pending invitation: Active with its role |
+| `Invitation` | a pending one, Accepted |
+
+**Errors**
+
+| Code | The person sees | Why |
+|---|---|---|
+| `INVITATION_REQUIRED` (403) | refused, with Sign out | Invited people only, and no invitation |
+| `ACCESS_REMOVED` (403) | refused | an admin removed the person; never re-added by the policy |
+| `WRONG_REALM` (400) | sign in again | the sign-in went through another realm |
+| `REAUTH_REQUIRED` (401) | sign in again | the session is past the organization's absolute lifetime |
+| `404` | not found | the System sign-in, sign-up, organization creation and join links do not exist on this host |
+
+**Proved by:** `EnterpriseHostSignInTests.Callback_ActiveMemberOnEnterpriseHost_SignsInWithHostOnlyCookiesOfItsOwn`, `EnterpriseHostSignInTests.Callback_UnknownPersonOnEnterpriseHost_IsRefusedAndNoUserIsCreated`, `EnterpriseHostSignInTests.Callback_Open_SomeoneNew_JoinsAsAUserOfTheRealm`, `EnterpriseHostSignInTests.Callback_Open_TwoFirstSignInsAtOnce_MakeOneUserAndOneMembership`, `EnterpriseHostSignInTests.Callback_RemovedMember_IsRefused_AndNotAddedAgain`, `EnterpriseHostSignInTests.Callback_SharedRealmUserWithTheSameSub_IsNotUsedOnTheEnterpriseHost`, `EnterpriseHostSignInTests.Callback_FlowThroughAnotherRealm_IsRefused`, `EnterpriseHostSignInTests.SignInSettings_TenantAdmin_ReadsAndChangesThem_AndSignInGoesToTheCompanysProvider`, `EnterpriseHostSignInTests.Me_BothCookies_EachHostReadsItsOwn`, `EnterpriseHostSignInTests.StartFlow_NotOfferedOnEnterpriseHost_Returns404`, `EnterpriseSignInTests.Join_PendingInvitation_IsAcceptedWithItsRole_WhateverThePolicy`, `EnterpriseSignInTests.Join_PreRegisteredOnly_AKnownUserWithoutAMembership_IsRefused`, `HostTokenReconciliationIntegrationTests.EnterpriseMismatch_Returns401ReauthRequired`; e2e `enterprise.spec.ts` "16.7 Invited people only: someone not invited is refused and offered Sign out (part 2)"; e2e `enterprise.spec.ts` "16B.4 An employee signs in through the company, joins with the default role, and works"; e2e `enterprise.spec.ts` "16B.6 The password sign-in stays reachable"; TESTING.md 16.5, 16.6 and 16.7.
+
+### Inviting Someone into an Enterprise Organization
+
+For someone the join policy would not let in (Invited people only), a guest, or a role other than the default.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as Admin
+    actor P as Invitee
+    participant App
+    participant API
+    participant KC as Keycloak
+    participant DB as Database
+    A->>App: Invitations, Invite (on acme.example.com)
+    App->>API: POST /api/invitations
+    API->>DB: a pending User of the realm (never the shared-realm user with that email), Membership Pending, the role, Invitation
+    API-->>App: the link, on the organization's host
+    alt opens the link
+        P->>App: opens it (on another address, the lookup's organizationOrigin moves the page to the host)
+        App->>API: POST /auth/invitations/accept on the host
+        API-->>App: redirectUrl (the realm's sign-in, the company's sign-in hint)
+        Note over P,KC: then as Accepting an Invitation
+    else just signs in on the host
+        P->>KC: signs in through the company
+        KC->>API: GET /auth/callback
+        API->>DB: the verified email claims the pending User, Invitation Accepted with its role
+    end
+```
+
+**Written:** as for [Accepting an Invitation](#accepting-an-invitation), with users of the organization's realm.
+
+**Errors**
+
+| Code | Why |
+|---|---|
+| `INVITATION_URL_NOT_CONFIGURED` (422) | no `auth.application.public-url`, so no host for the link |
+| `INVITATION_WRONG_ORGANIZATION` (403) | accept called on another address |
+| and those of [Accepting an Invitation](#accepting-an-invitation) | |
+
+**Proved by:** `EnterpriseInvitationsTests.Invite_MakesAPendingUserOfTheRealm_WithTheLinkOnTheHost_NotTheSharedUserWithThatEmail`, `EnterpriseInvitationsTests.Lookup_GivesTheOrganizationsAddress_AndAcceptWorksOnItsHostOnly`, `EnterpriseInvitationsTests.SignIn_WithTheInvitedVerifiedEmail_AcceptsTheInvitationWithItsRole`, `EnterpriseInvitationsTests.SignIn_Open_AfterTheInvitationExpired_JoinsWithoutTheInvitationsRole`, `EnterpriseInvitationsTests.Bulk_InvitesEachEmail_WithAResultEach`, `FirstAdminSignInTests.SignIn_OnTheHostWithTheInvitedVerifiedEmail_AcceptsThePendingInvitationWithoutTheLink`, `InvitationsApiTests.Create_EnterpriseTenantWithoutPublicUrl_Unprocessable`; e2e `enterprise.spec.ts` "16.8 The first admin invites people; a link opened on the shared address moves to the host (part 2)"; TESTING.md 16.6.
+
+### One Person, Two Accounts
+
+The first admin has a password account in the realm. When they later sign in through the company with the same email, Keycloak offers to link the two, so they stay one GroundUp user.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as First admin
+    participant KC as Keycloak
+    participant Co as Company sign-in
+    participant API
+    P->>Co: Sign in, through the company
+    Co->>KC: the person, with the first admin's email
+    KC-->>P: Account already exists, Add to existing account
+    Note over P,KC: Keycloak confirms by email, or Try Another Way, Username and password
+    P->>KC: the password account's password
+    KC->>KC: the company identity linked to the existing realm account (the same sub)
+    KC->>API: GET /auth/callback
+    API->>API: the same User, an Active member
+```
+
+GroundUp writes nothing: the link is Keycloak's (its default first broker login flow, which GroundUp keeps). Accounts in two different realms (a contractor at two customers) stay two GroundUp users with the same email; nothing links them.
+
+**Written:** nothing in GroundUp. Keycloak links the identity provider to the account.
+
+**Errors:** none of GroundUp's. Without SMTP the realm cannot send the confirmation email (`auth.enterprise.smtp-password`), and the password is the way through.
+
+**Proved by:** `KeycloakProvisionerTests.CreateRealmAsync_KeepsKeycloaksFirstBrokerLogin_WhichLinksAnExistingAccountAfterConfirmation`; e2e `enterprise.spec.ts` "16B.5 The first admin signs in through the company: one account, the same user"; TESTING.md 16.8.
+
+### Someone Leaves the Company
+
+The company disables the person in its own sign-in system. GroundUp is not told.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as Person
+    participant App
+    participant API
+    participant KC as Keycloak
+    participant Co as Company sign-in
+    Note over Co: the company disables the account
+    P->>App: Sign in on acme.example.com
+    App->>API: POST /auth/login
+    API-->>App: redirectUrl (the realm, the company's sign-in hint)
+    App->>KC: the browser goes to the realm
+    KC->>Co: straight to the company's sign-in page
+    Co-->>P: Account is disabled. The sign-in never comes back
+    Note over P,API: a session already open lasts until auth.session.absolute-lifetime-minutes
+    Note over App,API: to end it at once, an admin removes the member (see Leaving, and Being Removed)
+```
+
+**Written:** nothing. Removing the member makes the membership Inactive and rejects their tokens at once; their next sign-in gets `ACCESS_REMOVED`. Automatic removal from the company's directory is SCIM (GU-141).
+
+**Errors:** none of GroundUp's.
+
+**Proved by:** `EnterpriseHostSignInTests.Callback_RemovedMember_IsRefused_AndNotAddedAgain`; e2e `enterprise.spec.ts` "16B.7 A leaver the company disabled cannot sign in again"; TESTING.md 16.7 and 16.9.
 
 ## During a Session
 
