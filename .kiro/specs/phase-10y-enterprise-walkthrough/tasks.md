@@ -18,12 +18,12 @@ Requirements and design approved (2026-12-20, with D8: the creator manages the f
   - [x] 1.3 `FirstAdminInvitations.SendAsync` returns the link; `EnterpriseOrganizationService` create, first-admin create and resend return it; the interface and controller updated
   - [x] 1.4 Unit and integration tests: the link from every write (on the host for an enterprise invitation), none from any read; existing tests that read the old response shape updated
   - [x] 1.5 The web app's API layer and the First admin panel follow the new response shapes, so main works between PR 1 and PR 2 (the pages use the links in task 3)
-- [ ] 2. Self-service
-  - [ ] 2.1 The creator's access to the first-admin endpoints and `realm-status` until a first admin joins (D8, design §4); refused to others and after acceptance
-  - [ ] 2.2 `GET /api/organizations/enterprise/created-by-me` (id, name, address, first admin's email and status)
-  - [ ] 2.3 `SystemSettingSeeding` shared by `DevSettingsSeeder` and the new `ProjectTrackerSettingsSeeder` (`auth.enterprise.creation` = `verified-users`); dev `auth.enterprise.max-per-creator` = 50
-  - [ ] 2.4 Unit tests (the creator's access, the seeder keeps a value); integration (GroundUp: the creator's access and `created-by-me`; Project Tracker: `EnterpriseOrganizationApiTests` for the seeded setting)
-  - [ ] 2.5 All suites green
+- [x] 2. Self-service
+  - [x] 2.1 The creator's access to the first-admin endpoints and `realm-status` until a first admin joins (D8, design §4); refused to others and after acceptance
+  - [x] 2.2 `GET /api/organizations/enterprise/created-by-me` (id, name, address, first admin's email and status)
+  - [x] 2.3 `SystemSettingSeeding` shared by `DevSettingsSeeder` and the new `ProjectTrackerSettingsSeeder` (`auth.enterprise.creation` = `verified-users`); dev `auth.enterprise.max-per-creator` = 50
+  - [x] 2.4 Unit tests (the creator's access, the seeder keeps a value); integration (GroundUp: the creator's access and `created-by-me`; Project Tracker: `EnterpriseOrganizationApiTests` for the seeded setting)
+  - [x] 2.5 All suites green
   - **Stop: Rob reviews PR 1. Open the PR.**
 
 ## PR 2: Copy link and self-service, the pages

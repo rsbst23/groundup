@@ -31,38 +31,43 @@ public sealed class EnterpriseOrganizationsController : BaseController
 
     /// <summary>
     /// Creates an enterprise organization with its realm and app client, and emails its first admin an invitation.
-    /// The response never contains the realm name or the invitation link.
+    /// The response never contains the realm name; it carries the first admin's link once, for the creator to pass on.
     /// </summary>
     [HttpPost]
     public async Task<ActionResult<OperationResult<EnterpriseOrganizationDto>>> Create(
         [FromBody] CreateEnterpriseOrganizationDto request, CancellationToken cancellationToken = default)
         => ToActionResult(await _service.CreateAsync(request, cancellationToken));
 
-    /// <summary>The organization's latest first-admin invitation (System Admins).</summary>
+    /// <summary>The enterprise organizations the caller created, each with its first-admin invitation (GU-69 part 3).</summary>
+    [HttpGet("created-by-me")]
+    public async Task<ActionResult<OperationResult<List<CreatedEnterpriseOrganizationDto>>>> CreatedByMe(CancellationToken cancellationToken = default)
+        => ToActionResult(await _service.ListCreatedByMeAsync(cancellationToken));
+
+    /// <summary>The organization's latest first-admin invitation (System Admins, and its creator until a first admin joins).</summary>
     [HttpGet("{tenantId:guid}/first-admin-invitation")]
     public async Task<ActionResult<OperationResult<InvitationDto>>> FirstAdminInvitation(
         Guid tenantId, CancellationToken cancellationToken = default)
         => ToActionResult(await _service.GetFirstAdminInvitationAsync(tenantId, cancellationToken));
 
-    /// <summary>The organization's realm: whether registration has closed, and its console's address (System Admins).</summary>
+    /// <summary>The organization's realm: whether registration has closed, and its console's address (System Admins, and its creator until a first admin joins).</summary>
     [HttpGet("{tenantId:guid}/realm-status")]
     public async Task<ActionResult<OperationResult<EnterpriseRealmStatusDto>>> RealmStatus(
         Guid tenantId, CancellationToken cancellationToken = default)
         => ToActionResult(await _service.GetRealmStatusAsync(tenantId, cancellationToken));
 
-    /// <summary>Invites a new first admin after a revoke, while the organization has no admin (System Admins).</summary>
+    /// <summary>Invites a new first admin after a revoke, while the organization has no admin (System Admins, and its creator until a first admin joins).</summary>
     [HttpPost("{tenantId:guid}/first-admin-invitation")]
     public async Task<ActionResult<OperationResult<SentInvitationDto>>> InviteFirstAdmin(
         Guid tenantId, [FromBody] FirstAdminInvitationRequestDto request, CancellationToken cancellationToken = default)
         => ToActionResult(await _service.CreateFirstAdminInvitationAsync(tenantId, request.Email, cancellationToken));
 
-    /// <summary>Sends the pending first-admin invitation again with a new link; the old link stops working (System Admins).</summary>
+    /// <summary>Sends the pending first-admin invitation again with a new link; the old link stops working (System Admins, and its creator until a first admin joins).</summary>
     [HttpPost("{tenantId:guid}/first-admin-invitation/resend")]
     public async Task<ActionResult<OperationResult<SentInvitationDto>>> ResendFirstAdminInvitation(
         Guid tenantId, CancellationToken cancellationToken = default)
         => ToActionResult(await _service.ResendFirstAdminInvitationAsync(tenantId, cancellationToken));
 
-    /// <summary>Revokes the pending first-admin invitation; its pending membership and role go (System Admins).</summary>
+    /// <summary>Revokes the pending first-admin invitation; its pending membership and role go (System Admins, and its creator until a first admin joins).</summary>
     [HttpPost("{tenantId:guid}/first-admin-invitation/revoke")]
     public async Task<ActionResult<OperationResult>> RevokeFirstAdminInvitation(
         Guid tenantId, CancellationToken cancellationToken = default)

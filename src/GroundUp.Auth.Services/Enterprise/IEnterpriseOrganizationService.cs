@@ -22,21 +22,27 @@ public interface IEnterpriseOrganizationService
     /// </summary>
     Task<OperationResult<EnterpriseOrganizationDto>> CreateAsync(CreateEnterpriseOrganizationDto request, CancellationToken cancellationToken = default);
 
-    /// <summary>The organization's latest first-admin invitation (System Admins).</summary>
+    /// <summary>
+    /// The Active enterprise organizations the caller created, each with its latest first-admin invitation (no link), so
+    /// a self-service creator can follow and resend it (GU-69 part 3). Any signed-in person; only their own.
+    /// </summary>
+    Task<OperationResult<List<CreatedEnterpriseOrganizationDto>>> ListCreatedByMeAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The organization's latest first-admin invitation (System Admins, and its creator until a first admin joins).</summary>
     Task<OperationResult<InvitationDto>> GetFirstAdminInvitationAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// The organization's realm (System Admins, GU-69 part 2): whether registration has closed, and its console's address.
+    /// The organization's realm (System Admins and, until a first admin joins, its creator; GU-69 part 2): whether registration has closed, and its console's address.
     /// </summary>
     Task<OperationResult<EnterpriseRealmStatusDto>> GetRealmStatusAsync(Guid tenantId, CancellationToken cancellationToken = default);
-    /// <summary>Sends the pending first-admin invitation again with a new link (System Admins).</summary>
+    /// <summary>Sends the pending first-admin invitation again with a new link (System Admins, and its creator until a first admin joins).</summary>
     Task<OperationResult<SentInvitationDto>> ResendFirstAdminInvitationAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
-    /// <summary>Revokes the pending first-admin invitation; its pending membership and role go (System Admins).</summary>
+    /// <summary>Revokes the pending first-admin invitation; its pending membership and role go (System Admins, and its creator until a first admin joins).</summary>
     Task<OperationResult> RevokeFirstAdminInvitationAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Invites a new first admin after a revoke, while the organization has no active member (System Admins).
+    /// Invites a new first admin after a revoke, while the organization has no active member (System Admins, and its creator until a first admin joins).
     /// </summary>
     Task<OperationResult<SentInvitationDto>> CreateFirstAdminInvitationAsync(Guid tenantId, string? email, CancellationToken cancellationToken = default);
 }

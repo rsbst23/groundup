@@ -49,6 +49,23 @@ public sealed class EnterpriseOrganizationRepository : IEnterpriseOrganizationRe
         => EnterpriseTenants.CountAsync(t => t.CreatedBy == createdBy, cancellationToken);
 
     /// <inheritdoc />
+    public Task<bool> IsCreatedByAsync(Guid tenantId, string createdBy, CancellationToken cancellationToken = default)
+        => EnterpriseTenants.AnyAsync(t => t.Id == tenantId && t.CreatedBy == createdBy, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<TenantDto>> ListCreatedByAsync(string createdBy, CancellationToken cancellationToken = default)
+        => (await EnterpriseTenants.AsNoTracking()
+                .Where(t => t.CreatedBy == createdBy && t.IsActive && t.ProvisioningStartedAt == null)
+                .OrderBy(t => t.Name)
+                .ToListAsync(cancellationToken))
+            .Select(AuthTenantMapper.ToDto).ToList();
+
+    /// <inheritdoc />
+    public Task<bool> HasAcceptedFirstAdminAsync(Guid tenantId, CancellationToken cancellationToken = default)
+        => _context.Set<Invitation>().AnyAsync(
+            i => i.TenantId == tenantId && i.Kind == InvitationKind.FirstAdmin && i.Status == InvitationStatus.Accepted, cancellationToken);
+
+    /// <inheritdoc />
     public async Task<OperationResult<TenantDto>> AddProvisioningAsync(
         string name, string slug, DateTime startedAt, CancellationToken cancellationToken = default)
     {

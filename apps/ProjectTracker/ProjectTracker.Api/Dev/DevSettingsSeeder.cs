@@ -1,10 +1,6 @@
 using GroundUp.Auth.Core;
-using GroundUp.Core.Entities.Scopes;
-using GroundUp.Core.Entities.Settings;
-using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using ProjectTracker.Api.Data;
-using Microsoft.EntityFrameworkCore;
 
 namespace ProjectTracker.Api.Dev;
 
@@ -20,10 +16,11 @@ namespace ProjectTracker.Api.Dev;
 /// <c>!Password1</c>; the shipped default is 15.</item>
 /// <item><c>auth.session.token-lifetime-minutes</c> 120 (GU-69): the setting's maximum, so a dev session
 /// (and an enterprise realm's idle timeout) is not cut short while testing.</item>
+/// <item><c>auth.enterprise.max-per-creator</c> 50 (GU-69 part 3): the same test person creates an enterprise organization
+/// on every run of the walkthrough, up to the dev <c>auth.enterprise.max-organizations</c>; the shipped default is 1.</item>
 /// </list>
 /// <para>
-/// Writes through <see cref="ProjectTrackerDbContext"/>: the settings service is behind the permission proxy,
-/// and seeders run without a signed-in user. Runs after the auth module defines the settings.
+/// Writes through <see cref="SystemSettingSeeding"/>. Runs after the auth module defines the settings.
 /// </para>
 /// </summary>
 public sealed class DevSettingsSeeder : IDataSeeder
@@ -41,6 +38,7 @@ public sealed class DevSettingsSeeder : IDataSeeder
         (EnterpriseSettingKeys.PublicUrl, PublicUrl),
         (EnterpriseSettingKeys.PasswordMinLength, "8"),
         (SessionSettingKeys.TokenLifetimeMinutes, "120"),
+        (EnterpriseSettingKeys.MaxPerCreator, "50"),
     ];
 
     private readonly ProjectTrackerDbContext _dbContext;
@@ -60,57 +58,6 @@ public sealed class DevSettingsSeeder : IDataSeeder
     public int Order => 110;
 
     /// <inheritdoc />
-    public async Task SeedAsync(CancellationToken cancellationToken = default)
-    {
-        var systemLevel = await _dbContext.Set<ScopeLevel>()
-            .FirstOrDefaultAsync(l => l.Key == ScopeLevelKeys.System, cancellationToken);
-        if (systemLevel is null)
-        {
-            _logger.LogWarning("The System level does not exist yet; the dev settings were not seeded");
-            return;
-        }
-
-        foreach (var (key, value) in Defaults)
-        {
-            await SeedAsync(systemLevel.Id, key, value, cancellationToken);
-        }
-    }
-
-    private async Task SeedAsync(Guid systemLevelId, string key, string seeded, CancellationToken cancellationToken)
-    {
-        var definition = await _dbContext.Set<SettingDefinition>()
-            .FirstOrDefaultAsync(d => d.Key == key, cancellationToken);
-        if (definition is null)
-        {
-            _logger.LogWarning("The {Setting} setting does not exist yet; its dev value was not seeded", key);
-            return;
-        }
-
-        var value = await _dbContext.Set<SettingValue>()
-            .FirstOrDefaultAsync(
-                v => v.SettingDefinitionId == definition.Id && v.LevelId == systemLevelId && v.ScopeId == ScopeIds.System,
-                cancellationToken);
-        if (value is not null && !string.IsNullOrWhiteSpace(value.Value))
-        {
-            return;
-        }
-
-        if (value is null)
-        {
-            _dbContext.Set<SettingValue>().Add(new SettingValue
-            {
-                SettingDefinitionId = definition.Id,
-                LevelId = systemLevelId,
-                ScopeId = ScopeIds.System,
-                Value = seeded
-            });
-        }
-        else
-        {
-            value.Value = seeded;
-        }
-
-        await _dbContext.SaveChangesAsync(cancellationToken);
-        _logger.LogInformation("Development: {Setting} set to {Value}", key, seeded);
-    }
+    public Task SeedAsync(CancellationToken cancellationToken = default)
+        => SystemSettingSeeding.SeedAsync(_dbContext, Defaults, _logger, "Development", cancellationToken);
 }

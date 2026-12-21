@@ -279,6 +279,47 @@ public sealed class EnterpriseOrganizationsApiTests : AuthFlowTestBase, IAsyncLi
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
+    [Fact]
+    public async Task FirstAdminInvitation_TheSelfServiceCreator_ListsAndResendsIt_UntilAFirstAdminJoins()
+    {
+        await SetAsync(EnterpriseSettingKeys.Creation, EnterpriseSettingKeys.CreationVerifiedUsers);
+        var (creator, _) = await PlainUserAsync(emailVerified: true);
+        var (someoneElse, _) = await PlainUserAsync(emailVerified: true);
+        var slug = NewSlug();
+        (await CreateAsync(creator, slug, $"first-{slug}@acme.example")).StatusCode.Should().Be(HttpStatusCode.Created);
+        var tenantId = (await GetTenantBySlugAsync(slug))!.Id;
+        var path = $"/api/organizations/enterprise/{tenantId}/first-admin-invitation";
+
+        // The creator's organizations, with the pending first-admin invitation and no link
+        var mine = await Client.SendAsync(CreateBearerRequest(HttpMethod.Get, "/api/organizations/enterprise/created-by-me", creator));
+        mine.StatusCode.Should().Be(HttpStatusCode.OK);
+        var mineBody = await mine.Content.ReadAsStringAsync();
+        var listed = JsonDocument.Parse(mineBody).RootElement.GetProperty("data").EnumerateArray().Should().ContainSingle().Subject;
+        listed.GetProperty("id").GetGuid().Should().Be(tenantId);
+        listed.GetProperty("address").GetString().Should().Be($"https://{slug}.{AuthFlowTestFixture.TestDefaultDomain}");
+        listed.GetProperty("firstAdminInvitation").GetProperty("email").GetString().Should().Be($"first-{slug}@acme.example");
+        mineBody.Should().NotContain("acceptUrl");
+
+        // The creator resends it and gets the new link; someone else may not, and has no organizations
+        var resent = await Client.SendAsync(CreateBearerRequest(HttpMethod.Post, $"{path}/resend", creator));
+        resent.StatusCode.Should().Be(HttpStatusCode.OK);
+        JsonDocument.Parse(await resent.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("acceptUrl").GetString()
+            .Should().StartWith($"https://{slug}.{AuthFlowTestFixture.TestDefaultDomain}/invite/");
+        (await Client.SendAsync(CreateBearerRequest(HttpMethod.Post, $"{path}/resend", someoneElse))).StatusCode
+            .Should().Be(HttpStatusCode.Forbidden);
+        var theirs = await Client.SendAsync(CreateBearerRequest(HttpMethod.Get, "/api/organizations/enterprise/created-by-me", someoneElse));
+        JsonDocument.Parse(await theirs.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetArrayLength().Should().Be(0);
+
+        // Once a first admin has joined, the organization's own admins take over
+        await using (var context = Fixture.CreateAuthDbContext())
+        {
+            await context.Invitations.Where(i => i.TenantId == tenantId)
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.Status, InvitationStatus.Accepted));
+        }
+
+        (await Client.SendAsync(CreateBearerRequest(HttpMethod.Get, path, creator))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
     // ── Helpers ───────────────────────────────────────────────────
 
     private static string NewSlug() => $"ent-{Guid.NewGuid():N}"[..16];

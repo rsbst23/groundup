@@ -239,7 +239,7 @@ internal sealed class EnterpriseOrganizationService : IEnterpriseOrganizationSer
     /// <inheritdoc />
     public async Task<OperationResult<InvitationDto>> GetFirstAdminInvitationAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
-        var admin = await RequireSystemAdminAsync(cancellationToken);
+        var admin = await RequireFirstAdminManagerAsync(tenantId, cancellationToken);
         if (!admin.Success)
         {
             return admin.AsFailure<InvitationDto>();
@@ -252,9 +252,35 @@ internal sealed class EnterpriseOrganizationService : IEnterpriseOrganizationSer
     }
 
     /// <inheritdoc />
+    public async Task<OperationResult<List<CreatedEnterpriseOrganizationDto>>> ListCreatedByMeAsync(CancellationToken cancellationToken = default)
+    {
+        var userId = _currentUser.UserId;
+        if (userId == Guid.Empty)
+        {
+            return OperationResult<List<CreatedEnterpriseOrganizationDto>>.Unauthorized();
+        }
+
+        var publicUrl = OrganizationAddress.ParsePublicUrl(
+            await GetStringAsync(EnterpriseSettingKeys.PublicUrl, cancellationToken),
+            await GetStringAsync(DefaultDomainSettingKey, cancellationToken));
+        var created = new List<CreatedEnterpriseOrganizationDto>();
+        // At most auth.enterprise.max-per-creator of them, so one invitation read each is fine
+        foreach (var tenant in await _repository.ListCreatedByAsync(userId.ToString(), cancellationToken))
+        {
+            var invitation = await _repository.GetFirstAdminInvitationAsync(tenant.Id, cancellationToken);
+            created.Add(new CreatedEnterpriseOrganizationDto(
+                tenant.Id, tenant.Name, tenant.Slug,
+                publicUrl is null ? null : OrganizationAddress.OriginOf(publicUrl, tenant.Slug),
+                invitation.Success ? invitation.Data : null));
+        }
+
+        return OperationResult<List<CreatedEnterpriseOrganizationDto>>.Ok(created);
+    }
+
+    /// <inheritdoc />
     public async Task<OperationResult<EnterpriseRealmStatusDto>> GetRealmStatusAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
-        var admin = await RequireSystemAdminAsync(cancellationToken);
+        var admin = await RequireFirstAdminManagerAsync(tenantId, cancellationToken);
         if (!admin.Success)
         {
             return admin.AsFailure<EnterpriseRealmStatusDto>();
@@ -306,7 +332,7 @@ internal sealed class EnterpriseOrganizationService : IEnterpriseOrganizationSer
     /// <inheritdoc />
     public async Task<OperationResult> RevokeFirstAdminInvitationAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
-        var admin = await RequireSystemAdminAsync(cancellationToken);
+        var admin = await RequireFirstAdminManagerAsync(tenantId, cancellationToken);
         if (!admin.Success)
         {
             return admin;
@@ -488,7 +514,12 @@ internal sealed class EnterpriseOrganizationService : IEnterpriseOrganizationSer
         return found is { Success: true, Data: { EmailVerified: true } identity } && identity.ExternalUserId == externalUserId;
     }
 
-    private async Task<OperationResult> RequireSystemAdminAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Who manages an organization's first-admin invitation: System Admins, and the organization's creator until a first
+    /// admin has joined (GU-69 part 3, D8), so a self-service creator can resend a link they did not copy without our
+    /// staff. Once a first admin has joined, the organization's own admins invite people.
+    /// </summary>
+    private async Task<OperationResult> RequireFirstAdminManagerAsync(Guid tenantId, CancellationToken cancellationToken)
     {
         var userId = _currentUser.UserId;
         if (userId == Guid.Empty)
@@ -496,9 +527,17 @@ internal sealed class EnterpriseOrganizationService : IEnterpriseOrganizationSer
             return OperationResult.Unauthorized();
         }
 
-        return await _permissions.IsSystemAdminAsync(userId, cancellationToken)
+        if (await _permissions.IsSystemAdminAsync(userId, cancellationToken))
+        {
+            return OperationResult.Ok();
+        }
+
+        return await _repository.IsCreatedByAsync(tenantId, userId.ToString(), cancellationToken)
+            && !await _repository.HasAcceptedFirstAdminAsync(tenantId, cancellationToken)
             ? OperationResult.Ok()
-            : OperationResult.Fail("Only a System Admin can manage an enterprise organization's first admin.", 403, AuthErrorCodes.SystemAdminRequired);
+            : OperationResult.Fail(
+                "Only a System Admin, or the organization's creator until its first admin joins, can manage its first admin.",
+                403, AuthErrorCodes.SystemAdminRequired);
     }
 
     /// <summary>The provisioning credential, a valid public URL on the default domain, the accept URL and the app client id.</summary>
@@ -530,7 +569,7 @@ internal sealed class EnterpriseOrganizationService : IEnterpriseOrganizationSer
     private async Task<OperationResult<(TenantDto Tenant, Configuration Configuration)>> GetInvitationContextAsync(
         Guid tenantId, CancellationToken cancellationToken)
     {
-        var admin = await RequireSystemAdminAsync(cancellationToken);
+        var admin = await RequireFirstAdminManagerAsync(tenantId, cancellationToken);
         if (!admin.Success)
         {
             return admin.AsFailure<(TenantDto, Configuration)>();
