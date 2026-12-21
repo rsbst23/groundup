@@ -67,7 +67,7 @@ internal sealed class JoinLinkAcceptanceService : IJoinLinkAcceptanceService
         if (!string.IsNullOrEmpty(tenant.RealmName))
         {
             return OperationResult<FlowInitiationResult>.Fail(
-                "Join links are not available for enterprise organizations yet.", 422, AuthErrorCodes.EnterpriseNotSupported);
+                "Join links are not available for enterprise organizations: people get in through the organization's own sign-in, or by invitation.", 422, AuthErrorCodes.EnterpriseNotSupported);
         }
 
         if (_hostResolvedTenant.Tenant is { } hostTenant && hostTenant.Id != link.TenantId)

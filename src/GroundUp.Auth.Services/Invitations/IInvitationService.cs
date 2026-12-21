@@ -21,10 +21,20 @@ public interface IInvitationService
     /// <returns>
     /// 201 with the invitation; 400 for invalid input; 403 when the caller may not grant the role;
     /// 404 for an unknown role; 409 <c>ALREADY_MEMBER</c> or <c>INVITATION_PENDING</c>;
-    /// 422 <c>ENTERPRISE_NOT_SUPPORTED</c> or <c>INVITATION_URL_NOT_CONFIGURED</c>.
+    /// 422 <c>INVITATION_URL_NOT_CONFIGURED</c>. An enterprise organization's invitee is a user of its realm, and the
+    /// link is on its host (GU-69 part 2).
     /// </returns>
     [RequiresPermission(PermissionKeysAuth.InvitationsCreate)]
     Task<OperationResult<InvitationDto>> CreateAsync(CreateInvitationDto request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Invites each of <see cref="CreateInvitationsDto.Emails"/> with one role (GU-69 part 2): each email as
+    /// <see cref="CreateAsync"/> does, in its own transaction, duplicates once. 200 with one result per email, also when
+    /// some were not created; 400 for none or more than <see cref="CreateInvitationsDto.MaxEmails"/>; a refusal that
+    /// applies to every email (the role, the accept URL) is returned as it is, before any invitation is created.
+    /// </summary>
+    [RequiresPermission(PermissionKeysAuth.InvitationsCreate)]
+    Task<OperationResult<List<InvitationBatchItemDto>>> CreateManyAsync(CreateInvitationsDto request, CancellationToken cancellationToken = default);
 
     /// <summary>Lists the tenant's invitations, newest first unless sorted. Sort: <c>email</c>, <c>roleName</c>, <c>status</c>, <c>expiresAt</c>, <c>createdAt</c>; filter: <c>status</c> (as shown, so Expired finds Pending invitations past their expiry), <c>roleId</c>; search: email. Other fields are ignored.</summary>
     [RequiresPermission(PermissionKeysAuth.InvitationsRead)]

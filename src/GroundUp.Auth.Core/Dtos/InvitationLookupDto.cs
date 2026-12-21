@@ -9,4 +9,8 @@ namespace GroundUp.Auth.Core.Dtos;
 /// </param>
 /// <param name="OrganizationName">The inviting organization, only when usable.</param>
 /// <param name="RoleName">The offered role, only when usable.</param>
-public sealed record InvitationLookupDto(bool Usable, string? Reason, string? OrganizationName, string? RoleName);
+/// <param name="OrganizationOrigin">
+/// For an enterprise organization's usable invitation (GU-69 part 2): its own address (<c>https://acme.example.com</c>),
+/// where the link must be opened; a page on another address sends the browser there. Null otherwise.
+/// </param>
+public sealed record InvitationLookupDto(bool Usable, string? Reason, string? OrganizationName, string? RoleName, string? OrganizationOrigin = null);

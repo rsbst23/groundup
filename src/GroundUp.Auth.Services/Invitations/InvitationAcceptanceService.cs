@@ -5,6 +5,7 @@ using GroundUp.Auth.Core.Enums;
 using GroundUp.Auth.Data.Abstractions;
 using GroundUp.Auth.Services.Configuration;
 using GroundUp.Auth.Services.Token;
+using GroundUp.Core.Abstractions;
 using GroundUp.Core;
 using GroundUp.Core.Results;
 using Microsoft.AspNetCore.Http;
@@ -25,6 +26,7 @@ internal sealed class InvitationAcceptanceService : IInvitationAcceptanceService
     private readonly HostResolvedTenant _hostResolvedTenant;
     private readonly IOptions<AuthOptions> _authOptions;
     private readonly IOptions<KeycloakOptions> _keycloakOptions;
+    private readonly ISettingsService _settings;
     private readonly ILogger<InvitationAcceptanceService> _logger;
 
     public InvitationAcceptanceService(
@@ -35,6 +37,7 @@ internal sealed class InvitationAcceptanceService : IInvitationAcceptanceService
         HostResolvedTenant hostResolvedTenant,
         IOptions<AuthOptions> authOptions,
         IOptions<KeycloakOptions> keycloakOptions,
+        ISettingsService settings,
         ILogger<InvitationAcceptanceService> logger)
     {
         _invitationRepository = invitationRepository;
@@ -44,6 +47,7 @@ internal sealed class InvitationAcceptanceService : IInvitationAcceptanceService
         _hostResolvedTenant = hostResolvedTenant;
         _authOptions = authOptions;
         _keycloakOptions = keycloakOptions;
+        _settings = settings;
         _logger = logger;
     }
 
@@ -62,7 +66,8 @@ internal sealed class InvitationAcceptanceService : IInvitationAcceptanceService
         }
 
         var tenant = await GetTenantAsync(invitation.TenantId, cancellationToken);
-        return OperationResult<InvitationLookupDto>.Ok(new InvitationLookupDto(true, null, tenant?.Name, invitation.RoleName));
+        var origin = tenant is { RealmName.Length: > 0 } enterprise ? await OriginOfAsync(enterprise, cancellationToken) : null;
+        return OperationResult<InvitationLookupDto>.Ok(new InvitationLookupDto(true, null, tenant?.Name, invitation.RoleName, origin));
     }
 
     /// <inheritdoc />
@@ -96,13 +101,6 @@ internal sealed class InvitationAcceptanceService : IInvitationAcceptanceService
         {
             return OperationResult<FlowInitiationResult>.Fail(
                 "This invitation is for a different organization.", 403, AuthErrorCodes.InvitationWrongOrganization);
-        }
-
-        // GU-69 part 2: the first admin's invitation now; the others come with enterprise invitations (PR 4)
-        if (enterprise && invitation.Kind != InvitationKind.FirstAdmin)
-        {
-            return OperationResult<FlowInitiationResult>.Fail(
-                "Invitations are not available for enterprise organizations yet.", 422, AuthErrorCodes.EnterpriseNotSupported);
         }
 
         var page = await ChoosePageAsync(invitation, forceLogin, httpContext, tenant, cancellationToken);
@@ -191,6 +189,15 @@ internal sealed class InvitationAcceptanceService : IInvitationAcceptanceService
         InvitationStatus.Expired => "expired",
         _ => "accepted"
     };
+
+    /// <summary>An enterprise organization's own address, from <c>auth.application.public-url</c>; null when it is not set.</summary>
+    private async Task<string?> OriginOfAsync(TenantDto tenant, CancellationToken cancellationToken)
+    {
+        var publicUrl = Enterprise.OrganizationAddress.ParsePublicUrl(
+            (await _settings.GetAsync<string>(EnterpriseSettingKeys.PublicUrl, cancellationToken))?.Data,
+            (await _settings.GetAsync<string>("auth.application.default-domain", cancellationToken))?.Data);
+        return publicUrl is null ? null : Enterprise.OrganizationAddress.OriginOf(publicUrl, tenant.Slug);
+    }
 
     private async Task<TenantDto?> GetTenantAsync(Guid tenantId, CancellationToken cancellationToken)
     {
