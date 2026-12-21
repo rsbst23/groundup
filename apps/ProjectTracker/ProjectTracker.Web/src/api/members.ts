@@ -1,6 +1,7 @@
 import { apiFetch } from './client';
 import type { ListState } from '../features/list/listSearch';
-import { listPath, type PaginatedData } from './paging';
+import { memberFilters, memberPermissionFilters } from '../features/members/memberFilters';
+import { listPath, PAGE_SIZE, type PaginatedData } from './paging';
 import { segment } from './query';
 import type {
   AddableMemberDto,
@@ -30,10 +31,11 @@ function targetQuery(at: ScopeTarget | undefined, first: boolean): string {
 
 /**
  * GET /api/members: the current tenant's Active and Pending members (by email unless sorted). Sort:
- * email, displayName, status; filter: status; search: email and display name. Needs auth.members.read.
+ * email, displayName, status; filter: status, email and displayName (nested, the Name and Email columns, GU-92B);
+ * search: email and display name. Needs auth.members.read.
  */
 export async function listMembers(state: ListState, signal?: AbortSignal): Promise<PaginatedData<TenantMemberDto>> {
-  return (await apiFetch<PaginatedData<TenantMemberDto>>(listPath('/api/members', state), { signal })).data;
+  return (await apiFetch<PaginatedData<TenantMemberDto>>(listPath('/api/members', state, PAGE_SIZE, { filters: memberFilters }), { signal })).data;
 }
 
 /**
@@ -94,11 +96,14 @@ export async function getMemberPermissions(
   signal?: AbortSignal,
   at?: ScopeTarget,
 ): Promise<PaginatedData<EffectivePermissionDto>> {
-  const base = listPath(`/api/members/${segment(userId)}/permissions`, { page: state.page, sort: state.sort, q: state.q });
+  // The Effect column's filter (several effects, GU-92B) goes with the paging; the module is the filter above the table
+  const base = listPath(
+    `/api/members/${segment(userId)}/permissions`,
+    { page: state.page, sort: state.sort, q: state.q, pageSize: state.pageSize, filters: state.filters },
+    PAGE_SIZE,
+    { filters: memberPermissionFilters },
+  );
   const filters = new URLSearchParams();
-  if (state.status !== undefined) {
-    filters.set('filters[effect]', String(state.status));
-  }
   if (state.module) {
     filters.set('filters[module]', state.module);
   }

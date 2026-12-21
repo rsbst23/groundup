@@ -56,20 +56,20 @@ describe('member permissions API (GU-103)', () => {
 
   it('reads a view of the permissions with the effect and module filters', async () => {
     const mock = mockFetch({
-      '/api/members/u1/permissions?pageNumber=2&pageSize=25&sortBy=effect+desc&searchTerm=read&filters%5Beffect%5D=1&filters%5Bmodule%5D=auth':
+      '/api/members/u1/permissions?pageNumber=2&pageSize=25&sortBy=effect+desc&searchTerm=read&multiValueFilters%5Beffect%5D=1&filters%5Bmodule%5D=auth':
         [ok(page([row()]))],
       '/api/members/u1/permissions?pageNumber=1&pageSize=25': [ok(page([]))],
     });
 
-    expect((await getMemberPermissions('u1', { page: 2, sort: 'effect desc', q: 'read', status: 1, module: 'auth' })).items).toHaveLength(1);
+    expect((await getMemberPermissions('u1', { page: 2, sort: 'effect desc', q: 'read', filters: { status: ['1'] }, module: 'auth' })).items).toHaveLength(1);
     expect((await getMemberPermissions('u1', { page: 1 })).items).toEqual([]);
     expect(mock).toHaveBeenCalledTimes(2);
   });
 
   it('filters by Allowed (0), which is not left out', async () => {
-    mockFetch({ '/api/members/u1/permissions?pageNumber=1&pageSize=25&filters%5Beffect%5D=0': [ok(page([]))] });
+    mockFetch({ '/api/members/u1/permissions?pageNumber=1&pageSize=25&multiValueFilters%5Beffect%5D=0': [ok(page([]))] });
 
-    await expect(getMemberPermissions('u1', { page: 1, status: 0 })).resolves.toEqual(page([]));
+    await expect(getMemberPermissions('u1', { page: 1, filters: { status: ['0'] } })).resolves.toEqual(page([]));
   });
 });
 
@@ -119,15 +119,15 @@ describe('why a permission has its outcome', () => {
 
 describe('member permissions search', () => {
   it('keeps the members list view and the table view apart', () => {
-    const search = memberPermissionsSearchSchema.parse({ page: 3, q: 'ali', permissions: { page: 2, status: 1, module: 'auth', sort: 'effect desc' } });
+    const search = memberPermissionsSearchSchema.parse({ page: 3, q: 'ali', permissions: { page: 2, status: '1', module: 'auth', sort: 'effect desc' } });
 
     expect(membersListSearch(search)).toEqual({ page: 3, sort: undefined, q: 'ali', status: undefined });
-    expect(toMemberPermissionsState(search.permissions)).toEqual({ page: 2, sort: 'effect desc', q: undefined, status: 1, module: 'auth' });
+    expect(toMemberPermissionsState(search.permissions)).toMatchObject({ page: 2, sort: 'effect desc', filters: { status: ['1'] }, module: 'auth' });
   });
 
   it('drops invalid values and leaves defaults out', () => {
     expect(memberPermissionsSearchSchema.parse({ permissions: 'x' }).permissions).toBeUndefined();
-    expect(toMemberPermissionsState(undefined)).toEqual({ page: 1, sort: undefined, q: undefined, status: undefined, module: undefined });
+    expect(toMemberPermissionsState(undefined)).toEqual({ page: 1, sort: undefined, q: undefined, filters: {}, module: undefined });
     expect(toMemberPermissionsSearch({ page: 1, q: ' ', module: '' })).toEqual({
       page: undefined,
       sort: undefined,

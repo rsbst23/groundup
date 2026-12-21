@@ -12,40 +12,43 @@ import { lastPageWithRows, listSearchSchema, nextSort, pageBackTarget, parseSort
 
 describe('listSearchSchema', () => {
   it('keeps valid values', () => {
-    expect(listSearchSchema.parse({ page: 3, sort: 'email desc', q: 'ali', status: 2 })).toEqual({
+    expect(listSearchSchema.parse({ page: 3, sort: 'email desc', q: 'ali' })).toEqual({
       page: 3,
       sort: 'email desc',
       q: 'ali',
-      status: 2,
     });
   });
 
   it('accepts the string forms the URL can carry', () => {
-    expect(listSearchSchema.parse({ page: '2', status: '1', q: 123 })).toEqual({ page: 2, status: 1, q: '123' });
+    expect(listSearchSchema.parse({ page: '2', q: 123 })).toEqual({ page: 2, q: '123' });
   });
 
   it('drops invalid values instead of failing', () => {
     expect(
-      listSearchSchema.parse({ page: 0, sort: 'email; drop', q: '   ', status: -1 }),
-    ).toEqual({ page: undefined, sort: undefined, q: undefined, status: undefined });
-    expect(listSearchSchema.parse({ page: 'x', sort: 'email sideways', status: 'Pending' })).toEqual({
+      listSearchSchema.parse({ page: 0, sort: 'email; drop', q: '   ' }),
+    ).toEqual({ page: undefined, sort: undefined, q: undefined });
+    expect(listSearchSchema.parse({ page: 'x', sort: 'email sideways' })).toEqual({
       page: undefined,
       sort: undefined,
       q: undefined,
-      status: undefined,
     });
     expect(listSearchSchema.parse({ q: 'x'.repeat(201) }).q).toBeUndefined();
   });
 
   it('defaults to an empty view', () => {
-    expect(toListState(listSearchSchema.parse({}))).toEqual({ page: 1, sort: undefined, q: undefined, status: undefined });
+    expect(toListState(listSearchSchema.parse({}))).toEqual({ page: 1, sort: undefined, q: undefined });
   });
 });
 
 describe('list routes', () => {
   it('validate their search params with the list schema', () => {
-    for (const route of [MembersRoute, InvitationsRoute, JoinLinksRoute, RolesRoute, PoliciesRoute]) {
+    for (const route of [RolesRoute, PoliciesRoute]) {
       expect(route.options.validateSearch).toBe(listSearchSchema);
+    }
+    // Lists with column filters (GU-92B) validate their filters' parameters too, and old ?status=1 links still filter
+    for (const route of [MembersRoute, InvitationsRoute, JoinLinksRoute]) {
+      const schema = route.options.validateSearch as { parse: (value: unknown) => Record<string, unknown> };
+      expect(schema.parse({ page: 2, status: 2 })).toMatchObject({ page: 2, status: 2 });
     }
     expect(RoleRoute.options.validateSearch).toBe(roleDetailSearchSchema);
     expect(PolicyRoute.options.validateSearch).toBe(policyEditorSearchSchema);
@@ -54,8 +57,8 @@ describe('list routes', () => {
 
 describe('toListSearch', () => {
   it('leaves the defaults out of the URL', () => {
-    expect(toListSearch({ page: 1, sort: '', q: '  ' })).toEqual({ page: undefined, sort: undefined, q: undefined, status: undefined });
-    expect(toListSearch({ page: 2, sort: 'email', q: ' ali ', status: 0 })).toEqual({ page: 2, sort: 'email', q: 'ali', status: 0 });
+    expect(toListSearch({ page: 1, sort: '', q: '  ' })).toEqual({ page: undefined, sort: undefined, q: undefined });
+    expect(toListSearch({ page: 2, sort: 'email', q: ' ali ' })).toEqual({ page: 2, sort: 'email', q: 'ali' });
   });
 });
 

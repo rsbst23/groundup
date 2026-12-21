@@ -7,15 +7,16 @@ import { useQuery } from '@tanstack/react-query';
 import { useAdminNavigate, usePageSearch } from '../../routing/adminPaths';
 import type { ListSearch } from '../list/listSearch';
 import { useState } from 'react';
-import { JoinLinkStatus, joinLinkStatusLabel } from '../../api/labels';
+import { joinLinkStatusLabel } from '../../api/labels';
 import type { JoinLinkDto } from '../../api/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { PermissionButton } from '../access/PermissionButton';
 import { PermissionKeys } from '../access/permissions';
 import { RequirePermission } from '../access/RequirePermission';
 import { RequireTenant } from '../access/RequireTenant';
-import { ListTable, type ListColumn, type StatusOption } from '../list/ListTable';
+import { ListTable, type ListColumn } from '../list/ListTable';
 import { useListView, usePageBack } from '../list/useListView';
+import { joinLinkFilters } from './joinLinkFilters';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { formatDateTime } from '../common/dates';
 import { useSession } from '../session/sessionQuery';
@@ -37,18 +38,13 @@ export function JoinLinksPage() {
 
 type Confirming = { kind: 'regenerate' | 'revoke'; link: JoinLinkDto } | null;
 
-/** Every status the list shows; Expired and Used up are worked out from the expiry and the uses. */
-const joinLinkStatusOptions: StatusOption[] = Object.values(JoinLinkStatus).map((value) => ({
-  value,
-  label: joinLinkStatusLabel(value),
-}));
 
 function JoinLinksTable() {
   const { me, currentTenant } = useSession();
   const tenantId = me!.tenantId!;
   const organizationName = currentTenant?.name ?? 'this organization';
   const navigate = useAdminNavigate();
-  const view = useListView(usePageSearch<ListSearch>(), (search, replace) => void navigate({ search, replace }));
+  const view = useListView(usePageSearch<ListSearch>(), (search, replace) => void navigate({ search, replace }), joinLinkFilters);
   const [creating, setCreating] = useState(false);
   const [dialogKey, setDialogKey] = useState(0);
   const [shownUrl, setShownUrl] = useState<string | null>(null);
@@ -66,6 +62,7 @@ function JoinLinksTable() {
     {
       label: 'Status',
       sortField: 'status',
+      filter: 'status',
       render: (link) => (
         <Chip
           size="small"
@@ -175,7 +172,8 @@ function JoinLinksTable() {
           state={view.state}
           onChange={view.change}
           searchLabel="Search role"
-          statusOptions={joinLinkStatusOptions}
+          columnFilters={joinLinkFilters}
+          pageSize={links.data?.pageSize}
           emptyText="No join links yet."
         />
       )}

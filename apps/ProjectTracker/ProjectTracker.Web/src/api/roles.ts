@@ -1,6 +1,7 @@
 import type { ListState } from '../features/list/listSearch';
 import { apiFetch } from './client';
-import { listPath, pagedPath, type PaginatedData } from './paging';
+import { memberFilters } from '../features/members/memberFilters';
+import { listPath, pagedPath, PAGE_SIZE, type PaginatedData } from './paging';
 import { segment } from './query';
 import type { CreateRoleRequest, PolicyDto, RolePermissionsDto, RolePolicyLink, TenantMemberDto, TenantRoleDto, UpdateRoleRequest } from './types';
 
@@ -75,7 +76,7 @@ export async function detachPolicy(roleId: string, policyId: string): Promise<vo
  * list's fields (sort email, displayName, status; filter status; search). Needs auth.members.read and auth.roles.read.
  */
 export async function listRoleMembers(roleId: string, state: ListState, signal?: AbortSignal): Promise<PaginatedData<TenantMemberDto>> {
-  return (await apiFetch<PaginatedData<TenantMemberDto>>(listPath(`/api/roles/${segment(roleId)}/members`, state), { signal })).data;
+  return (await apiFetch<PaginatedData<TenantMemberDto>>(listPath(`/api/roles/${segment(roleId)}/members`, state, PAGE_SIZE, { filters: memberFilters }), { signal })).data;
 }
 
 /** GET /api/roles/{id}/permissions: each permission with the policies granting it, or allPermissions. */

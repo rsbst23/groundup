@@ -17,8 +17,9 @@ import { can, missingPermissionText, PermissionKeys } from '../access/permission
 import { RequirePermission } from '../access/RequirePermission';
 import { RequireTenant } from '../access/RequireTenant';
 import { toListSearch } from '../list/listSearch';
-import { ListTable, type ListColumn, type StatusOption } from '../list/ListTable';
+import { ListTable, type ListColumn } from '../list/ListTable';
 import { useListView, usePageBack } from '../list/useListView';
+import { memberFilters } from './memberFilters';
 import { removedNotice } from '../scopeAccess/scopeAccessQuery';
 import { scopeKey } from '../scopes/scopeTree';
 import { useScopeLevels } from '../scopes/useScopeLevels';
@@ -112,11 +113,6 @@ interface ActionError {
   error: unknown;
 }
 
-/** The list only has Active and Pending members. */
-const memberStatusOptions: StatusOption[] = [MembershipStatus.Active, MembershipStatus.Pending].map((value) => ({
-  value,
-  label: membershipStatusLabel(value),
-}));
 
 function MembersTable() {
   const { me, currentTenant } = useSession();
@@ -125,7 +121,7 @@ function MembersTable() {
   const levels = useScopeLevels();
   const level = levels.find((l) => l.key === scope.levelKey);
   const navigate = useAdminNavigate();
-  const view = useListView(usePageSearch<ListSearch>(), (search, replace) => void navigate({ search, replace }));
+  const view = useListView(usePageSearch<ListSearch>(), (search, replace) => void navigate({ search, replace }), memberFilters);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [addKey, setAddKey] = useState(0);
@@ -154,6 +150,7 @@ function MembersTable() {
     {
       label: 'Name',
       sortField: 'displayName',
+      filter: 'name',
       render: (member) => (
         <Typography variant="body2">
           {memberName(member)}
@@ -161,10 +158,11 @@ function MembersTable() {
         </Typography>
       ),
     },
-    { label: 'Email', sortField: 'email', render: (member) => member.email },
+    { label: 'Email', sortField: 'email', filter: 'email', render: (member) => member.email },
     {
       label: 'Status',
       sortField: 'status',
+      filter: 'status',
       render: (member) => (
         <Chip
           size="small"
@@ -242,7 +240,8 @@ function MembersTable() {
             state={view.state}
             onChange={view.change}
             searchLabel="Search name or email"
-            statusOptions={memberStatusOptions}
+            columnFilters={memberFilters}
+            pageSize={members.data?.pageSize}
             emptyText="No members."
             onRowClick={(member) => {
               setActionError(null);
@@ -280,7 +279,7 @@ function MembersTable() {
         }}
         onPermissions={() =>
           selected &&
-          void navigate({ page: `members/${selected.userId}/permissions`, search: toListSearch(view.state) })
+          void navigate({ page: `members/${selected.userId}/permissions`, search: toListSearch(view.state, memberFilters) })
         }
         onRemove={() => selected && setRemoving(selected)}
       />

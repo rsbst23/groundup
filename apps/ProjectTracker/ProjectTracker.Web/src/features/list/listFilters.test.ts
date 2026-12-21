@@ -109,7 +109,6 @@ describe('listSearchSchemaFor', () => {
     const search = schema.parse({ status: 1 });
     expect(search.status).toBe(1);
     expect(toListState(search, all).filters).toEqual({ status: ['1'] });
-    expect(toListState(search, all).status).toBeUndefined();
   });
 
   it('reads the page size, dropping a number that is not a page size', () => {
@@ -196,8 +195,8 @@ describe('listPath with column filters', () => {
     expect(params.getAll('multiValueFilters[assigneeId]')).toEqual(['']);
   });
 
-  it('is unchanged for a list without column filters', () => {
-    expect(listPath('/api/x', { page: 1, status: 2 })).toBe('/api/x?pageNumber=1&pageSize=25&filters%5Bstatus%5D=2');
+  it('is paging, sort and search alone for a list without column filters', () => {
+    expect(listPath('/api/x', { page: 1, q: 'a' })).toBe('/api/x?pageNumber=1&pageSize=25&searchTerm=a');
   });
 
   it('withQuery repeats an array', () => {

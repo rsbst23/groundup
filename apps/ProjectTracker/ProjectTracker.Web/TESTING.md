@@ -392,15 +392,17 @@ Buttons you do not have the permission for are disabled; hover to see which perm
 3. Open **Invitations** and **Join links**. **Expected:** the same message with `auth.invitations.read` and `auth.joinlinks.read`, and no call to their endpoints.
 
 ### 5.11 Sorting, searching and filtering (Alice, GU-98)
-After 5.9 there are three members, two invitations and three join links.
+After 5.9 there are three members, two invitations and three join links. Every list filters by column (GU-92B): a funnel next to a column's title opens its filter, and the active filters show as chips above the table. **Scripted:** `e2e/admin-lists.spec.ts` checks the Invitations status and the Members email filters on a fresh organization.
 1. **Members**: click **Email**. **Expected:** sorted by email, the header shows an arrow, and the address bar has `?sort=email`. Click it again: `email desc`, reversed. Click **Name**: sorted by name.
 2. Type `car` in **Search name or email**. **Expected:** about a third of a second after you stop typing, only Carol is listed and the address bar has `q=car`. Clear it: everyone is back.
-3. **Status**: **Pending**. **Expected:** "Nothing matches." (everyone has joined). **All**: everyone is back.
-4. Press the browser **Back** button. **Expected:** the previous view (sort, search, status) comes back. Refresh the page: the same view.
-5. **Invitations**: **Status** **Revoked**. **Expected:** only the revoked invitation. Sort by **Role**, **Expires**, **Created**.
-6. **Join links**: **Status** **Used up**. **Expected:** only the first link. **Status** **Revoked**: the revoked link. Type `mem` in **Search role**: links for the Member role.
-7. Add `?page=9` to the Members address (`/my-test-org/admin/members?page=9`). **Expected:** the first page (the list moves back to the last page with rows).
-8. Use `?sort=bogus&status=x` instead. **Expected:** the normal list: values the page does not understand are dropped, and fields the API does not allow are ignored.
+3. Click the funnel next to **Status** (**Filter Status**), tick **Pending**, press **Escape**. **Expected:** "Nothing matches." (everyone has joined), the chip "Status: Pending" and `status=2` in the address. The chip's **×**: everyone is back.
+4. **Filter Email**: type `carol`, **Escape**. **Expected:** only Carol, and the chip `Email: "carol"` (the API filters on the email of the member's user). **Filter Name**: type `bob` as well. **Expected:** "Nothing matches." (no one is both). **Clear filters**.
+5. Press the browser **Back** button. **Expected:** the previous view (sort, search, filters) comes back. Refresh the page: the same view.
+6. **Invitations**: **Filter Status**, tick **Revoked**. **Expected:** only the revoked invitation. Tick **Pending** too. **Expected:** the revoked and the pending ones; the chip "Status: Pending, Revoked". **Clear filters**. Sort by **Role**, **Expires**, **Created**.
+7. **Join links**: **Filter Status**, tick **Used up**. **Expected:** only the first link. Untick it and tick **Revoked**: the revoked link. **Clear filters**. Type `mem` in **Search role**: links for the Member role.
+8. **Rows per page** (under any of these lists) **50**. **Expected:** `pageSize=50` in the address; the list shows up to 50 rows.
+9. Add `?page=9` to the Members address (`/my-test-org/admin/members?page=9`). **Expected:** the first page (the list moves back to the last page with rows).
+10. Use `?sort=bogus&status=x` instead. **Expected:** the normal list: values the page does not understand are dropped, and fields the API does not allow are ignored.
 
 **Record the result** in `.kiro/specs/phase-10t-web-members/tasks.md`, task 5.2 (5.1 to 5.10) and in `.kiro/specs/phase-10t-admin-lists/tasks.md` (5.10 and 5.11).
 
@@ -436,7 +438,7 @@ The roles and policies pages replace the API guide's 15.1 steps 1 and 2. Start a
 1. **Roles** › **Member**. **Expected:** Carol is listed if she joined through an invitation with Member (Part 5); otherwise "Nobody holds this role."
 2. **Add member**, type `car`. **Expected:** after a moment Carol is offered (a member who already holds the role shows "has the role" and cannot be picked); **Add**. **Expected:** Carol is listed, and the roles list shows Active 1 for Member.
 3. **Remove from role** on Carol and confirm. **Expected:** she leaves the table at once and Active goes back to 0. **Members** still lists her (she stays a member). Add her back for 6.6.
-4. Status filter **Pending**: open invitations to Member show here (and in the roles list's **Pending** column).
+4. The **Status** column's filter (**Filter Status**), **Pending**: open invitations to Member show here (and in the roles list's **Pending** column).
 
 ### 6.5 Refusals (Alice)
 1. **Roles**: **Delete** on Member. **Expected:** **409 ROLE_IN_USE** with the reasons (it is the default role; members hold it). Clear the default role first to see that reason go.
@@ -463,7 +465,7 @@ Alice and Carol take turns as in 6.6; Carol holds Member, and Member basics allo
 1. As Alice, **Policies** › **New policy** `No member list`. On its page add **Read Members**, then click **Deny** on its row. **Expected:** the row shows a red **Deny** chip; the bar says "0 allowed · 1 denied · unsaved changes: +1, −0". **Save**. **Expected:** the Policies list shows Allowed 0, Denied 1.
 2. **Roles** › **Member** › **Attach policy**: pick No member list. **Expected:** the dialog shows "Denies: auth.members.read" in red. **Attach**. **Expected:** the policy row says "0 allowed · 1 denied"; Effective permissions shows the members read permission as **Denied**, granted by Member basics and denied by No member list.
 3. As Carol, reload **Members**. **Expected:** "Permission needed. You need the permission auth.members.read…": the Deny wins over Member basics' Allow.
-4. As Alice, **Members** › **Permissions** on Carol's row. **Expected:** her name, email and an **Active** chip; a table of every permission. Filter **Effect** **Denied**: one row, **Read Members**, red **Denied**, "Denied by policy No member list (role Member, My Test Org)". Clear the filter: **Allowed** rows say "Allowed by policy Member basics (…)", and the rest **Not granted** with "No policy allows it". Sort by **Effect**, search `members`, pick a **Module**: the address bar keeps `permissions=…`, and **‹ Members** returns to the members list's view.
+4. As Alice, **Members** › **Permissions** on Carol's row. **Expected:** her name, email and an **Active** chip; a table of every permission. The **Effect** column's filter (**Filter Effect**) **Denied**: one row, **Read Members**, red **Denied**, "Denied by policy No member list (role Member, My Test Org)". **Clear filters**: **Allowed** rows say "Allowed by policy Member basics (…)", and the rest **Not granted** with "No policy allows it". Sort by **Effect**, search `members`, pick a **Module**: the address bar keeps `permissions=…`, and **‹ Members** returns to the members list's view.
 5. Open **Permissions** on Alice's own row. **Expected:** everything **Allowed**, "TenantAdmin of My Test Org".
 6. **Effect changes.** On No member list, switch the row back to **Allow**. **Expected:** a **changed** chip and "1 effect change"; **Discard** removes it.
 7. **Clean up:** **Roles** › **Member**: **Detach** No member list. As Carol, reload **Members**: the list again. Delete the policy from **Policies**.

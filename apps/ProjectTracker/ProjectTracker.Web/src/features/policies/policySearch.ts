@@ -22,7 +22,7 @@ export type PolicyEditorSearch = z.infer<typeof policyEditorSearchSchema>;
 
 /** The policies list's view, without the catalogue's, for the back link. */
 export function policiesListSearch(search: PolicyEditorSearch): ListSearch {
-  return { page: search.page, sort: search.sort, q: search.q, status: search.status };
+  return { page: search.page, sort: search.sort, q: search.q, pageSize: search.pageSize };
 }
 
 /** The catalogue view with defaults. */
@@ -43,7 +43,6 @@ export function toCatalogSearch(state: CatalogState): z.infer<typeof catalogSear
     page: state.page > 1 ? state.page : undefined,
     sort: state.sort || undefined,
     q: state.q?.trim() || undefined,
-    status: undefined,
     module: state.module || undefined,
     resource: state.resource || undefined,
     level: state.level,

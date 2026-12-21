@@ -26,8 +26,7 @@ export interface ListPathFilters extends FilterContext {
 
 /**
  * A list view as the API's `FilterParams` query: paging (the address's page size when it asks for one, else
- * `pageSize`), `sortBy`, `searchTerm`, the status as `filters[status]` (GU-98) and the column filters
- * (GU-92B, see `filterQuery`). Fields a list does not allow are ignored by the API.
+ * `pageSize`), `sortBy`, `searchTerm` (GU-98) and the column filters (GU-92B, see `filterQuery`). Fields a list does not allow are ignored by the API.
  */
 export function listPath(path: string, state: ListState, pageSize: number = PAGE_SIZE, columns?: ListPathFilters): string {
   const query: Record<string, string | number | string[] | undefined> = {
@@ -35,7 +34,6 @@ export function listPath(path: string, state: ListState, pageSize: number = PAGE
     pageSize: state.pageSize ?? pageSize,
     sortBy: state.sort || undefined,
     searchTerm: state.q?.trim() || undefined,
-    'filters[status]': state.status,
   };
   for (const [key, value] of filterQuery(columns?.filters ?? [], state.filters, columns)) {
     const current = query[key];

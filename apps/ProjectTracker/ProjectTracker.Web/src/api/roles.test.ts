@@ -126,9 +126,9 @@ describe('roles API', () => {
 
 describe('role members', () => {
   it('lists a view of the role members', async () => {
-    mockFetch({ '/api/roles/r1/members?pageNumber=1&pageSize=25&sortBy=email&searchTerm=car&filters%5Bstatus%5D=2': [ok(page([]))] });
+    mockFetch({ '/api/roles/r1/members?pageNumber=1&pageSize=25&sortBy=email&searchTerm=car&multiValueFilters%5Bstatus%5D=2': [ok(page([]))] });
 
-    await expect(listRoleMembers('r1', { page: 1, sort: 'email', q: 'car', status: 2 })).resolves.toMatchObject({ items: [] });
+    await expect(listRoleMembers('r1', { page: 1, sort: 'email', q: 'car', filters: { status: ['2'] } })).resolves.toMatchObject({ items: [] });
   });
 
   it('tells whether a member holds the role', () => {
@@ -141,9 +141,9 @@ describe('role members', () => {
 
 describe('role page search', () => {
   it('keeps the list view and the members section view apart', () => {
-    const search = roleDetailSearchSchema.parse({ page: 2, q: 'ed', members: { page: 3, status: 2, q: 'car' } });
+    const search = roleDetailSearchSchema.parse({ page: 2, q: 'ed', members: { page: 3, status: '0,2', q: 'car' } });
 
-    expect(search.members).toEqual({ page: 3, sort: undefined, q: 'car', status: 2 });
+    expect(search.members).toMatchObject({ page: 3, q: 'car', status: '0,2' });
     expect(rolesListSearch(search)).toEqual({ page: 2, sort: undefined, q: 'ed', status: undefined });
   });
 

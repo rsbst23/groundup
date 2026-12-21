@@ -1,6 +1,7 @@
 import { apiFetch } from './client';
 import type { ListState } from '../features/list/listSearch';
-import { listPath, type PaginatedData } from './paging';
+import { joinLinkFilters } from '../features/joinLinks/joinLinkFilters';
+import { listPath, PAGE_SIZE, type PaginatedData } from './paging';
 import { segment } from './query';
 import type { CreatedJoinLinkDto, CreateJoinLinkRequest, JoinLinkDto } from './types';
 
@@ -9,7 +10,7 @@ import type { CreatedJoinLinkDto, CreateJoinLinkRequest, JoinLinkDto } from './t
  * status, useCount, expiresAt, createdAt; filter: status (as shown); search: role name. Needs auth.joinlinks.read.
  */
 export async function listJoinLinks(state: ListState, signal?: AbortSignal): Promise<PaginatedData<JoinLinkDto>> {
-  return (await apiFetch<PaginatedData<JoinLinkDto>>(listPath('/api/join-links', state), { signal })).data;
+  return (await apiFetch<PaginatedData<JoinLinkDto>>(listPath('/api/join-links', state, PAGE_SIZE, { filters: joinLinkFilters }), { signal })).data;
 }
 
 /** POST /api/join-links: the response's token is shown only now. */
