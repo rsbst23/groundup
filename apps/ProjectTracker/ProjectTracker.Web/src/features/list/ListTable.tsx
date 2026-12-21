@@ -1,3 +1,5 @@
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
 import InputAdornment from '@mui/material/InputAdornment';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
@@ -13,9 +15,13 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import SearchIcon from '@mui/icons-material/Search';
 import Tooltip from '@mui/material/Tooltip';
 import { useState, type ReactNode } from 'react';
-import { PAGE_SIZE } from '../../api/paging';
+import { ColumnFilterButton, FilterChips, type FilterChange, type PeopleSource } from './ColumnFilter';
 import { SEARCH_DEBOUNCE_MS, useDebouncedCallback } from './debounce';
-import { nextSort, parseSort, type ListState } from './listSearch';
+import { capMessage, isActive, type ListFilter } from './listFilters';
+import { DEFAULT_PAGE_SIZE, nextSort, parseSort, type ListState } from './listSearch';
+
+/** The page sizes a list offers (GU-92B); the API returns at most 100. */
+const PAGE_SIZE_OPTIONS = [25, 50, 100];
 
 /** A column. With `sortField` (the API's field name) its header sorts the list. */
 export interface ListColumn<T> {
@@ -25,6 +31,8 @@ export interface ListColumn<T> {
   render: (row: T) => ReactNode;
   sortField?: string;
   align?: 'left' | 'right';
+  /** The `param` of one of the list's `columnFilters`: the column's header gets its funnel (GU-92B). */
+  filter?: string;
 }
 
 /** A status the filter offers: the enum number and its label. */
@@ -55,6 +63,12 @@ export interface ListTableProps<T> {
   onRowClick?: (row: T) => void;
   /** The key of the row shown as selected. */
   selectedKey?: string | null;
+  /** The list's column filters (GU-92B), the same ones its route's address schema was built from. */
+  columnFilters?: readonly ListFilter[];
+  /** The people of each member filter, by its `param`: the page knows the scope. */
+  people?: Record<string, PeopleSource>;
+  /** The page size the API used (the response's `pageSize`); it may be smaller than the address asked for. */
+  pageSize?: number;
 }
 
 /**
@@ -76,7 +90,24 @@ export function ListTable<T>({
   emptyText,
   onRowClick,
   selectedKey,
+  columnFilters = [],
+  people,
+  pageSize,
 }: ListTableProps<T>) {
+  const filterByParam = new Map(columnFilters.map((filter) => [filter.param, filter]));
+  const filtered = columnFilters.some((filter) => isActive(state.filters?.[filter.param]));
+  const rowsPerPage = pageSize ?? state.pageSize ?? DEFAULT_PAGE_SIZE;
+  const cap = capMessage(state.pageSize, pageSize);
+  // A filter change goes back to page 1; typing in a contains box replaces the history entry
+  const changeFilter: FilterChange = (param, value, options) => {
+    const filters = { ...state.filters };
+    if (value === undefined) {
+      delete filters[param];
+    } else {
+      filters[param] = value;
+    }
+    onChange({ ...state, filters, page: 1 }, options);
+  };
   const sorted = parseSort(state.sort);
 
   // The box shows what is typed at once; the list follows after the debounce
@@ -144,7 +175,20 @@ export function ListTable<T>({
         </Stack>
       )}
 
-      <Table size="small">
+      <FilterChips
+        filters={columns.flatMap((column) => (column.filter && filterByParam.has(column.filter) ? [filterByParam.get(column.filter)!] : []))}
+        values={state.filters}
+        onChange={changeFilter}
+        onClearAll={() => onChange({ ...state, filters: {}, page: 1 })}
+        people={people}
+      />
+      {cap && (
+        <Alert severity="info" sx={{ mb: 1 }}>
+          {cap}
+        </Alert>
+      )}
+      {/* Narrower cells than MUI's 16px (GU-92B): with a funnel in each header, a list of nine columns fits a laptop */}
+      <Table size="small" sx={{ '& th, & td': { px: 1 } }}>
         <TableHead>
           <TableRow>
             {columns.map((column) => {
@@ -155,26 +199,37 @@ export function ListTable<T>({
                   align={column.align}
                   sortDirection={active ? sorted!.direction : false}
                 >
-                  {column.sortField ? (
-                    <TableSortLabel
-                      active={active}
-                      direction={active ? sorted!.direction : 'asc'}
-                      onClick={() => onChange({ ...state, sort: nextSort(state.sort, column.sortField!), page: 1 })}
-                    >
-                      {column.label}
-                    </TableSortLabel>
-                  ) : (
-                    column.label
-                  )}
-                  {column.help && (
-                    <Tooltip title={column.help}>
-                      <InfoOutlinedIcon
-                        fontSize="inherit"
-                        aria-label={`About ${column.label}`}
-                        sx={{ ml: 0.5, verticalAlign: 'middle', color: 'text.secondary' }}
+                  {/* The title, its funnel and its help stay on one line (GU-92B) */}
+                  <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
+                    {column.sortField ? (
+                      <TableSortLabel
+                        active={active}
+                        direction={active ? sorted!.direction : 'asc'}
+                        onClick={() => onChange({ ...state, sort: nextSort(state.sort, column.sortField!), page: 1 })}
+                      >
+                        {column.label}
+                      </TableSortLabel>
+                    ) : (
+                      column.label
+                    )}
+                    {column.filter && filterByParam.has(column.filter) && (
+                      <ColumnFilterButton
+                        filter={filterByParam.get(column.filter)!}
+                        value={state.filters?.[column.filter]}
+                        onChange={changeFilter}
+                        people={people?.[column.filter]}
                       />
-                    </Tooltip>
-                  )}
+                    )}
+                    {column.help && (
+                      <Tooltip title={column.help}>
+                        <InfoOutlinedIcon
+                          fontSize="inherit"
+                          aria-label={`About ${column.label}`}
+                          sx={{ ml: 0.5, verticalAlign: 'middle', color: 'text.secondary' }}
+                        />
+                      </Tooltip>
+                    )}
+                  </Box>
                 </TableCell>
               );
             })}
@@ -188,7 +243,7 @@ export function ListTable<T>({
           )}
           {rows?.length === 0 && (
             <TableRow>
-              <TableCell colSpan={columns.length}>{state.q || state.status !== undefined ? 'Nothing matches.' : emptyText}</TableCell>
+              <TableCell colSpan={columns.length}>{state.q || state.status !== undefined || filtered ? 'Nothing matches.' : emptyText}</TableCell>
             </TableRow>
           )}
           {rows?.map((row) => (
@@ -212,10 +267,12 @@ export function ListTable<T>({
         <TablePagination
           component="div"
           count={totalRecords}
-          page={Math.min(state.page - 1, Math.max(0, Math.ceil(totalRecords / PAGE_SIZE) - 1))}
-          rowsPerPage={PAGE_SIZE}
-          rowsPerPageOptions={[PAGE_SIZE]}
+          page={Math.min(state.page - 1, Math.max(0, Math.ceil(totalRecords / rowsPerPage) - 1))}
+          rowsPerPage={rowsPerPage}
+          // The size in force is offered even when it is not one of the three (a link asked for another)
+          rowsPerPageOptions={PAGE_SIZE_OPTIONS.includes(rowsPerPage) ? PAGE_SIZE_OPTIONS : [...PAGE_SIZE_OPTIONS, rowsPerPage].sort((a, b) => a - b)}
           onPageChange={(_, next) => onChange({ ...state, page: next + 1 })}
+          onRowsPerPageChange={(event) => onChange({ ...state, pageSize: Number(event.target.value), page: 1 })}
         />
       )}
     </>

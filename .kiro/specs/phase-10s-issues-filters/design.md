@@ -43,13 +43,13 @@ type ListFilter =
   | { kind: 'contains'; param: string; field: string; label: string }
   | { kind: 'range'; param: string; field: string; label: string; type: 'date' | 'timestamp' }
   | { kind: 'flag'; param: string; field: string; label: string; yes: string; no: string }
-  | { kind: 'member'; param: string; field: string; label: string; people: PeopleSource };
+  | { kind: 'member'; param: string; field: string; label: string };
 
 type FilterValue = string[] | { from?: string; to?: string } | boolean | string;
 ```
 
 - `param` is the address name (`status`, `assignee`, `due`); `field` is the API's (`status`, `assigneeId`, `dueDate`).
-- `PeopleSource` gives the member panel its choices and the chips their names: `search(text)` (up to 20) and `byIds(ids)`. For issues, both are `GET /api/scopes/project/{id}/people` (search, and `multiValueFilters[userId]`).
+- `PeopleSource` gives the member panel its choices and the chips their names. It depends on the page (the project), so the page passes it to `ListTable` by the filter's `param`; the filter definitions stay static data the route can import (changed in task 3): `search(text)` (up to 20) and `byIds(ids)`. For issues, both are `GET /api/scopes/project/{id}/people` (search, and `multiValueFilters[userId]`).
 - A column names its filter: `ListColumn.filter?: string` (a `param` of the list's filters).
 
 **`ListState`** gains `pageSize?: number` and `filters: Record<string, FilterValue>`. The `status` field and `ListTable`'s `statusOptions` stay until PR 3 has moved every list; then they are removed.
@@ -131,7 +131,7 @@ Member permissions sends `multiValueFilters[effect]` (§1); its Module filter st
 - **Unit, GroundUp:** `ExpressionHelperTests` for the empty value: nullable, string, non-nullable, alone, with others, through a selector and a dot path (LINQ to objects over a list).
 - **Integration, GroundUp:** `NestedListFilterTests` (§2); an HTTP test that `filters[f]=` and an empty `multiValueFilters[f]=` arrive as empty (on the Members list or the people endpoint); the people endpoint's `userId` filter; `EffectivePermissionRows` with several effects (unit).
 - **Integration, Project Tracker:** `IssueListApiTests` for Unassigned, Unassigned or a person, title contains, a due range, flagged.
-- **Vitest:** `listFilters.test.ts` (the schema per kind, invalid values dropped, `status=1` as `['1']`, the translation per kind, `none`, `me` with and without a user, day ranges across a time zone (a fixed `TZ` in the test), chip text, the cap message); `ListTable` rendering a funnel per filterable column and the chips.
+- **Vitest:** `listFilters.test.ts` (the schema per kind, invalid values dropped, `status=1` as `['1']`, the translation per kind, `none`, `me` with and without a user, day ranges across a time zone (a fixed `TZ` in the test), chip text, the cap message). The web app's Vitest runs without a DOM (`environment: 'node'`), so the components are proved by e2e.
 - **e2e:** `issues.spec.ts`: each kind once, the chips and Clear filters, a copied link in a new page, the page size and `?pageSize=500`; PR 3: one status filter (invitations) and the Members list by email.
 - **TESTING.md:** Part 14 walks the filters (14.4 rewritten); the parts that used a Status dropdown use the column filter.
 

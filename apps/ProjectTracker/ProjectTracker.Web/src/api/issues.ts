@@ -1,7 +1,7 @@
 import type { ListState } from '../features/list/listSearch';
 import { apiFetch } from './client';
-import { listPath, pagedPath, type PaginatedData } from './paging';
-import { segment } from './query';
+import { listPath, pagedPath, type ListPathFilters, type PaginatedData } from './paging';
+import { segment, withQuery } from './query';
 
 /** An issue's kind, as the API's IssueType number (GU-92). */
 export const IssueType = { Task: 0, Bug: 1, Story: 2, Epic: 3 } as const;
@@ -62,8 +62,14 @@ export const ISSUE_PAGE_SIZE = 25;
  * GET /api/projects/{projectId}/issues: a page of the project's issues. `q` of the form `WEB-12` or `12` finds that
  * issue, other text searches the title; `status` filters by status. 404 when the person may not read its issues.
  */
-export async function listIssues(projectId: string, state: ListState, signal?: AbortSignal): Promise<PaginatedData<IssueDto>> {
-  return (await apiFetch<PaginatedData<IssueDto>>(listPath(`/api/projects/${segment(projectId)}/issues`, state, ISSUE_PAGE_SIZE), { signal })).data;
+export async function listIssues(
+  projectId: string,
+  state: ListState,
+  signal?: AbortSignal,
+  columns?: ListPathFilters,
+): Promise<PaginatedData<IssueDto>> {
+  const path = listPath(`/api/projects/${segment(projectId)}/issues`, state, ISSUE_PAGE_SIZE, columns);
+  return (await apiFetch<PaginatedData<IssueDto>>(path, { signal })).data;
 }
 
 /** GET /api/issues/{key}: one issue by its key, in any case or with an old project key; it carries the current key. */
@@ -108,4 +114,18 @@ export async function listScopePeople(
   const base = pagedPath(`/api/scopes/${segment(scope.levelKey)}/${segment(scope.scopeId)}/people`, 1, pageSize);
   const term = search.trim() ? `&searchTerm=${encodeURIComponent(search.trim())}` : '';
   return (await apiFetch<PaginatedData<ScopePersonDto>>(`${base}${term}`, { signal })).data;
+}
+
+/** The scope's people with these ids (GU-92B: the names a filter chip shows); someone no longer a member is left out. */
+export async function listScopePeopleByIds(
+  scope: { levelKey: string; scopeId: string },
+  ids: readonly string[],
+  signal?: AbortSignal,
+): Promise<ScopePersonDto[]> {
+  const path = withQuery(`/api/scopes/${segment(scope.levelKey)}/${segment(scope.scopeId)}/people`, {
+    pageNumber: 1,
+    pageSize: 100,
+    'multiValueFilters[userId]': ids,
+  });
+  return (await apiFetch<PaginatedData<ScopePersonDto>>(path, { signal })).data.items;
 }

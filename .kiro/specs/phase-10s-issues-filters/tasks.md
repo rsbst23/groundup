@@ -32,17 +32,18 @@ Requirements and design approved (2026-12-21). One numbered task at a time, then
 
 ## PR 2: `ListTable` and the issue list
 
-- [ ] 3. The model
-  - [ ] 3.1 `listFilters.ts`: the `ListFilter` kinds, `listSearchSchemaFor`, `filterQuery`, `chipText` (design §4, §5); `withQuery` with repeated values; `ListState.filters` and `pageSize`; `listPath` sends them
-  - [ ] 3.2 Vitest: the schema per kind (invalid values dropped, `status=1` as `['1']`, the base `status` left out), the translation per kind (`none`, `me` with and without a user, day ranges in a fixed time zone), chip text, the cap message
-  - [ ] 3.3 `tsc`, ESLint, Vitest green; the 14 lists unchanged on screen
+- [x] 3. The model
+  - [x] 3.1 `listFilters.ts`: the `ListFilter` kinds, `listSearchSchemaFor`, `filterQuery`, `chipText` (design §4, §5); `withQuery` with repeated values; `ListState.filters` and `pageSize`; `listPath` sends them
+  - [x] 3.2 Vitest: the schema per kind (invalid values dropped, `status=1` as `['1']`, the base `status` left out), the translation per kind (`none`, `me` with and without a user, day ranges in a fixed time zone), chip text, the cap message
+  - [x] 3.3 `tsc`, ESLint, Vitest green; the 14 lists unchanged on screen
   - **Stop: Rob reviews.**
-- [ ] 4. The components and the issue list
-  - [ ] 4.1 `ColumnFilterButton` and the five panels, `FilterChips`, the page size and the cap alert in `ListTable` (design §5)
-  - [ ] 4.2 The issue list: `issueFilters.ts`, the Due and Flagged columns, the Status dropdown removed, `issueListSearchSchema` from the filters (design §6)
-  - [ ] 4.3 e2e `issues.spec.ts`: each kind once, the chips and Clear filters, a copied link in a new page, the page size, `?pageSize=500`, 390 px wide
-  - [ ] 4.4 TESTING.md Part 14: 14.4 rewritten for the filters (its setup makes the issues it needs)
-  - [ ] 4.5 All suites green; push
+- [x] 4. The components and the issue list
+  - [x] 4.1 `ColumnFilterButton` and the five panels, `FilterChips`, the page size and the cap alert in `ListTable` (design §5)
+  - [x] 4.2 The issue list: `issueFilters.ts`, the Due and Flagged columns, the Status dropdown removed, `issueListSearchSchema` from the filters (design §6)
+  - [x] 4.3 e2e `issues.spec.ts`: each kind once, the chips and Clear filters, a copied link in a new page, the page size, `?pageSize=500`, 390 px wide
+  - [x] 4.4 TESTING.md Part 14: 14.4 uses the Status column filter; a new 14.9 walks every kind, chips, a copied link and the page size (its first step makes the due date and the flag it needs)
+  - [x] 4.5 All suites green; push
+  - Found on screen: the funnels wrapped under the titles; each header now keeps its title, funnel and help on one line, and `ListTable`'s cells are 8px instead of MUI's 16px at the sides, so nine columns fit a laptop (every list gets the same).
   - **Stop: Rob reviews PR 2. Open the PR.**
 
 ## PR 3: The other lists

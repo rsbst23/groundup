@@ -833,11 +833,11 @@ A project is the container of a team's work inside an organization, with its own
 
 ## Part 14: Issues (GU-92)
 
-An issue is a piece of work in a project. Its key is the project's key and a number that counts up per project: `WS-1`, `WS-2`. A number is never given again, even after a delete, and when the project's key changes, its issues show the new key while their old addresses keep working. A project's **Issues** page lists them; clicking one opens it in a section to the right of the list, which narrows, as in Jira. Each issue also has a page of its own, `/{slug}/browse/WS-1`. Reading issues needs `projects.issues.read` in the project, creating `create`, changing `update`, deleting `delete`: a **Project Viewer** reads, a **Project Member** also creates and changes, the **Project Admin** also deletes. **Scripted:** `e2e/issues.spec.ts` runs steps 14.1 to 14.8. By hand, use Dana's `Tracker Org` from Part 13 and its project `Web Store` (`WS`, Private); Erin is the plain member Dana invited in 13.3.
+An issue is a piece of work in a project. Its key is the project's key and a number that counts up per project: `WS-1`, `WS-2`. A number is never given again, even after a delete, and when the project's key changes, its issues show the new key while their old addresses keep working. A project's **Issues** page lists them; clicking one opens it in a section to the right of the list, which narrows, as in Jira. Each issue also has a page of its own, `/{slug}/browse/WS-1`. Reading issues needs `projects.issues.read` in the project, creating `create`, changing `update`, deleting `delete`: a **Project Viewer** reads, a **Project Member** also creates and changes, the **Project Admin** also deletes. **Scripted:** `e2e/issues.spec.ts` runs steps 14.1 to 14.9. By hand, use Dana's `Tracker Org` from Part 13 and its project `Web Store` (`WS`, Private); Erin is the plain member Dana invited in 13.3.
 
 **Prerequisites**
 - **Setup:** S0; S1 as Dana with `Tracker Org`; S3 `Web Store` with key `WS` and no issues yet. For 14.7: S2 as Erin, with no role in Web Store.
-- **Starting mid-part:** the steps build on each other: 14.2 and 14.3 need `WS-1` (14.1); 14.4 to 14.6 need `WS-1` In Progress (14.2) and `WS-2` (14.4); 14.7 and 14.8 use the key `WEB` from 14.6 and the issue `WEB-3`. Start at 14.1 unless those issues exist.
+- **Starting mid-part:** the steps build on each other: 14.2 and 14.3 need `WS-1` (14.1); 14.4 to 14.6 need `WS-1` In Progress (14.2) and `WS-2` (14.4); 14.7 and 14.8 use the key `WEB` from 14.6 and the issue `WEB-3`; 14.9 uses `WEB-1` (Bug, In Progress, Dana), `WEB-2` (no assignee) and `WEB-4` from 14.8. Start at 14.1 unless those issues exist.
 
 ### 14.1 An issue from the list (Dana)
 1. As Dana, open `Web Store`. **Expected:** its **Issues** page: "No issues yet." and a **Create issue** button.
@@ -858,7 +858,7 @@ An issue is a piece of work in a project. Its key is the project's key and a num
 ### 14.4 From the top bar; search, filter and sort (Dana)
 1. Open **For you**, then the top bar's **Create**. **Expected:** the same dialog, with **Project** set to `Web Store`, the project you opened last. Title `Checkout button misaligned`, **Create**. **Expected:** you land on Web Store's list with `WS-2` open beside it.
 2. In **Search title or key**, type `WS-1`. **Expected:** only `WS-1` (the key is not stored, so `WS-1` and `1` both mean "number 1"). Type `checkout`. **Expected:** only `WS-2` (other text searches the title). Clear the search. **Expected:** `WS-2` then `WS-1`: newest first.
-3. **Status** **In Progress**. **Expected:** only `WS-1`. **All**, then click the **Key** column. **Expected:** `WS-1`, `WS-2` (by number: `WS-10` would come after `WS-9`). Click again. **Expected:** the other way round.
+3. Click the funnel next to the **Status** column's title (**Filter Status**). **Expected:** a small panel with To Do, In Progress and Done. Tick **In Progress**. **Expected:** only `WS-1`, at once. Press **Escape**. **Expected:** the panel closes; above the table a chip "Status: In Progress" and **Clear filters**; the funnel is blue; the address has `status=1`. **Clear filters**. **Expected:** both issues again, no chips. Click the **Key** column's title. **Expected:** `WS-1`, `WS-2` (by number: `WS-10` would come after `WS-9`). Click again. **Expected:** the other way round.
 
 ### 14.5 The issue on its own page (Dana)
 1. In the section, **Open in full page** (the arrows next to **×**). **Expected:** `/tracker-org/browse/WS-2`, the project's header, Web Store highlighted in the sidebar, and the same form.
@@ -881,6 +881,15 @@ An issue is a piece of work in a project. Its key is the project's key and a num
 1. Open `WEB-3`, **Delete issue…**. **Expected:** "Delete WEB-3?", saying its number is not given to another issue. **Delete**. **Expected:** the section closes and the list shows `WEB-2`, `WEB-1`.
 2. `/tracker-org/browse/WEB-3`. **Expected:** "WEB-3 does not exist, or you cannot open it."
 3. **Create issue**, title `Fourth`. **Expected:** `WEB-4`, not `WEB-3`.
+### 14.9 Column filters, chips and the page size (Dana, GU-92B)
+Each column with a funnel filters the list; the address keeps the view, so a copied link opens it. The list shows `WEB-4`, `WEB-2`, `WEB-1` (newest first).
+1. Open `WEB-2`; **Due date** `2027-01-15` (the browser's date picker), tick **Flagged**, **Save**. **Expected:** the row shows a flag in the **Flagged** column and the due date in **Due**. Close the section (**×**).
+2. **Filter Assignee**: tick **Unassigned**. **Expected:** `WEB-4`, `WEB-2`. Tick **Me** too. **Expected:** all three (Me is Dana, who has `WEB-1`). **Escape**. **Expected:** the chip "Assignee: Unassigned, Me"; the address has `assignee=none,me`. **Clear filters**.
+3. **Filter Flagged**: **Flagged**. **Expected:** only `WEB-2`. **Escape**. Copy the address into a new tab. **Expected:** the same: only `WEB-2`, with the chip "Flagged: Flagged". Close that tab. Click the chip's **×**. **Expected:** all three.
+4. **Filter Due**: **From** `2027-01-01`, **To (included)** `2027-01-31` (each opens a date picker; you never type the format). **Expected:** only `WEB-2`; the chip "Due: Jan 1 – 31, 2027" (in your locale's words). **Clear filters**.
+5. **Filter Title**: type `Four`. **Expected:** only `WEB-4` as you type. **Escape**, **Clear filters**. **Filter Type**: tick **Bug**. **Expected:** only `WEB-1`. **Clear filters**.
+6. **Rows per page** (under the table) **50**. **Expected:** the address has `pageSize=50`. Open `…/projects/WEB/issues?pageSize=500`. **Expected:** a note "At most 100 per page." above the table (the API returns at most 100), and **Rows per page** shows 100.
+7. Optional (an agent that cannot resize the window skips it): make the window about 390 pixels wide and open `…/projects/WEB/issues?status=1`. **Expected:** the chip "Status: In Progress" and the funnels still show; the table scrolls sideways.
 
 **Record the result** in `.kiro/specs/phase-10s-issues/tasks.md`, task 7.
 
