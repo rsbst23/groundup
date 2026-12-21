@@ -146,6 +146,70 @@ public sealed class EnterpriseHostSignInTests : AuthFlowTestBase
         (await MembershipsOfAsync(sub, org.Id)).Should().ContainSingle().Which.Status.Should().Be(MembershipStatus.Inactive);
     }
 
+    // ── Sign-in settings (Requirement 7, design §10) ───────────────
+
+    [Fact]
+    public async Task SignInSettings_TenantAdmin_ReadsAndChangesThem_AndSignInGoesToTheCompanysProvider()
+    {
+        var org = await SeedEnterpriseAsync();
+        var adminToken = await TenantAdminTokenAsync(org);
+
+        var before = await SignInSettingsAsync(org, adminToken);
+        before.GetProperty("joinPolicy").GetInt32().Should().Be((int)JoinPolicy.PreRegisteredOnly);
+        before.GetProperty("identityProviderAlias").ValueKind.Should().Be(JsonValueKind.Null);
+        before.GetProperty("consoleUrl").GetString().Should().Contain($"/admin/{org.Realm}/console/");
+
+        var put = await PutSignInSettingsAsync(org, adminToken, new { joinPolicy = (int)JoinPolicy.Open, identityProviderAlias = " corp-entra " });
+        put.StatusCode.Should().Be(HttpStatusCode.OK, await put.Content.ReadAsStringAsync());
+        var after = await SignInSettingsAsync(org, adminToken);
+        after.GetProperty("joinPolicy").GetInt32().Should().Be((int)JoinPolicy.Open);
+        after.GetProperty("identityProviderAlias").GetString().Should().Be("corp-entra");
+
+        (await LoginRedirectAsync(org, "/auth/login")).Should().Contain("kc_idp_hint=corp-entra");
+        (await LoginRedirectAsync(org, "/auth/login?passwordSignIn=true")).Should().NotContain("kc_idp_hint");
+    }
+
+    [Fact]
+    public async Task SignInSettings_AnAliasKeycloakWouldNotAccept_400()
+    {
+        var org = await SeedEnterpriseAsync();
+
+        var put = await PutSignInSettingsAsync(org, await TenantAdminTokenAsync(org), new { joinPolicy = 0, identityProviderAlias = "corp entra/1" });
+
+        put.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task SignInSettings_AMemberWithoutThePermission_403()
+    {
+        var org = await SeedEnterpriseAsync();
+        var sub = NewSub();
+        var memberId = await SeedUserAsync(sub, $"{sub}@example.com", realmName: org.Realm);
+        await SeedMembershipAsync(memberId, org.Id);
+        var token = Fixture.GenerateTestToken(memberId, org.Id);
+
+        var get = await Client.SendAsync(OnHost(CreateBearerRequest(HttpMethod.Get, "/api/organizations/sign-in", token), org));
+        var put = await PutSignInSettingsAsync(org, token, new { joinPolicy = 0, identityProviderAlias = (string?)null });
+
+        get.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        put.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task SignInSettings_AStandardOrganization_422EnterpriseOnly()
+    {
+        var tenantId = await SeedTenantAsync("Standard Inc", $"std-{Guid.NewGuid():N}"[..16]);
+        var adminRoleId = await SeedRoleAsync(tenantId, AuthRoleNames.TenantAdmin, isSystem: true);
+        var adminId = await SeedUserAsync(NewSub(), $"{Guid.NewGuid():N}@example.com");
+        await SeedMembershipAsync(adminId, tenantId);
+        await AssignRoleToUserAsync(adminId, adminRoleId, tenantId);
+
+        var response = await Client.SendAsync(CreateBearerRequest(HttpMethod.Get, "/api/organizations/sign-in", Fixture.GenerateTestToken(adminId, tenantId)));
+
+        response.StatusCode.Should().Be((HttpStatusCode)422);
+        (await ParseErrorResponseAsync(response))!.ErrorCode.Should().Be(AuthErrorCodes.EnterpriseOnly);
+    }
+
     [Fact]
     public async Task Callback_FlowThroughAnotherRealm_IsRefused()
     {
@@ -274,6 +338,45 @@ public sealed class EnterpriseHostSignInTests : AuthFlowTestBase
         }
 
         return new EnterpriseOrg(id, realm, $"{slug}.{AuthFlowTestFixture.TestDefaultDomain}");
+    }
+
+    /// <summary>A Tenant Admin of the organization (a user of its realm) and their token.</summary>
+    private async Task<string> TenantAdminTokenAsync(EnterpriseOrg org)
+    {
+        var adminRoleId = await SeedRoleAsync(org.Id, AuthRoleNames.TenantAdmin, isSystem: true);
+        var sub = NewSub();
+        var adminId = await SeedUserAsync(sub, $"{sub}@example.com", realmName: org.Realm);
+        await SeedMembershipAsync(adminId, org.Id);
+        await AssignRoleToUserAsync(adminId, adminRoleId, org.Id);
+        return Fixture.GenerateTestToken(adminId, org.Id);
+    }
+
+    private static HttpRequestMessage OnHost(HttpRequestMessage request, EnterpriseOrg org)
+    {
+        request.Headers.Host = org.Host;
+        return request;
+    }
+
+    private async Task<JsonElement> SignInSettingsAsync(EnterpriseOrg org, string token)
+    {
+        var response = await Client.SendAsync(OnHost(CreateBearerRequest(HttpMethod.Get, "/api/organizations/sign-in", token), org));
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        return JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("data");
+    }
+
+    private Task<HttpResponseMessage> PutSignInSettingsAsync(EnterpriseOrg org, string token, object body)
+    {
+        var request = OnHost(CreateBearerRequest(HttpMethod.Put, "/api/organizations/sign-in", token), org);
+        request.Content = JsonContent(body);
+        return Client.SendAsync(request);
+    }
+
+    /// <summary>Starts a sign-in on the organization's host and returns the identity provider address it gives.</summary>
+    private async Task<string> LoginRedirectAsync(EnterpriseOrg org, string url)
+    {
+        var response = await Client.SendAsync(OnHost(new HttpRequestMessage(HttpMethod.Post, url), org));
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        return JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("redirectUrl").GetString()!;
     }
 
     private async Task<List<GroundUp.Auth.Core.Entities.Membership>> MembershipsOfAsync(string sub, Guid tenantId)

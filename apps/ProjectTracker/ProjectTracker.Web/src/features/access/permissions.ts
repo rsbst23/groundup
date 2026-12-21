@@ -31,6 +31,8 @@ export const PermissionKeys = {
   PoliciesUpdate: 'auth.policies.update',
   PoliciesDelete: 'auth.policies.delete',
   PermissionsRead: 'auth.permissions.read',
+  SignInRead: 'auth.sign-in.read',
+  SignInUpdate: 'auth.sign-in.update',
   SettingsRead: 'settings.read',
   SettingsUpdate: 'settings.update',
   SettingsDelete: 'settings.delete',

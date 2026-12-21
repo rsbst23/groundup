@@ -39,10 +39,10 @@ Requirements and design approved (2026-12-20), with the gap analysis (design §1
 - [x] 6. The join policy at sign-in
   - [x] 6.1 `EnterpriseSignIn`: Pending with an invitation, Inactive (`ACCESS_REMOVED`), none under each policy, Open with the default role, the concurrent 409 re-read (design §5); `InvitationAcceptor` extracted from `InvitationFlowHandler` (design §9.4)
   - [x] 6.2 Unit tests for each case; API integration: both policies, no user row after a refusal, two concurrent first sign-ins make one membership
-- [ ] 7. Sign-in settings and the hint
-  - [ ] 7.1 `auth.sign-in.read` and `auth.sign-in.update`; `IOrganizationSignInService`; `GET` and `PUT /api/organizations/sign-in` with `consoleUrl` (design §10)
-  - [ ] 7.2 `AuthUrlRequest.IdpHint` and `kc_idp_hint` in the pushed request; `passwordSignIn=true` leaves it out; no hint while registration is open
-  - [ ] 7.3 Unit and API integration tests (permissions, standard organization 422, alias format); Keycloak integration: the hint goes to a brokered realm, an unknown alias shows the sign-in page (R3)
+- [x] 7. Sign-in settings and the hint
+  - [x] 7.1 `auth.sign-in.read` and `auth.sign-in.update`; `IOrganizationSignInService`; `GET` and `PUT /api/organizations/sign-in` with `consoleUrl` (design §10)
+  - [x] 7.2 `AuthUrlRequest.IdpHint` and `kc_idp_hint` in the pushed request; `passwordSignIn=true` leaves it out; no hint while registration is open
+  - [x] 7.3 Unit and API integration tests (permissions, standard organization 422, alias format); Keycloak integration: the hint goes to a brokered realm, an unknown alias shows the sign-in page (R3)
 - [ ] 8. Pages
   - [ ] 8.1 Organization › Sign-in; the refusal messages with Sign out; the password sign-in link on an enterprise host; the System sign-in link hidden there (design §11)
   - [ ] 8.2 Vitest; e2e: Pre-registered only refuses a person not invited

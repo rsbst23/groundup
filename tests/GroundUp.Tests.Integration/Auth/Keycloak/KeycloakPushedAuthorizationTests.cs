@@ -84,6 +84,52 @@ public sealed class KeycloakPushedAuthorizationTests
     }
 
     [Fact]
+    public async Task IdentityProviderHint_InTheUrl_SendsTheBrowserToThatProvider_AndAnUnknownAliasShowsTheLoginPage()
+    {
+        // GU-69 part 2, design R3: kc_idp_hint with PAR. AuthUrlBuilderService pushes the hint and puts it in the URL
+        var alias = $"corp-{Guid.NewGuid():N}"[..16];
+        await CreateIdentityProviderAsync(alias);
+        try
+        {
+            var service = CreateService(_fixture.CreateRealmOptionsMonitor());
+            var hinted = Request();
+            hinted["kc_idp_hint"] = alias;
+
+            var known = await service.PushAuthorizationRequestAsync(KeycloakFixture.TestRealmName, hinted);
+            var toProvider = await LeavesKeycloakForAsync(AuthorizeUrl(new()
+            {
+                ["client_id"] = KeycloakFixture.AppClientId, ["request_uri"] = known.Data!.RequestUri, ["kc_idp_hint"] = alias
+            }));
+            // The realm hands the browser to its broker for that provider (the broker's own hop needs Keycloak's Secure session
+            // cookie, which a plain-http test client does not send back, so the chain is followed up to it)
+            toProvider.Should().Contain($"/realms/{KeycloakFixture.TestRealmName}/broker/{alias}/login", "the realm sends the browser to the company's provider");
+
+            var pushedOnly = await service.PushAuthorizationRequestAsync(KeycloakFixture.TestRealmName, hinted);
+            var fromThePush = await LeavesKeycloakForAsync(AuthorizeUrl(new()
+            {
+                ["client_id"] = KeycloakFixture.AppClientId, ["request_uri"] = pushedOnly.Data!.RequestUri
+            }));
+            // Pins Keycloak 26.3: like prompt=create, a pushed kc_idp_hint alone is ignored, hence the hint in the URL too
+            fromThePush.Should().Contain("/protocol/openid-connect/auth", "the realm's own login page, not the provider");
+
+            var unknownRequest = Request();
+            unknownRequest["kc_idp_hint"] = "no-such-provider";
+            var unknown = await service.PushAuthorizationRequestAsync(KeycloakFixture.TestRealmName, unknownRequest);
+            var page = await FollowAsync(Browser(), AuthorizeUrl(new()
+            {
+                ["client_id"] = KeycloakFixture.AppClientId, ["request_uri"] = unknown.Data!.RequestUri, ["kc_idp_hint"] = "no-such-provider"
+            }));
+            page.Page.Should().Contain("kc-form-login", "an alias that names no provider falls back to the realm's own sign-in page");
+        }
+        finally
+        {
+            using var admin = _fixture.CreateHttpClient();
+            admin.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await _fixture.GetAdminTokenAsync());
+            await admin.DeleteAsync($"{_fixture.BaseUrl}/admin/realms/{KeycloakFixture.TestRealmName}/identity-provider/instances/{alias}");
+        }
+    }
+
+    [Fact]
     public async Task Push_SignedWithAKeyTheClientDoesNotCarry_IsAnIdpError()
     {
         // A client in the realm whose keys are not the API's: the push is refused, retried once with a new assertion,
@@ -163,6 +209,55 @@ public sealed class KeycloakPushedAuthorizationTests
     }
 
     private static HttpClient Browser() => new(new HttpClientHandler { AllowAutoRedirect = false });
+
+    /// <summary>An OpenID Connect identity provider in the test realm whose endpoints are on a host that is never called.</summary>
+    private async Task CreateIdentityProviderAsync(string alias)
+    {
+        using var client = _fixture.CreateHttpClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await _fixture.GetAdminTokenAsync());
+        (await client.PostAsJsonAsync($"{_fixture.BaseUrl}/admin/realms/{KeycloakFixture.TestRealmName}/identity-provider/instances", new
+        {
+            alias,
+            providerId = "oidc",
+            enabled = true,
+            config = new Dictionary<string, string>
+            {
+                ["authorizationUrl"] = "https://idp.example.test/auth",
+                ["tokenUrl"] = "https://idp.example.test/token",
+                ["clientId"] = "project-tracker",
+                ["clientSecret"] = "secret",
+                ["clientAuthMethod"] = "client_secret_post"
+            }
+        })).EnsureSuccessStatusCode();
+    }
+
+    /// <summary>
+    /// Follows Keycloak's redirects from <paramref name="url"/> and returns the first address of its identity provider
+    /// broker, or of another host; what the last page said when neither came.
+    /// </summary>
+    private async Task<string> LeavesKeycloakForAsync(string url)
+    {
+        using var browser = Browser();
+        var keycloak = new Uri(_fixture.BaseUrl).Authority;
+        for (var hop = 0; hop < 6; hop++)
+        {
+            using var response = await browser.GetAsync(url);
+            if (response.Headers.Location is null)
+            {
+                return $"(no redirect: HTTP {(int)response.StatusCode} at {new Uri(url).AbsolutePath})";
+            }
+
+            var next = new Uri(new Uri(url), response.Headers.Location);
+            if (next.Authority != keycloak || next.AbsolutePath.Contains("/broker/", StringComparison.Ordinal))
+            {
+                return next.ToString();
+            }
+
+            url = next.ToString();
+        }
+
+        throw new InvalidOperationException("Too many redirects.");
+    }
 
     /// <summary>GETs <paramref name="url"/>, following Keycloak's own redirects; the last status and page.</summary>
     private static async Task<(HttpStatusCode Status, string Page)> FollowAsync(HttpClient browser, string url)

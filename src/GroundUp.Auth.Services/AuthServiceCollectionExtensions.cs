@@ -231,6 +231,8 @@ public static class AuthServiceCollectionExtensions
         services.AddScoped<IInvitationAcceptanceService, InvitationAcceptanceService>();
         services.AddScoped<InvitationAcceptor>();
         services.AddScoped<EnterpriseSignIn>();
+        services.AddScoped<IValidator<OrganizationSignInDto>, OrganizationSignInDtoValidator>();
+        services.AddAuthorized<IOrganizationSignInService, OrganizationSignInService>();
         services.AddScoped<IFlowHandler, InvitationFlowHandler>();
 
         // Enterprise organizations (GU-69): a realm each, the first admin invited by email. The service checks who

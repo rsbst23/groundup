@@ -153,4 +153,6 @@ public static class AuthErrorCodes
     /// added again, whatever the join policy.
     /// </summary>
     public const string AccessRemoved = "ACCESS_REMOVED";
+    /// <summary>A setting only enterprise organizations have, asked of a standard one (422, GU-69 part 2).</summary>
+    public const string EnterpriseOnly = "ENTERPRISE_ONLY";
 }

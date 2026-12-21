@@ -154,7 +154,7 @@ It runs:
 - `IdentityProviderAlias` is checked for its format only. GroundUp does not ask Keycloak whether the provider exists: Keycloak shows its sign-in page when the hint names no provider, so a wrong alias degrades to the password page, never to a dead end.
 - The response also carries `consoleUrl` (`KeycloakAdminLinkBuilder`, `{public}/admin/{realm}/console/`).
 
-**The hint.** `AuthFlowService` adds `IdpHint = hostTenant.IdentityProviderAlias` to `AuthUrlRequest` for the `Login` and `Invitation` flows, unless the request asks for the password sign-in (`FlowInitiationRequest.PasswordSignIn`, from `GET /auth/login?passwordSignIn=true`). `AuthUrlBuilderService` puts `kc_idp_hint` in the pushed request (PAR). The first admin's acceptance gets no hint while registration is open, since they register a password account first. Keycloak 26 reads `kc_idp_hint` from the pushed request; the Keycloak integration test confirms it (R3).
+**The hint.** `AuthFlowService` adds `IdpHint = hostTenant.IdentityProviderAlias` to `AuthUrlRequest` for the `Login` and `Invitation` flows, unless the request asks for the password sign-in (`FlowInitiationRequest.PasswordSignIn`, from `GET /auth/login?passwordSignIn=true`). `AuthUrlBuilderService` puts `kc_idp_hint` in the pushed request (PAR) and in the authorization URL: Keycloak 26.3 ignores a pushed `kc_idp_hint`, as it does a pushed `prompt=create`, and the hint only chooses where the realm sends the browser (confirmed by the Keycloak integration test, R3; an unknown alias shows the realm's sign-in page). The first admin's registration gets no hint, since they register a password account first.
 
 ## 11. Project Tracker
 

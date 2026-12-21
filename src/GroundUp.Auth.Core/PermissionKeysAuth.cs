@@ -105,6 +105,12 @@ public static class PermissionKeysAuth
     /// <summary>Browse the catalogue of permissions (<c>auth.permissions.read</c>).</summary>
     public const string PermissionsRead = "auth.permissions.read";
 
+    // --- Sign-in of an enterprise organization (GU-69 part 2) ---
+    /// <summary>See who may join the enterprise organization at their first sign-in and its company sign-in (<c>auth.sign-in.read</c>).</summary>
+    public const string SignInRead = "auth.sign-in.read";
+    /// <summary>Change who may join the enterprise organization and its company sign-in (<c>auth.sign-in.update</c>).</summary>
+    public const string SignInUpdate = "auth.sign-in.update";
+
     // --- Settings (the strings are shared with the settings services, which cannot reference this project) ---
 
     /// <summary>Read settings at the scope the caller is in (<c>settings.read</c>).</summary>

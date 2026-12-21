@@ -89,6 +89,10 @@ public sealed class AuthController : ControllerBase
     /// organization; the callback refuses anyone who is not a System Admin (<c>SYSTEM_ADMIN_REQUIRED</c>).
     /// Not on an enterprise organization's host (404, GU-69 part 2).
     /// </param>
+    /// <param name="passwordSignIn">
+    /// On an enterprise organization's host whose company sign-in is named, true shows the realm's own sign-in page
+    /// instead (GU-69 part 2): for a password account, such as the first admin's when the company's provider fails.
+    /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>HTTP 200 with <c>{ redirectUrl }</c> pointing to the Keycloak authorization endpoint.</returns>
     [HttpPost("login")]
@@ -96,9 +100,11 @@ public sealed class AuthController : ControllerBase
         [FromQuery] bool forceLogin = false,
         [FromQuery] string? returnUrl = null,
         [FromQuery] bool system = false,
+        [FromQuery] bool passwordSignIn = false,
         CancellationToken cancellationToken = default)
     {
-        var request = new FlowInitiationRequest(system ? FlowType.SystemLogin : FlowType.Login, ForceLogin: forceLogin, ReturnUrl: returnUrl);
+        var request = new FlowInitiationRequest(
+            system ? FlowType.SystemLogin : FlowType.Login, ForceLogin: forceLogin, ReturnUrl: returnUrl, PasswordSignIn: passwordSignIn);
         var result = await _authFlowService.InitiateFlowAsync(request, HttpContext, cancellationToken);
 
         if (!result.Success)

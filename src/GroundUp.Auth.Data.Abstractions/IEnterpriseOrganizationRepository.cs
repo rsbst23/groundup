@@ -64,6 +64,9 @@ public interface IEnterpriseOrganizationRepository
     /// </summary>
     Task<IReadOnlyList<string>> ListTenantAdminIdentitiesAsync(Guid tenantId, string realmName, CancellationToken cancellationToken = default);
 
+    /// <summary>Sets an enterprise tenant's join policy and identity provider alias (GU-69 part 2). NotFound for others.</summary>
+    Task<OperationResult> UpdateSignInAsync(Guid tenantId, GroundUp.Auth.Core.Enums.JoinPolicy joinPolicy, string? identityProviderAlias, CancellationToken cancellationToken = default);
+
     /// <summary>Records that the tenant's realm closed registration; an earlier time already recorded stays.</summary>
     Task MarkRegistrationClosedAsync(Guid tenantId, DateTime closedAt, CancellationToken cancellationToken = default);
 

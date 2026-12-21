@@ -21,10 +21,15 @@ namespace GroundUp.Auth.Services;
 /// credentials even if its single sign-on session is still alive.
 /// </param>
 /// <param name="LoginHint">When set, appended as <c>login_hint</c> to pre-fill the email field.</param>
+/// <param name="IdentityProviderHint">
+/// When set, sent as <c>kc_idp_hint</c>: the realm sends the browser straight to that identity provider (an enterprise
+/// organization's company sign-in, GU-69 part 2) instead of showing its own sign-in page.
+/// </param>
 public sealed record AuthUrlRequest(
     string? RealmOverride,
     string RedirectUri,
     bool IsSignup = false,
     int? MaxAgeSeconds = null,
     bool ForceLogin = false,
-    string? LoginHint = null);
+    string? LoginHint = null,
+    string? IdentityProviderHint = null);

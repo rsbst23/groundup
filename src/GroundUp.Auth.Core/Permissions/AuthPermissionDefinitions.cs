@@ -3,8 +3,9 @@ using GroundUp.Auth.Core.Enums;
 namespace GroundUp.Auth.Core.Permissions;
 
 /// <summary>
-/// The 24 permissions of the auth module (GU-118): roles, the policies attached to them, members,
-/// invitations, join links, policies, the permission catalogue and delegation to the scopes below.
+/// The 26 permissions of the auth module (GU-118): roles, the policies attached to them, members,
+/// invitations, join links, policies, the permission catalogue, delegation to the scopes below, and an enterprise
+/// organization's sign-in (GU-69 part 2).
 /// Each says what it allows, where it shows up, what it does not include and what it is used with;
 /// the translator note gives a translator or an LLM the meaning of each term.
 /// The settings permissions are in <see cref="SettingsPermissionDefinitions"/>.
@@ -121,8 +122,19 @@ public sealed class AuthPermissionDefinitions : IPermissionDefinitionProvider
         // ---- Permission catalogue ----
         D(PermissionKeysAuth.PermissionsRead, "Read Permissions", PermissionAccessLevel.Read,
             "Lets someone browse the catalogue of permissions that policies can grant: each key, its name and description, and the module it belongs to. The policy editor's Available list uses it. Does not allow changing any policy (Update Policies).",
-            ListNote + "The \"catalogue\" is the list of every permission that exists; a \"module\" is the part of the product that defines a permission, such as auth or settings. " + KeyTerm)
+            ListNote + "The \"catalogue\" is the list of every permission that exists; a \"module\" is the part of the product that defines a permission, such as auth or settings. " + KeyTerm),
+
+        // ---- Sign-in of an enterprise organization (GU-69 part 2) ----
+        D(PermissionKeysAuth.SignInRead, "Read Sign-in Settings", PermissionAccessLevel.Read,
+            "Lets someone see how people sign in to an enterprise organization: who may join at their first sign-in (anyone the company's sign-in lets through, or invited people only), the company's sign-in that people are sent to, and the address of the organization's sign-in console. Opens the Sign-in page. Does not allow changing them (Update Sign-in Settings).",
+            ListNote + SignInTerm + KeyTerm),
+        D(PermissionKeysAuth.SignInUpdate, "Update Sign-in Settings", PermissionAccessLevel.PermissionsManagement,
+            "Lets someone change who may join an enterprise organization at their first sign-in, and which company sign-in people are sent to. A change applies to the next sign-in; members who already joined keep their access. Does not allow inviting people or giving roles. Usually held with Read Sign-in Settings.",
+            ListNote + SignInTerm + "\"Join\" means becoming a member at the first sign-in. " + KeyTerm,
+            PermissionKeysAuth.SignInRead)
     ];
+
+    private const string SignInTerm = "An \"enterprise organization\" signs its people in through its own company sign-in (for example Entra ID or Okta), on its own address. ";
 
     /// <inheritdoc />
     public IReadOnlyList<PermissionDefinition> GetDefinitions() => Definitions;
