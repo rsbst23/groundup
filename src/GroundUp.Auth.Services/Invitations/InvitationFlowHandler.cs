@@ -33,16 +33,13 @@ internal sealed class InvitationFlowHandler : IFlowHandler
     private readonly CallbackSessionGuard _sessionGuard;
     private readonly IAuthFlowStateService _authFlowStateService;
     private readonly IInvitationRepository _invitationRepository;
-    private readonly IUserTenantRepository _userTenantRepository;
     private readonly SignInUserResolver _userResolver;
-    private readonly RoleGrantPolicy _rolePolicy;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly InvitationAcceptor _acceptor;
     private readonly ISettingsService _settingsService;
     private readonly ITokenService _tokenService;
     private readonly IAuthCookieWriter _authCookieWriter;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly TenantContext _tenantContext;
-    private readonly ScopeAccessRevoker _accessRevoker;
     private readonly ILogger<InvitationFlowHandler> _logger;
 
     public InvitationFlowHandler(
@@ -51,16 +48,13 @@ internal sealed class InvitationFlowHandler : IFlowHandler
         CallbackSessionGuard sessionGuard,
         IAuthFlowStateService authFlowStateService,
         IInvitationRepository invitationRepository,
-        IUserTenantRepository userTenantRepository,
         SignInUserResolver userResolver,
-        RoleGrantPolicy rolePolicy,
-        IUnitOfWork unitOfWork,
+        InvitationAcceptor acceptor,
         ISettingsService settingsService,
         ITokenService tokenService,
         IAuthCookieWriter authCookieWriter,
         IHttpContextAccessor httpContextAccessor,
         TenantContext tenantContext,
-        ScopeAccessRevoker accessRevoker,
         ILogger<InvitationFlowHandler> logger)
     {
         _identityProviderService = identityProviderService;
@@ -68,16 +62,13 @@ internal sealed class InvitationFlowHandler : IFlowHandler
         _sessionGuard = sessionGuard;
         _authFlowStateService = authFlowStateService;
         _invitationRepository = invitationRepository;
-        _userTenantRepository = userTenantRepository;
         _userResolver = userResolver;
-        _rolePolicy = rolePolicy;
-        _unitOfWork = unitOfWork;
+        _acceptor = acceptor;
         _settingsService = settingsService;
         _tokenService = tokenService;
         _authCookieWriter = authCookieWriter;
         _httpContextAccessor = httpContextAccessor;
         _tenantContext = tenantContext;
-        _accessRevoker = accessRevoker;
         _logger = logger;
     }
 
@@ -160,76 +151,21 @@ internal sealed class InvitationFlowHandler : IFlowHandler
         // 5. Claim the pending user, or merge it into the signed-in existing user
         var user = await _userResolver.ResolveAsync(userInfo, state.Realm, invitation.UserId);
 
-        // 6. Already an active member: sign in, close the invitation, change no roles
-        var membership = await GetMembershipAsync(user.Id, tenantId);
-        if (membership is { Status: MembershipStatus.Active })
+        // 6-10. Accept (an Active member only closes the invitation), the tenant's session lifetime checked before
+        //       anything changes; then sign in
+        var acceptance = await _acceptor.AcceptAsync(
+            invitation, user.Id, () => _sessionGuard.CheckAsync(authTime, tenantId));
+        if (acceptance.Refusal is { } refusal)
         {
-            await _invitationRepository.TryAcceptAsync(invitation.Id, user.Id);
-            await PublishAcceptedAsync(invitation, user.Id, alreadyMember: true);
-            return await SignInAsync(state.Id, user.Id, tenantId, authTime, tokenResponse.IdToken, alreadyMember: true);
-        }
-
-        // 7. The creator must still be allowed to grant the role. Not for a first admin (GU-69): its creator, a System
-        // Admin or a self-service creator, is not a member of the organization, and the organization made the grant itself
-        var role = await _rolePolicy.FindAssignableInTenantAsync(invitation.RoleId, invitation.TenantId);
-        var grantCheck = invitation.Kind == InvitationKind.FirstAdmin
-            ? OperationResult.Ok()
-            : role.Success && role.Data is not null
-                ? await _rolePolicy.CheckAsync(invitation.CreatedByUserId, user.Id, role.Data, RoleChange.Assign, RoleAssignmentSource.Invitation)
-                : OperationResult.NotFound();
-        if (!grantCheck.Success)
-        {
-            _logger.LogInformation(
-                "Invitation {InvitationId} refused: its creator may no longer grant role {RoleId}", invitation.Id, invitation.RoleId);
-            return await FailAsync(state.Id, AuthErrorCodes.InvitationNoLongerValid,
-                "This invitation is no longer valid. Ask the organization to send a new one.", 403);
-        }
-
-        // 8. The tenant's session lifetime, before anything changes
-        if (await _sessionGuard.CheckAsync(authTime, tenantId) is { } tenantCapReached)
-        {
-            return tenantCapReached;
-        }
-
-        // 9. Accept and activate, together
-        if (membership is null)
-        {
-            return await FailAsync(state.Id, AuthErrorCodes.InvitationNoLongerValid, "This invitation is no longer valid.", 410);
-        }
-
-        OperationResult transaction;
-        try
-        {
-            transaction = await _unitOfWork.ExecuteInTransactionAsync(async ct =>
+            if (refusal.ErrorCode is { } code)
             {
-                // Of two concurrent acceptances only one gets past this (Requirement 7.4)
-                if (!await _invitationRepository.TryAcceptAsync(invitation.Id, user.Id, ct))
-                {
-                    throw new InvitationAlreadyUsedException();
-                }
+                await _authFlowStateService.MarkFailedAsync(state.Id, code);
+            }
 
-                var activated = await _userTenantRepository.ReactivateMembershipAsync(user.Id, tenantId, ct);
-                if (!activated.Success)
-                {
-                    throw new InvalidOperationException($"Activating the membership failed: {activated.Message}");
-                }
-            });
-        }
-        catch (InvitationAlreadyUsedException)
-        {
-            return await FailAsync(state.Id, AuthErrorCodes.InvitationAlreadyUsed, "This invitation has already been used.", 410);
+            return refusal;
         }
 
-        if (!transaction.Success)
-        {
-            return await FailAsync(state.Id, "INVITATION_ACCEPT_FAILED", "The invitation could not be accepted. Please try again.", 500);
-        }
-
-        // 10. After commit: the roles now count; sign in
-        _accessRevoker.EvictPermissions(user.Id, tenantId);
-        await PublishAcceptedAsync(invitation, user.Id, alreadyMember: false);
-        _logger.LogInformation("Invitation {InvitationId} accepted by user {UserId}", invitation.Id, user.Id);
-        return await SignInAsync(state.Id, user.Id, tenantId, authTime, tokenResponse.IdToken, alreadyMember: false);
+        return await SignInAsync(state.Id, user.Id, tenantId, authTime, tokenResponse.IdToken, acceptance.AlreadyMember);
     }
 
     private async Task<FlowResult> SignInAsync(
@@ -261,24 +197,6 @@ internal sealed class InvitationFlowHandler : IFlowHandler
         return FlowResult.Error(errorCode, message, status);
     }
 
-    private Task PublishAcceptedAsync(InvitationDto invitation, Guid userId, bool alreadyMember)
-        => _accessRevoker.PublishSafelyAsync(
-            new InvitationAccepted
-            {
-                InvitationId = invitation.Id,
-                AlreadyMember = alreadyMember,
-                Kind = invitation.Kind,
-                TenantId = invitation.TenantId,
-                UserId = userId
-            },
-            CancellationToken.None);
-
-    private async Task<UserTenantDto?> GetMembershipAsync(Guid userId, Guid tenantId)
-    {
-        var memberships = await _userTenantRepository.GetAllMembershipsForUserAsync(userId);
-        return memberships.Success ? memberships.Data?.FirstOrDefault(m => m.TenantId == tenantId) : null;
-    }
-
     private async Task<bool> RequiresVerifiedEmailAsync()
     {
         try
@@ -299,5 +217,4 @@ internal sealed class InvitationFlowHandler : IFlowHandler
            && userInfo.Attributes.TryGetValue(EmailVerifiedAttribute, out var value)
            && string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
 
-    private sealed class InvitationAlreadyUsedException : Exception;
 }

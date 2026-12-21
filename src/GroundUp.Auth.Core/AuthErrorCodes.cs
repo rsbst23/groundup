@@ -148,4 +148,11 @@ public static class AuthErrorCodes
     /// GU-69 part 2).
     /// </summary>
     public const string WrongRealm = "WRONG_REALM";
+    /// <summary>
+    /// A sign-in on an enterprise organization's host by someone an admin removed from it (403, GU-69 part 2): they are not
+    /// added again, whatever the join policy.
+    /// </summary>
+    public const string AccessRemoved = "ACCESS_REMOVED";
+    /// <summary>A setting only enterprise organizations have, asked of a standard one (422, GU-69 part 2).</summary>
+    public const string EnterpriseOnly = "ENTERPRISE_ONLY";
 }

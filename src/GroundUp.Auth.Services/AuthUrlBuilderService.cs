@@ -104,6 +104,12 @@ public sealed class AuthUrlBuilderService : IAuthUrlBuilder
             parameters["login_hint"] = request.LoginHint;
         }
 
+        // GU-69 part 2: straight to the enterprise organization's company sign-in
+        if (!string.IsNullOrWhiteSpace(request.IdentityProviderHint))
+        {
+            parameters["kc_idp_hint"] = request.IdentityProviderHint;
+        }
+
         // The identity provider re-authenticates a session older than this and must return
         // auth_time, so a silent single sign-on cannot outlive the absolute session lifetime.
         if (request.MaxAgeSeconds is > 0)
@@ -126,6 +132,13 @@ public sealed class AuthUrlBuilderService : IAuthUrlBuilder
         if (request.IsSignup)
         {
             authorizationUrl += "&prompt=create";
+        }
+
+        // The provider hint too only chooses where the realm sends the browser, so it is safe in the URL; there it
+        // works whether or not Keycloak reads it from the pushed request (design R3)
+        if (!string.IsNullOrWhiteSpace(request.IdentityProviderHint))
+        {
+            authorizationUrl += $"&kc_idp_hint={Uri.EscapeDataString(request.IdentityProviderHint)}";
         }
 
         var result = new AuthUrlResult(

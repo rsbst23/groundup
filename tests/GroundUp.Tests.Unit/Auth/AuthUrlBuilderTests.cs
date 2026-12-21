@@ -70,6 +70,26 @@ public sealed class AuthUrlBuilderTests
     }
 
     [Fact]
+    public async Task BuildAuthorizationUrlAsync_IdentityProviderHint_IsPushedAndInTheUrl()
+    {
+        // GU-69 part 2: Keycloak 26.3 reads kc_idp_hint from the URL only, so it is in both (design R3)
+        var result = await _sut.BuildAuthorizationUrlAsync(new AuthUrlRequest("bigco-realm", Callback, IdentityProviderHint: "corp entra"));
+
+        var query = System.Web.HttpUtility.ParseQueryString(new Uri(result.Data!.AuthorizationUrl).Query);
+        query["kc_idp_hint"].Should().Be("corp entra");
+        _pushed.For(result.Data.AuthorizationUrl)["kc_idp_hint"].Should().Be("corp entra");
+    }
+
+    [Fact]
+    public async Task BuildAuthorizationUrlAsync_NoIdentityProviderHint_SendsNone()
+    {
+        var result = await _sut.BuildAuthorizationUrlAsync(new AuthUrlRequest("bigco-realm", Callback));
+
+        result.Data!.AuthorizationUrl.Should().NotContain("kc_idp_hint");
+        _pushed.For(result.Data.AuthorizationUrl).Should().NotContainKey("kc_idp_hint");
+    }
+
+    [Fact]
     public async Task BuildAuthorizationUrlAsync_PushRefused_ReturnsTheFailure_AndNoUrl()
     {
         _identityProvider

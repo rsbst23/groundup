@@ -773,8 +773,8 @@ Every permission key reads `module.resource.operation` (`auth.roles.update`), or
 
 ### 12.2 A whole module by access level (Alice)
 1. Pick **Module** `auth`. **Expected:** three buttons, **Read only**, **Read and write**, **Full access**, and the **Resource** filter lists the resources of `auth`.
-2. **Read only**. **Expected:** "Read 6 · Write 1 · Permissions management 0" (every Read key of `auth`; the one Write key stays).
-3. **Read and write**, then **Full access**. **Expected:** Write 11, then Permissions management 7. Nothing is saved: **Discard** returns to "2 allowed · 0 denied".
+2. **Read only**. **Expected:** "Read 7 · Write 1 · Permissions management 0" (every Read key of `auth`; the one Write key stays).
+3. **Read and write**, then **Full access**. **Expected:** Write 11, then Permissions management 8. Nothing is saved: **Discard** returns to "2 allowed · 0 denied".
 
 ### 12.3 Add all N matching (Alice)
 1. Clear the search. Pick **Resource** `roles` and **Access level** `Write`. **Expected:** the table lists Create, Update and Delete Roles, and the button says **Add all 3 matching ›**.

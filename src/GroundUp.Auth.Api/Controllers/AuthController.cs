@@ -73,6 +73,26 @@ public sealed class AuthController : ControllerBase
     }
 
     /// <summary>
+    /// How to sign in on this host (GU-69 part 2), for a sign-in page before anyone is signed in: the organization the
+    /// host names, whether it is an enterprise organization (its own realm: sign-in and invitations only, no sign-up
+    /// and no System sign-in), and whether sign-in goes straight to the company's sign-in (so a page offers the
+    /// password sign-in as the other way). The provider's alias itself is not shown.
+    /// </summary>
+    /// <returns>HTTP 200 with <c>{ organizationName, enterprise, companySignIn }</c>.</returns>
+    [HttpGet("host")]
+    public IActionResult HostSignIn()
+    {
+        var tenant = HttpContext.RequestServices?.GetService<HostResolvedTenant>()?.Tenant;
+        var enterprise = !string.IsNullOrEmpty(tenant?.RealmName);
+        return Ok(new
+        {
+            organizationName = tenant?.Name,
+            enterprise,
+            companySignIn = enterprise && !string.IsNullOrEmpty(tenant!.IdentityProviderAlias)
+        });
+    }
+
+    /// <summary>
     /// Initiates the standard login flow. Returns the Keycloak authorization URL as JSON
     /// for the client to navigate to.
     /// </summary>
@@ -89,6 +109,10 @@ public sealed class AuthController : ControllerBase
     /// organization; the callback refuses anyone who is not a System Admin (<c>SYSTEM_ADMIN_REQUIRED</c>).
     /// Not on an enterprise organization's host (404, GU-69 part 2).
     /// </param>
+    /// <param name="passwordSignIn">
+    /// On an enterprise organization's host whose company sign-in is named, true shows the realm's own sign-in page
+    /// instead (GU-69 part 2): for a password account, such as the first admin's when the company's provider fails.
+    /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>HTTP 200 with <c>{ redirectUrl }</c> pointing to the Keycloak authorization endpoint.</returns>
     [HttpPost("login")]
@@ -96,9 +120,11 @@ public sealed class AuthController : ControllerBase
         [FromQuery] bool forceLogin = false,
         [FromQuery] string? returnUrl = null,
         [FromQuery] bool system = false,
+        [FromQuery] bool passwordSignIn = false,
         CancellationToken cancellationToken = default)
     {
-        var request = new FlowInitiationRequest(system ? FlowType.SystemLogin : FlowType.Login, ForceLogin: forceLogin, ReturnUrl: returnUrl);
+        var request = new FlowInitiationRequest(
+            system ? FlowType.SystemLogin : FlowType.Login, ForceLogin: forceLogin, ReturnUrl: returnUrl, PasswordSignIn: passwordSignIn);
         var result = await _authFlowService.InitiateFlowAsync(request, HttpContext, cancellationToken);
 
         if (!result.Success)

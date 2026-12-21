@@ -50,7 +50,7 @@ public sealed class DefaultPermissionSeederTests : IDisposable
         await Create(catalog).SeedAsync();
 
         var keys = await _dbContext.Permissions.Select(p => p.Key).ToListAsync();
-        Assert.Equal(30, keys.Count);
+        Assert.Equal(32, keys.Count);
         Assert.Equal(catalog.All.Select(d => d.Key).Order(), keys.Order());
     }
 
@@ -98,7 +98,7 @@ public sealed class DefaultPermissionSeederTests : IDisposable
         await sut.SeedAsync();
         await sut.SeedAsync();
 
-        Assert.Equal(30, await _dbContext.Permissions.CountAsync());
+        Assert.Equal(32, await _dbContext.Permissions.CountAsync());
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public sealed class DefaultPermissionSeederTests : IDisposable
         Assert.Equal("members", row.Resource);
         Assert.Equal(PermissionAccessLevel.Read, row.AccessLevel);
         Assert.Empty(row.Requires);
-        Assert.Equal(30, await _dbContext.Permissions.CountAsync());
+        Assert.Equal(32, await _dbContext.Permissions.CountAsync());
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class DefaultPermissionSeederTests : IDisposable
 
         await Create(catalog).SeedAsync();
 
-        Assert.Equal(31, await _dbContext.Permissions.CountAsync());
+        Assert.Equal(33, await _dbContext.Permissions.CountAsync());
         Assert.Equal("orders", (await _dbContext.Permissions.SingleAsync(p => p.Key == "orders.read")).Module);
     }
 

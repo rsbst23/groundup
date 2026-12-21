@@ -38,6 +38,7 @@ internal sealed class LoginFlowHandler : IFlowHandler
     private readonly TenantContext _tenantContext;
     private readonly ILogger<LoginFlowHandler> _logger;
     private readonly IPermissionService? _permissions;
+    private readonly Enterprise.EnterpriseSignIn _enterpriseSignIn;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LoginFlowHandler"/> class.
@@ -57,8 +58,10 @@ internal sealed class LoginFlowHandler : IFlowHandler
         IHttpContextAccessor httpContextAccessor,
         TenantContext tenantContext,
         ILogger<LoginFlowHandler> logger,
+        Enterprise.EnterpriseSignIn enterpriseSignIn,
         IPermissionService? permissions = null)
     {
+        _enterpriseSignIn = enterpriseSignIn;
         _permissions = permissions;
         _identityProviderService = identityProviderService;
         _idTokenValidator = idTokenValidator;
@@ -195,8 +198,8 @@ internal sealed class LoginFlowHandler : IFlowHandler
 
     /// <summary>
     /// Sign-in on an enterprise organization's host (GU-69 part 2): the flow must have gone through the organization's
-    /// realm; the user is looked up in that realm without being created; an Active member is signed in. Anyone else
-    /// is refused and nothing is written (the join policy comes in task 6 of the spec).
+    /// realm; who gets in is <see cref="Enterprise.EnterpriseSignIn"/>'s decision (its membership, a pending invitation, the join
+    /// policy), then the session is the organization's.
     /// </summary>
     private async Task<FlowResult> HandleEnterpriseHostAsync(
         ExternalUserInfo userInfo, TenantDto hostTenant, AuthFlowStateDto state, string? idToken, DateTimeOffset authTime)
@@ -208,21 +211,14 @@ internal sealed class LoginFlowHandler : IFlowHandler
             return FlowResult.Error(AuthErrorCodes.WrongRealm, "This sign-in is for another organization. Please sign in again.", httpStatus: 400);
         }
 
-        var user = await _userResolver.FindAsync(userInfo, hostTenant.RealmName);
-        var membership = user is null
-            ? null
-            : (await _userTenantRepository.GetAllMembershipsForUserAsync(user.Id)).Data?
-                .FirstOrDefault(m => m.TenantId == hostTenant.Id && m.IsActive);
-        if (user is null || membership is null)
+        var join = await _enterpriseSignIn.JoinAsync(userInfo, hostTenant, () => _sessionGuard.CheckAsync(authTime, hostTenant.Id));
+        if (join.Refusal is { } refusal)
         {
-            _logger.LogInformation(
-                "Enterprise sign-in refused ({ErrorCode}) in tenant {TenantId} for user {UserId}",
-                AuthErrorCodes.InvitationRequired, hostTenant.Id, user?.Id);
-            return FlowResult.Error(AuthErrorCodes.InvitationRequired,
-                $"{hostTenant.Name} lets in invited people only. Ask an administrator to invite you.", httpStatus: 403);
+            return refusal;
         }
 
-        return await HandleHostPinnedAsync(user, [membership], hostTenant, idToken, authTime);
+        var membership = new UserTenantDto(Guid.Empty, join.User!.Id, hostTenant.Id, join.User.ExternalUserId, MembershipStatus.Active);
+        return await HandleHostPinnedAsync(join.User, [membership], hostTenant, idToken, authTime);
     }
 
     /// <summary>

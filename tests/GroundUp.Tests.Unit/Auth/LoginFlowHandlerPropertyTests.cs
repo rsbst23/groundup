@@ -153,7 +153,8 @@ public sealed class LoginFlowHandlerPropertyTests
             GroundUp.Tests.Unit.Auth.TestHelpers.FlowHandlerTestDoubles.DefaultRoleAssigner(),
             httpContextAccessor,
             new GroundUp.Core.TenantContext(),
-            logger);
+            logger,
+            GroundUp.Tests.Unit.Auth.TestHelpers.FlowHandlerTestDoubles.EnterpriseSignIn(userRepository, userTenantRepository));
 
         return (handler, authCookieWriter);
     }

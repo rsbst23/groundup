@@ -24,6 +24,12 @@ public interface IInvitationRepository
     Task<OperationResult<InvitationDto>> GetByIdAnyTenantAsync(Guid invitationId, CancellationToken cancellationToken = default);
 
     /// <summary>Finds an invitation by the hash of its token, in any tenant.</summary>
+    /// <summary>
+    /// The user's newest Pending, unexpired invitation in the tenant, or null (GU-69 part 2: accepted at sign-in on an
+    /// enterprise organization's host when the user's verified email claimed its pending user).
+    /// </summary>
+    Task<InvitationDto?> GetPendingForUserAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken = default);
+
     Task<OperationResult<InvitationDto>> GetByTokenHashAsync(string tokenHash, CancellationToken cancellationToken = default);
 
     /// <summary>Lists the tenant's invitations, newest first unless sorted. Sort: <c>email</c>, <c>roleName</c>, <c>status</c>, <c>expiresAt</c>, <c>createdAt</c>; filter: <c>status</c> (as shown, so Expired finds Pending invitations past their expiry), <c>roleId</c>; search: email. Other fields are ignored.</summary>

@@ -46,11 +46,18 @@ export async function getMyTenants(signal?: AbortSignal): Promise<MyTenantDto[]>
  * POST /auth/login. `returnUrl` is where the callback sends the browser afterwards (GU-87);
  * `forceLogin` makes Keycloak ask for the password even with a live session.
  */
-export async function login(options: { returnUrl: string; forceLogin?: boolean; system?: boolean }): Promise<SignInStartDto> {
+export async function login(options: {
+  returnUrl: string;
+  forceLogin?: boolean;
+  system?: boolean;
+  passwordSignIn?: boolean;
+}): Promise<SignInStartDto> {
   const path = withQuery('/auth/login', {
     forceLogin: options.forceLogin ? 'true' : undefined,
-    // GU-117: a System Admin's sign-in through the shared realm, whatever the host
+    // GU-117: a System Admin's sign-in through the shared realm (not on an enterprise organization's host)
     system: options.system ? 'true' : undefined,
+    // GU-69 part 2: the realm's own sign-in page instead of the company's
+    passwordSignIn: options.passwordSignIn ? 'true' : undefined,
     returnUrl: options.returnUrl,
   });
   return (await apiFetch<SignInStartDto>(path, { method: 'POST' })).data;
@@ -102,4 +109,18 @@ export async function leaveTenant(tenantId: string): Promise<LeaveTenantResultDt
 /** POST /auth/logout: clears the app's cookies and returns Keycloak's end-session address. */
 export async function logout(): Promise<LogoutResultDto> {
   return (await apiFetch<LogoutResultDto>('/auth/logout', { method: 'POST' })).data;
+}
+
+/** GET /auth/host (GU-69 part 2): how to sign in on this host, before anyone is signed in. */
+export interface HostSignInDto {
+  /** The organization this host names, or null on the shared host. */
+  organizationName: string | null;
+  /** An enterprise organization's host: its own sign-in and invitations only (no sign-up, no System sign-in). */
+  enterprise: boolean;
+  /** Sign-in goes straight to the company's sign-in, so the password sign-in is the other way. */
+  companySignIn: boolean;
+}
+
+export async function getHostSignIn(signal?: AbortSignal): Promise<HostSignInDto> {
+  return (await apiFetch<HostSignInDto>('/auth/host', { signal, scope: null })).data;
 }

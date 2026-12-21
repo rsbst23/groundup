@@ -273,6 +273,39 @@ public sealed class AuthFlowServiceTests
     }
 
     [Theory]
+    [InlineData(FlowType.Login, false, false, "corp")]
+    [InlineData(FlowType.Invitation, false, false, "corp")]
+    [InlineData(FlowType.Login, true, false, null)]
+    [InlineData(FlowType.Invitation, false, true, null)]
+    public async Task InitiateFlowAsync_EnterpriseHostWithACompanySignIn_SendsTheHint_UnlessPasswordSignInOrRegistration(
+        FlowType flowType, bool passwordSignIn, bool register, string? expectedHint)
+    {
+        // GU-69 part 2: staff go straight to their company's sign-in; the password sign-in and the first admin's
+        // registration are the realm's own pages
+        _hostResolvedTenant.Tenant = CreateEnterpriseTenant("bigco-realm") with { IdentityProviderAlias = "corp" };
+        SetupSuccessfulUrlBuild();
+        SetupSuccessfulStateCreation();
+
+        await _sut.InitiateFlowAsync(new FlowInitiationRequest(flowType, PasswordSignIn: passwordSignIn, Register: register), CreateHttpContext());
+
+        await _authUrlBuilder.Received(1).BuildAuthorizationUrlAsync(
+            Arg.Is<AuthUrlRequest>(r => r.IdentityProviderHint == expectedHint), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task InitiateFlowAsync_EnterpriseHostWithoutACompanySignIn_SendsNoHint()
+    {
+        _hostResolvedTenant.Tenant = CreateEnterpriseTenant("bigco-realm");
+        SetupSuccessfulUrlBuild();
+        SetupSuccessfulStateCreation();
+
+        await _sut.InitiateFlowAsync(new FlowInitiationRequest(FlowType.Login), CreateHttpContext());
+
+        await _authUrlBuilder.Received(1).BuildAuthorizationUrlAsync(
+            Arg.Is<AuthUrlRequest>(r => r.IdentityProviderHint == null), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
     [InlineData(FlowType.SystemLogin)]
     [InlineData(FlowType.NewOrganization)]
     public async Task InitiateFlowAsync_FlowOnStandardOrganizationsHost_IsNotRefused(FlowType flowType)

@@ -46,12 +46,12 @@ test.describe.serial('Part 12: permission keys and the policy editor', () => {
     const available = page.getByRole('heading', { name: 'Available' }).locator('..');
     await pickOption(page, available, 'Module', 'auth');
     await available.getByRole('button', { name: 'Read only' }).click();
-    // The six Read keys of auth; the one Write key already in the policy stays
-    await expect(summary()).toContainText('Read 6 · Write 1 · Permissions management 0');
+    // The seven Read keys of auth (GU-69 part 2 added Read Sign-in Settings); the one Write key already in the policy stays
+    await expect(summary()).toContainText('Read 7 · Write 1 · Permissions management 0');
     await available.getByRole('button', { name: 'Read and write' }).click();
-    await expect(summary()).toContainText('Read 6 · Write 11 · Permissions management 0');
+    await expect(summary()).toContainText('Read 7 · Write 11 · Permissions management 0');
     await available.getByRole('button', { name: 'Full access' }).click();
-    await expect(summary()).toContainText('Read 6 · Write 11 · Permissions management 7');
+    await expect(summary()).toContainText('Read 7 · Write 11 · Permissions management 8');
     // Nothing is saved until Save: Discard goes back to the saved policy
     await page.getByRole('button', { name: 'Discard' }).click();
     await expect(summary()).toContainText('2 allowed · 0 denied');

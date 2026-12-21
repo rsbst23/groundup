@@ -60,16 +60,19 @@ public sealed class InvitationFlowHandlerTests
             FlowHandlerTestDoubles.SessionGuard(),
             _flowStates,
             _invitations,
-            _userTenants,
             FlowHandlerTestDoubles.UserResolver(_users),
-            new RoleGrantPolicy(Substitute.For<IUserRoleRepository>(), GroundUp.Tests.Unit.Auth.TestHelpers.RoleRepositoryStubs.WithoutGrants(_roles).WithScopedRoles(), Substitute.For<IPermissionService>(), GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Chains(), GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Registry(), []),
-            Substitute.For<IUnitOfWork>(),
+            new InvitationAcceptor(
+                _invitations,
+                _userTenants,
+                new RoleGrantPolicy(Substitute.For<IUserRoleRepository>(), GroundUp.Tests.Unit.Auth.TestHelpers.RoleRepositoryStubs.WithoutGrants(_roles).WithScopedRoles(), Substitute.For<IPermissionService>(), GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Chains(), GroundUp.Tests.Unit.Auth.TestHelpers.ScopeStubs.Registry(), []),
+                Substitute.For<IUnitOfWork>(),
+                FlowHandlerTestDoubles.AccessRevoker(),
+                NullLogger<InvitationAcceptor>.Instance),
             _settings,
             Substitute.For<ITokenService>(),
             Substitute.For<IAuthCookieWriter>(),
             Substitute.For<IHttpContextAccessor>(),
             tenantContext,
-            FlowHandlerTestDoubles.AccessRevoker(),
             NullLogger<InvitationFlowHandler>.Instance);
     }
 

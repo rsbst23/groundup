@@ -23,6 +23,10 @@ namespace GroundUp.Auth.Services;
 /// <param name="Register">
 /// When true, the identity provider opens its registration page (<c>prompt=create</c>), as for sign-up flows.
 /// </param>
+/// <param name="PasswordSignIn">
+/// When true on an enterprise organization's host, the realm's own sign-in page is shown instead of the company's
+/// identity provider (GU-69 part 2): the way back when the provider is misconfigured or down.
+/// </param>
 public sealed record FlowInitiationRequest(
     FlowType FlowType,
     string? OrganizationName = null,
@@ -31,4 +35,5 @@ public sealed record FlowInitiationRequest(
     Guid? InvitationId = null,
     Guid? JoinLinkId = null,
     string? LoginHint = null,
-    bool Register = false);
+    bool Register = false,
+    bool PasswordSignIn = false);

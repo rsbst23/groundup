@@ -104,13 +104,21 @@ public sealed class AuthFlowService : IAuthFlowService
             ? await _sessionPolicyProvider.GetPolicyForTenantAsync(tenant.Id, cancellationToken)
             : await _sessionPolicyProvider.GetSystemPolicyAsync(cancellationToken);
 
+        // GU-69 part 2: on an enterprise host, straight to the company's sign-in when one is named; not for a
+        // registration (the first admin's password account) or when the person asked for the password sign-in
+        var identityProviderHint = tenant is { RealmName: not null, IdentityProviderAlias: { Length: > 0 } alias }
+                                   && !isSignup && !request.PasswordSignIn
+            ? alias
+            : null;
+
         var urlRequest = new AuthUrlRequest(
             realmOverride,
             redirectUri,
             IsSignup: isSignup,
             MaxAgeSeconds: (int)policy.AbsoluteLifetime.TotalSeconds,
             ForceLogin: request.ForceLogin,
-            LoginHint: request.LoginHint);
+            LoginHint: request.LoginHint,
+            IdentityProviderHint: identityProviderHint);
         var urlResult = await _authUrlBuilder.BuildAuthorizationUrlAsync(urlRequest, cancellationToken);
 
         if (!urlResult.Success)

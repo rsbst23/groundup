@@ -214,6 +214,21 @@ public sealed class EnterpriseOrganizationRepository : IEnterpriseOrganizationRe
             .ToListAsync(cancellationToken);
 
     /// <inheritdoc />
+    public async Task<OperationResult> UpdateSignInAsync(
+        Guid tenantId, JoinPolicy joinPolicy, string? identityProviderAlias, CancellationToken cancellationToken = default)
+    {
+        var now = DateTime.UtcNow;
+        var updated = await EnterpriseTenants
+            .Where(t => t.Id == tenantId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(t => t.JoinPolicy, joinPolicy)
+                .SetProperty(t => t.IdentityProviderAlias, identityProviderAlias)
+                .SetProperty(t => t.UpdatedAt, now),
+                cancellationToken);
+        return updated == 1 ? OperationResult.Ok() : OperationResult.NotFound("Enterprise organization not found.");
+    }
+
+    /// <inheritdoc />
     public async Task MarkRegistrationClosedAsync(Guid tenantId, DateTime closedAt, CancellationToken cancellationToken = default)
         // ExecuteUpdate: only this column, whatever else a concurrent request changes on the row
         => await _context.Set<Tenant>().IgnoreQueryFilters()
