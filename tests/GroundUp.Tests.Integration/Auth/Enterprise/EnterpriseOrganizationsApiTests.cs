@@ -89,6 +89,8 @@ public sealed class EnterpriseOrganizationsApiTests : AuthFlowTestBase, IAsyncLi
         (await context.Users.AsNoTracking().SingleAsync(u => u.Id == invitation.UserId)).RealmName.Should().Be(tenant.RealmName);
         Fixture.InvitationEmails.LatestFor(invitation.Id).AcceptUrl
             .Should().StartWith($"https://{slug}.{AuthFlowTestFixture.TestDefaultDomain}/invite/");
+        // The creator gets the same link to pass on (GU-69 part 3)
+        data.GetProperty("firstAdminAcceptUrl").GetString().Should().Be(Fixture.InvitationEmails.LatestFor(invitation.Id).AcceptUrl);
         await _fixture.MockProvisioner.Received(1).CreateRealmAsync(
             Arg.Is<EnterpriseRealmSpec>(s => s.RealmName == tenant.RealmName), Arg.Any<CancellationToken>());
     }
@@ -246,16 +248,24 @@ public sealed class EnterpriseOrganizationsApiTests : AuthFlowTestBase, IAsyncLi
         var tenantId = (await GetTenantBySlugAsync(slug))!.Id;
         var path = $"/api/organizations/enterprise/{tenantId}/first-admin-invitation";
 
-        (await Client.SendAsync(CreateBearerRequest(HttpMethod.Post, $"{path}/resend", token))).StatusCode.Should().Be(HttpStatusCode.OK);
+        var resent = await Client.SendAsync(CreateBearerRequest(HttpMethod.Post, $"{path}/resend", token));
+        resent.StatusCode.Should().Be(HttpStatusCode.OK);
+        var resentData = JsonDocument.Parse(await resent.Content.ReadAsStringAsync()).RootElement.GetProperty("data");
+        resentData.GetProperty("acceptUrl").GetString().Should()
+            .Be(Fixture.InvitationEmails.LatestFor(resentData.GetProperty("invitation").GetProperty("id").GetGuid()).AcceptUrl);
         (await Client.SendAsync(CreateBearerRequest(HttpMethod.Post, $"{path}/revoke", token))).StatusCode.Should().Be(HttpStatusCode.OK);
         var again = CreateBearerRequest(HttpMethod.Post, path, token);
         again.Content = JsonContent.Create(new FirstAdminInvitationRequestDto($"next-{slug}@acme.example"));
         var invited = await Client.SendAsync(again);
 
         invited.StatusCode.Should().Be(HttpStatusCode.Created);
+        JsonDocument.Parse(await invited.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("acceptUrl").GetString()
+            .Should().StartWith($"https://{slug}.{AuthFlowTestFixture.TestDefaultDomain}/invite/");
         var latest = await Client.SendAsync(CreateBearerRequest(HttpMethod.Get, path, token));
-        JsonDocument.Parse(await latest.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("email").GetString()
+        var latestBody = await latest.Content.ReadAsStringAsync();
+        JsonDocument.Parse(latestBody).RootElement.GetProperty("data").GetProperty("email").GetString()
             .Should().Be($"next-{slug}@acme.example");
+        latestBody.Should().NotContain("acceptUrl", "a read never carries the link");
     }
 
     [Fact]

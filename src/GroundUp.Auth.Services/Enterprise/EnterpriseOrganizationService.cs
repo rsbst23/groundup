@@ -225,14 +225,14 @@ internal sealed class EnterpriseOrganizationService : IEnterpriseOrganizationSer
         // After Active only, so a failure before this point sends nothing and publishes nothing (G1)
         await _grants.PublishGrantedAsync(firstAdmin.Grant, cancellationToken);
         var acceptUrl = OrganizationAddress.AcceptUrlOf(configuration.Data.AcceptUrlTemplate, configuration.Data.PublicUrl, slug);
-        var sent = await _firstAdmins.SendAsync(firstAdmin.Invitation, firstAdmin.Token, tenant, acceptUrl, cancellationToken);
+        var (sent, firstAdminLink) = await _firstAdmins.SendAsync(firstAdmin.Invitation, firstAdmin.Token, tenant, acceptUrl, cancellationToken);
 
         _logger.LogInformation(
             "Enterprise organization {TenantId} created by {CallerId}: realm {RealmName}, first-admin invitation {InvitationId}",
             tenant.Id, caller.Data!.UserId, realmName, firstAdmin.Invitation.Id);
 
         return OperationResult<EnterpriseOrganizationDto>.Ok(
-            new EnterpriseOrganizationDto(tenant.Id, name, slug, OrganizationAddress.OriginOf(configuration.Data.PublicUrl, slug), email, sent),
+            new EnterpriseOrganizationDto(tenant.Id, name, slug, OrganizationAddress.OriginOf(configuration.Data.PublicUrl, slug), email, sent, firstAdminLink),
             statusCode: 201);
     }
 
@@ -271,19 +271,19 @@ internal sealed class EnterpriseOrganizationService : IEnterpriseOrganizationSer
     }
 
     /// <inheritdoc />
-    public async Task<OperationResult<InvitationDto>> ResendFirstAdminInvitationAsync(Guid tenantId, CancellationToken cancellationToken = default)
+    public async Task<OperationResult<SentInvitationDto>> ResendFirstAdminInvitationAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
         var context = await GetInvitationContextAsync(tenantId, cancellationToken);
         if (!context.Success)
         {
-            return context.AsFailure<InvitationDto>();
+            return context.AsFailure<SentInvitationDto>();
         }
 
         var (tenant, configuration) = context.Data!;
         var existing = await _repository.GetFirstAdminInvitationAsync(tenantId, cancellationToken);
         if (!existing.Success || existing.Data is not { Status: InvitationStatus.Pending or InvitationStatus.Expired } invitation)
         {
-            return OperationResult<InvitationDto>.Fail("The organization has no pending first-admin invitation.", 409, ErrorCodes.Conflict);
+            return OperationResult<SentInvitationDto>.Fail("The organization has no pending first-admin invitation.", 409, ErrorCodes.Conflict);
         }
 
         var token = OpaqueToken.Create();
@@ -292,15 +292,15 @@ internal sealed class EnterpriseOrganizationService : IEnterpriseOrganizationSer
             tenantId, invitation.Id, OpaqueToken.Hash(token), expiresAt, _currentUser.UserId, cancellationToken);
         if (!reissued.Success)
         {
-            return reissued.AsFailure<InvitationDto>();
+            return reissued.AsFailure<SentInvitationDto>();
         }
 
         var updated = (await _repository.GetFirstAdminInvitationAsync(tenantId, cancellationToken)).Data!;
-        await _firstAdmins.SendAsync(updated, token, tenant,
+        var (_, link) = await _firstAdmins.SendAsync(updated, token, tenant,
             OrganizationAddress.AcceptUrlOf(configuration.AcceptUrlTemplate, configuration.PublicUrl, tenant.Slug), cancellationToken);
 
         _logger.LogInformation("First-admin invitation {InvitationId} of {TenantId} resent by {CallerId}", invitation.Id, tenantId, _currentUser.UserId);
-        return OperationResult<InvitationDto>.Ok(updated);
+        return OperationResult<SentInvitationDto>.Ok(new SentInvitationDto(updated, link));
     }
 
     /// <inheritdoc />
@@ -341,13 +341,13 @@ internal sealed class EnterpriseOrganizationService : IEnterpriseOrganizationSer
     }
 
     /// <inheritdoc />
-    public async Task<OperationResult<InvitationDto>> CreateFirstAdminInvitationAsync(
+    public async Task<OperationResult<SentInvitationDto>> CreateFirstAdminInvitationAsync(
         Guid tenantId, string? email, CancellationToken cancellationToken = default)
     {
         var context = await GetInvitationContextAsync(tenantId, cancellationToken);
         if (!context.Success)
         {
-            return context.AsFailure<InvitationDto>();
+            return context.AsFailure<SentInvitationDto>();
         }
 
         var (tenant, configuration) = context.Data!;
@@ -355,12 +355,12 @@ internal sealed class EnterpriseOrganizationService : IEnterpriseOrganizationSer
             new CreateEnterpriseOrganizationDto(tenant.Name, tenant.Slug, email), cancellationToken);
         if (!validation.IsValid)
         {
-            return validation.ToFailure<InvitationDto>();
+            return validation.ToFailure<SentInvitationDto>();
         }
 
         if (await _repository.HasActiveMemberAsync(tenantId, cancellationToken))
         {
-            return OperationResult<InvitationDto>.Fail("The organization already has an admin; its members invite others.", 409, ErrorCodes.Conflict);
+            return OperationResult<SentInvitationDto>.Fail("The organization already has an admin; its members invite others.", 409, ErrorCodes.Conflict);
         }
 
         FirstAdminInvitation? written = null;
@@ -372,23 +372,23 @@ internal sealed class EnterpriseOrganizationService : IEnterpriseOrganizationSer
         }
         catch (EnterpriseAbortException failure)
         {
-            return failure.Result.AsFailure<InvitationDto>();
+            return failure.Result.AsFailure<SentInvitationDto>();
         }
 
         if (!transaction.Success || written is null)
         {
             // The one-first-admin index: another is pending
             return transaction.StatusCode == 409
-                ? OperationResult<InvitationDto>.Fail("The organization already has a pending first-admin invitation.", 409, AuthErrorCodes.InvitationPending)
-                : transaction.AsFailure<InvitationDto>();
+                ? OperationResult<SentInvitationDto>.Fail("The organization already has a pending first-admin invitation.", 409, AuthErrorCodes.InvitationPending)
+                : transaction.AsFailure<SentInvitationDto>();
         }
 
         await _grants.PublishGrantedAsync(written.Grant, cancellationToken);
-        await _firstAdmins.SendAsync(written.Invitation, written.Token, tenant,
+        var (_, link) = await _firstAdmins.SendAsync(written.Invitation, written.Token, tenant,
             OrganizationAddress.AcceptUrlOf(configuration.AcceptUrlTemplate, configuration.PublicUrl, tenant.Slug), cancellationToken);
 
         _logger.LogInformation("First-admin invitation {InvitationId} of {TenantId} created by {CallerId}", written.Invitation.Id, tenantId, _currentUser.UserId);
-        return OperationResult<InvitationDto>.Ok(written.Invitation, statusCode: 201);
+        return OperationResult<SentInvitationDto>.Ok(new SentInvitationDto(written.Invitation, link), statusCode: 201);
     }
 
     // ── Steps ─────────────────────────────────────────────────────

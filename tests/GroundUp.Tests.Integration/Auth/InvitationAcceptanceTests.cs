@@ -363,7 +363,7 @@ public sealed class InvitationAcceptanceTests : AuthFlowTestBase
         request.Content = JsonContent.Create(new { email, roleId = org.EditorRoleId });
         var response = await Client.SendAsync(request);
         response.StatusCode.Should().Be(HttpStatusCode.Created);
-        var data = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("data");
+        var data = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("invitation");
         var id = Guid.Parse(data.GetProperty("id").GetString()!);
         return new Invite(org, id, Guid.Parse(data.GetProperty("userId").GetString()!), email, Fixture.InvitationEmails.TokenFor(id));
     }

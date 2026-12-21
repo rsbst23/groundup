@@ -127,16 +127,16 @@ describe('invitations', () => {
     const mock = mockFetch({
       '/api/invitations?pageNumber=1&pageSize=25': [ok(page([invitation]))],
       '/auth/csrf': [csrf],
-      '/api/invitations/bulk': [ok([{ email: 'c@example.com', outcome: 'created', invitation, message: null }])],
-      '/api/invitations/i1/resend': [ok(invitation)],
+      '/api/invitations/bulk': [ok([{ email: 'c@example.com', outcome: 'created', invitation, message: null, acceptUrl: 'http://localhost:5173/invite/c' }])],
+      '/api/invitations/i1/resend': [ok({ invitation, acceptUrl: 'http://localhost:5173/invite/new' })],
       '/api/invitations/i1/revoke': [() => jsonResponse(200, { success: true, statusCode: 200, message: 'Success' })],
     });
 
     expect((await listInvitations({ page: 1 })).items).toEqual([invitation]);
     await expect(createInvitations({ emails: ['c@example.com'], roleId: 'r1', expiresAt: '2026-11-30T22:59:59.999Z' })).resolves.toEqual([
-      { email: 'c@example.com', outcome: 'created', invitation, message: null },
+      { email: 'c@example.com', outcome: 'created', invitation, message: null, acceptUrl: 'http://localhost:5173/invite/c' },
     ]);
-    await resendInvitation('i1');
+    await expect(resendInvitation('i1')).resolves.toEqual({ invitation, acceptUrl: 'http://localhost:5173/invite/new' });
     await revokeInvitation('i1');
 
     expect(callTo(mock, '/api/invitations/bulk').body).toBe('{"emails":["c@example.com"],"roleId":"r1","expiresAt":"2026-11-30T22:59:59.999Z"}');

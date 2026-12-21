@@ -299,8 +299,14 @@ public sealed class EnterpriseOrganizationServiceTests
         var result = await _sut.CreateAsync(Request());
 
         result.StatusCode.Should().Be(201);
-        result.Data.Should().BeEquivalentTo(new EnterpriseOrganizationDto(
-            _tenant.Id, "Acme", "acme", "http://acme.localhost:5173", Email, FirstAdminInvitationSent: true));
+        result.Data.Should().BeEquivalentTo(
+            new EnterpriseOrganizationDto(
+                _tenant.Id, "Acme", "acme", "http://acme.localhost:5173", Email, FirstAdminInvitationSent: true, FirstAdminAcceptUrl: ""),
+            options => options.Excluding(o => o.FirstAdminAcceptUrl));
+        // The creator gets the emailed link itself (GU-69 part 3)
+        await _emails.Received(1).SendAsync(
+            Arg.Is<InvitationEmail>(e => e.AcceptUrl == result.Data!.FirstAdminAcceptUrl), Arg.Any<CancellationToken>());
+        result.Data!.FirstAdminAcceptUrl.Should().StartWith("http://acme.localhost:5173/invite/");
         Received.InOrder(() =>
         {
             _repository.AddProvisioningAsync("Acme", "acme", Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
@@ -486,6 +492,9 @@ public sealed class EnterpriseOrganizationServiceTests
         await _emails.Received(1).SendAsync(
             Arg.Is<InvitationEmail>(e => e.AcceptUrl.StartsWith("http://acme.localhost:5173/invite/", StringComparison.Ordinal)),
             Arg.Any<CancellationToken>());
+        // The resender gets the new link (GU-69 part 3)
+        await _emails.Received(1).SendAsync(
+            Arg.Is<InvitationEmail>(e => e.AcceptUrl == result.Data!.AcceptUrl), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -529,6 +538,9 @@ public sealed class EnterpriseOrganizationServiceTests
         result.StatusCode.Should().Be(201);
         await _users.Received(1).AddAsync(
             Arg.Is<UserDto>(u => u.Email == "next@acme.example" && u.RealmName == _tenant.RealmName), Arg.Any<CancellationToken>());
+        result.Data!.AcceptUrl.Should().StartWith("http://acme.localhost:5173/invite/");
+        await _emails.Received(1).SendAsync(
+            Arg.Is<InvitationEmail>(e => e.AcceptUrl == result.Data.AcceptUrl), Arg.Any<CancellationToken>());
     }
 
     // ── Helpers ───────────────────────────────────────────────────

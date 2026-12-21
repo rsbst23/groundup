@@ -20,4 +20,6 @@ public sealed record CreateInvitationsDto(IReadOnlyList<string>? Emails, Guid Ro
 /// </param>
 /// <param name="Invitation">The invitation, when created.</param>
 /// <param name="Message">Why it was not created.</param>
-public sealed record InvitationBatchItemDto(string Email, string Outcome, InvitationDto? Invitation = null, string? Message = null);
+/// <param name="AcceptUrl">The accept link, when created: returned once, as in <see cref="SentInvitationDto"/>.</param>
+public sealed record InvitationBatchItemDto(
+    string Email, string Outcome, InvitationDto? Invitation = null, string? Message = null, string? AcceptUrl = null);

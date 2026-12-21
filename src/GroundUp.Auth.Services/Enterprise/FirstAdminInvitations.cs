@@ -87,22 +87,23 @@ internal sealed class FirstAdminInvitations
     }
 
     /// <summary>
-    /// Sends the invitation. A send failure is logged and returned as false; the invitation stays and a System Admin
-    /// can resend it.
+    /// Sends the invitation and returns its link, for the response of whoever sent it (GU-69 part 3). A send failure
+    /// is logged and returned as <c>Sent</c> false; the invitation stays, and the link or a resend delivers it.
     /// </summary>
-    public async Task<bool> SendAsync(InvitationDto invitation, string token, TenantDto tenant, string acceptUrlTemplate, CancellationToken ct)
+    public async Task<(bool Sent, string AcceptUrl)> SendAsync(
+        InvitationDto invitation, string token, TenantDto tenant, string acceptUrlTemplate, CancellationToken ct)
     {
+        var acceptUrl = InvitationLinks.Build(acceptUrlTemplate, token, tenant.Slug);
         try
         {
             await _emailSender.SendAsync(new InvitationEmail(
-                invitation.Email, tenant.Name, invitation.RoleName ?? string.Empty,
-                InvitationLinks.Build(acceptUrlTemplate, token, tenant.Slug), invitation.ExpiresAt, invitation.Id), ct);
-            return true;
+                invitation.Email, tenant.Name, invitation.RoleName ?? string.Empty, acceptUrl, invitation.ExpiresAt, invitation.Id), ct);
+            return (true, acceptUrl);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "First-admin invitation {InvitationId} was saved but its email could not be sent", invitation.Id);
-            return false;
+            return (false, acceptUrl);
         }
     }
 
@@ -115,7 +116,9 @@ internal sealed class FirstAdminInvitations
     }
 }
 
-/// <summary>The first admin's invitation, its token (only ever in the email) and the deferred role grant.</summary>
+/// <summary>
+/// The first admin's invitation, its token (only in the email and the sender's response) and the deferred role grant.
+/// </summary>
 internal sealed record FirstAdminInvitation(InvitationDto Invitation, string Token, RoleGrantResult Grant);
 
 /// <summary>Stops an enterprise organization step (and the caller's transaction, which rolls back) with a result.</summary>

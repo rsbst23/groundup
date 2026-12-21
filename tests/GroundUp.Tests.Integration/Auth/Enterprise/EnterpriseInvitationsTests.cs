@@ -52,9 +52,11 @@ public sealed class EnterpriseInvitationsTests : AuthFlowTestBase, IAsyncLifetim
         var email = $"ana-{Guid.NewGuid():N}@acme.example";
         var sharedUser = await SeedUserAsync($"kc-shared-{Guid.NewGuid():N}", email);
 
-        var invitation = await InviteAsync(org, email);
+        var sent = await InviteAsync(org, email);
+        var invitation = sent.Invitation;
 
         invitation.UserId.Should().NotBe(sharedUser);
+        sent.AcceptUrl.Should().StartWith($"https://{org.Host}/invite/", "the sender gets the link on the host (GU-69 part 3)");
         await using var context = Fixture.CreateAuthDbContext();
         (await context.Users.AsNoTracking().SingleAsync(u => u.Id == invitation.UserId)).RealmName.Should().Be(org.Realm);
         Fixture.InvitationEmails.LatestFor(invitation.Id).AcceptUrl.Should().StartWith($"https://{org.Host}/invite/");
@@ -64,7 +66,7 @@ public sealed class EnterpriseInvitationsTests : AuthFlowTestBase, IAsyncLifetim
     public async Task Lookup_GivesTheOrganizationsAddress_AndAcceptWorksOnItsHostOnly()
     {
         var org = await CreateOrganizationWithAdminAsync();
-        var invitation = await InviteAsync(org, $"ben-{Guid.NewGuid():N}@acme.example");
+        var invitation = (await InviteAsync(org, $"ben-{Guid.NewGuid():N}@acme.example")).Invitation;
         var token = Fixture.InvitationEmails.TokenFor(invitation.Id);
 
         var lookup = await Client.SendAsync(Json(HttpMethod.Post, "/auth/invitations/lookup", new { token }, host: null));
@@ -85,7 +87,7 @@ public sealed class EnterpriseInvitationsTests : AuthFlowTestBase, IAsyncLifetim
     {
         var org = await CreateOrganizationWithAdminAsync(policy);
         var email = $"cy-{Guid.NewGuid():N}@acme.example";
-        var invitation = await InviteAsync(org, email);
+        var invitation = (await InviteAsync(org, email)).Invitation;
         var sub = $"kc-cy-{Guid.NewGuid():N}";
 
         var response = await SignInAsync(org, sub, email);
@@ -104,7 +106,7 @@ public sealed class EnterpriseInvitationsTests : AuthFlowTestBase, IAsyncLifetim
     {
         var org = await CreateOrganizationWithAdminAsync(JoinPolicy.Open);
         var email = $"fay-{Guid.NewGuid():N}@acme.example";
-        var invitation = await InviteAsync(org, email);
+        var invitation = (await InviteAsync(org, email)).Invitation;
         await using (var expire = Fixture.CreateAuthDbContext())
         {
             await expire.Invitations.Where(i => i.Id == invitation.Id)
@@ -171,13 +173,13 @@ public sealed class EnterpriseInvitationsTests : AuthFlowTestBase, IAsyncLifetim
         return new Org(tenant.Id, tenant.RealmName!, host, Fixture.GenerateTestToken(firstAdmin.UserId, tenant.Id), editorRoleId);
     }
 
-    private async Task<InvitationDto> InviteAsync(Org org, string email)
+    private async Task<SentInvitationDto> InviteAsync(Org org, string email)
     {
         var request = OnHost(CreateBearerRequest(HttpMethod.Post, "/api/invitations", org.AdminToken), org.Host);
         request.Content = JsonContent.Create(new { email, roleId = org.EditorRoleId });
         var response = await Client.SendAsync(request);
         response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
-        return (await DataOrRootAsync(response)).Deserialize<InvitationDto>(new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        return (await DataOrRootAsync(response)).Deserialize<SentInvitationDto>(new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
     }
 
     /// <summary>A sign-in on the organization's host whose company sign-in verified the email.</summary>

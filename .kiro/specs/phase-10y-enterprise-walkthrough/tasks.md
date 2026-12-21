@@ -12,11 +12,12 @@ Requirements and design approved (2026-12-20, with D8: the creator manages the f
 
 ## PR 1: Copy link and self-service, the API
 
-- [ ] 1. The link returned once
-  - [ ] 1.1 `SentInvitationDto(Invitation, AcceptUrl)`; `InvitationBatchItemDto.AcceptUrl`; `EnterpriseOrganizationDto.FirstAdminAcceptUrl` (design §2)
-  - [ ] 1.2 `InvitationService`: `SendAsync` returns the link; `CreateAsync`, `ResendAsync` and `CreateManyAsync` return it; `IInvitationService` and `InvitationsController` updated
-  - [ ] 1.3 `FirstAdminInvitations.SendAsync` returns the link; `EnterpriseOrganizationService` create, first-admin create and resend return it; the interface and controller updated
-  - [ ] 1.4 Unit and integration tests: the link from every write (on the host for an enterprise invitation), none from any read; existing tests that read the old response shape updated
+- [x] 1. The link returned once
+  - [x] 1.1 `SentInvitationDto(Invitation, AcceptUrl)`; `InvitationBatchItemDto.AcceptUrl`; `EnterpriseOrganizationDto.FirstAdminAcceptUrl` (design §2)
+  - [x] 1.2 `InvitationService`: `SendAsync` returns the link; `CreateAsync`, `ResendAsync` and `CreateManyAsync` return it; `IInvitationService` and `InvitationsController` updated
+  - [x] 1.3 `FirstAdminInvitations.SendAsync` returns the link; `EnterpriseOrganizationService` create, first-admin create and resend return it; the interface and controller updated
+  - [x] 1.4 Unit and integration tests: the link from every write (on the host for an enterprise invitation), none from any read; existing tests that read the old response shape updated
+  - [x] 1.5 The web app's API layer and the First admin panel follow the new response shapes, so main works between PR 1 and PR 2 (the pages use the links in task 3)
 - [ ] 2. Self-service
   - [ ] 2.1 The creator's access to the first-admin endpoints and `realm-status` until a first admin joins (D8, design §4); refused to others and after acceptance
   - [ ] 2.2 `GET /api/organizations/enterprise/created-by-me` (id, name, address, first admin's email and status)

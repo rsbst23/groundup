@@ -52,13 +52,13 @@ public sealed class EnterpriseOrganizationsController : BaseController
 
     /// <summary>Invites a new first admin after a revoke, while the organization has no admin (System Admins).</summary>
     [HttpPost("{tenantId:guid}/first-admin-invitation")]
-    public async Task<ActionResult<OperationResult<InvitationDto>>> InviteFirstAdmin(
+    public async Task<ActionResult<OperationResult<SentInvitationDto>>> InviteFirstAdmin(
         Guid tenantId, [FromBody] FirstAdminInvitationRequestDto request, CancellationToken cancellationToken = default)
         => ToActionResult(await _service.CreateFirstAdminInvitationAsync(tenantId, request.Email, cancellationToken));
 
     /// <summary>Sends the pending first-admin invitation again with a new link; the old link stops working (System Admins).</summary>
     [HttpPost("{tenantId:guid}/first-admin-invitation/resend")]
-    public async Task<ActionResult<OperationResult<InvitationDto>>> ResendFirstAdminInvitation(
+    public async Task<ActionResult<OperationResult<SentInvitationDto>>> ResendFirstAdminInvitation(
         Guid tenantId, CancellationToken cancellationToken = default)
         => ToActionResult(await _service.ResendFirstAdminInvitationAsync(tenantId, cancellationToken));
 

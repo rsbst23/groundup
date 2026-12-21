@@ -74,13 +74,13 @@ internal sealed class InvitationService : IInvitationService
     // ── Create ────────────────────────────────────────────────────
 
     /// <inheritdoc />
-    public async Task<OperationResult<InvitationDto>> CreateAsync(
+    public async Task<OperationResult<SentInvitationDto>> CreateAsync(
         CreateInvitationDto request, CancellationToken cancellationToken = default)
     {
         var tenantResult = await GetCurrentTenantAsync(cancellationToken);
         if (!tenantResult.Success)
         {
-            return Fail<InvitationDto, TenantDto>(tenantResult);
+            return Fail<SentInvitationDto, TenantDto>(tenantResult);
         }
 
         var tenant = tenantResult.Data!;
@@ -88,13 +88,13 @@ internal sealed class InvitationService : IInvitationService
         var validation = await _validator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
         {
-            return validation.ToFailure<InvitationDto>(validation.Errors[0].ErrorMessage);
+            return validation.ToFailure<SentInvitationDto>(validation.Errors[0].ErrorMessage);
         }
 
         var roleResult = await GetGrantableRoleAsync(request.RoleId, tenant.Id, cancellationToken);
         if (!roleResult.Success)
         {
-            return Fail<InvitationDto, RoleDto>(roleResult);
+            return Fail<SentInvitationDto, RoleDto>(roleResult);
         }
 
         var role = roleResult.Data!;
@@ -102,7 +102,7 @@ internal sealed class InvitationService : IInvitationService
         var acceptUrl = await GetAcceptUrlTemplateAsync(tenant, cancellationToken);
         if (acceptUrl is null)
         {
-            return UrlNotConfigured<InvitationDto>();
+            return UrlNotConfigured<SentInvitationDto>();
         }
 
         var email = request.Email!.Trim();
@@ -146,21 +146,21 @@ internal sealed class InvitationService : IInvitationService
         }
         catch (AbortException abort)
         {
-            return Fail<InvitationDto>(abort.Result);
+            return Fail<SentInvitationDto>(abort.Result);
         }
 
         if (!transaction.Success)
         {
             // A unique violation at commit: a concurrent invitation for the same email won
-            return transaction.StatusCode == 409 ? Fail<InvitationDto>(InvitationPending()) : Fail<InvitationDto>(transaction);
+            return transaction.StatusCode == 409 ? Fail<SentInvitationDto>(InvitationPending()) : Fail<SentInvitationDto>(transaction);
         }
 
         await _roleGrantWriter.PublishGrantedAsync(grant!, cancellationToken);
-        await SendAsync(invitation!, tenant, token, acceptUrl, cancellationToken);
+        var link = await SendAsync(invitation!, tenant, token, acceptUrl, cancellationToken);
 
         _logger.LogInformation(
             "Invitation {InvitationId} created in tenant {TenantId} by {CallerId}", invitation!.Id, tenant.Id, callerId);
-        return OperationResult<InvitationDto>.Ok(invitation, statusCode: 201);
+        return OperationResult<SentInvitationDto>.Ok(new SentInvitationDto(invitation, link), statusCode: 201);
     }
 
     /// <inheritdoc />
@@ -192,7 +192,7 @@ internal sealed class InvitationService : IInvitationService
             var created = await CreateAsync(single, cancellationToken);
             if (created.Success)
             {
-                results.Add(new InvitationBatchItemDto(email, "created", created.Data));
+                results.Add(new InvitationBatchItemDto(email, "created", created.Data!.Invitation, AcceptUrl: created.Data.AcceptUrl));
                 continue;
             }
 
@@ -312,37 +312,37 @@ internal sealed class InvitationService : IInvitationService
     }
 
     /// <inheritdoc />
-    public async Task<OperationResult<InvitationDto>> ResendAsync(Guid invitationId, CancellationToken cancellationToken = default)
+    public async Task<OperationResult<SentInvitationDto>> ResendAsync(Guid invitationId, CancellationToken cancellationToken = default)
     {
         var tenantResult = await GetCurrentTenantAsync(cancellationToken);
         if (!tenantResult.Success)
         {
-            return Fail<InvitationDto, TenantDto>(tenantResult);
+            return Fail<SentInvitationDto, TenantDto>(tenantResult);
         }
 
         var tenant = tenantResult.Data!;
         var existing = await _invitationRepository.GetByIdAsync(tenant.Id, invitationId, cancellationToken);
         if (!existing.Success || existing.Data is null)
         {
-            return OperationResult<InvitationDto>.NotFound("Invitation not found.");
+            return OperationResult<SentInvitationDto>.NotFound("Invitation not found.");
         }
 
         if (existing.Data.Status is not (InvitationStatus.Pending or InvitationStatus.Expired))
         {
-            return OperationResult<InvitationDto>.Fail("Only a pending or expired invitation can be resent.", 409, ErrorCodes.Conflict);
+            return OperationResult<SentInvitationDto>.Fail("Only a pending or expired invitation can be resent.", 409, ErrorCodes.Conflict);
         }
 
         // Resending re-issues the grant, so the resender must be allowed to grant the role
         var roleResult = await GetGrantableRoleAsync(existing.Data.RoleId, tenant.Id, cancellationToken);
         if (!roleResult.Success)
         {
-            return Fail<InvitationDto, RoleDto>(roleResult);
+            return Fail<SentInvitationDto, RoleDto>(roleResult);
         }
 
         var acceptUrl = await GetAcceptUrlTemplateAsync(tenant, cancellationToken);
         if (acceptUrl is null)
         {
-            return UrlNotConfigured<InvitationDto>();
+            return UrlNotConfigured<SentInvitationDto>();
         }
 
         var token = OpaqueToken.Create();
@@ -351,14 +351,14 @@ internal sealed class InvitationService : IInvitationService
             tenant.Id, invitationId, OpaqueToken.Hash(token), expiresAt, _currentUser.UserId, cancellationToken);
         if (!reissued.Success)
         {
-            return Fail<InvitationDto>(reissued);
+            return Fail<SentInvitationDto>(reissued);
         }
 
         var invitation = (await _invitationRepository.GetByIdAsync(tenant.Id, invitationId, cancellationToken)).Data!;
-        await SendAsync(invitation, tenant, token, acceptUrl, cancellationToken);
+        var link = await SendAsync(invitation, tenant, token, acceptUrl, cancellationToken);
 
         _logger.LogInformation("Invitation {InvitationId} resent by {CallerId}", invitationId, _currentUser.UserId);
-        return OperationResult<InvitationDto>.Ok(invitation);
+        return OperationResult<SentInvitationDto>.Ok(new SentInvitationDto(invitation, link));
     }
 
     /// <inheritdoc />
@@ -476,10 +476,10 @@ internal sealed class InvitationService : IInvitationService
         => InvitationLinks.ComputeExpiryAsync(_settingsService, requested, cancellationToken);
 
     /// <summary>
-    /// Builds the link and hands it to the email sender. A send failure is logged; the invitation
-    /// stays and an administrator can resend it.
+    /// Builds the link, hands it to the email sender and returns it, for the sender's response (GU-69 part 3). A send
+    /// failure is logged; the invitation stays, and the returned link or a resend delivers it.
     /// </summary>
-    private async Task SendAsync(InvitationDto invitation, TenantDto tenant, string token, string template, CancellationToken cancellationToken)
+    private async Task<string> SendAsync(InvitationDto invitation, TenantDto tenant, string token, string template, CancellationToken cancellationToken)
     {
         var acceptUrl = InvitationLinks.Build(template, token, tenant.Slug);
 
@@ -493,6 +493,8 @@ internal sealed class InvitationService : IInvitationService
         {
             _logger.LogError(ex, "Invitation {InvitationId} was saved but its email could not be sent", invitation.Id);
         }
+
+        return acceptUrl;
     }
 
     private static string Normalize(string email) => email.Trim().ToLowerInvariant();

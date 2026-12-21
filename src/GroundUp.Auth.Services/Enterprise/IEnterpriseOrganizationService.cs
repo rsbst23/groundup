@@ -30,7 +30,7 @@ public interface IEnterpriseOrganizationService
     /// </summary>
     Task<OperationResult<EnterpriseRealmStatusDto>> GetRealmStatusAsync(Guid tenantId, CancellationToken cancellationToken = default);
     /// <summary>Sends the pending first-admin invitation again with a new link (System Admins).</summary>
-    Task<OperationResult<InvitationDto>> ResendFirstAdminInvitationAsync(Guid tenantId, CancellationToken cancellationToken = default);
+    Task<OperationResult<SentInvitationDto>> ResendFirstAdminInvitationAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
     /// <summary>Revokes the pending first-admin invitation; its pending membership and role go (System Admins).</summary>
     Task<OperationResult> RevokeFirstAdminInvitationAsync(Guid tenantId, CancellationToken cancellationToken = default);
@@ -38,5 +38,5 @@ public interface IEnterpriseOrganizationService
     /// <summary>
     /// Invites a new first admin after a revoke, while the organization has no active member (System Admins).
     /// </summary>
-    Task<OperationResult<InvitationDto>> CreateFirstAdminInvitationAsync(Guid tenantId, string? email, CancellationToken cancellationToken = default);
+    Task<OperationResult<SentInvitationDto>> CreateFirstAdminInvitationAsync(Guid tenantId, string? email, CancellationToken cancellationToken = default);
 }

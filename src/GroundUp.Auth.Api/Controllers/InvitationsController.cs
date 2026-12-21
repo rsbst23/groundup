@@ -27,10 +27,11 @@ public sealed class InvitationsController : BaseController
     }
 
     /// <summary>
-    /// Invites someone to the tenant with a role. The link is emailed; the response never contains it.
+    /// Invites someone to the tenant with a role. The link is emailed, and returned once in this response for the caller to
+    /// pass on (GU-69 part 3); no read ever returns it.
     /// </summary>
     [HttpPost]
-    public async Task<ActionResult<OperationResult<InvitationDto>>> Create(
+    public async Task<ActionResult<OperationResult<SentInvitationDto>>> Create(
         [FromBody] CreateInvitationDto request, CancellationToken cancellationToken = default)
         => ToActionResult(await _invitationService.CreateAsync(request, cancellationToken));
 
@@ -63,10 +64,11 @@ public sealed class InvitationsController : BaseController
     }
 
     /// <summary>
-    /// Sends a pending or expired invitation again with a new link; the old link stops working.
+    /// Sends a pending or expired invitation again with a new link, returned once in this response; the old link stops
+    /// working.
     /// </summary>
     [HttpPost("{invitationId:guid}/resend")]
-    public async Task<ActionResult<OperationResult<InvitationDto>>> Resend(
+    public async Task<ActionResult<OperationResult<SentInvitationDto>>> Resend(
         Guid invitationId, CancellationToken cancellationToken = default)
         => ToActionResult(await _invitationService.ResendAsync(invitationId, cancellationToken));
 
