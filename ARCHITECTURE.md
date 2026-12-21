@@ -339,7 +339,7 @@ The last active System Admin, and the last active Tenant Admin of a top-level te
 - *Members and grants:* the members list shows explicit memberships only. Granting a role to someone who holds the implicit role but is not a member gives them a membership (or reactivates their ended one) in the grant's transaction. Removing a member ends their explicit membership and roles; while they qualify at the parent they keep the implicit role (`keepsImplicitRole` in the response), as a Jira Limited or Open project cannot shut out one member of the site.
 - *Changes:* setting or clearing bumps the scope's cache version, and losing the parent membership bumps the user's, so changes apply on the next request (per process, like every permission change until the caching module, GU-47). A role used as an implicit role cannot be deleted (`ROLE_IN_USE`); deleting a scope removes its implicit role and its children's. Scopes do not move; an operation that reparents one must update the stored parent.
 
-**People of a scope (GU-92).** `IScopePeopleService` (and `GET /api/scopes/{levelKey}/{scopeId}/people`) lists a scope's Active explicit members as id and display name, sorted and searched by name, paged, for anyone who may enter the scope: what an application needs for an "assign to" picker without giving everyone `auth.members.read`. It never returns email addresses (a person without a display name shows the part of the email before `@`) and is not searchable by email, which would reveal it. People who only hold the scope's implicit role are not listed, as on the Members page. `FindAsync(scope, userId)` tells an application whether one person is such a member, for validation.
+**People of a scope (GU-92).** `IScopePeopleService` (and `GET /api/scopes/{levelKey}/{scopeId}/people`) lists a scope's Active explicit members as id and display name, sorted and searched by name, paged, and filtered by ids (`multiValueFilters[userId]`, for the names a filter chip shows, GU-92B), for anyone who may enter the scope: what an application needs for an "assign to" picker without giving everyone `auth.members.read`. It never returns email addresses (a person without a display name shows the part of the email before `@`) and is not searchable by email, which would reveal it. People who only hold the scope's implicit role are not listed, as on the Members page. `FindAsync(scope, userId)` tells an application whether one person is such a member, for validation.
 
 **Addresses (GU-117).** Scopes are addressed by keys, not ids, so a link names its organization and project the way Jira's do (`app.example.com/acme/projects/WEB/issues`, or `acme.example.com/projects/WEB/issues` on the organization's own host).
 - *Keys on scope records:* `ScopeNodeInfo`, `ScopeNode` and the scope DTOs (`ScopeItemDto`, `ScopeTreeNodeDto`, `SessionScopeDto`, `SettingNodeDto`) carry an optional `Key`: an organization's slug, an application level's key (Project Tracker's project key); none for System. `IScopeHierarchy.FindByKeyAsync(parent, key)` finds a child by key in one read and returns null by default, so a level without keys needs nothing. Keys compare without regard to case; links use the stored form. A hierarchy may also answer for a key the scope had before (Project Tracker keeps a project's old keys, GU-113): the node carries the key it has now, so the client replaces the address with it.
@@ -595,6 +595,8 @@ Each permission of a policy has an **effect**, Allow or Deny, as in an AWS IAM p
 - `TieBreaker`, a unique key appended to every order so pages never overlap or skip rows.
 
 Enum values are accepted as the number or the name (`2` or `Revoked`). A value that cannot be parsed skips that filter.
+**An empty value means "no value" (GU-92B).** In `filters[f]=` or among `multiValueFilters[f]`, an empty value (or one of whitespace) matches null, and for a text field also `""`; with other values it combines by OR, so `multiValueFilters[assigneeId]=&multiValueFilters[assigneeId]={id}` is "unassigned or that person". A field that can never be empty (a plain number or enum) matches nothing for it. Contains, starts-with, ends-with, min and max ignore an empty value. This is in `ExpressionHelper`, so it holds for a `ListFieldMap` field and for a property path.
+**Nested properties.** A field may be a navigation (`m => m.User.Email`) or, without a map, a dot path (`User.Email`); every filter kind and the sort work on it, translated by EF to a join (`NestedListFilterTests`).
 
 **Every list endpoint takes `FilterParams`** and declares the fields it allows with a `ListFieldMap`, so every table can be sorted, filtered, searched and paged. A list's repository passes its base query (tenant and status conditions) and a projection to the pipeline; it does not order or page by hand.
 
@@ -602,14 +604,14 @@ Enum values are accepted as the number or the name (`2` or `Revoked`). A value t
 
 | List | Sort | Filter | Search | Default order |
 |---|---|---|---|---|
-| Members | `email`, `displayName`, `status` | `status` | email, display name | email |
+| Members | `email`, `displayName`, `status` | `email`, `displayName` (nested, `User.*`), `status` | email, display name | email |
 | Invitations | `email`, `roleName`, `status`, `expiresAt`, `createdAt` | `status`, `roleId` | email | newest first |
 | Join links | `roleName`, `status`, `useCount`, `expiresAt`, `createdAt` | `status`, `roleId` | role name | newest first |
 | Roles | `name`, `roleType`, `policyCount`, `activeMemberCount`, `pendingMemberCount` | `roleType`, `isSystem` | name, description | name |
-| Role members (`/api/roles/{id}/members`) | `email`, `displayName`, `status` | `status` | email, display name | email |
+| Role members (`/api/roles/{id}/members`) | `email`, `displayName`, `status` | `email`, `displayName`, `status` | email, display name | email |
 | Permission catalogue (`/api/permissions`) | `name`, `key`, `module` | `module` | name, key, description | module, then key |
 | Policies | `name`, `roleCount`, `permissionCount` (allowed keys), `deniedCount` | none | name, description | name |
-| Member permissions (`/api/members/{userId}/permissions`, GU-103) | `key`, `name`, `module`, `effect` | `module`, `effect` | key, name | module, then key |
+| Member permissions (`/api/members/{userId}/permissions`, GU-103) | `key`, `name`, `module`, `effect` | `module`, `effect` (several with `multiValueFilters[effect]`) | key, name | module, then key |
 
 `status` is the status the list shows: an invitation past its expiry is Expired even though it is stored as Pending, and a link past its expiry or use limit is Expired or UsedUp. Sorting by `status` follows the enum's numeric order. The service and repository list methods take `FilterParams` (they took `PaginationParams` before; SDK callers pass a `FilterParams`).
 

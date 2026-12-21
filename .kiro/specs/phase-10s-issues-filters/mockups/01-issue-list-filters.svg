@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1120" viewBox="0 0 1200 1120" font-family="Roboto, Arial, sans-serif" font-size="14">
+  <title>GU-92B mockup 1: the issue list with column filters, chips and the page size</title>
+  <rect width="1200" height="1120" fill="#f5f5f5"/>
+  <!-- Top bar -->
+  <rect width="1200" height="64" fill="#1976d2"/>
+  <text x="24" y="40" fill="#fff" font-size="20" font-weight="500">Project Tracker</text>
+  <rect x="230" y="16" width="300" height="32" rx="16" fill="#1565c0" stroke="#90caf9"/>
+  <text x="248" y="37" fill="#e3f2fd">Tracker Org</text><text x="336" y="37" fill="#90caf9">›</text><text x="352" y="37" fill="#fff" font-weight="500">Web Store</text>
+  <rect x="1060" y="16" width="100" height="32" rx="4" fill="#fff"/><text x="1084" y="37" fill="#1976d2" font-weight="500">CREATE</text>
+  <!-- Sidebar -->
+  <rect y="64" width="200" height="1056" fill="#fff" stroke="#e0e0e0"/>
+  <g fill="#424242"><text x="24" y="100">For you</text><text x="24" y="136" fill="#1976d2" font-weight="500">Issues</text><text x="24" y="172">Members</text><text x="24" y="208">Settings</text></g>
+
+  <!-- ============ Part 1: the list, Status filter open ============ -->
+  <text x="232" y="110" font-size="24">Web Store issues</text>
+  <rect x="1030" y="88" width="140" height="36" rx="4" fill="#1976d2"/><text x="1050" y="111" fill="#fff" font-weight="500">CREATE ISSUE</text>
+
+  <!-- Search box (unchanged) -->
+  <rect x="232" y="140" width="320" height="40" rx="4" fill="#fff" stroke="#bdbdbd"/>
+  <text x="248" y="165" fill="#9e9e9e">🔍  Search title or key</text>
+
+  <!-- Chips row -->
+  <g font-size="13">
+    <rect x="232" y="194" width="210" height="30" rx="15" fill="#e3f2fd" stroke="#90caf9"/>
+    <text x="246" y="214" fill="#0d47a1">Status: To Do, In Progress</text><text x="424" y="214" fill="#1565c0">×</text>
+    <rect x="450" y="194" width="200" height="30" rx="15" fill="#e3f2fd" stroke="#90caf9"/>
+    <text x="464" y="214" fill="#0d47a1">Assignee: Unassigned, Me</text><text x="632" y="214" fill="#1565c0">×</text>
+    <rect x="658" y="194" width="190" height="30" rx="15" fill="#e3f2fd" stroke="#90caf9"/>
+    <text x="672" y="214" fill="#0d47a1">Due: Jan 1 – Jan 31, 2027</text><text x="830" y="214" fill="#1565c0">×</text>
+    <text x="866" y="214" fill="#1976d2" font-weight="500">CLEAR FILTERS</text>
+  </g>
+
+  <!-- Table -->
+  <rect x="232" y="236" width="938" height="300" fill="#fff" stroke="#e0e0e0"/>
+  <g font-weight="500" font-size="13" fill="#424242">
+    <text x="248" y="264">Key ↓</text>
+    <text x="320" y="264">Type</text><text x="364" y="264" fill="#9e9e9e">⏷</text>
+    <text x="400" y="264">Title</text><text x="436" y="264" fill="#9e9e9e">⏷</text>
+    <text x="624" y="264">Status</text><text x="670" y="264" fill="#1976d2">⏷</text>
+    <text x="706" y="264">Priority</text><text x="760" y="264" fill="#9e9e9e">⏷</text>
+    <text x="796" y="264">Assignee</text><text x="858" y="264" fill="#1976d2">⏷</text>
+    <text x="894" y="264">Due</text><text x="926" y="264" fill="#1976d2">⏷</text>
+    <text x="1002" y="264">Flagged</text><text x="1058" y="264" fill="#9e9e9e">⏷</text>
+    <text x="1094" y="264">Updated</text>
+  </g>
+  <line x1="232" y1="276" x2="1170" y2="276" stroke="#e0e0e0"/>
+  <g font-size="13">
+    <text x="248" y="306" fill="#1976d2">WS-14</text><text x="320" y="306">Bug</text><text x="400" y="306">Checkout button misaligned</text><text x="624" y="306">To Do</text><text x="706" y="306">High</text><text x="796" y="306" fill="#9e9e9e">Unassigned</text><text x="894" y="306">Jan 12</text><text x="1002" y="306" fill="#e65100">⚑</text><text x="1094" y="306">2h ago</text>
+    <line x1="232" y1="320" x2="1170" y2="320" stroke="#eeeeee"/>
+    <text x="248" y="350" fill="#1976d2">WS-11</text><text x="320" y="350">Task</text><text x="400" y="350">Card payments in EUR</text><text x="624" y="350">In Progress</text><text x="706" y="350">Medium</text><text x="796" y="350">Dana</text><text x="894" y="350">Jan 20</text><text x="1094" y="350">Yesterday</text>
+    <line x1="232" y1="364" x2="1170" y2="364" stroke="#eeeeee"/>
+    <text x="248" y="394" fill="#1976d2">WS-7</text><text x="320" y="394">Story</text><text x="400" y="394">Saved carts</text><text x="624" y="394">To Do</text><text x="706" y="394">Low</text><text x="796" y="394">Dana</text><text x="894" y="394">Jan 31</text><text x="1094" y="394">Dec 18</text>
+  </g>
+  <text x="248" y="436" fill="#757575" font-size="12">A filled funnel (blue) marks a column with an active filter; grey: the column can be filtered. Key has no filter (search covers it).</text>
+
+  <!-- Status filter panel, open under its header -->
+  <rect x="600" y="280" width="200" height="200" rx="4" fill="#fff" stroke="#bdbdbd" filter="drop-shadow(0 2px 4px rgba(0,0,0,.2))"/>
+  <text x="616" y="306" font-size="13" font-weight="500">Status</text>
+  <g font-size="13">
+    <rect x="616" y="320" width="16" height="16" rx="2" fill="#1976d2"/><text x="619" y="333" fill="#fff" font-size="12">✓</text><text x="642" y="333">To Do</text>
+    <rect x="616" y="348" width="16" height="16" rx="2" fill="#1976d2"/><text x="619" y="361" fill="#fff" font-size="12">✓</text><text x="642" y="361">In Progress</text>
+    <rect x="616" y="376" width="16" height="16" rx="2" fill="#fff" stroke="#757575"/><text x="642" y="389">Done</text>
+  </g>
+  <line x1="600" y1="410" x2="800" y2="410" stroke="#eeeeee"/>
+  <text x="616" y="440" fill="#1976d2" font-size="13" font-weight="500">CLEAR</text>
+  <text x="616" y="466" fill="#757575" font-size="12">Applies as you tick; page 1</text>
+
+  <!-- Footer: paging and page size -->
+  <g font-size="13" fill="#424242">
+    <text x="760" y="520">Rows per page:</text>
+    <rect x="860" y="504" width="56" height="24" rx="3" fill="#fff" stroke="#bdbdbd"/><text x="870" y="521">25 ▾</text>
+    <text x="940" y="520">1–3 of 3</text><text x="1040" y="520" fill="#bdbdbd">‹</text><text x="1070" y="520" fill="#bdbdbd">›</text>
+  </g>
+
+  <!-- Address -->
+  <rect x="232" y="552" width="938" height="34" rx="4" fill="#fafafa" stroke="#e0e0e0"/>
+  <text x="246" y="574" font-family="Consolas, monospace" font-size="12" fill="#424242">/tracker-org/projects/WS/issues?status=0,1&amp;assignee=none,me&amp;due=2027-01-01..2027-01-31&amp;sort=key%20desc</text>
+
+  <!-- ============ Part 2: the other filter panels ============ -->
+  <text x="232" y="632" font-size="18" font-weight="500">The other kinds of filter (the same panel, under their column header)</text>
+
+  <!-- Member -->
+  <rect x="232" y="652" width="260" height="250" rx="4" fill="#fff" stroke="#bdbdbd"/>
+  <text x="248" y="678" font-size="13" font-weight="500">Assignee (a member)</text>
+  <rect x="248" y="690" width="228" height="32" rx="4" fill="#fff" stroke="#bdbdbd"/><text x="258" y="711" fill="#9e9e9e" font-size="13">Search people</text>
+  <g font-size="13">
+    <rect x="248" y="736" width="16" height="16" rx="2" fill="#1976d2"/><text x="251" y="749" fill="#fff" font-size="12">✓</text><text x="274" y="749">Unassigned</text>
+    <rect x="248" y="764" width="16" height="16" rx="2" fill="#1976d2"/><text x="251" y="777" fill="#fff" font-size="12">✓</text><text x="274" y="777">Me (Dana)</text>
+    <rect x="248" y="792" width="16" height="16" rx="2" fill="#fff" stroke="#757575"/><text x="274" y="805">Erin Member</text>
+    <rect x="248" y="820" width="16" height="16" rx="2" fill="#fff" stroke="#757575"/><text x="274" y="833">Frank Viewer</text>
+  </g>
+  <text x="248" y="866" fill="#757575" font-size="12">The project's explicit members, as in</text>
+  <text x="248" y="882" fill="#757575" font-size="12">the assignee picker; up to 20, searched</text>
+
+  <!-- Range -->
+  <rect x="512" y="652" width="260" height="170" rx="4" fill="#fff" stroke="#bdbdbd"/>
+  <text x="528" y="678" font-size="13" font-weight="500">Due (a range)</text>
+  <text x="528" y="704" fill="#757575" font-size="12">From</text>
+  <rect x="528" y="710" width="228" height="32" rx="4" fill="#fff" stroke="#bdbdbd"/><text x="538" y="731" font-size="13">2027-01-01</text>
+  <text x="528" y="762" fill="#757575" font-size="12">To (included)</text>
+  <rect x="528" y="768" width="228" height="32" rx="4" fill="#fff" stroke="#bdbdbd"/><text x="538" y="789" font-size="13">2027-01-31</text>
+  <text x="528" y="840" fill="#757575" font-size="12">Either end may be empty. Updated: the</text>
+  <text x="528" y="856" fill="#757575" font-size="12">same, in your own days (local time).</text>
+
+  <!-- Contains -->
+  <rect x="792" y="652" width="180" height="100" rx="4" fill="#fff" stroke="#bdbdbd"/>
+  <text x="808" y="678" font-size="13" font-weight="500">Title (contains)</text>
+  <rect x="808" y="692" width="148" height="32" rx="4" fill="#fff" stroke="#bdbdbd"/><text x="818" y="713" font-size="13">checkout</text>
+  <text x="808" y="744" fill="#757575" font-size="12">Applies as you type</text>
+
+  <!-- On/off -->
+  <rect x="992" y="652" width="178" height="130" rx="4" fill="#fff" stroke="#bdbdbd"/>
+  <text x="1008" y="678" font-size="13" font-weight="500">Flagged (on/off)</text>
+  <g font-size="13">
+    <circle cx="1016" cy="702" r="7" fill="#fff" stroke="#757575"/><text x="1030" y="707">Any</text>
+    <circle cx="1016" cy="730" r="7" fill="#fff" stroke="#1976d2"/><circle cx="1016" cy="730" r="4" fill="#1976d2"/><text x="1030" y="735">Flagged</text>
+    <circle cx="1016" cy="758" r="7" fill="#fff" stroke="#757575"/><text x="1030" y="763">Not flagged</text>
+  </g>
+
+  <!-- ============ Part 3: the cap ============ -->
+  <text x="232" y="952" font-size="18" font-weight="500">A link asking for more than 100 per page</text>
+  <rect x="232" y="968" width="938" height="40" rx="4" fill="#fff8e1" stroke="#ffe082"/>
+  <text x="248" y="993" fill="#795548" font-size="13">ⓘ  At most 100 per page. This link asked for 500 (?pageSize=500); the API returns 100.</text>
+  <g font-size="13" fill="#424242">
+    <text x="760" y="1046">Rows per page:</text>
+    <rect x="860" y="1030" width="64" height="24" rx="3" fill="#fff" stroke="#bdbdbd"/><text x="870" y="1047">100 ▾</text>
+    <text x="944" y="1046">1–100 of 240</text><text x="1060" y="1046" fill="#bdbdbd">‹</text><text x="1090" y="1046">›</text>
+  </g>
+  <text x="232" y="1090" fill="#757575" font-size="12">Rows per page offers 25, 50 and 100. 25 is the default and is left out of the address.</text>
+</svg>

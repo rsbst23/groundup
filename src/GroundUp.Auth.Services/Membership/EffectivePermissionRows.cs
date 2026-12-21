@@ -59,7 +59,7 @@ internal static class EffectivePermissionRows
     }
 
     /// <summary>
-    /// Filters (<c>module</c>, <c>effect</c> by name or number), searches (key and name), sorts
+    /// Filters (<c>module</c>, <c>effect</c> by name or number; several effects with <c>multiValueFilters[effect]</c>), searches (key and name), sorts
     /// (<c>key</c>, <c>name</c>, <c>module</c>, <c>effect</c>; module then key by default, key as the
     /// tie-breaker) and pages the rows. Other fields are ignored.
     /// </summary>
@@ -79,6 +79,19 @@ internal static class EffectivePermissionRows
                 query = Enum.TryParse<EffectiveDecision>(value, ignoreCase: true, out var effect) && Enum.IsDefined(effect)
                     ? query.Where(r => r.Effect == effect)
                     : query.Where(_ => false);
+            }
+        }
+
+        // Several effects at once (GU-92B: the Effect column's filter); any value that is not an effect matches nothing
+        foreach (var (field, values) in filter.MultiValueFilters)
+        {
+            if (field.Equals("effect", StringComparison.OrdinalIgnoreCase))
+            {
+                var effects = values
+                    .Select(v => Enum.TryParse<EffectiveDecision>(v, ignoreCase: true, out var effect) && Enum.IsDefined(effect) ? effect : (EffectiveDecision?)null)
+                    .OfType<EffectiveDecision>()
+                    .ToHashSet();
+                query = query.Where(r => effects.Contains(r.Effect));
             }
         }
 

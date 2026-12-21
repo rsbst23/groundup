@@ -71,7 +71,11 @@ public sealed class MembershipRepository : IMembershipRepository
         var options = new ListQueryOptions<Membership>
         {
             // Name only: a search by email would tell whether someone with that email is here
-            Fields = new ListFieldMap<Membership>().Sort("displayName", m => m.User.DisplayName).Search(m => m.User.DisplayName),
+            Fields = new ListFieldMap<Membership>()
+                .Sort("displayName", m => m.User.DisplayName)
+                // The people a chip names, by id (GU-92B); never by email
+                .Filter("userId", m => m.UserId)
+                .Search(m => m.User.DisplayName),
             DefaultOrder = q => q.OrderBy(m => m.User.DisplayName),
             TieBreaker = m => m.UserId
         };
@@ -112,8 +116,9 @@ public sealed class MembershipRepository : IMembershipRepository
         var options = new ListQueryOptions<Membership>
         {
             Fields = new ListFieldMap<Membership>()
-                .Sort("email", m => m.User.Email)
-                .Sort("displayName", m => m.User.DisplayName)
+                // Nested fields (GU-92B): the Members list filters Name and Email through User
+                .SortAndFilter("email", m => m.User.Email)
+                .SortAndFilter("displayName", m => m.User.DisplayName)
                 .SortAndFilter("status", m => m.Status)
                 .Search(m => m.User.Email, m => m.User.DisplayName),
             DefaultOrder = q => q.OrderBy(m => m.User.Email),

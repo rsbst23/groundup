@@ -44,7 +44,7 @@ public sealed class IssueRepository : BaseTenantRepository<Issue, IssueDto>, IIs
     {
         Fields = new ListFieldMap<Issue>()
             .Sort("key", i => i.Number)
-            .Sort("title", i => i.Title)
+            .SortAndFilter("title", i => i.Title)
             .SortAndFilter("type", i => i.Type)
             .SortAndFilter("status", i => i.Status)
             .SortAndFilter("priority", i => i.Priority)
