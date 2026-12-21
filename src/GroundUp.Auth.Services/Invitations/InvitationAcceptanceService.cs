@@ -152,7 +152,16 @@ internal sealed class InvitationAcceptanceService : IInvitationAcceptanceService
             return Page.SignIn;
         }
 
-        var realm = tenant.RealmName ?? _keycloakOptions.Value.SharedRealmName;
+        // An enterprise realm open for its first admin: registration, with no look-up. The shared realm's admin client
+        // may not read an enterprise realm (Keycloak answers 403), and the realm has no accounts before its first admin
+        // registers; if an earlier invitee registered before a revoke, Keycloak's form says the email exists and links
+        // to the sign-in page (found walking TESTING.md Part 16, GU-69 part 3)
+        if (!string.IsNullOrEmpty(tenant.RealmName))
+        {
+            return Page.Registration;
+        }
+
+        var realm = _keycloakOptions.Value.SharedRealmName;
         try
         {
             var account = await _identityProviderAdmin.FindUserByEmailAsync(realm, invitedEmail, cancellationToken);

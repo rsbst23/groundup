@@ -52,7 +52,7 @@ Parts 1 and 2 need a user who already exists (any user from the API guide); Part
 | 10 | Implicit access: private and open projects, who sees what and why (GU-116; partly scripted in e2e/) | Alice, in My Test Org |
 | 11 | Addresses and the shell: links in new tabs, project keys, an organization on its own host, System on any host (GU-117; scripted in e2e/) | Alice, in My Test Org |
 | 15 | Logs and traces: a request by its correlation ID in the dashboard and the log file, a sign-in's trace through Postgres and Keycloak, two tabs' scopes (GU-123) | the founder, in Log Org |
-| 16 | Enterprise organizations: one with its own realm, its first admin's invitation on its host, Resend, Revoke, Invite (GU-69 part 1; scripted in e2e/) | Sam, at System |
+| 16 | Enterprise organizations: a company creates its own (self-service), its first admin accepts on its address and connects the company's sign-in (`corp-idp`) in the realm's console, staff sign in and work, invited people only, a removed member, linked accounts, a leaver; Sam's way (GU-69; scripted in e2e/) | Olive, on the shared address |
 | 17 | Sign-in keys: the keys the API signs in to Keycloak with, PAR, Rotate now, importing a key, repairing the clients, the provisioning key (GU-143; scripted in e2e/) | Sam, at System |
 
 ### Running one part on its own
@@ -106,7 +106,7 @@ Keycloak and Mailpit need no manual setup: the realm, both clients, the redirect
    ```powershell
    .\scripts\dev-setup.ps1
    ```
-   It runs the setup wizard (Part 4) and creates the first admin, `robertsbeck1979+admin@gmail.com` / `Admin123!Admin`. Then restart the app (Shift+F5, F5).
+   It runs the setup wizard (Part 4) and creates the first admin, `robertsbeck1979+admin@gmail.com` / `Admin123!Admin`. Then restart the app (Shift+F5, F5). It also creates Olive Owner (`robertsbeck1979+owner@gmail.com` / `Owner123!Owner`, email verified) for Part 16; running it again only does that.
 4. **Sign up the test users** (Part 3) after a reset.
 
 **After GU-115, reset once:** the migrations were squashed into one per context and the dev names changed, so an older database or realm does not carry over. Remove the old containers and their data first (they hold ports 5432 and 8080), then run step 1:
@@ -114,7 +114,7 @@ Keycloak and Mailpit need no manual setup: the realm, both clients, the redirect
 docker compose -p groundup down -v
 ```
 
-**Keeping your data instead:** start the containers from `apps/ProjectTracker` with `docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d`, and after pulling new migrations (app stopped) apply them:
+**Keeping your data instead:** start the containers from `apps/ProjectTracker` with `docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d` (this also recreates Keycloak when its mounted files change, which is how an existing environment gets `corp-idp`, Part 16), and after pulling new migrations (app stopped) apply them:
 ```powershell
 dotnet ef database update --project apps/ProjectTracker/ProjectTracker.Api --startup-project apps/ProjectTracker/ProjectTracker.Api --context ProjectTrackerDbContext
 $env:GROUNDUP_DESIGN_CONNECTION = 'Host=localhost;Port=5432;Database=project_tracker;Username=project_tracker;Password=project_tracker_dev'
@@ -284,10 +284,10 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 2. Click **Switch to it**. **Expected:** current tenant **Tenantless Org**, role **TenantAdmin**; **Diagnostics** › **Call a tenant endpoint** succeeds.
 
 ### 3.10 Forced sign-in and the session times (Alice)
-1. Profile menu › **Sign out**, **Sign in** as Alice with the password, and choose **My Test Org** if asked. On **Session**, note **Signed in with password** and **Token expires**.
-2. Wait 2 minutes. On **Session**, click **Sign out of this app** (Keycloak keeps its session), then **Sign in**. **Expected:** no Keycloak form (single sign-on), and **Signed in with password** is the **same** time as in step 1; **Token issued** is later.
-3. **Refresh token**. **Expected:** **Token issued** and **Token expires** move forward; **Signed in with password** does not.
-4. **Sign out of this app**, then **Sign in and ask for my password**. **Expected:** Keycloak shows the form; afterwards **Signed in with password** is now.
+1. Profile menu › **Sign out**, **Sign in** as Alice with the password, and choose **My Test Org** if asked. On **Session**, note **Signed in at** and **Token expires**.
+2. Wait 2 minutes. On **Session**, click **Sign out of this app** (Keycloak keeps its session), then **Sign in**. **Expected:** no Keycloak form (single sign-on), and **Signed in at** is the **same** time as in step 1; **Token issued** is later.
+3. **Refresh token**. **Expected:** **Token issued** and **Token expires** move forward; **Signed in at** does not.
+4. **Sign out of this app**, then **Sign in and ask for my password**. **Expected:** Keycloak shows the form; afterwards **Signed in at** is now.
 5. (The API guide's 14.4, an old session asking for the password because of `max_age`, needs the session settings changed as SuperAdmin; it moves here with the settings pages, GU-91.)
 
 **Record the result** in `.kiro/specs/phase-10t-web-session/tasks.md`, task 3.2.
@@ -919,48 +919,98 @@ The API logs through `ILogger<T>` with Serilog underneath. Each request gives on
 **Record the result** in `.kiro/specs/phase-10u-observability/tasks.md`, task 6.
 
 ---
-## Part 16: Enterprise Organizations (GU-69, Part 1)
+## Part 16: Enterprise Organizations (GU-69)
 
-An enterprise organization is for a company that manages its own accounts. It gets its own Keycloak realm (`org-{its id}`), so its users, passwords, sessions, signing keys and login rules are separate from every other organization's, and offboarding it deletes the realm. A System Admin creates it (or, with `auth.enterprise.creation` set to `verified-users`, any person with a verified email, from the Session page) and does not become a member: its first admin is invited by email, with a link on the organization's own host (`acme.localhost:5173`). The realm is created with the API's provisioning client (`project-tracker-provisioning`, made by the setup wizard, allowed only to create realms), and takes its password length and session times from the settings. Signing in on the organization's host, and the first admin accepting, are part 2 (not yet built): this part ends at the invitation. Scripted in `e2e/enterprise.spec.ts`.
+An enterprise organization is for a company that manages its own accounts in its own sign-in system (Entra ID, Okta and the like). It gets its own Keycloak realm (`org-{its id}`), so its users, passwords, sessions, signing keys and login rules are separate from every other organization's, and it lives on its own address (`acme-….localhost:5173`). This part is the journey a customer takes with none of our staff involved: Olive, an ordinary person, creates her company's organization from the Session page and sends its first admin the invitation link; Ada, the first admin, accepts on the organization's address and connects the company's sign-in system in the realm's Keycloak console; then the company's staff sign in with their work accounts and work. The company here is `corp-idp`, a pretend sign-in system that exists only in development (`apps/ProjectTracker/keycloak/keycloak.md`). Scripted in `e2e/enterprise.spec.ts` (Part 16 for Sam's way, Part 16B for this story).
+
+**The people** (everyone's password is in the table; `corp-idp`'s accounts are its employees, the same on every machine):
+
+| Who | Signs in where | Username or email | Password |
+|---|---|---|---|
+| **Olive Owner**, who creates the organization | the shared address (http://localhost:5173) | `robertsbeck1979+owner@gmail.com` | `Owner123!Owner` |
+| **Ada Admin**, its first admin: a password account in the organization's realm, and a Corp employee with the same email | the organization's address | `robertsbeck1979+acme-admin@gmail.com` (password account); `acme-admin` (Corp) | `Corp123!Corp` (both) |
+| **Ana**, **Ben**, **Leo**, Corp employees | the organization's address, through Corp | `ana`, `ben`, `leo` | `Corp123!Corp` |
+| The **Keycloak admin** | http://localhost:8080/admin/master/console | `admin` | `admin` |
+
+**One browser is enough.** The organization's address has its own sign-in cookies, separate from the shared address's, so Olive stays signed in on http://localhost:5173 the whole time. On the organization's address one person is signed in at a time: to switch, sign out there first (it also ends the Corp session, so Corp asks the next person for their password). The Keycloak console has its own sign-in too. Open the consoles in new tabs.
 
 **Prerequisites**
-- **Setup:** S0. The dev seeder sets, at System, `auth.application.public-url` to `http://localhost:5173` (the organization's address is made from it), `auth.enterprise.password-min-length` to `8` (so `!Password1` works in the realm; the default is 15) and `auth.session.token-lifetime-minutes` to `120`. **Check:** as Sam, gear › System **Settings**, **Search name or key** `enterprise`: **Enterprise Realm Minimum Password Length** is 8.
-- **Data:** none. Use a new name each run (`Acme`, then `Acme 2`): a slug can be used once, and the dev limit `auth.enterprise.max-organizations` is 50.
-- **Starting mid-part:** 16.3 to 16.5 need the organization from 16.1; 16.6 needs any enterprise organization.
+- **Setup:** S0, and:
+  - **`corp-idp`:** http://localhost:8080/realms/corp-idp answers with a small JSON document. If it says "Realm does not exist": ⏸ ask the person to run, from `apps/ProjectTracker`, `docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d keycloak`, wait a minute, and check again.
+  - **Olive:** on http://localhost:5173/session, **Sign in and ask for my password** as Olive. If Keycloak says "Invalid username or password": ⏸ ask the person to run `.\scripts\dev-setup.ps1` (it creates Olive with a verified email), then try again. Stay signed in as Olive.
+  - **Self-service:** signed in as Olive, the Session page has a panel **Create an enterprise organization**. If it does not, the deployment lets only System Admins create them: sign in as Sam, gear › System **Settings**, search `enterprise`, set **Who May Create Enterprise Organizations** at System to `verified-users`, sign out, and sign in as Olive again.
+- **Data:** none. **A new name each run:** the organization is `Acme ` followed by the current local date and time as `MMddHHmm` (on December 20 at 15:30, `Acme 12201530`); its suggested slug is `acme-12201530` and its address `http://acme-12201530.localhost:5173`. Below, `{Acme}`, `{slug}` and `{host}` stand for these. If **Create** says "An organization already uses this slug.", wait a minute and use the new time.
+- **Starting mid-part:** the steps are one story; each needs the ones before it. When a run stops halfway, start again at 16.1 with a new name: the half-finished organization stays (see What it leaves behind).
 
-**You end:** Sam, at System.
+**You end:** Olive, on the shared address; on `{host}`, signed out.
 
-### 16.1 Sam creates one
-1. Sign in as Sam. Gear › System **Organizations**. **Expected:** a **New enterprise organization** button above the list.
-2. **New enterprise organization**, **Organization name** `Acme`. **Expected:** **Slug** fills in as `acme`, with "Its address: http://acme.localhost:5173" under it. Change the slug and the address follows; typing more of the name no longer replaces a slug you changed.
-3. **First admin's email** `robertsbeck1979+first-admin@gmail.com`, **Create**. **Expected:** "Enterprise organization Acme created. An invitation was sent to its first admin, robertsbeck1979+first-admin@gmail.com." and its address. **Done**.
-4. **Expected:** `Acme` in the list with an **Enterprise** chip and a **First admin** button. Sam is not a member: Acme is not under the profile menu's **Switch organization**.
+### 16.1 Olive creates the organization (self-service)
+1. As Olive, on http://localhost:5173/session, the panel **Create an enterprise organization** › its button **Create an enterprise organization**. **Expected:** the dialog **New enterprise organization**: "It gets its own sign-in (an identity provider realm)… its first admin gets an invitation link, which you can also send them yourself."
+2. **Organization name** `{Acme}`. **Expected:** **Slug** fills in as `{slug}`, with "Its address: {host}" under it.
+3. **First admin's email** `robertsbeck1979+acme-admin@gmail.com`, **Create**. **Expected:** "Enterprise organization {Acme} created. An invitation was sent to its first admin, robertsbeck1979+acme-admin@gmail.com.", "Its address: {host}", "Send this link to the first admin. It is not shown again…", and the field **First admin's link** with a value starting `{host}/invite/`. **Copy link** (the field says "Copied.", or selects the link: copy it yourself) and keep the link. **Done**.
+4. **Expected:** under **Your enterprise organizations**, `{Acme}` with `{host} · First admin robertsbeck1979+acme-admin@gmail.com: Pending.` and a **First admin** button. Olive is not a member: `{Acme}` is not under **Your organizations**.
+5. **First admin**. **Expected:** the dialog **First admin of {Acme}**: `robertsbeck1979+acme-admin@gmail.com · Pending`, **Revoke** and **Resend**. **Close** (do not resend: the copied link would stop working).
 
-### 16.2 Its realm
-1. Open the Keycloak console (http://localhost:8080, `admin` / `admin`), the realm list (top left). **Expected:** a realm `org-…` with the display name `Acme`, next to `project-tracker`.
-2. In it, **Authentication** › **Policies** › **Password policy**. **Expected:** minimum length 8, not username, not email, password history 5. **Realm settings** › **Sessions**: **SSO Session Idle** 2 hours (the token lifetime of 120 minutes). **Clients**: `project-tracker-app`, its redirect URI `http://acme.localhost:5173/auth/callback`.
-3. **Users**. **Expected:** none. The shared realm's people (Alice, Sam) have no account here.
+### 16.2 Ada accepts on the organization's address
+1. Open the copied link. **Expected:** the address is `{host}/invite/…`; the page **Invitation**: "Join **{Acme}** as **Tenant Admin**.", with **Accept invitation**.
+2. **Accept invitation**. **Expected:** Keycloak's **Register** page under the title `{Acme}` (the organization's realm, not Project Tracker's), with **Username** filled in as `robertsbeck1979+acme-admin@gmail.com`.
+3. **Password** and **Confirm password** `Corp123!Corp`, **Email** `robertsbeck1979+acme-admin@gmail.com` (Keycloak fills only the username), **First name** `Ada`, **Last name** `Admin`, **Register**.
+4. **Expected:** Keycloak wants to check the email: either "We are sorry… Failed to send email, please try again later." (the dev Keycloak sends real email, and the organization's realm cannot: see Troubleshooting) or **Email verification** (it sent one to Mailpit). Either way, verify it as the Keycloak admin instead, in a new tab: http://localhost:8080/admin/master/console (`admin` / `admin`), the realm list (top left) › `{Acme}` › **Users** › `robertsbeck1979+acme-admin@gmail.com` › **Details**: turn **Email verified** on, clear **Required user actions** (the × in the field), **Save**. **Expected:** "The user has been saved".
+5. Back in the first tab, reload the Keycloak page. **Expected:** the app on `{host}`: "You joined {Acme}." with **Session** and **Members**.
+6. **Session**. **Expected:** Ada (Ada Admin, `robertsbeck1979+acme-admin@gmail.com`), **Current tenant** `{Acme}`, **Roles** Tenant Admin, and **Signed in at** a moment ago. Copy her **User id** (for 16.8).
+7. Reopen the copied link. **Expected:** "This invitation was already used."
+8. On the shared address (http://localhost:5173/session), as Olive, reload. **Expected:** `{Acme}`: "Its first admin, robertsbeck1979+acme-admin@gmail.com, has joined. Its admins invite everyone else." and no **First admin** button: from here the organization's own admins take over. In the Keycloak console (admin tab), `{Acme}` › **Realm settings** › **Login**: **User registration** is off (it closed as Ada joined; within a few minutes if Keycloak was slow).
 
-### 16.3 The invitation
-1. Gear › Developer › **Mailbox**. **Expected:** an email to `robertsbeck1979+first-admin@gmail.com` for `Acme`, role **Tenant Admin**. Hover **Open the invitation**: the link starts `http://acme.localhost:5173/invite/`. Do not open it: accepting is part 2.
-2. Back on **Organizations**, **First admin** on Acme's row. **Expected:** `robertsbeck1979+first-admin@gmail.com · Pending`, when it was invited and when the link expires.
+### 16.3 Ada connects Corp in the realm's console
+1. Open `{host}` (her **For you** page; the gear lists the organization's pages only on an organization page, not on **Session**), gear › **Sign-in**. **Expected:** **Sign-in for {Acme}**: **Who can join at their first sign-in** (**Anyone the company sign-in lets in…** chosen), an empty **Company sign-in**, and **Open the realm's console**.
+2. **Open the realm's console** (a new tab). **Expected:** the Keycloak console signed in as Ada Admin (no password asked: her realm session), "Welcome to {Acme}", and a short menu: **Realm roles**, **Realm settings**, **Identity providers**, **User federation**. No **Clients**, **Users** or **Authentication**: a Tenant Admin may connect identity providers and only look at the rest.
+3. **Identity providers**. **Expected:** "To get started, select a provider from the list below." › click the **OpenID Connect v1.0** card.
+4. On **Add OpenID Connect provider**: **Alias** `corp` (replace `oidc`), **Display name** `Corp`; **Use discovery endpoint** stays **On**; **Discovery endpoint** `http://localhost:8080/realms/corp-idp/.well-known/openid-configuration` (**Expected:** a green tick in the field); **Client authentication** stays **Client secret sent as post**; **Client ID** `groundup-broker`; **Client Secret** `corp-idp-dev-secret`. **Add**.
+5. **Expected:** **Corp**, **Enabled**, with **Settings** and **Mappers**. Under **Jump to section**, **Advanced settings**: turn **Trust Email** on (Corp has verified its employees' emails, so invitations match them), **Save**. **Expected:** "Provider successfully updated". Close the console tab.
 
-### 16.4 Resend and revoke
-1. **Resend**. **Expected:** "The invitation was sent again with a new link." The Mailbox has a second email with a different link; the first link no longer works.
-2. **Revoke**. **Expected:** "The invitation was revoked; its link no longer works.", the status **Revoked**, and **Resend** and **Revoke** gone.
-3. **First admin's email** `robertsbeck1979+second-admin@gmail.com`, **Invite**. **Expected:** "An invitation was sent to robertsbeck1979+second-admin@gmail.com.", status **Pending**, and the email in the Mailbox, its link on `acme.localhost:5173`. **Close**.
+### 16.4 Ada names Corp, makes a default role, and opens a project
+1. Back on **Sign-in for {Acme}**: **Company sign-in** `corp`, **Save**. **Expected:** "Saved. The next sign-in uses it; members who already joined keep their access."
+2. Gear › **Roles** › **New role**: **Name** `Member`, **People in {Acme}**, **Create**. Back on gear › **Roles**: in the box "No default role…", **Set**, **Role** `Member`, **Save**. **Expected:** "Default role: Member. New members who join by signing in get it."
+3. Sidebar › **Create project**: **Project name** `Office` (key `OFFI`), **Access** `Open`, **Create**. **Expected:** the project's issues page `{host}/projects/OFFI/issues`: everyone in the organization can work in it.
 
-### 16.5 Refusals
-1. **New enterprise organization**, name `Acme Again`, **Slug** `acme`, any email, **Create**. **Expected:** "An organization already uses this slug." The slug is the organization's host, so the API never picks a free one for you. **Cancel**.
-2. Profile menu › **Sign out**, sign in as Alice (or anyone who is not a System Admin: S1 makes one) and open **Session**. **Expected:** no **Create an enterprise organization** panel: with the default `auth.enterprise.creation` (`system-admins`) only System Admins create them, and the API refuses Alice too (`GET /api/organizations/enterprise/creation` says `SYSTEM_ADMIN_REQUIRED`). Sign out and sign in as Sam again.
+### 16.5 Ana signs in through Corp, joins, and works
+1. Profile menu › **Sign out**. **Expected:** `{host}`, signed out, with **Sign in** and, under it, **Sign in with a password account**.
+2. **Sign in**. **Expected:** straight to Corp's page (**Corp (dev identity provider)**, "Sign in to your account"), not the organization's: Ada named Corp as the company sign-in.
+3. Username `ana`, password `Corp123!Corp`, **Sign In**. **Expected:** back on `{host}`, signed in as Ana Employee (`robertsbeck1979+corp-ana@gmail.com`) in `{Acme}`, with the role **Member**: nobody registered or invited her; Keycloak made her account from Corp's, and the app made her a member with the default role.
+4. Open `{host}/projects/OFFI/issues`, **Create issue**, **Title** `Printer on floor 3 jams`, **Create**. **Expected:** the issue in the list.
+5. Profile menu › **Sign out**. **Expected:** signed out; **Sign in** now shows Corp's form empty again (her Corp session ended too). Go back to `{host}/session`.
 
-### 16.6 Optional: people who create their own
-1. As Sam, gear › System **Settings**, **Who May Create Enterprise Organizations** (`auth.enterprise.creation`), set System to `verified-users`.
-2. As Alice (verified email), reload **Session**. **Expected:** a **Create an enterprise organization** panel; its button opens the same dialog. **Enterprise Organizations per Person** (`auth.enterprise.max-per-creator`, 1) limits how many one person may create: a second **Create** says "You have reached your limit of enterprise organizations."
-3. Set `auth.enterprise.creation` back to `system-admins`.
+### 16.6 Invited people only
+1. **Sign in with a password account**. **Expected:** the organization's own sign-in page (title `{Acme}`), not Corp's. Sign in as Ada: `robertsbeck1979+acme-admin@gmail.com` / `Corp123!Corp`. This is the way back for an admin when the company's sign-in is misconfigured or down.
+2. **Project Tracker** (top left), then gear › **Sign-in**: **Invited people only**, **Save**. **Expected:** "Saved…".
+3. Gear › **Invitations** › **Invite**: **Emails** `robertsbeck1979+corp-ben@gmail.com` and, on a second line, `robertsbeck1979+corp-guest@gmail.com`; **Role** `Member (default for new members)`; **Send 2 invitations**. **Expected:** "All 2 invitations were sent.", a note to copy each link now, both rows **Invited**, each with its link. Copy Ben's (**Link for robertsbeck1979+corp-ben@gmail.com** › **Copy link**). **Done**.
+4. Profile menu › **Sign out**.
+5. Open Ben's link with its address changed to the shared one: replace `{slug}.localhost:5173` with `localhost:5173` (`http://localhost:5173/invite/…`). **Expected:** the page moves by itself to `{host}/invite/…` and shows "Join **{Acme}** as **Member**.": an enterprise organization's invitation is accepted only on its own address.
+6. **Accept invitation**. **Expected:** Corp's sign-in. Username `ben`, **Sign In**. **Expected:** "You joined {Acme}.". Profile menu › **Sign out**, and go to `{host}/session`.
+7. **Sign in** as `leo` (not invited). **Expected:** "The sign-in did not complete: INVITATION_REQUIRED", "This organization lets in invited people only. Ask one of its administrators to invite you.", and **Sign out**. **Sign out**. **Expected:** Keycloak's **Logging out**, "Do you want to log out?": **Logout**. **Expected:** back on `{host}/session`, signed out.
 
-**Record the result** in `.kiro/specs/phase-10v-enterprise-organizations/tasks.md`, task 9.
+### 16.7 A removed member
+1. **Sign in with a password account** as Ada. **Project Tracker** (top left), then gear › **Members**. **Expected:** Ada Admin (you) **Active** Tenant Admin · Invitation; Ana Employee **Active** Member · Default role; Ben Employee **Active** Member · Invitation; `robertsbeck1979+corp-guest@gmail.com` **Pending** Member · Invitation.
+2. Click Ana's row › **Remove from {Acme}** › **Remove member**: **Remove**.
+3. Profile menu › **Sign out**. **Sign in** as `ana`. **Expected:** "The sign-in did not complete: ACCESS_REMOVED", "Your access to this organization was removed…". **Sign out** › **Logout**.
 
+### 16.8 Ada's two accounts become one
+1. **Sign in** (Corp) as `acme-admin` / `Corp123!Corp`. **Expected:** Keycloak's **Account already exists**: "User with email robertsbeck1979+acme-admin@gmail.com already exists. How do you want to continue?" with **Review profile** and **Add to existing account**.
+2. **Add to existing account**. **Expected:** Keycloak tries to confirm by email: "We are sorry… Failed to send email" (real email in dev, see 16.2 step 4) or an email-sent page. Either way: **Try Another Way** › **Select login method**: **Username and password** ("Link your account by logging in.").
+3. Password `Corp123!Corp` (Ada's password account), **Sign In**. **Expected:** back on `{host}`, signed in.
+4. **Session**. **Expected:** the **User id** copied in 16.2 step 6, and Tenant Admin: her Corp account was linked to her password account, so she is the same person, not a second user. Profile menu › **Sign out**.
+
+### 16.9 Leo leaves the company
+1. In the Keycloak console as the admin (http://localhost:8080/admin/master/console), the realm list › **Corp (dev identity provider)** › **Users** › `leo`: switch **Enabled** off. **Expected:** "Disable user?": **Disable**.
+2. On `{host}/session`, **Sign in** as `leo`. **Expected:** Corp's page says "Account is disabled, contact your administrator." and stays on Corp: someone the company removes cannot sign in. (Someone already signed in keeps the app's session until `auth.session.absolute-lifetime-minutes` runs out; removing their membership, as in 16.7, ends it at once.)
+3. Put Leo back for the next run: in the console, `leo` › switch **Enabled** on.
+
+### 16.10 Sam's way, and refusals
+1. As Sam (sign Olive out on http://localhost:5173 first), gear › System **Organizations** › **New enterprise organization**: a name `{Acme} Sam`, its suggested slug, **First admin's email** `robertsbeck1979+second-admin@gmail.com`, **Create**. **Expected:** as in 16.1 step 3. **Done**. **Expected:** the organization in the list with an **Enterprise** chip and **First admin**.
+2. **First admin** › **Resend**. **Expected:** "The invitation was sent again with a new link." and **First admin's link** with the new link. **Revoke**. **Expected:** "The invitation was revoked; its link no longer works.", **Revoked**. **First admin's email** `robertsbeck1979+third-admin@gmail.com`, **Invite**. **Expected:** "An invitation was sent to robertsbeck1979+third-admin@gmail.com." and its link. **Close**.
+3. **New enterprise organization** with the slug `{slug}` again. **Expected:** "An organization already uses this slug." **Cancel**.
+
+**What it leaves behind:** each run's organizations and their realms stay (there is no offboarding yet, GU-126), with their members. The dev limits are 50 enterprise organizations in the deployment (`auth.enterprise.max-organizations`) and 50 per person (`auth.enterprise.max-per-creator`); `.\scripts\dev-reset.ps1` clears everything. Corp's employees are shared by every run, so put Leo back (16.9 step 3).
 ---
 ## Part 17: Sign-in Keys (GU-143)
 
@@ -1041,5 +1091,5 @@ After a database restored from an older backup, or a client changed by hand, the
 | The browser opened before the API was ready, and the page says the API is not reachable | Reload once the API's console shows "Now listening on" |
 | `npm run dev` fails with "Port 5173 is in use" | Another dev server is running. Stop it; the port is fixed because Keycloak only accepts that address |
 | After signing in, the top bar still shows **Sign in** | You signed in through Swagger on port 5000. Use Swagger on port 5173 (step 1.3.1) so the cookie is set for the web app |
-| An enterprise organization's realm sends no email, and the API logged "The shared realm's SMTP server needs a password" | Keycloak never returns an SMTP password, so a new realm copies the shared realm's SMTP settings without it. Set the secret System setting `auth.enterprise.smtp-password` to the SMTP password before creating the organization; for a realm that already exists, enter the password in its **Realm settings** › **Email** in the Keycloak console. The dev Mailpit needs no password |
+| An enterprise organization's realm sends no email: Keycloak says "We are sorry… Failed to send email, please try again later." (at the first admin's registration, or when linking accounts), and the API logged "The shared realm's SMTP server needs a password" | Keycloak never returns an SMTP password, so a new realm copies the shared realm's SMTP settings without it. Set the secret System setting `auth.enterprise.smtp-password` to the SMTP password before creating the organization; for a realm that already exists, enter the password in its **Realm settings** › **Email** in the Keycloak console. The dev Mailpit needs no password |
 | A page you added goes to the API instead of the app | Its path starts with a proxied prefix; see the rules in README.md |

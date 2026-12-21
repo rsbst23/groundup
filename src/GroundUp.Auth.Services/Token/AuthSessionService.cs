@@ -426,7 +426,7 @@ public sealed class AuthSessionService : IAuthSessionService
             current.LevelKey,
             current.Scope.ScopeId,
             current.Name,
-            chain.Nodes.Skip(1).Select(n => new ScopeItemDto(n.LevelKey, n.Scope.ScopeId, n.Name, n.Key)).ToList(),
+            chain.Nodes.Skip(1).Select(n => new ScopeItemDto(n.LevelKey, n.Scope.ScopeId, n.Name, n.Key, n.Tags)).ToList(),
             implicitRole,
             current.Key);
     }

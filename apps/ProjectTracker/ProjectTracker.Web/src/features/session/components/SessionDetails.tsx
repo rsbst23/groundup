@@ -110,7 +110,8 @@ export function SessionDetails({ me, currentTenant }: SessionDetailsProps) {
           <Row label="Token expires">
             <Time value={me.expiresAt} /> {me.expiresAt && `(${remaining ? `in ${remaining}` : 'expired'})`}
           </Row>
-          <Row label="Signed in with password">
+          {/* When the person last signed in at the identity provider (auth_time), with a password or through their company */}
+          <Row label="Signed in at">
             <Time value={me.authTime} />
           </Row>
         </TableBody>

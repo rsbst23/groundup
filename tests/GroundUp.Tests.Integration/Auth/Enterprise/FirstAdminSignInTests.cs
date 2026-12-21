@@ -51,11 +51,17 @@ public sealed class FirstAdminSignInTests : AuthFlowTestBase, IAsyncLifetime
     public async Task Accept_OnTheOrganizationsHost_OpensTheRealmsRegistration()
     {
         var org = await CreateOrganizationAsync();
+        // As Keycloak answers: the shared realm's admin client may not read an enterprise realm (found walking
+        // TESTING.md Part 16, GU-69 part 3), so the page must not depend on an account look-up there
+        Fixture.MockIdentityProviderAdminService.FindUserByEmailAsync(org.Realm, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<IdentityProviderUserDto?>.Fail("Forbidden", 403));
 
         var response = await StartAsync(org, org.Host);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
-        var pushed = Fixture.PushedRequests.For(await RedirectUrlAsync(response));
+        var redirectUrl = await RedirectUrlAsync(response);
+        redirectUrl.Should().Contain("prompt=create", "Keycloak 26.3 reads prompt=create only from the address itself");
+        var pushed = Fixture.PushedRequests.For(redirectUrl);
         pushed["prompt"].Should().Be("create", "the first admin registers a password account in the realm");
         pushed["login_hint"].Should().Be(org.Email);
         await using var context = Fixture.CreateAuthDbContext();

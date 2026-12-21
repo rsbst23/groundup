@@ -79,7 +79,7 @@ export function InviteDialog({ open, busy, error, results, onSubmit, onClose }: 
                 error={emailsError !== null}
                 helperText={
                   emailsError ??
-                  'One per line, or separated by commas. Each person gets an email with a link to join; the link is never shown here.'
+                  'One per line, or separated by commas. Each person gets an email with a link to join; after sending, you can copy each link here.'
                 }
               />
               <RoleSelect value={roleId} onChange={setRoleId} helperText="The role they get when they accept." />

@@ -34,6 +34,28 @@ public sealed class ScopeResolveApiTests : TeamAccessTestBase
     }
 
     [Fact]
+    public async Task Resolve_AnEnterpriseOrganization_CarriesItsTag_AStandardOneNone()
+    {
+        // GU-69 part 3 (found walking TESTING.md Part 16): the gear shows Sign-in for an organization the address
+        // resolves to only when it carries the enterprise tag, as lists already did
+        var standard = await SeedOrganizationAsync();
+        var enterprise = await SeedOrganizationAsync();
+        await using (var context = Fixture.CreateAuthDbContext())
+        {
+            await context.Tenants.Where(t => t.Id == enterprise.TenantId)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.TenantType, GroundUp.Auth.Core.Enums.TenantType.Enterprise));
+        }
+
+        var resolvedEnterprise = await ResolvedAsync(await ResolveAsync($"tenant={Slug(enterprise)}", enterprise.MemberToken));
+        var resolvedStandard = await ResolvedAsync(await ResolveAsync($"tenant={Slug(standard)}", standard.MemberToken));
+
+        resolvedEnterprise.GetProperty("scope").GetProperty("tags").EnumerateArray().Select(t => t.GetString())
+            .Should().Equal(TenantTags.Enterprise);
+        var standardHasTags = resolvedStandard.GetProperty("scope").TryGetProperty("tags", out var tags) && tags.ValueKind != JsonValueKind.Null;
+        standardHasTags.Should().BeFalse("a standard organization has no tags");
+    }
+
+    [Fact]
     public async Task Resolve_ATeamByKey_InAnyCase()
     {
         var org = await SeedOrganizationAsync();

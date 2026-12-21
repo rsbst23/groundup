@@ -222,4 +222,14 @@ describe('role texts', () => {
 
     expect(choices.map((r) => r.name)).toEqual(['Editor', 'Viewer']);
   });
+
+  it('offers only roles people receive in the organization (GU-69 part 3)', () => {
+    const choices = defaultRoleChoices([
+      role({ id: 'm', name: 'Member', assignableLevelKey: 'tenant' }),
+      role({ id: 'p', name: 'Project Member', assignableLevelKey: 'project' }),
+      role({ id: 'v', name: 'Project Viewer', assignableLevelKey: 'project' }),
+    ]);
+
+    expect(choices.map((r) => r.name)).toEqual(['Member']);
+  });
 });
