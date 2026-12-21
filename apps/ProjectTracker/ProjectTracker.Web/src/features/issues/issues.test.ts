@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { IssuePriority, IssueStatus, IssueType, type IssueDto } from '../../api/issues';
-import { toListSearch, toListState } from '../list/listSearch';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { IssuePriority, IssueStatus, IssueType, listIssuesAcross, type IssueDto } from '../../api/issues';
+import { jsonResponse, mockFetch } from '../../api/testing';
+import { listSearchSchemaFor, toListSearch, toListState } from '../list/listSearch';
 import { changesOf, defaultProjectId, formOf, isChanged, matchesTyped } from './issueForm';
 import { issueInListHref, issuePageHref, splitIssueKey } from './issueKeys';
 import {
@@ -12,12 +13,15 @@ import {
   issueTypeOptions,
 } from './issueLabels';
 import { issueListSearchSchema, withListView, withSelectedIssue } from './issueSearch';
+import { myIssuesQueryOptions } from './issuesQuery';
+import { myIssueFilters } from './myIssueFilters';
 
 const issue: IssueDto = {
   id: 'i1',
   projectId: 'p1',
   number: 12,
   key: 'WEB-12',
+  projectName: 'Web',
   title: 'Fix the login',
   description: null,
   type: IssueType.Bug,
@@ -75,6 +79,39 @@ describe('issueListSearchSchema', () => {
     expect(sorted).toEqual({ page: undefined, sort: 'title', q: 'login', status: undefined, selectedIssue: 'WEB-12' });
     expect(withSelectedIssue(sorted, 'WEB-3')).toEqual({ ...sorted, selectedIssue: 'WEB-3' });
     expect(withSelectedIssue(sorted, undefined).selectedIssue).toBeUndefined();
+  });
+});
+
+describe('For you (GU-92D)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps the Project filter in the address and has no Assignee filter', () => {
+    const search = listSearchSchemaFor(myIssueFilters).parse({ project: 'web', status: '0,1', assignee: 'me' });
+    expect(search).toMatchObject({ project: 'web', status: '0,1' });
+    expect(search).not.toHaveProperty('assignee');
+    expect(toListState(search, myIssueFilters).filters).toEqual({ project: 'web', status: ['0', '1'] });
+  });
+
+  it('asks for the viewer’s issues with the view’s filters', async () => {
+    const page = { items: [issue], pageNumber: 1, pageSize: 25, totalRecords: 1, totalPages: 1 };
+    const mock = mockFetch({
+      '/api/issues?pageNumber=1&pageSize=25&sortBy=projectName&containsFilters%5BprojectName%5D=web&multiValueFilters%5BassigneeId%5D=u1': [
+        () => jsonResponse(200, { data: page, success: true, message: 'Success', statusCode: 200 }),
+      ],
+    });
+
+    const result = await listIssuesAcross({ page: 1, sort: 'projectName', filters: { project: 'web' } }, 'u1', undefined, {
+      filters: myIssueFilters,
+      userId: 'u1',
+    });
+
+    expect(mock).toHaveBeenCalledOnce();
+    expect(result.items).toEqual([issue]);
+  });
+
+  it('waits for the viewer before asking', () => {
+    expect(myIssuesQueryOptions('org1', { page: 1 }, undefined).enabled).toBe(false);
+    expect(myIssuesQueryOptions('org1', { page: 1 }, 'u1').enabled).toBe(true);
   });
 });
 

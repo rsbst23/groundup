@@ -1,7 +1,6 @@
 import CloseIcon from '@mui/icons-material/Close';
 import OpenInFullIcon from '@mui/icons-material/OpenInFull';
 import Button from '@mui/material/Button';
-import FlagIcon from '@mui/icons-material/Flag';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
 import Paper from '@mui/material/Paper';
@@ -22,10 +21,10 @@ import { handlePlainClick } from '../scopes/scopeHref';
 import { useSession } from '../session/sessionQuery';
 import { useProjectCan } from '../shell/useProjectCan';
 import { CreateIssueDialog } from './CreateIssueDialog';
+import { issueColumns } from './issueColumns';
 import { IssueDetail } from './IssueDetail';
 import { issuePageHref } from './issueKeys';
 import { issueFilters } from './issueFilters';
-import { issuePriorityLabel, issueStatusLabel, issueTypeLabel } from './issueLabels';
 import { withListView, withSelectedIssue, type IssueListSearch } from './issueSearch';
 import { issuesQueryOptions, projectPeopleSource } from './issuesQuery';
 
@@ -40,65 +39,18 @@ interface IssuesPageProps {
   go: (search: IssueListSearch, replace: boolean) => void;
 }
 
+/** The project's list: the shared columns with Assignee and without Project (one project). */
 const columns: ListColumn<IssueDto>[] = [
-  {
-    label: 'Key',
-    sortField: 'key',
-    render: (issue) => (
-      <Typography variant="body2" noWrap>
-        {issue.key}
-      </Typography>
-    ),
-  },
-  { label: 'Type', filter: 'type', render: (issue) => issueTypeLabel(issue.type) },
-  { label: 'Title', sortField: 'title', filter: 'title', render: (issue) => issue.title },
-  {
-    label: 'Status',
-    sortField: 'status',
-    filter: 'status',
-    render: (issue) => issueStatusLabel(issue.status),
-  },
-  {
-    label: 'Priority',
-    sortField: 'priority',
-    filter: 'priority',
-    render: (issue) => issuePriorityLabel(issue.priority),
-  },
-  {
-    label: 'Assignee',
-    sortField: 'assigneeName',
-    filter: 'assignee',
-    render: (issue) =>
-      issue.assigneeName ?? (
-        <Typography variant="body2" color="text.secondary" component="span">
-          Unassigned
-        </Typography>
-      ),
-  },
-  {
-    label: 'Due',
-    sortField: 'dueDate',
-    filter: 'due',
-    render: (issue) => (issue.dueDate ? dueText(issue.dueDate) : null),
-  },
-  {
-    label: 'Flagged',
-    filter: 'flagged',
-    render: (issue) => (issue.isFlagged ? <FlagIcon fontSize="small" color="error" aria-label="Flagged" /> : null),
-  },
-  {
-    label: 'Updated',
-    sortField: 'updatedAt',
-    filter: 'updated',
-    render: (issue) => new Date(issue.updatedAt ?? issue.createdAt).toLocaleDateString(),
-  },
+  issueColumns.key,
+  issueColumns.type,
+  issueColumns.title,
+  issueColumns.status,
+  issueColumns.priority,
+  issueColumns.assignee,
+  issueColumns.due,
+  issueColumns.flagged,
+  issueColumns.updated,
 ];
-
-/** A due date (`yyyy-mm-dd`, a day with no time) as a short local date, read as that day wherever the person is. */
-function dueText(day: string): string {
-  const [year, month, date] = day.split('-').map(Number) as [number, number, number];
-  return new Date(year, month - 1, date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-}
 
 /**
  * A project's issues (GU-92, R6.1, R6.2): the list, sortable, searchable by title or key and filtered by column (GU-92B), with
