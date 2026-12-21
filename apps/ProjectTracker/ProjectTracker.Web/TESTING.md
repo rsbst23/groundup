@@ -344,11 +344,11 @@ Buttons you do not have the permission for are disabled; hover to see which perm
 3. Click **Remove** on Alice and confirm. **Expected:** the same **LAST_ADMIN** refusal.
 
 ### 5.3 Alice invites Carol
-1. Open **Invitations** and click **Invite**. Email `robertsbeck1979+carol@gmail.com`, role **Member**, no expiry. **Send invitation**.
-2. **Expected:** "Invitation sent to robertsbeck1979+carol@gmail.com. In Development no email goes out: open the Mailbox page…". The list shows the invitation, **Pending**, expiring in 7 days.
+1. Open **Invitations** and click **Invite**. **Emails** `robertsbeck1979+carol@gmail.com`, role **Member**, no expiry. **Send invitation**.
+2. **Expected:** the dialog shows a result table: `robertsbeck1979+carol@gmail.com`, **Invited**, and "The invitation was sent. In Development no email goes out: open the Mailbox page…". **Done**. The list shows the invitation, **Pending**, expiring in 7 days.
 3. Open **Members**. **Expected:** Carol (`robertsbeck1979+carol@gmail.com`), **Pending**, chip **Member · Invitation**.
 4. Open **Mailbox**. **Expected:** the email to `robertsbeck1979+carol@gmail.com` for My Test Org, role Member. Right-click **Open the invitation** and copy the link.
-5. Refusals: **Invite** `robertsbeck1979+carol@gmail.com` again. **Expected:** in the dialog, **409 INVITATION_PENDING**. An address that is not an email cannot be submitted.
+5. Several at once, and refusals: **Invite**, **Emails** `robertsbeck1979+carol@gmail.com` and `robertsbeck1979+dave@gmail.com` on two lines (commas work too), role **Member**, **Send 2 invitations**. **Expected:** Carol **Already invited**, Dave **Invited** ("1 of 2 invitations sent."). **Done**, then **Revoke** Dave's invitation. A text that is not an email address (`carol`) is named under the field and cannot be submitted; so are more than 50 addresses.
 
 ### 5.4 Carol accepts and registers
 1. Profile menu › **Sign out** (Alice's Keycloak session must end, or Keycloak refuses to register someone else).

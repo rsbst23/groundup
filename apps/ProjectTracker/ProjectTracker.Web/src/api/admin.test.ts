@@ -3,7 +3,7 @@ import { clearCsrfToken } from './csrf';
 import { listDevEmails } from './devMailbox';
 import { ApiError } from './errors';
 import { clearInspector } from './inspector';
-import { createInvitation, listInvitations, resendInvitation, revokeInvitation } from './invitations';
+import { createInvitations, listInvitations, resendInvitation, revokeInvitation } from './invitations';
 import { createJoinLink, listJoinLinks, regenerateJoinLink, revokeJoinLink } from './joinLinks';
 import { addMemberRole, listMembers, removeMember, removeMemberRole } from './members';
 import { listPath, pagedPath } from './paging';
@@ -127,17 +127,19 @@ describe('invitations', () => {
     const mock = mockFetch({
       '/api/invitations?pageNumber=1&pageSize=25': [ok(page([invitation]))],
       '/auth/csrf': [csrf],
-      '/api/invitations': [ok(invitation, 201)],
+      '/api/invitations/bulk': [ok([{ email: 'c@example.com', outcome: 'created', invitation, message: null }])],
       '/api/invitations/i1/resend': [ok(invitation)],
       '/api/invitations/i1/revoke': [() => jsonResponse(200, { success: true, statusCode: 200, message: 'Success' })],
     });
 
     expect((await listInvitations({ page: 1 })).items).toEqual([invitation]);
-    await expect(createInvitation({ email: 'c@example.com', roleId: 'r1', expiresAt: '2026-11-30T22:59:59.999Z' })).resolves.toEqual(invitation);
+    await expect(createInvitations({ emails: ['c@example.com'], roleId: 'r1', expiresAt: '2026-11-30T22:59:59.999Z' })).resolves.toEqual([
+      { email: 'c@example.com', outcome: 'created', invitation, message: null },
+    ]);
     await resendInvitation('i1');
     await revokeInvitation('i1');
 
-    expect(callTo(mock, '/api/invitations').body).toBe('{"email":"c@example.com","roleId":"r1","expiresAt":"2026-11-30T22:59:59.999Z"}');
+    expect(callTo(mock, '/api/invitations/bulk').body).toBe('{"emails":["c@example.com"],"roleId":"r1","expiresAt":"2026-11-30T22:59:59.999Z"}');
     expect(callTo(mock, '/api/invitations/i1/resend').method).toBe('POST');
     expect(callTo(mock, '/api/invitations/i1/revoke').method).toBe('POST');
   });

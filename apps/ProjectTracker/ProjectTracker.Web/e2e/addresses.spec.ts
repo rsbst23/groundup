@@ -12,8 +12,8 @@ import {
   openArea,
   openBrowser,
   organizationPath,
-  pickOption,
   scopePath,
+  sendInvitations,
   signUpWithOrganization,
   type Person,
 } from './support/app';
@@ -169,12 +169,7 @@ test.describe.serial('Part 11: addresses and the shell', () => {
     await page.goto(`${orgPath}/admin/roles`);
     await createRole(page, 'Member', `People in ${organization}`);
     await page.goto(`${orgPath}/admin/invitations`);
-    await page.getByRole('button', { name: 'Invite', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Invite someone' });
-    await dialog.getByLabel('Email').fill(person.user.email);
-    await pickOption(page, dialog, 'Role', 'Member');
-    await dialog.getByRole('button', { name: 'Send invitation' }).click();
-    await expect(dialog).toBeHidden();
+    await sendInvitations(page, [person.user.email], 'Member');
     const emails = (await (await page.request.get('/api/dev/invitation-emails')).json()) as { data: { to: string; acceptUrl: string }[] };
     const invitation = emails.data.find((e) => e.to === person.user.email)!;
     await person.page.goto(invitation.acceptUrl);

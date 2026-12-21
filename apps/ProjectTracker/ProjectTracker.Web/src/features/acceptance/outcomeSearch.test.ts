@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceptanceOutcomeSchema, acceptanceReturnUrl, hasOutcome, lookupReasonText } from './outcomeSearch';
+import { acceptanceOutcomeSchema, acceptanceReturnUrl, hasOutcome, lookupReasonText, organizationInviteUrl } from './outcomeSearch';
 
 describe('acceptanceOutcomeSchema', () => {
   it('keeps the callback values', () => {
@@ -48,5 +48,19 @@ describe('lookupReasonText', () => {
     }
     expect(lookupReasonText('something_new')).toBe('This link cannot be used.');
     expect(lookupReasonText(null)).toBe('This link cannot be used.');
+  });
+});
+
+describe('organizationInviteUrl', () => {
+  it("moves an enterprise invitation to the same page on the organization's address", () => {
+    expect(organizationInviteUrl('https://acme.example.com', 'https://example.com', 'a/b')).toBe('https://acme.example.com/invite/a%2Fb');
+    expect(organizationInviteUrl('http://acme.localhost:5173/', 'http://localhost:5173', 't')).toBe('http://acme.localhost:5173/invite/t');
+  });
+
+  it('stays when already there, for other invitations, and for an origin that is not an address', () => {
+    expect(organizationInviteUrl('https://acme.example.com', 'https://acme.example.com', 't')).toBeNull();
+    expect(organizationInviteUrl(null, 'https://example.com', 't')).toBeNull();
+    expect(organizationInviteUrl(undefined, 'https://example.com', 't')).toBeNull();
+    expect(organizationInviteUrl('not an address', 'https://example.com', 't')).toBeNull();
   });
 });

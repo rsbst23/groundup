@@ -164,19 +164,12 @@ function InvitationsTable() {
         open={inviting}
         busy={actions.create.isPending}
         error={actions.create.error}
+        results={actions.create.data}
         onClose={() => setInviting(false)}
-        onSubmit={(request) =>
-          actions.create.mutate(request, {
-            onSuccess: () => {
-              setInviting(false);
-              setActionError(null);
-              setNotice(
-                `Invitation sent to ${request.email}.` +
-                  (import.meta.env.DEV ? ' In Development no email goes out: open the Mailbox page to see it and its link.' : ''),
-              );
-            },
-          })
-        }
+        onSubmit={(request) => {
+          setActionError(null);
+          actions.create.mutate(request);
+        }}
       />
 
       <ConfirmDialog

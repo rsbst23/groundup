@@ -23,6 +23,24 @@ export function acceptanceReturnUrl(kind: AcceptanceKind, token: string): string
   return `${kind === 'invitation' ? '/invite' : '/join'}/${encodeURIComponent(token)}`;
 }
 
+/**
+ * Where an invitation link opened on the wrong address must go (GU-69 part 2): an enterprise organization's invitation
+ * is accepted on that organization's own address, so on any other the page moves to the same invite page there. Null
+ * when the page is already on it, or the invitation is not an enterprise one.
+ */
+export function organizationInviteUrl(organizationOrigin: string | null | undefined, currentOrigin: string, token: string): string | null {
+  if (!organizationOrigin) {
+    return null;
+  }
+  let target: string;
+  try {
+    target = new URL(organizationOrigin).origin;
+  } catch {
+    return null; // Not an address: stay, and let accept answer for the wrong organization
+  }
+  return target === new URL(currentOrigin).origin ? null : `${target}${acceptanceReturnUrl('invitation', token)}`;
+}
+
 const reasons: Record<string, string> = {
   not_found: 'This link is not valid. It may have been replaced by a newer one (ask for it again), or not copied completely.',
   revoked: 'This was withdrawn by the organization.',
