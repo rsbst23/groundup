@@ -1,0 +1,70 @@
+{
+  "realm": "corp-idp",
+  "displayName": "Corp (dev identity provider)",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "verifyEmail": false,
+  "clients": [
+    {
+      "clientId": "groundup-broker",
+      "name": "GroundUp dev broker",
+      "description": "Development only. Plays a company's sign-in system (Entra ID, Okta) for enterprise organizations' realms, which connect it as an OpenID Connect identity provider. See keycloak.md.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "corp-idp-dev-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:8080/realms/*"],
+      "webOrigins": ["+"],
+      "defaultClientScopes": ["web-origins", "profile", "roles", "email"],
+      "optionalClientScopes": ["offline_access"]
+    }
+  ],
+  "users": [
+    {
+      "username": "acme-admin",
+      "email": "robertsbeck1979+acme-admin@gmail.com",
+      "firstName": "Ada",
+      "lastName": "Admin",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "Corp123!Corp", "temporary": false }]
+    },
+    {
+      "username": "ana",
+      "email": "robertsbeck1979+corp-ana@gmail.com",
+      "firstName": "Ana",
+      "lastName": "Employee",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "Corp123!Corp", "temporary": false }]
+    },
+    {
+      "username": "ben",
+      "email": "robertsbeck1979+corp-ben@gmail.com",
+      "firstName": "Ben",
+      "lastName": "Employee",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "Corp123!Corp", "temporary": false }]
+    },
+    {
+      "username": "leo",
+      "email": "robertsbeck1979+corp-leo@gmail.com",
+      "firstName": "Leo",
+      "lastName": "Leaver",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "Corp123!Corp", "temporary": false }]
+    }
+  ]
+}

@@ -38,6 +38,37 @@ Copy `.env.example` to `.env` in `apps/ProjectTracker/` (gitignored) and set wha
 
 Keep `.env` out of the repository: it can hold a real mail password.
 
+## `corp-idp`: a pretend company sign-in system
+
+An enterprise organization (GU-69) signs its people in through its company's own sign-in system, such as Entra ID or Okta, which its first admin connects in the organization's realm. `corp-idp` plays that company in development and tests only. It is a Keycloak realm with a client the organization's realm connects to and a few employees. It never creates an organization or anything a customer has: those are made by signing up, as a customer would.
+
+It comes from `corp-idp.json`, mounted next to `realm.json`. Keycloak imports a realm that does not exist yet on every start, so an existing environment gets it by recreating the Keycloak container, from `apps/ProjectTracker`: `docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d keycloak` (no reset; a plain restart does not pick up the new file). Check: http://localhost:8080/realms/corp-idp answers.
+
+**Connecting it** (TESTING.md Part 16 does this in an organization's realm console; the e2e tests through the admin API):
+
+| Field | Value |
+|---|---|
+| Provider | OpenID Connect v1.0 |
+| Discovery endpoint | `http://localhost:8080/realms/corp-idp/.well-known/openid-configuration` |
+| Client authentication | Client secret sent as post |
+| Client ID | `groundup-broker` |
+| Client Secret | `corp-idp-dev-secret` (dev only) |
+
+Its redirect URIs are `http://localhost:8080/realms/*`, so every dev realm may use it.
+
+**Employees**, each enabled with a verified email and the password `Corp123!Corp`:
+
+| Username | Name | Email | In TESTING.md Part 16 |
+|---|---|---|---|
+| `acme-admin` | Ada Admin | `robertsbeck1979+acme-admin@gmail.com` | the organization's first admin (her password account and her Corp account become one) |
+| `ana` | Ana Employee | `robertsbeck1979+corp-ana@gmail.com` | joins at her first sign-in |
+| `ben` | Ben Employee | `robertsbeck1979+corp-ben@gmail.com` | invited |
+| `leo` | Leo Leaver | `robertsbeck1979+corp-leo@gmail.com` | not invited, then leaves |
+
+The e2e tests make their own employees in `corp-idp` each run and delete them afterwards, so they never depend on these.
+
+**The walkthrough's creator** is in the shared realm, not here: `scripts/dev-setup.ps1` creates Olive Owner (`robertsbeck1979+owner@gmail.com` / `Owner123!Owner`) with a verified email on every run, so she may create an enterprise organization from the Session page.
+
 ## What is still manual
 
 Nothing in Keycloak. Outside it:
@@ -47,4 +78,4 @@ Nothing in Keycloak. Outside it:
 
 ## Not for production
 
-`realm.json`, the defaults in `docker-compose.keycloak.yml` and the dev values in `appsettings.Development.json` (master key, bootstrap token) are for local development: `admin` / `admin` for the Keycloak console, `start-dev`, plain HTTP and localhost URIs. A real deployment creates its own realm, keeps the master key and bootstrap token in a secret store, and runs the setup wizard with its own master login.
+`realm.json`, `corp-idp.json` (a fixed client secret and passwords, and redirect URIs for every realm), the defaults in `docker-compose.keycloak.yml` and the dev values in `appsettings.Development.json` (master key, bootstrap token) are for local development: `admin` / `admin` for the Keycloak console, `start-dev`, plain HTTP and localhost URIs. A real deployment creates its own realm, keeps the master key and bootstrap token in a secret store, and runs the setup wizard with its own master login.

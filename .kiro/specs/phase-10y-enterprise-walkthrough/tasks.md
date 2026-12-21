@@ -40,10 +40,10 @@ Requirements and design approved (2026-12-20, with D8: the creator manages the f
 
 ## PR 3: `corp-idp` and the company e2e
 
-- [ ] 5. `corp-idp` and the creator
-  - [ ] 5.1 `keycloak/corp-idp.json` and its mount in `docker-compose.keycloak.yml` (design §5); `keycloak.md`'s `corp-idp` section
-  - [ ] 5.2 `dev-setup.ps1` creates or updates Olive Owner, verified, on every run (design §6)
-  - [ ] 5.3 Checked on the dev stack: a Keycloak restart imports `corp-idp`; `dev-setup.ps1` run twice leaves one verified Olive
+- [x] 5. `corp-idp` and the creator
+  - [x] 5.1 `keycloak/corp-idp.json` and its mount in `docker-compose.keycloak.yml` (design §5); `keycloak.md`'s `corp-idp` section
+  - [x] 5.2 `dev-setup.ps1` creates or updates Olive Owner, verified, on every run (design §6)
+  - [x] 5.3 Checked on the dev stack: recreating the Keycloak container (`up -d keycloak`) imports `corp-idp`; `dev-setup.ps1` run twice leaves one verified Olive
 - [ ] 6. A company on `corp-idp` in e2e
   - [ ] 6.1 `keycloakAdmin.ts`: `connectCorpIdp`, `ensureKeycloakUser` in `corp-idp`, `setKeycloakUserEnabled`, `deleteKeycloakUser`
   - [ ] 6.2 Part 16B in `enterprise.spec.ts` (design §7, steps 1 to 7), cleaning up its realm, organization and `corp-idp` employees
