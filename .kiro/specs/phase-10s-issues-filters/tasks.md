@@ -14,11 +14,12 @@ Requirements and design approved (2026-12-21). One numbered task at a time, then
 
 ## PR 1: The framework
 
-- [ ] 1. The empty value
-  - [ ] 1.1 The HTTP test first: `filters[f]=` and an empty `multiValueFilters[f]=` reach `FilterParams` as empty (null or `""`); if not, build the `none` fallback and update design §1 and §4
-  - [ ] 1.2 `ExpressionHelper`: empty values in `BuildEqualityCore` and `BuildMultiValueCore` (nullable, string, non-nullable), alone and with others (design §1)
-  - [ ] 1.3 Unit tests: each case through a dot path and a selector; existing tests that assumed the old behaviour updated
-  - [ ] 1.4 Build; GroundUp unit and integration suites green
+- [x] 1. The empty value
+  - [x] 1.1 The HTTP test first: `filters[f]=` and an empty `multiValueFilters[f]=` reach `FilterParams` as empty (null or `""`); if not, build the `none` fallback and update design §1 and §4
+  - [x] 1.2 `ExpressionHelper`: empty values in `BuildEqualityCore` and `BuildMultiValueCore` (nullable, string, non-nullable), alone and with others (design §1)
+  - [x] 1.3 Unit tests: each case through a dot path and a selector; existing tests that assumed the old behaviour updated
+  - [x] 1.4 Build; GroundUp unit and integration suites green
+  - Result: ASP.NET delivers the empty values (`EmptyFilterValueHttpTests` passes over Postgres), so no `none` fallback; no existing test relied on the old behaviour.
   - **Stop: Rob reviews.**
 - [ ] 2. Nested properties and the field maps
   - [ ] 2.1 `NestedListFilterTests` (design §2): contains, exact, several values (with the empty value on `User.RealmName`), min and max, sort both ways, through a field map and a dot path

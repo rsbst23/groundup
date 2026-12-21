@@ -25,6 +25,10 @@ namespace GroundUp.Repositories;
 /// results in no filtering for that criterion, not a crash.</item>
 /// <item>All date/time parsing uses <see cref="CultureInfo.InvariantCulture"/> for predictable behavior
 /// regardless of server locale.</item>
+/// <item>An empty value (null, empty or whitespace) in an exact or multi-value filter means "no value" (GU-92B):
+/// it matches null, and the empty string for a string field; with other values it combines by OR, so
+/// <c>assigneeId IN ('', id)</c> is "unassigned or that person". A non-nullable value type never matches it.
+/// The substring and range filters ignore an empty value.</item>
 /// </list>
 /// </para>
 /// </summary>
@@ -83,7 +87,11 @@ public static class ExpressionHelper
         var underlyingType = Nullable.GetUnderlyingType(valueType) ?? valueType;
 
         Expression body;
-        if (underlyingType == typeof(string))
+        if (IsEmptyValue(value))
+        {
+            body = BuildIsEmpty(member, valueType, underlyingType);
+        }
+        else if (underlyingType == typeof(string))
         {
             body = BuildNullSafeStringOperation(member, value, StringOperation.Equals);
         }
@@ -188,12 +196,49 @@ public static class ExpressionHelper
     {
         var underlyingType = Nullable.GetUnderlyingType(valueType) ?? valueType;
 
-        if (underlyingType == typeof(string))
+        // GU-92B: an empty value is "no value", OR-ed with the others
+        var anyEmpty = values.Any(IsEmptyValue);
+        var rest = values.Where(v => !IsEmptyValue(v)).ToList();
+
+        var body = rest.Count == 0
+            ? null
+            : underlyingType == typeof(string)
+                ? BuildStringMultiValueBody(member, rest)
+                : BuildTypedMultiValueBody(member, valueType, underlyingType, rest);
+
+        if (anyEmpty)
         {
-            return BuildStringMultiValuePredicate<T>(parameter, member, values);
+            var isEmpty = BuildIsEmpty(member, valueType, underlyingType);
+            body = body is null ? isEmpty : Expression.OrElse(isEmpty, body);
         }
 
-        return BuildTypedMultiValuePredicate<T>(parameter, member, valueType, underlyingType, values);
+        return body is null ? AlwaysTrue<T>() : Expression.Lambda<Func<T, bool>>(body, parameter);
+    }
+
+    /// <summary>A filter value that means "no value": null, empty or whitespace.</summary>
+    private static bool IsEmptyValue(string? value) => string.IsNullOrWhiteSpace(value);
+
+    /// <summary>
+    /// The member has no value: null (a nullable value type or a reference), or for a string null or empty.
+    /// A non-nullable value type always has one, so the check is false.
+    /// </summary>
+    private static Expression BuildIsEmpty(Expression member, Type valueType, Type underlyingType)
+    {
+        if (underlyingType == typeof(string))
+        {
+            return Expression.OrElse(
+                Expression.Equal(member, Expression.Constant(null, typeof(string))),
+                Expression.Equal(member, Expression.Constant(string.Empty, typeof(string))));
+        }
+
+        if (valueType != underlyingType)
+        {
+            return Expression.Not(Expression.Property(member, "HasValue"));
+        }
+
+        return valueType.IsValueType
+            ? Expression.Constant(false)
+            : Expression.Equal(member, Expression.Constant(null, valueType));
     }
 
     #endregion
@@ -528,7 +573,7 @@ public static class ExpressionHelper
             return AlwaysTrue<T>();
 
         var (member, property) = memberInfo.Value;
-        if (property.PropertyType != typeof(string))
+        if (property.PropertyType != typeof(string) || IsEmptyValue(value))
             return AlwaysTrue<T>();
 
         var body = BuildNullSafeStringOperation(member, value, operation);
@@ -542,7 +587,7 @@ public static class ExpressionHelper
         LambdaExpression selector, string value, StringOperation operation)
     {
         var parameter = SelectorParameter<T>(selector);
-        if (selector.ReturnType != typeof(string))
+        if (selector.ReturnType != typeof(string) || IsEmptyValue(value))
             return AlwaysTrue<T>();
 
         var body = BuildNullSafeStringOperation(selector.Body, value, operation);
@@ -588,11 +633,10 @@ public static class ExpressionHelper
     }
 
     /// <summary>
-    /// Builds a case-insensitive string multi-value predicate:
+    /// A case-insensitive string multi-value check:
     /// x.Property != null &amp;&amp; lowerValues.Contains(x.Property.ToLower())
     /// </summary>
-    private static Expression<Func<T, bool>> BuildStringMultiValuePredicate<T>(
-        ParameterExpression parameter, Expression member, List<string> values)
+    private static Expression BuildStringMultiValueBody(Expression member, List<string> values)
     {
         var lowerValues = values.Select(v => v.ToLower(CultureInfo.InvariantCulture)).ToList();
         var toLowerMethod = typeof(string).GetMethod(nameof(string.ToLower), Type.EmptyTypes)!;
@@ -604,18 +648,15 @@ public static class ExpressionHelper
         var memberLower = Expression.Call(member, toLowerMethod);
         var valuesConstant = Expression.Constant(lowerValues, typeof(List<string>));
         var contains = Expression.Call(containsMethod, valuesConstant, memberLower);
-        var body = Expression.AndAlso(nullCheck, contains);
-
-        return Expression.Lambda<Func<T, bool>>(body, parameter);
+        return Expression.AndAlso(nullCheck, contains);
     }
 
     /// <summary>
-    /// Builds a typed multi-value predicate for non-string properties.
-    /// Parses values, builds a typed list, and uses Enumerable.Contains.
+    /// A typed multi-value check for non-string properties: parses the values, builds a typed list, and
+    /// uses Enumerable.Contains. Null when no value parses (the caller then ignores the filter).
     /// </summary>
-    private static Expression<Func<T, bool>> BuildTypedMultiValuePredicate<T>(
-        ParameterExpression parameter, Expression member,
-        Type propertyType, Type underlyingType, List<string> values)
+    private static Expression? BuildTypedMultiValueBody(
+        Expression member, Type propertyType, Type underlyingType, List<string> values)
     {
         var parsedValues = values
             .Select(v => ConvertTo(v, underlyingType))
@@ -623,7 +664,7 @@ public static class ExpressionHelper
             .ToList();
 
         if (parsedValues.Count == 0)
-            return AlwaysTrue<T>();
+            return null;
 
         var listType = typeof(List<>).MakeGenericType(underlyingType);
         var typedList = Activator.CreateInstance(listType)!;
@@ -643,12 +684,10 @@ public static class ExpressionHelper
             var hasValue = Expression.Property(member, "HasValue");
             var memberValue = Expression.Property(member, "Value");
             var contains = Expression.Call(containsMethod, valuesConstant, memberValue);
-            var body = Expression.AndAlso(hasValue, contains);
-            return Expression.Lambda<Func<T, bool>>(body, parameter);
+            return Expression.AndAlso(hasValue, contains);
         }
 
-        var containsExpr = Expression.Call(containsMethod, valuesConstant, member);
-        return Expression.Lambda<Func<T, bool>>(containsExpr, parameter);
+        return Expression.Call(containsMethod, valuesConstant, member);
     }
 
     /// <summary>
