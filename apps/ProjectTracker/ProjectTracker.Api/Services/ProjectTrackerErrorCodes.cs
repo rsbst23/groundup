@@ -9,4 +9,7 @@ public static class ProjectTrackerErrorCodes
     /// <summary>Another project of the organization has this name (409, GU-113).</summary>
     public const string NameTaken = "PROJECT_NAME_TAKEN";
 
+    /// <summary>A list across projects names no assignee, only Unassigned, or more than 20 (400, GU-92D).</summary>
+    public const string AssigneeRequired = "ASSIGNEE_REQUIRED";
+
 }

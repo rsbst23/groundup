@@ -16,5 +16,6 @@ public static partial class IssueMapper
 
     [MapperIgnoreTarget(nameof(Issue.Project))]
     [MapperIgnoreSource(nameof(IssueDto.Key))]
+    [MapperIgnoreSource(nameof(IssueDto.ProjectName))]
     public static partial Issue ToEntity(IssueDto dto);
 }

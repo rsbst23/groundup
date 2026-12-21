@@ -10,6 +10,8 @@ public class IssueDto
 {
     public Guid Id { get; set; }
     public Guid ProjectId { get; set; }
+    /// <summary>The project's name; set on reads only. Sorts and filters as <c>projectName</c> (GU-92D).</summary>
+    public string? ProjectName { get; set; }
     public int Number { get; set; }
 
     /// <summary><c>WEB-12</c>, with the project's current key.</summary>
