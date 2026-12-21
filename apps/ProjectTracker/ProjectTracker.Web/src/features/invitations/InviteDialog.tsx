@@ -1,3 +1,5 @@
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import Dialog from '@mui/material/Dialog';
@@ -14,6 +16,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useState } from 'react';
 import { MaxInvitationEmails, type CreateInvitationsRequest, type InvitationBatchItemDto } from '../../api/types';
+import { CopyLinkField } from '../../components/CopyLinkField';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { endOfLocalDayIso, todayLocal } from '../common/dates';
 import { RoleSelect } from '../common/RoleSelect';
@@ -47,7 +50,7 @@ export function InviteDialog({ open, busy, error, results, onSubmit, onClose }: 
   const ready = emails.length > 0 && !emailsError && roleId !== '' && !expiryError;
 
   return (
-    <Dialog open={open} onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
+    <Dialog open={open} onClose={busy ? undefined : onClose} fullWidth maxWidth="md">
       <DialogTitle>Invite people</DialogTitle>
       {results ? (
         <>
@@ -124,6 +127,12 @@ function ResultTable({ results }: { results: InvitationBatchItemDto[] }) {
           : `${created} of ${results.length} invitations sent.`}
         {import.meta.env.DEV && created > 0 && ' In Development no email goes out: open the Mailbox page to see them and their links.'}
       </Typography>
+      {created > 0 && (
+        <Alert severity="info">
+          Copy each link now and send it to the person: it is not shown again, and it works only for their email. Resend gives
+          a new one.
+        </Alert>
+      )}
       <Table size="small" aria-label="Invitation results">
         <TableHead>
           <TableRow>
@@ -146,6 +155,11 @@ function ResultTable({ results }: { results: InvitationBatchItemDto[] }) {
                   <Typography variant="body2" color="text.secondary" component="span" sx={{ ml: 1 }}>
                     {result.message}
                   </Typography>
+                )}
+                {result.acceptUrl && (
+                  <Box sx={{ mt: 1 }}>
+                    <CopyLinkField url={result.acceptUrl} label={`Link for ${result.email}`} />
+                  </Box>
                 )}
               </TableCell>
             </TableRow>

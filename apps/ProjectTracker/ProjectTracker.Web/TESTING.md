@@ -314,7 +314,7 @@ The API guide's Parts 15 and 16, from the browser. The story continues from Part
 **Where things are:**
 - **Members:** the organization's members, their roles (a chip per role, with why it is held when that is more than a manual grant), **Add role**, the chip's delete button, **Remove**.
 - **Invitations:** **Invite**, and **Resend** and **Revoke** for pending and expired invitations.
-- **Join links:** **Create link**, and **Regenerate** and **Revoke** for active links. A link is shown once, with **Copy**.
+- **Join links:** **Create link**, and **Regenerate** and **Revoke** for active links. A link is shown once, with **Copy link**.
 - **Mailbox** (gear › Developer, development only): the invitation emails the API kept instead of sending them, with their links. It needs a signed-in user, so copy a link before signing out.
 - **Accept and join pages** (`/invite/…`, `/join/…`): what a link is for, **Accept** or **Join**, **Sign in as someone else**, and the outcome after the sign-in.
 
@@ -373,7 +373,7 @@ Buttons you do not have the permission for are disabled; hover to see which perm
 4. Revoke the invitation afterwards (**Invitations** → **Revoke**).
 
 ### 5.8 A join link for Bob, and its maximum uses
-1. As Alice, **Join links** → **Create link**: role **Member**, maximum uses `1`. **Expected:** the link dialog: `http://localhost:5173/join/…`, "This link is shown only now". **Copy** it, then **Done**. The list shows it **Active**, uses `0 / 1`.
+1. As Alice, **Join links** → **Create link**: role **Member**, maximum uses `1`. **Expected:** the link dialog: `http://localhost:5173/join/…`, "This link is shown only now". **Copy link**, then **Done**. The list shows it **Active**, uses `0 / 1`.
 2. Profile menu › **Sign out**. Open the link. **Expected:** the **Join link** page: "Join **My Test Org** as **Member**".
 3. **Join**, sign in as **Bob**. **Expected:** "You joined My Test Org"; **Session** shows Bob in My Test Org with Member.
 4. Open the same link again. **Expected:** "This link has reached its maximum number of uses."

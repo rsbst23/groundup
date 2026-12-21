@@ -28,10 +28,10 @@ Requirements and design approved (2026-12-20, with D8: the creator manages the f
 
 ## PR 2: Copy link and self-service, the pages
 
-- [ ] 3. Copy link on the pages
-  - [ ] 3.1 `CopyLinkField` from `ShowLinkDialog`; `ShowLinkDialog` takes a title and warning (join links keep their wording)
-  - [ ] 3.2 Members › Invite result table: **Copy link** per created row and the note (design §3.1); Invitations › Resend shows the new link (§3.2)
-  - [ ] 3.3 The creation dialog and the First admin panel show the link (§3.3, §3.4)
+- [x] 3. Copy link on the pages
+  - [x] 3.1 `CopyLinkField` from `ShowLinkDialog`; `ShowLinkDialog` takes a title and warning (join links keep their wording)
+  - [x] 3.2 Members › Invite result table: **Copy link** per created row and the note (design §3.1); Invitations › Resend shows the new link (§3.2)
+  - [x] 3.3 The creation dialog and the First admin panel show the link (§3.3, §3.4)
 - [ ] 4. The creator's organizations, tests
   - [ ] 4.1 `CreateEnterprisePanel` lists the organizations from `created-by-me` with **First admin** (design §4)
   - [ ] 4.2 Vitest (the copy field's fallback, the result table's links); e2e 16.1 to 16.9 updated for the dialogs, reading links from the page where they now show
