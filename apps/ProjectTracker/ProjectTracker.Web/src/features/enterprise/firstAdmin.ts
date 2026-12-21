@@ -1,4 +1,5 @@
-import { InvitationStatus } from '../../api/labels';
+import { InvitationStatus, invitationStatusLabel } from '../../api/labels';
+import type { InvitationDto } from '../../api/types';
 
 /** What the first-admin dialog offers for the latest invitation's status (null: there is none). */
 export interface FirstAdminActions {
@@ -20,6 +21,24 @@ export function registrationText(registrationClosedAt: string | null, format: (i
   return registrationClosedAt
     ? `Registration in the organization's realm closed ${format(registrationClosedAt)}.`
     : "Registration in the organization's realm closes within a few minutes.";
+}
+
+/**
+ * What the Session page says about an organization its creator made (GU-69 part 3), and whether it offers First
+ * admin: the creator manages the first admin's invitation until a first admin has joined, then the organization's own
+ * admins take over.
+ */
+export function createdOrganizationSummary(invitation: Pick<InvitationDto, 'email' | 'status'> | null): {
+  text: string;
+  canManageFirstAdmin: boolean;
+} {
+  if (!invitation) {
+    return { text: 'No first admin is invited yet.', canManageFirstAdmin: true };
+  }
+  if (invitation.status === InvitationStatus.Accepted) {
+    return { text: `Its first admin, ${invitation.email}, has joined. Its admins invite everyone else.`, canManageFirstAdmin: false };
+  }
+  return { text: `First admin ${invitation.email}: ${invitationStatusLabel(invitation.status)}.`, canManageFirstAdmin: true };
 }
 
 export function firstAdminActions(status: number | null): FirstAdminActions {

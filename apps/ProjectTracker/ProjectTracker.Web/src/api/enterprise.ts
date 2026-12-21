@@ -31,6 +31,19 @@ export interface EnterpriseOrganizationDto {
   firstAdminAcceptUrl: string;
 }
 
+/**
+ * An enterprise organization the signed-in person created (GU-69 part 3), with its latest first-admin invitation
+ * (no link), so a self-service creator can follow and resend it.
+ */
+export interface CreatedEnterpriseOrganizationDto {
+  id: string;
+  name: string;
+  slug: string;
+  /** Its own address; null when the deployment's public URL is not set. */
+  address: string | null;
+  firstAdminInvitation: InvitationDto | null;
+}
+
 /** GET /api/organizations/enterprise/{id}/realm-status (GU-69 part 2): the organization's realm, for System Admins. */
 export interface EnterpriseRealmStatus {
   /** When registration closed after the first admin joined; null while it is open. */
@@ -54,7 +67,12 @@ export async function createEnterpriseOrganization(organization: NewEnterpriseOr
   return (await apiFetch<EnterpriseOrganizationDto>(BASE, { method: 'POST', body: organization })).data;
 }
 
-/** The organization's latest first-admin invitation (System Admins); 404 when it has none. */
+/** The enterprise organizations the signed-in person created, by name (GU-69 part 3). */
+export async function listCreatedByMe(signal?: AbortSignal): Promise<CreatedEnterpriseOrganizationDto[]> {
+  return (await apiFetch<CreatedEnterpriseOrganizationDto[]>(`${BASE}/created-by-me`, { signal })).data;
+}
+
+/** The organization's latest first-admin invitation (System Admins, and its creator until a first admin joins); 404 when it has none. */
 export async function getFirstAdminInvitation(tenantId: string, signal?: AbortSignal): Promise<InvitationDto> {
   return (await apiFetch<InvitationDto>(`${BASE}/${segment(tenantId)}/first-admin-invitation`, { signal })).data;
 }

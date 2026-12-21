@@ -13,6 +13,7 @@ import { addressOf, createEnterpriseOrganization, suggestSlug } from '../../api/
 import { fieldErrorsFor } from '../../api/errors';
 import { CopyLinkField } from '../../components/CopyLinkField';
 import { ErrorPanel } from '../../components/ErrorPanel';
+import { createdByMeKey } from './useEnterpriseCreation';
 
 /** The API's limits (CreateEnterpriseOrganizationDtoValidator). */
 const NAME_MAX = 200;
@@ -43,6 +44,7 @@ export function CreateEnterpriseOrganizationDialog({ addressPattern, onClose }: 
     mutationFn: () => createEnterpriseOrganization({ name: name.trim(), slug: slug.trim(), firstAdminEmail: email.trim() }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['scopes'] });
+      await queryClient.invalidateQueries({ queryKey: createdByMeKey });
     },
   });
   const { byField } = fieldErrorsFor(create.error, FIELDS);

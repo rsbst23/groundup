@@ -170,17 +170,18 @@ export async function createRole(page: Page, name: string, target: string | RegE
 export async function inviteAndAccept(inviter: Person, invitee: Person, role: string): Promise<void> {
   const { page } = inviter;
   await openArea(page, 'Invitations');
-  await sendInvitations(page, [invitee.user.email], role);
+  const links = await sendInvitations(page, [invitee.user.email], role);
 
-  // The dev API keeps invitation emails instead of sending them
+  // The link the page showed is the emailed one (the dev API keeps invitation emails instead of sending them)
   const emails = (await (await page.request.get('/api/dev/invitation-emails')).json()) as {
     data: { to: string; acceptUrl: string }[];
   };
   const invitation = emails.data.find((e) => e.to === invitee.user.email);
   expect(invitation, 'the invitation email').toBeDefined();
+  expect(links[invitee.user.email]).toBe(invitation!.acceptUrl);
 
   await ensureKeycloakUser(invitee.user);
-  await invitee.page.goto(invitation!.acceptUrl);
+  await invitee.page.goto(links[invitee.user.email]!);
   await invitee.page.getByRole('button', { name: 'Accept invitation' }).click();
   await signInOnKeycloak(invitee.page, invitee.user);
   await expect(invitee.page.getByText(/You joined/)).toBeVisible();
@@ -190,20 +191,23 @@ export async function inviteAndAccept(inviter: Person, invitee: Person, role: st
 
 /**
  * From the Invitations page: invites `emails` with `role` in one go, checks each was invited in the result table, and
- * closes the dialog.
+ * closes the dialog. Returns each email's link as the table showed it (GU-69 part 3: shown once, to copy).
  */
-export async function sendInvitations(page: Page, emails: string[], role: string): Promise<void> {
+export async function sendInvitations(page: Page, emails: string[], role: string): Promise<Record<string, string>> {
   await page.getByRole('button', { name: 'Invite', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Invite people' });
   await dialog.getByLabel('Emails').fill(emails.join('\n'));
   await pickOption(page, dialog, 'Role', role);
   await dialog.getByRole('button', { name: emails.length > 1 ? `Send ${emails.length} invitations` : 'Send invitation' }).click();
   const results = dialog.getByRole('table', { name: 'Invitation results' });
+  const links: Record<string, string> = {};
   for (const email of emails) {
     await expect(results.getByRole('row').filter({ hasText: email })).toContainText('Invited');
+    links[email] = await dialog.getByLabel(`Link for ${email}`).inputValue();
   }
   await dialog.getByRole('button', { name: 'Done' }).click();
   await expect(dialog).toBeHidden();
+  return links;
 }
 
 /** Picks an option of an MUI select by its label. */

@@ -72,6 +72,8 @@ test.describe.serial('Part 16: enterprise organizations', () => {
 
     await expect(dialog.getByText(`An invitation was sent to its first admin, ${firstAdmin}.`)).toBeVisible();
     await expect(dialog.getByText(`http://${slug}.localhost:5173`)).toBeVisible();
+    // The first admin's link, shown once for the creator to pass on (part 3)
+    const shownLink = await dialog.getByLabel("First admin's link").inputValue();
     await dialog.getByRole('button', { name: 'Done' }).click();
     await expect(dialog).toBeHidden();
 
@@ -80,6 +82,7 @@ test.describe.serial('Part 16: enterprise organizations', () => {
     expect(invitation.organizationName).toBe(organization);
     expect(invitation.roleName).toBe('Tenant Admin');
     expect(invitation.acceptUrl).toMatch(new RegExp(`^http://${slug}\\.localhost:5173/invite/`));
+    expect(shownLink).toBe(invitation.acceptUrl);
   });
 
   test('16.2 It has its own realm, with the deployment settings', async () => {
@@ -111,6 +114,7 @@ test.describe.serial('Part 16: enterprise organizations', () => {
     await expect(panel.getByText('The invitation was sent again with a new link.')).toBeVisible();
     const after = await latestEmailTo(page, firstAdmin);
     expect(after.acceptUrl).not.toBe(before.acceptUrl);
+    await expect(panel.getByLabel("First admin's link")).toHaveValue(after.acceptUrl);
     expect(after.acceptUrl).toMatch(new RegExp(`^http://${slug}\\.localhost:5173/invite/`));
     await panel.getByRole('button', { name: 'Close' }).click();
   });
@@ -129,6 +133,7 @@ test.describe.serial('Part 16: enterprise organizations', () => {
     await expect(panel.getByText(/· Pending/)).toBeVisible();
     const invitation = await latestEmailTo(page, secondAdmin);
     expect(invitation.acceptUrl).toMatch(new RegExp(`^http://${slug}\\.localhost:5173/invite/`));
+    await expect(panel.getByLabel("First admin's link")).toHaveValue(invitation.acceptUrl);
     await panel.getByRole('button', { name: 'Close' }).click();
   });
 
@@ -195,12 +200,13 @@ test.describe.serial('Part 16: enterprise organizations', () => {
     const ana = { first: 'Ana', last: 'Invited', email: `e2e-invited-ana-${runId}@example.com`, password: 'Test123!Test' };
     const ben = `e2e-invited-ben-${runId}@example.com`;
     await admin.goto(`${host}/admin/invitations`);
-    await sendInvitations(admin, [ana.email, ben], 'Member');
+    const links = await sendInvitations(admin, [ana.email, ben], 'Member');
 
-    // The link is on the organization's host; open it on the shared address instead
+    // The link (shown once on the page, and emailed) is on the organization's host; open it on the shared address instead
     const invitation = await latestEmailTo(sammy.page, ana.email);
-    expect(invitation.acceptUrl).toMatch(new RegExp(`^http://${slug}\\.localhost:5173/invite/`));
-    const onShared = new URL(invitation.acceptUrl);
+    expect(links[ana.email]).toBe(invitation.acceptUrl);
+    expect(links[ana.email]).toMatch(new RegExp(`^http://${slug}\\.localhost:5173/invite/`));
+    const onShared = new URL(links[ana.email]!);
     onShared.host = 'localhost:5173';
     // Her account in the organization's realm, as the company's sign-in would make it
     await ensureKeycloakUser(ana, realmName());
@@ -217,6 +223,15 @@ test.describe.serial('Part 16: enterprise organizations', () => {
     } finally {
       await context.close();
     }
+
+    // Resend shows Ben's new link once (part 3); the old one stops working
+    const benRow = admin.getByRole('row').filter({ hasText: ben });
+    await benRow.getByRole('button', { name: 'Resend' }).click();
+    const resent = admin.getByRole('dialog', { name: 'New invitation link' });
+    await expect(resent).toBeVisible();
+    await expect(resent.getByLabel('Link')).toHaveValue((await latestEmailTo(sammy.page, ben)).acceptUrl);
+    expect(await resent.getByLabel('Link').inputValue()).not.toBe(links[ben]);
+    await resent.getByRole('button', { name: 'Done' }).click();
   });
 
   test('16.9 A slug in use is refused', async () => {

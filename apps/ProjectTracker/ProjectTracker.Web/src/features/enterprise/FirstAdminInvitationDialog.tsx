@@ -24,6 +24,7 @@ import { CopyLinkField } from '../../components/CopyLinkField';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { formatDateTime } from '../common/dates';
 import { firstAdminActions, registrationText } from './firstAdmin';
+import { createdByMeKey } from './useEnterpriseCreation';
 
 const EMAIL_MAX = 320;
 const FIELDS = ['email'] as const;
@@ -70,6 +71,7 @@ export function FirstAdminInvitationDialog({ tenantId, organizationName, onClose
       queryClient.setQueryData(queryKey, data);
     }
     await queryClient.invalidateQueries({ queryKey });
+    await queryClient.invalidateQueries({ queryKey: createdByMeKey });
   };
   const resend = useMutation({
     mutationFn: () => resendFirstAdminInvitation(tenantId),

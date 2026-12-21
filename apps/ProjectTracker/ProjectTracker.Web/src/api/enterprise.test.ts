@@ -8,6 +8,7 @@ import {
   getEnterpriseRealmStatus,
   getFirstAdminInvitation,
   inviteFirstAdmin,
+  listCreatedByMe,
   resendFirstAdminInvitation,
   revokeFirstAdminInvitation,
   suggestSlug,
@@ -57,11 +58,13 @@ describe('enterprise organization endpoints (GU-69)', () => {
     const mock = mockFetch({
       '/auth/csrf': [csrf],
       [path]: [ok(invitation), ok(sent, 201)],
+      '/api/organizations/enterprise/created-by-me': [ok([{ id: 't1', name: 'Acme', slug: 'acme', address: null, firstAdminInvitation: invitation }])],
       [`${path}/resend`]: [ok(sent)],
       [`${path}/revoke`]: [ok(null)],
     });
 
     await expect(getFirstAdminInvitation('t1')).resolves.toEqual(invitation);
+    await expect(listCreatedByMe()).resolves.toEqual([{ id: 't1', name: 'Acme', slug: 'acme', address: null, firstAdminInvitation: invitation }]);
     await expect(resendFirstAdminInvitation('t1')).resolves.toEqual(sent);
     await expect(revokeFirstAdminInvitation('t1')).resolves.toBeUndefined();
     await expect(inviteFirstAdmin('t1', 'next@acme.example')).resolves.toEqual(sent);

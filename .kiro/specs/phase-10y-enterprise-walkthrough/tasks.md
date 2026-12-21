@@ -32,10 +32,10 @@ Requirements and design approved (2026-12-20, with D8: the creator manages the f
   - [x] 3.1 `CopyLinkField` from `ShowLinkDialog`; `ShowLinkDialog` takes a title and warning (join links keep their wording)
   - [x] 3.2 Members › Invite result table: **Copy link** per created row and the note (design §3.1); Invitations › Resend shows the new link (§3.2)
   - [x] 3.3 The creation dialog and the First admin panel show the link (§3.3, §3.4)
-- [ ] 4. The creator's organizations, tests
-  - [ ] 4.1 `CreateEnterprisePanel` lists the organizations from `created-by-me` with **First admin** (design §4)
-  - [ ] 4.2 Vitest (the copy field's fallback, the result table's links); e2e 16.1 to 16.9 updated for the dialogs, reading links from the page where they now show
-  - [ ] 4.3 All suites and e2e green
+- [x] 4. The creator's organizations, tests
+  - [x] 4.1 `CreateEnterprisePanel` lists the organizations from `created-by-me` with **First admin** (design §4)
+  - [x] 4.2 Vitest (the copy field's fallback, the result table's links); e2e 16.1 to 16.9 updated for the dialogs, reading links from the page where they now show
+  - [x] 4.3 All suites and e2e green
   - **Stop: Rob reviews PR 2. Open the PR.**
 
 ## PR 3: `corp-idp` and the company e2e
