@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { ListFilter } from './listFilters';
-import { DEFAULT_PAGE_SIZE, pageBackTarget, toListSearch, toListState, type ListSearch, type ListState } from './listSearch';
+import { DEFAULT_PAGE_SIZE, pageBackTarget, toListSearch, toListState, type ListSearch, type ListSearchLike, type ListState } from './listSearch';
 
 /** A list page's view and how to change it. */
 export interface ListView {
@@ -14,7 +14,7 @@ export interface ListView {
  * column filters (GU-92B), the same ones its route's schema was built from.
  */
 export function useListView(
-  search: ListSearch,
+  search: ListSearchLike,
   go: (search: ListSearch, replace: boolean) => void,
   filters: readonly ListFilter[] = [],
 ): ListView {

@@ -1,17 +1,19 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { ApiError } from '../../api/errors';
-import { getIssue, listIssues, listScopePeople } from '../../api/issues';
+import { getIssue, listIssues, listScopePeople, listScopePeopleByIds } from '../../api/issues';
+import type { PeopleSource } from '../list/ColumnFilter';
+import { issueFilters } from './issueFilters';
 import { PROJECT_LEVEL } from '../../routing/addresses';
 import type { ListState } from '../list/listSearch';
 
 /** Every issues query (GU-92). A create, change or delete invalidates all of them. */
 export const issuesKey = ['issues'] as const;
 
-/** One view of a project's issue list; each view is cached separately. */
-export function issuesQueryOptions(projectId: string, state: ListState) {
+/** One view of a project's issue list; each view is cached separately. `userId` is the viewer, for the Me filter. */
+export function issuesQueryOptions(projectId: string, state: ListState, userId?: string) {
   return queryOptions({
-    queryKey: [...issuesKey, projectId, 'list', state] as const,
-    queryFn: ({ signal }) => listIssues(projectId, state, signal),
+    queryKey: [...issuesKey, projectId, 'list', state, userId] as const,
+    queryFn: ({ signal }) => listIssues(projectId, state, signal, { filters: issueFilters, userId }),
     // Keep the current rows on screen while the next page loads
     placeholderData: keepPreviousData,
   });
@@ -34,4 +36,19 @@ export function projectPeopleQueryOptions(projectId: string, search: string) {
     queryFn: ({ signal }) => listScopePeople({ levelKey: PROJECT_LEVEL, scopeId: projectId }, search, 20, signal),
     placeholderData: keepPreviousData,
   });
+}
+
+/** The Assignee filter's people (GU-92B): the project's members, searched by name, and named by id for the chips. */
+export function projectPeopleSource(projectId: string): PeopleSource {
+  return {
+    search: (text) => ({
+      // Its own key: the assignee picker caches the same request as a page, not a list
+      queryKey: ['filter-people', PROJECT_LEVEL, projectId, text.trim()],
+      queryFn: async ({ signal }) => (await listScopePeople({ levelKey: PROJECT_LEVEL, scopeId: projectId }, text, 20, signal)).items,
+    }),
+    names: (ids) => ({
+      queryKey: ['filter-people', PROJECT_LEVEL, projectId, 'ids', [...ids].sort()],
+      queryFn: ({ signal }) => listScopePeopleByIds({ levelKey: PROJECT_LEVEL, scopeId: projectId }, ids, signal),
+    }),
+  };
 }

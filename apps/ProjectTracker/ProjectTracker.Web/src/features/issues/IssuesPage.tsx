@@ -10,7 +10,7 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { IssueDto } from '../../api/issues';
 import type { ResolvedScopeDto } from '../../api/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
@@ -19,13 +19,15 @@ import type { ListSearch } from '../list/listSearch';
 import { ListTable, type ListColumn } from '../list/ListTable';
 import { useListView, usePageBack } from '../list/useListView';
 import { handlePlainClick } from '../scopes/scopeHref';
+import { useSession } from '../session/sessionQuery';
 import { useProjectCan } from '../shell/useProjectCan';
 import { CreateIssueDialog } from './CreateIssueDialog';
 import { IssueDetail } from './IssueDetail';
 import { issuePageHref } from './issueKeys';
-import { issuePriorityLabel, issueStatusLabel, issueStatusOptions, issueTypeLabel } from './issueLabels';
+import { issueFilters } from './issueFilters';
+import { issuePriorityLabel, issueStatusLabel, issueTypeLabel } from './issueLabels';
 import { withListView, withSelectedIssue, type IssueListSearch } from './issueSearch';
-import { issuesQueryOptions } from './issuesQuery';
+import { issuesQueryOptions, projectPeopleSource } from './issuesQuery';
 
 /** The section's share of the page beside the list (D11); under `lg` it takes the whole width, as the table needs the room. */
 const SECTION_WIDTH = '40%';
@@ -48,30 +50,24 @@ const columns: ListColumn<IssueDto>[] = [
       </Typography>
     ),
   },
-  { label: 'Type', render: (issue) => issueTypeLabel(issue.type) },
-  {
-    label: 'Title',
-    sortField: 'title',
-    render: (issue) => (
-      <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-        {issue.isFlagged && <FlagIcon fontSize="inherit" color="error" aria-label="Flagged" />}
-        <span>{issue.title}</span>
-      </Stack>
-    ),
-  },
+  { label: 'Type', filter: 'type', render: (issue) => issueTypeLabel(issue.type) },
+  { label: 'Title', sortField: 'title', filter: 'title', render: (issue) => issue.title },
   {
     label: 'Status',
     sortField: 'status',
+    filter: 'status',
     render: (issue) => issueStatusLabel(issue.status),
   },
   {
     label: 'Priority',
     sortField: 'priority',
+    filter: 'priority',
     render: (issue) => issuePriorityLabel(issue.priority),
   },
   {
     label: 'Assignee',
     sortField: 'assigneeName',
+    filter: 'assignee',
     render: (issue) =>
       issue.assigneeName ?? (
         <Typography variant="body2" color="text.secondary" component="span">
@@ -80,14 +76,32 @@ const columns: ListColumn<IssueDto>[] = [
       ),
   },
   {
+    label: 'Due',
+    sortField: 'dueDate',
+    filter: 'due',
+    render: (issue) => (issue.dueDate ? dueText(issue.dueDate) : null),
+  },
+  {
+    label: 'Flagged',
+    filter: 'flagged',
+    render: (issue) => (issue.isFlagged ? <FlagIcon fontSize="small" color="error" aria-label="Flagged" /> : null),
+  },
+  {
     label: 'Updated',
     sortField: 'updatedAt',
+    filter: 'updated',
     render: (issue) => new Date(issue.updatedAt ?? issue.createdAt).toLocaleDateString(),
   },
 ];
 
+/** A due date (`yyyy-mm-dd`, a day with no time) as a short local date, read as that day wherever the person is. */
+function dueText(day: string): string {
+  const [year, month, date] = day.split('-').map(Number) as [number, number, number];
+  return new Date(year, month - 1, date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
 /**
- * A project's issues (GU-92, R6.1, R6.2): the list, sortable, searchable by title or key and filtered by status, with
+ * A project's issues (GU-92, R6.1, R6.2): the list, sortable, searchable by title or key and filtered by column (GU-92B), with
  * its view in the address. Clicking an issue opens it in a section of the page beside the list, which narrows, as
  * Jira's (D11); the address carries it (`?selectedIssue=WEB-12`), so a copied link opens the same view.
  */
@@ -96,8 +110,10 @@ export function IssuesPage({ project, organization, search, go }: IssuesPageProp
   const router = useRouter();
   const [creating, setCreating] = useState(false);
   const canCreate = useProjectCan(project, organization, ProjectPermissionKeys.IssuesCreate);
-  const view = useListView(search, (list: ListSearch, replace) => go(withListView(search, list), replace));
-  const issues = useQuery(issuesQueryOptions(projectId, view.state));
+  const view = useListView(search, (list: ListSearch, replace) => go(withListView(search, list), replace), issueFilters);
+  const { me } = useSession();
+  const issues = useQuery(issuesQueryOptions(projectId, view.state, me?.userId));
+  const people = useMemo(() => ({ assignee: projectPeopleSource(projectId) }), [projectId]);
   usePageBack(issues.data, issues.isPlaceholderData, view);
   const selected = search.selectedIssue;
   const open = selected !== undefined;
@@ -148,7 +164,9 @@ export function IssuesPage({ project, organization, search, go }: IssuesPageProp
             state={view.state}
             onChange={view.change}
             searchLabel="Search title or key"
-            statusOptions={issueStatusOptions}
+            columnFilters={issueFilters}
+            people={people}
+            pageSize={issues.data?.pageSize}
             emptyText="No issues yet."
             onRowClick={(issue) => issue.key !== selected && select(issue.key)}
             selectedKey={selected ?? null}

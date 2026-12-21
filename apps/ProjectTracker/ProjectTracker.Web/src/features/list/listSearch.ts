@@ -43,16 +43,20 @@ export const listSearchSchema = z.object({
  * a filter is named `status` (a Status column), it replaces the single-number `status` of older lists, so old
  * `?status=1` links open filtered on that status.
  */
-export function listSearchSchemaFor(filters: readonly ListFilter[]) {
+export function listSearchSchemaFor<const F extends readonly ListFilter[]>(filters: F) {
   const base = filters.some((filter) => filter.param === 'status') ? listSearchSchema.omit({ status: true }) : listSearchSchema;
   return base.extend(filterSearchShape(filters));
 }
 
 export type ListSearch = z.infer<typeof listSearchSchema>;
 
+/** Any list's validated search params: a list with a Status column filter carries `status` as text (GU-92B). */
+export type ListSearchLike = Omit<ListSearch, 'status'> & { status?: unknown };
+
 /** The view for validated search params, with the defaults filled in; `filters` are the list's column filters. */
-export function toListState(search: ListSearch, filters: readonly ListFilter[] = []): ListState {
-  const state: ListState = { page: search.page ?? 1, sort: search.sort, q: search.q, status: search.status, pageSize: search.pageSize };
+export function toListState(search: ListSearchLike, filters: readonly ListFilter[] = []): ListState {
+  const status = typeof search.status === 'number' ? search.status : undefined;
+  const state: ListState = { page: search.page ?? 1, sort: search.sort, q: search.q, status, pageSize: search.pageSize };
   if (filters.length > 0) {
     state.filters = readFilters(filters, search as Record<string, unknown>);
     if (filters.some((filter) => filter.param === 'status')) {

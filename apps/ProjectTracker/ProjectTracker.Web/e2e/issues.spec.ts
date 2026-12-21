@@ -131,9 +131,18 @@ test.describe.serial('Part 14: issues', () => {
     await expect.poll(() => keys(page)).toEqual([`${key}-2`]);
     await search.fill('');
     await expect.poll(() => keys(page)).toEqual([`${key}-2`, `${key}-1`]);
-    await pickOption(page, page.getByRole('region', { name: 'Issues' }), 'Status', 'In Progress');
+    // The Status column's filter (GU-92B): ticks apply at once, a chip shows them. A click, not check(): the box follows
+    // the address, so it changes a moment after the click
+    const issues = page.getByRole('region', { name: 'Issues' });
+    await issues.getByRole('button', { name: 'Filter Status' }).click();
+    await page.getByRole('dialog', { name: 'Filter Status' }).getByLabel('In Progress').click();
+    await expect(page.getByRole('dialog', { name: 'Filter Status' }).getByLabel('In Progress')).toBeChecked();
+    // The open panel hides the rest of the page from screen readers (and from getByRole); close it to read the list
+    await page.keyboard.press('Escape');
     await expect.poll(() => keys(page)).toEqual([`${key}-1`]);
-    await pickOption(page, page.getByRole('region', { name: 'Issues' }), 'Status', 'All');
+    await expect(issues.getByText('Status: In Progress')).toBeVisible();
+    await issues.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(issues.getByText('Status: In Progress')).toHaveCount(0);
     await page.getByRole('button', { name: 'Key', exact: true }).click();
     await expect.poll(() => keys(page)).toEqual([`${key}-1`, `${key}-2`]);
   });
@@ -241,5 +250,94 @@ test.describe.serial('Part 14: issues', () => {
     await dialog.getByLabel('Title').fill('Fourth');
     await dialog.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`selectedIssue=${key}-4$`));
+  });
+
+  test('14.9 Column filters: each kind, chips, a copied link and the page size', async () => {
+    const { page } = dana;
+    const issues = page.getByRole('region', { name: 'Issues' });
+    const filter = async (label: string) => {
+      await issues.getByRole('button', { name: `Filter ${label}` }).click();
+      return page.getByRole('dialog', { name: `Filter ${label}` });
+    };
+    // The open panel hides the rest of the page from getByRole, so each check closes it first
+    const close = () => page.keyboard.press('Escape');
+    // The second issue gets a due date and a flag
+    await page.goto(`${projectPath}/issues?selectedIssue=${key}-2`);
+    const second = section(page, `${key}-2`);
+    await second.getByLabel('Due date').fill('2027-01-15');
+    await second.getByLabel('Flagged').check();
+    await second.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(issues.getByRole('row', { name: new RegExp(`^${key}-2 `) }).getByLabel('Flagged')).toBeVisible();
+    await second.getByRole('button', { name: 'Close the issue' }).click();
+    await expect.poll(() => keys(page)).toEqual([`${key}-4`, `${key}-2`, `${key}-1`]);
+
+    // A member: Unassigned, then Me too
+    let panel = await filter('Assignee');
+    await panel.getByLabel('Unassigned').click();
+    await expect(panel.getByLabel('Unassigned')).toBeChecked();
+    await close();
+    await expect.poll(() => keys(page)).toEqual([`${key}-4`, `${key}-2`]);
+    panel = await filter('Assignee');
+    await panel.getByLabel('Me', { exact: true }).click();
+    await expect(panel.getByLabel('Me', { exact: true })).toBeChecked();
+    await close();
+    await expect.poll(() => keys(page)).toEqual([`${key}-4`, `${key}-2`, `${key}-1`]);
+    await expect(issues.getByText('Assignee: Unassigned, Me')).toBeVisible();
+    await expect(page).toHaveURL(/assignee=none(,|%2C)me/);
+    await issues.getByRole('button', { name: 'Clear filters' }).click();
+
+    // On/off, and a copied link opens the same view
+    panel = await filter('Flagged');
+    await panel.getByLabel('Flagged', { exact: true }).click();
+    await expect(panel.getByLabel('Flagged', { exact: true })).toBeChecked();
+    await close();
+    await expect.poll(() => keys(page)).toEqual([`${key}-2`]);
+    const copied = await dana.context.newPage();
+    await copied.goto(page.url());
+    await expect(copied.getByRole('region', { name: 'Issues' }).getByText('Flagged: Flagged')).toBeVisible();
+    await expect.poll(() => keys(copied)).toEqual([`${key}-2`]);
+    await copied.close();
+    await issues.getByText('Flagged: Flagged').locator('..').getByTestId('CancelIcon').click();
+    await expect.poll(() => keys(page)).toEqual([`${key}-4`, `${key}-2`, `${key}-1`]);
+
+    // A range of days, with the browser's date picker
+    panel = await filter('Due');
+    await panel.getByLabel('From').fill('2027-01-01');
+    await panel.getByLabel('To (included)').fill('2027-01-31');
+    await expect(panel.getByLabel('To (included)')).toHaveValue('2027-01-31');
+    await close();
+    await expect.poll(() => keys(page)).toEqual([`${key}-2`]);
+    await expect(issues.getByText(/^Due: /)).toBeVisible();
+    await issues.getByRole('button', { name: 'Clear filters' }).click();
+
+    // Contains, and several values
+    panel = await filter('Title');
+    await panel.getByLabel('Contains').fill('Four');
+    // Applied after the typing pause, then the panel can close
+    await expect(page).toHaveURL(/title=Four/);
+    await close();
+    await expect.poll(() => keys(page)).toEqual([`${key}-4`]);
+    await issues.getByRole('button', { name: 'Clear filters' }).click();
+    panel = await filter('Type');
+    await panel.getByLabel('Bug').click();
+    await expect(panel.getByLabel('Bug')).toBeChecked();
+    await close();
+    await expect.poll(() => keys(page)).toEqual([`${key}-1`]);
+    await issues.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(issues.getByRole('button', { name: 'Clear filters' })).toHaveCount(0);
+
+    // The page size, and a link that asks for more than the API returns
+    await issues.getByRole('combobox', { name: /Rows per page/ }).click();
+    await page.getByRole('option', { name: '50', exact: true }).click();
+    await expect(page).toHaveURL(/pageSize=50/);
+    await page.goto(`${projectPath}/issues?pageSize=500`);
+    await expect(issues.getByText('At most 100 per page.')).toBeVisible();
+
+    // A phone's width: the funnels and the chips still fit
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto(`${projectPath}/issues?status=1`);
+    await expect(issues.getByText('Status: In Progress')).toBeVisible();
+    await expect(issues.getByRole('button', { name: 'Filter Status' })).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 720 });
   });
 });

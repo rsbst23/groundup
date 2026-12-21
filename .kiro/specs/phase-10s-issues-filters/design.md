@@ -131,7 +131,7 @@ Member permissions sends `multiValueFilters[effect]` (§1); its Module filter st
 - **Unit, GroundUp:** `ExpressionHelperTests` for the empty value: nullable, string, non-nullable, alone, with others, through a selector and a dot path (LINQ to objects over a list).
 - **Integration, GroundUp:** `NestedListFilterTests` (§2); an HTTP test that `filters[f]=` and an empty `multiValueFilters[f]=` arrive as empty (on the Members list or the people endpoint); the people endpoint's `userId` filter; `EffectivePermissionRows` with several effects (unit).
 - **Integration, Project Tracker:** `IssueListApiTests` for Unassigned, Unassigned or a person, title contains, a due range, flagged.
-- **Vitest:** `listFilters.test.ts` (the schema per kind, invalid values dropped, `status=1` as `['1']`, the translation per kind, `none`, `me` with and without a user, day ranges across a time zone (a fixed `TZ` in the test), chip text, the cap message); `ListTable` rendering a funnel per filterable column and the chips.
+- **Vitest:** `listFilters.test.ts` (the schema per kind, invalid values dropped, `status=1` as `['1']`, the translation per kind, `none`, `me` with and without a user, day ranges across a time zone (a fixed `TZ` in the test), chip text, the cap message). The web app's Vitest runs without a DOM (`environment: 'node'`), so the components are proved by e2e.
 - **e2e:** `issues.spec.ts`: each kind once, the chips and Clear filters, a copied link in a new page, the page size and `?pageSize=500`; PR 3: one status filter (invitations) and the Members list by email.
 - **TESTING.md:** Part 14 walks the filters (14.4 rewritten); the parts that used a Status dropdown use the column filter.
 

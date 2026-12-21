@@ -160,14 +160,20 @@ export function formatFilter(filter: ListFilter, value: FilterValue | undefined)
   }
 }
 
+/** A filter's entry in the search schema: its value in readable form, or undefined. */
+export type FilterSearchEntry = z.ZodOptional<z.ZodType<string | number | boolean | undefined>>;
+
+/** The search schema's entries of a list's filters, one per `param` (typed by the params of a `const` list). */
+export type FilterSearchShape<F extends readonly ListFilter[]> = { [K in F[number]['param']]: FilterSearchEntry };
+
 /** The search schema's entries for a list's filters: each keeps a valid value in its readable form, drops the rest. */
-export function filterSearchShape(filters: readonly ListFilter[]): Record<string, z.ZodType<string | number | boolean | undefined>> {
+export function filterSearchShape<const F extends readonly ListFilter[]>(filters: F): FilterSearchShape<F> {
   return Object.fromEntries(
     filters.map((filter) => [
       filter.param,
       z.unknown().transform((raw) => formatFilter(filter, parseFilter(filter, raw))).optional(),
     ]),
-  );
+  ) as unknown as FilterSearchShape<F>;
 }
 
 /** The active filters of a list from its validated search params. */
