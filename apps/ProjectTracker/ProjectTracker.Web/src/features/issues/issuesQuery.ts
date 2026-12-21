@@ -1,8 +1,9 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { ApiError } from '../../api/errors';
-import { getIssue, listIssues, listScopePeople, listScopePeopleByIds } from '../../api/issues';
+import { getIssue, listIssues, listIssuesAcross, listScopePeople, listScopePeopleByIds } from '../../api/issues';
 import type { PeopleSource } from '../list/ColumnFilter';
 import { issueFilters } from './issueFilters';
+import { myIssueFilters } from './myIssueFilters';
 import { PROJECT_LEVEL } from '../../routing/addresses';
 import type { ListState } from '../list/listSearch';
 
@@ -15,6 +16,19 @@ export function issuesQueryOptions(projectId: string, state: ListState, userId?:
     queryKey: [...issuesKey, projectId, 'list', state, userId] as const,
     queryFn: ({ signal }) => listIssues(projectId, state, signal, { filters: issueFilters, userId }),
     // Keep the current rows on screen while the next page loads
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * One view of the viewer's issues across the organization's projects (GU-92D), under `issuesKey` so a create, change or
+ * delete refreshes it. It waits for the viewer's id: without an assignee the API answers 400.
+ */
+export function myIssuesQueryOptions(organizationId: string, state: ListState, userId: string | undefined) {
+  return queryOptions({
+    queryKey: [...issuesKey, 'across', organizationId, state, userId] as const,
+    queryFn: ({ signal }) => listIssuesAcross(state, userId ?? '', signal, { filters: myIssueFilters, userId }),
+    enabled: userId !== undefined,
     placeholderData: keepPreviousData,
   });
 }

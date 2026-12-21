@@ -835,11 +835,11 @@ A project is the container of a team's work inside an organization, with its own
 
 ## Part 14: Issues (GU-92)
 
-An issue is a piece of work in a project. Its key is the project's key and a number that counts up per project: `WS-1`, `WS-2`. A number is never given again, even after a delete, and when the project's key changes, its issues show the new key while their old addresses keep working. A project's **Issues** page lists them; clicking one opens it in a section to the right of the list, which narrows, as in Jira. Each issue also has a page of its own, `/{slug}/browse/WS-1`. Reading issues needs `projects.issues.read` in the project, creating `create`, changing `update`, deleting `delete`: a **Project Viewer** reads, a **Project Member** also creates and changes, the **Project Admin** also deletes. **Scripted:** `e2e/issues.spec.ts` runs steps 14.1 to 14.9. By hand, use Dana's `Tracker Org` from Part 13 and its project `Web Store` (`WS`, Private); Erin is the plain member Dana invited in 13.3.
+An issue is a piece of work in a project. Its key is the project's key and a number that counts up per project: `WS-1`, `WS-2`. A number is never given again, even after a delete, and when the project's key changes, its issues show the new key while their old addresses keep working. A project's **Issues** page lists them; clicking one opens it in a section to the right of the list, which narrows, as in Jira. Each issue also has a page of its own, `/{slug}/browse/WS-1`. Reading issues needs `projects.issues.read` in the project, creating `create`, changing `update`, deleting `delete`: a **Project Viewer** reads, a **Project Member** also creates and changes, the **Project Admin** also deletes. **Scripted:** `e2e/issues.spec.ts` runs steps 14.1 to 14.10. By hand, use Dana's `Tracker Org` from Part 13 and its project `Web Store` (`WS`, Private); Erin is the plain member Dana invited in 13.3.
 
 **Prerequisites**
 - **Setup:** S0; S1 as Dana with `Tracker Org`; S3 `Web Store` with key `WS` and no issues yet. For 14.7: S2 as Erin, with no role in Web Store.
-- **Starting mid-part:** the steps build on each other: 14.2 and 14.3 need `WS-1` (14.1); 14.4 to 14.6 need `WS-1` In Progress (14.2) and `WS-2` (14.4); 14.7 and 14.8 use the key `WEB` from 14.6 and the issue `WEB-3`; 14.9 uses `WEB-1` (Bug, In Progress, Dana), `WEB-2` (no assignee) and `WEB-4` from 14.8. Start at 14.1 unless those issues exist.
+- **Starting mid-part:** the steps build on each other: 14.2 and 14.3 need `WS-1` (14.1); 14.4 to 14.6 need `WS-1` In Progress (14.2) and `WS-2` (14.4); 14.7 and 14.8 use the key `WEB` from 14.6 and the issue `WEB-3`; 14.9 uses `WEB-1` (Bug, In Progress, Dana), `WEB-2` (no assignee) and `WEB-4` from 14.8; 14.10 uses `WEB-1` and Erin from 14.7. Start at 14.1 unless those issues exist.
 
 ### 14.1 An issue from the list (Dana)
 1. As Dana, open `Web Store`. **Expected:** its **Issues** page: "No issues yet." and a **Create issue** button.
@@ -894,6 +894,18 @@ Each column with a funnel filters the list; the address keeps the view, so a cop
 7. Optional (an agent that cannot resize the window skips it): make the window about 390 pixels wide and open `…/projects/WEB/issues?status=1`. **Expected:** the chip "Status: In Progress" and the funnels still show; the table scrolls sideways.
 
 **Record the result** in `.kiro/specs/phase-10s-issues/tasks.md`, task 7.
+
+### 14.10 For you: the issues assigned to you (Dana, Erin, GU-92D)
+
+**For you** lists the issues assigned to you in every project you can open, newest update first; a project you cannot open is left out. It uses `WEB-1` (assigned to Dana) and Erin from 14.7.
+
+1. As Dana, create a second project `Mobile App` (it suggests a key, for example `MA`). On its list, **Create issue**: title `Crash on start`, **Assignee** Dana, **Create**.
+2. Open **For you**. **Expected:** a card **Assigned to me** with `MA-1` (Project: Mobile App) above `WEB-1` (Project: Web Store), the most recently updated first. There is a **Project** column and no **Assignee** column.
+3. **Filter Project**: type `Mobile`. **Expected:** only `MA-1`; the address has `project=Mobile`. **Escape**, **Clear filters**. **Expected:** both again.
+4. Click the `WEB-1` row. **Expected:** the issue's own page, `/tracker-org/browse/WEB-1`.
+5. As Erin, open **For you**. **Expected:** "No issues are assigned to you." (she can open Web Store, but nothing is assigned to her, and she cannot open Mobile App).
+
+**Record the result** in `.kiro/specs/phase-10s-my-issues/tasks.md`, task 2.
 
 ---
 ## Part 15: Logs and Traces (GU-123)

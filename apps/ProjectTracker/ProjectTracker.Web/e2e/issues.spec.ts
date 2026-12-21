@@ -340,4 +340,47 @@ test.describe.serial('Part 14: issues', () => {
     await expect(issues.getByRole('button', { name: 'Filter Status' })).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 720 });
   });
+
+  test('14.10 For you: Dana’s issues of both projects, the Project filter, a row opens the issue; not on Erin’s', async () => {
+    const { page } = dana;
+    // A second project, with one issue assigned to Dana
+    await page.goto(`${orgPath}/for-you`);
+    const mobileName = `Mobile App ${runId}`;
+    const mobilePath = await createProject(page, organization, mobileName);
+    const mobileKey = mobilePath.split('/').pop()!;
+    await page.getByRole('main').getByRole('button', { name: 'Create issue' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Create issue' });
+    await dialog.getByLabel('Title').fill('Crash on start');
+    await dialog.getByLabel('Assignee').fill('Dan');
+    await page.getByRole('option', { name: /^Dana/ }).click();
+    await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`selectedIssue=${mobileKey}-1$`));
+
+    // Newest update first: the new issue, then the first project's issue 1 (the only other one assigned to Dana)
+    await page.goto(`${orgPath}/for-you`);
+    const mine = page.getByRole('region', { name: 'Assigned to me' });
+    const myKeys = async () => (await mine.getByRole('row').allInnerTexts()).slice(1).map((row) => row.split(/\s/)[0]);
+    await expect.poll(myKeys).toEqual([`${mobileKey}-1`, `${key}-1`]);
+    await expect(mine.getByRole('row', { name: new RegExp(`^${mobileKey}-1 `) })).toContainText(mobileName);
+    await expect(mine.getByRole('row', { name: new RegExp(`^${key}-1 `) })).toContainText(projectName);
+    await expect(mine.getByRole('button', { name: 'Filter Assignee' })).toHaveCount(0);
+
+    // The Project column's filter: the name contains the text
+    await mine.getByRole('button', { name: 'Filter Project' }).click();
+    await page.getByRole('dialog', { name: 'Filter Project' }).getByLabel('Contains').fill('Mobile');
+    await expect(page).toHaveURL(/project=Mobile/);
+    await page.keyboard.press('Escape');
+    await expect.poll(myKeys).toEqual([`${mobileKey}-1`]);
+    await mine.getByRole('button', { name: 'Clear filters' }).click();
+    await expect.poll(myKeys).toEqual([`${mobileKey}-1`, `${key}-1`]);
+
+    // A row opens the issue's own page
+    await mine.getByRole('row', { name: new RegExp(`^${key}-1 `) }).click();
+    await expect(page).toHaveURL(new RegExp(`${orgPath}/browse/${key}-1$`));
+    await expect(title(page)).toHaveValue('Login fails on Safari');
+
+    // Erin opens the first project (Open) but nothing is assigned to her
+    await erin.page.goto(`${orgPath}/for-you`);
+    await expect(erin.page.getByRole('region', { name: 'Assigned to me' }).getByText('No issues are assigned to you.')).toBeVisible();
+  });
 });

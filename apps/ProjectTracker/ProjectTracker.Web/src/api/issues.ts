@@ -22,6 +22,8 @@ export interface IssueDto {
   number: number;
   /** `WEB-12`, with the project's current key. */
   key: string;
+  /** The project's name (GU-92D). */
+  projectName: string | null;
   title: string;
   description: string | null;
   type: IssueType;
@@ -69,6 +71,21 @@ export async function listIssues(
   columns?: ListPathFilters,
 ): Promise<PaginatedData<IssueDto>> {
   const path = listPath(`/api/projects/${segment(projectId)}/issues`, state, ISSUE_PAGE_SIZE, columns);
+  return (await apiFetch<PaginatedData<IssueDto>>(path, { signal })).data;
+}
+
+/**
+ * GET /api/issues (GU-92D): a page of the organization's issues assigned to `userId`, from every project the person
+ * may read, newest update first. `q` of the form `WEB-12` finds that issue, `12` issue 12 of any project, other text
+ * searches the title.
+ */
+export async function listIssuesAcross(
+  state: ListState,
+  userId: string,
+  signal?: AbortSignal,
+  columns?: ListPathFilters,
+): Promise<PaginatedData<IssueDto>> {
+  const path = `${listPath('/api/issues', state, ISSUE_PAGE_SIZE, columns)}&multiValueFilters%5BassigneeId%5D=${encodeURIComponent(userId)}`;
   return (await apiFetch<PaginatedData<IssueDto>>(path, { signal })).data;
 }
 
