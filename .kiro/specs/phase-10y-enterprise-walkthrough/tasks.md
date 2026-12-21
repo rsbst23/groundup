@@ -55,8 +55,9 @@ Requirements and design approved (2026-12-20, with D8: the creator manages the f
 ## PR 4: the walkthrough and the guide
 
 - [ ] 7. TESTING.md Part 16
-  - [ ] 7.1 Part 16 rewritten (design §8): the S0 check, the names each run, 16.1 to 16.12, Starting mid-part, What it leaves behind; Keycloak 26.3 labels
+  - [x] 7.1 Part 16 rewritten (design §8): the S0 check, the names each run, 16.1 to 16.12, Starting mid-part, What it leaves behind; Keycloak 26.3 labels
   - [ ] 7.2 Run once from a reset environment and once more on the same data; fix what does not work as written
+    - **Kiro's run (2026-12-20):** every step in one browser context on the dev stack (not reset, to keep Rob's data; ten runs on the same data). Found and fixed: the first admin's invitation opened the sign-in page, not registration (the account look-up in the organization's realm got 403 from the shared realm's admin client; now registration with no look-up, test reproduces it); the Invite dialog's help text said links are never shown. Written to what Keycloak 26.3 shows: registration fills only Username; the realm cannot send email without `auth.enterprise.smtp-password`, so the tester marks Ada verified in the console; a refused person's Sign out asks "Do you want to log out?"; signing out on the host ends the Corp session, so one window works; a Member cannot create projects, so Ada opens an Open project and Ana creates an issue. **Next:** Claude runs Part 16 while Rob watches.
 - [ ] 8. The guide and wrap-up
   - [ ] 8.1 `docs/enterprise-admin-guide.md` (design §9)
   - [ ] 8.2 ARCHITECTURE.md (Copy link, self-service in Project Tracker, the guide's link); BUILD_PHASES.md part 3 built; a Jira comment on GU-69
