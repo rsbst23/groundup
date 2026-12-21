@@ -1,9 +1,18 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
-import { createRole, openBrowser, sendInvitations, signIn, type Person } from './support/app';
+import { createProject, createRole, openBrowser, pickOption, sendInvitations, signIn, type Person } from './support/app';
 import { softDeleteEnterpriseTenant } from './support/devDatabase';
 import { signInOnKeycloak } from './support/keycloak';
-import { deleteRealm, ensureKeycloakUser, getRealm } from './support/keycloakAdmin';
-import { runId, sam } from './support/users';
+import {
+  connectCorpIdp,
+  CORP_ALIAS,
+  CORP_IDP,
+  deleteCorpIdpUser,
+  deleteRealm,
+  ensureKeycloakUser,
+  getRealm,
+  setKeycloakUserEnabled,
+} from './support/keycloakAdmin';
+import { newUser, runId, sam, type TestUser } from './support/users';
 
 interface DevEmail {
   to: string;
@@ -247,6 +256,224 @@ test.describe.serial('Part 16: enterprise organizations', () => {
     await expect(dialog).toBeHidden();
   });
 });
+
+/**
+ * TESTING.md Part 16 (GU-69 part 3): a company on `corp-idp` (the dev-only pretend company sign-in system), from
+ * self-service to a leaver, with none of our staff involved. An ordinary person creates the organization from the
+ * Session page and copies its first admin's link; the first admin accepts and registers; `corp-idp` is connected to
+ * the organization's realm (through Keycloak's admin API, as the guide tells an admin to in the console) and named on
+ * Organization › Sign-in; an employee signs in through it, joins with the default role and works; the first admin's
+ * password account and company account become one; the password sign-in stays reachable; a leaver cannot sign in.
+ * Cleans up its realm, its organization and its `corp-idp` accounts.
+ */
+test.describe.serial('Part 16B: a company on corp-idp', () => {
+  const organization = `E2E Company ${runId}`;
+  const slug = `e2e-company-${runId}`;
+  const host = `http://${slug}.localhost:5173`;
+  const creator = newUser('Creator');
+  // The first admin: a password account of the organization's realm and an account of the company's, one email
+  const firstAdmin = newUser('Firstadmin');
+  const employee = newUser('Employee');
+  const leaver = newUser('Leaver');
+  const project = `Company project ${runId}`;
+  let owner: Person;
+  let adminContext: BrowserContext | undefined;
+  let admin: Page;
+  let tenantId: string | undefined;
+  let firstAdminLink: string;
+  let firstAdminUserId: string;
+  let projectPath: string;
+
+  const realmName = () => `org-${tenantId!.replace(/-/g, '')}`;
+
+  test.beforeAll(async ({ browser }) => {
+    owner = await openBrowser(browser, creator);
+  });
+
+  test.afterAll(async () => {
+    await owner?.context.close().catch(() => undefined);
+    await adminContext?.close().catch(() => undefined);
+    if (tenantId) {
+      await deleteRealm(realmName());
+      softDeleteEnterpriseTenant(tenantId);
+    }
+    for (const person of [firstAdmin, employee, leaver]) {
+      await deleteCorpIdpUser(person.email);
+    }
+  });
+
+  test('16B.1 An ordinary person creates the organization from the Session page and copies its first admin\'s link', async () => {
+    const { page } = owner;
+    await signIn(owner);
+    const panel = page.getByRole('main');
+    await panel.getByRole('button', { name: 'Create an enterprise organization' }).click();
+    const dialog = page.getByRole('dialog', { name: 'New enterprise organization' });
+    await dialog.getByLabel('Organization name').fill(organization);
+    await expect(dialog.getByLabel('Slug')).toHaveValue(slug);
+    await dialog.getByLabel("First admin's email").fill(firstAdmin.email);
+    const created = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/organizations/enterprise');
+    await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+    const response = await created;
+    expect(response.status()).toBe(201);
+    tenantId = ((await response.json()) as { data: { id: string } }).data.id;
+
+    firstAdminLink = await dialog.getByLabel("First admin's link").inputValue();
+    expect(firstAdminLink).toMatch(new RegExp(`^${host.replace(/\./g, '\\.')}/invite/`));
+    await dialog.getByRole('button', { name: 'Done' }).click();
+
+    // The creator's own organizations, with the first admin pending and the First admin panel
+    const mine = page.getByRole('list', { name: 'Your enterprise organizations' }).getByRole('listitem').filter({ hasText: organization });
+    await expect(mine).toContainText(`First admin ${firstAdmin.email}: Pending.`);
+    await expect(mine.getByRole('button', { name: 'First admin' })).toBeVisible();
+  });
+
+  test('16B.2 The first admin accepts on the host and registers; registration closes', async ({ browser }) => {
+    await ensureKeycloakUser(firstAdmin, realmName());
+    adminContext = await browser.newContext();
+    admin = await adminContext.newPage();
+    await admin.goto(firstAdminLink);
+    await admin.getByRole('button', { name: 'Accept invitation' }).click();
+    await admin.waitForURL(new RegExp(`/realms/${realmName()}/`));
+    await signInOnKeycloak(admin, firstAdmin);
+    await expect(admin.getByText(`You joined ${organization}.`)).toBeVisible();
+    firstAdminUserId = (await me(admin)).userId;
+    await expect.poll(async () => (await getRealm(realmName()))?.registrationAllowed, { timeout: 15_000 }).toBe(false);
+
+    // The creator no longer manages the first admin: the organization's admins take over
+    await owner.page.reload();
+    const mine = owner.page.getByRole('list', { name: 'Your enterprise organizations' }).getByRole('listitem').filter({ hasText: organization });
+    await expect(mine).toContainText(`Its first admin, ${firstAdmin.email}, has joined.`);
+    await expect(mine.getByRole('button', { name: 'First admin' })).toHaveCount(0);
+  });
+
+  test('16B.3 The first admin connects the company sign-in, sets a default role and opens a project', async () => {
+    await connectCorpIdp(realmName());
+    await admin.goto(`${host}/admin/sign-in`);
+    await admin.getByRole('textbox', { name: 'Company sign-in' }).fill(CORP_ALIAS);
+    await admin.getByRole('button', { name: 'Save' }).click();
+    await expect(admin.getByText(/^Saved\./)).toBeVisible();
+
+    await admin.goto(`${host}/admin/roles`);
+    await createRole(admin, 'Member', `People in ${organization}`);
+    await admin.goto(`${host}/admin/roles`);
+    await admin.getByRole('button', { name: 'Set', exact: true }).click();
+    const choose = admin.getByRole('dialog', { name: 'Default role' });
+    await pickOption(admin, choose, 'Role', 'Member');
+    await choose.getByRole('button', { name: 'Save' }).click();
+    await expect(choose).toBeHidden();
+
+    // A project every member can work in
+    await admin.goto(`${host}/`);
+    projectPath = await createProject(admin, organization, project);
+    await admin.goto(`${host}${projectPath}/admin/project`);
+    const access = admin.getByRole('region', { name: 'Access' });
+    await pickOption(admin, access, 'Who can open the project', 'Open');
+    await access.getByRole('button', { name: 'Save access' }).click();
+    await expect(access.getByRole('button', { name: 'Save access' })).toBeDisabled();
+  });
+
+  test('16B.4 An employee signs in through the company, joins with the default role, and works', async ({ browser }) => {
+    await ensureKeycloakUser(employee, CORP_IDP);
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await page.goto(`${host}/session`);
+      await page.getByRole('main').getByRole('button', { name: 'Sign in', exact: true }).click();
+      // Straight to the company's sign-in (the hint), not the realm's own page
+      await page.waitForURL(new RegExp(`/realms/${CORP_IDP}/`));
+      await signInOnKeycloak(page, employee);
+      expect(new URL(page.url()).host).toBe(`${slug}.localhost:5173`);
+      await expect.poll(async () => (await me(page)).roles ?? []).toContain('Member');
+
+      await page.goto(`${host}${projectPath}/issues`);
+      await page.getByRole('main').getByRole('button', { name: 'Create issue' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Create issue' });
+      await dialog.getByLabel('Title').fill('Printer on floor 3 jams');
+      await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+      await expect(page.getByRole('region', { name: 'Issues' }).getByText('Printer on floor 3 jams')).toBeVisible();
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('16B.5 The first admin signs in through the company: one account, the same user', async () => {
+    await ensureKeycloakUser(firstAdmin, CORP_IDP);
+    await admin.getByRole('banner').getByRole('button', { name: 'Profile' }).click();
+    await admin.getByRole('menuitem', { name: 'Sign out' }).click();
+    await admin.goto(`${host}/session`);
+    await admin.getByRole('main').getByRole('button', { name: 'Sign in', exact: true }).click();
+    await admin.waitForURL(new RegExp(`/realms/${CORP_IDP}/`));
+    await signInThroughCorpLinkingAccounts(admin, firstAdmin);
+
+    const now = await me(admin);
+    expect(now.userId, 'the provider account was linked to the password account, not made a second user').toBe(firstAdminUserId);
+  });
+
+  test('16B.6 The password sign-in stays reachable', async ({ browser }) => {
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await page.goto(`${host}/session`);
+      await page.getByRole('button', { name: 'Sign in with a password account' }).click();
+      await page.waitForURL(new RegExp(`/realms/${realmName()}/`));
+      await expect(page.locator('#password')).toBeVisible();
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('16B.7 A leaver the company disabled cannot sign in again', async ({ browser }) => {
+    await ensureKeycloakUser(leaver, CORP_IDP);
+    await setKeycloakUserEnabled(leaver.email, false, CORP_IDP);
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await page.goto(`${host}/session`);
+      await page.getByRole('main').getByRole('button', { name: 'Sign in', exact: true }).click();
+      await page.waitForURL(new RegExp(`/realms/${CORP_IDP}/`));
+      await page.locator('#username').fill(leaver.email);
+      await page.locator('#password').fill(leaver.password);
+      await page.locator('input[type=submit], button[type=submit]').first().click();
+      await expect(page.getByText(/Account is disabled/i)).toBeVisible();
+      expect(new URL(page.url()).pathname).toContain(`/realms/${CORP_IDP}/`);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+/**
+ * The signed-in person on the page's host (GET /auth/me there), read from inside the page: Node, which
+ * `page.request` uses, does not resolve `*.localhost` subdomains the way the browser does.
+ */
+async function me(page: Page): Promise<{ userId: string; roles?: string[] }> {
+  const result = await page.evaluate(async () => {
+    const response = await fetch('/auth/me', { credentials: 'include' });
+    return { status: response.status, body: response.ok ? await response.text() : '' };
+  });
+  expect(result.status, `GET ${new URL(page.url()).origin}/auth/me`).toBe(200);
+  const body = JSON.parse(result.body) as { data?: { userId: string; roles?: string[] }; userId?: string; roles?: string[] };
+  return body.data ?? (body as { userId: string; roles?: string[] });
+}
+
+/**
+ * Signs in on `corp-idp`'s form as `user`, whose email is also a password account of the organization's realm; Keycloak's
+ * first broker login then offers to link the two, which the person confirms by signing in with that password.
+ */
+async function signInThroughCorpLinkingAccounts(page: Page, user: TestUser): Promise<void> {
+  await page.locator('#username').fill(user.email);
+  await page.locator('#password').fill(user.password);
+  await page.locator('input[type=submit], button[type=submit]').first().click();
+  // Account already exists: Add to existing account. Keycloak first offers to confirm by email (it says the email was
+  // sent, or that it could not be); Try Another Way, then Username and password (Link your account by logging in),
+  // confirms it with the realm account's password instead (Keycloak 26.3)
+  await page.getByRole('button', { name: /Add to existing account/i }).click();
+  await page.getByRole('link', { name: /Try Another Way/i }).or(page.getByRole('button', { name: /Try Another Way/i })).click();
+  await page.getByText('Link your account by logging in.').click();
+  await page.locator('#password').fill(user.password);
+  await page.locator('input[type=submit], button[type=submit]').first().click();
+  await page.waitForURL((url) => !url.host.startsWith('localhost:8080'));
+}
 
 /** The organization's row on System › Organizations, found with the list's search. */
 async function organizationRow(page: Page, name: string): Promise<Locator> {
