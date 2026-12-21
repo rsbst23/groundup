@@ -15,7 +15,8 @@ The last story of Phase 10. GroundUp's sign-in and onboarding flows are built an
 | D3 | **Kept honest:** each flow names the integration or e2e tests that prove it. |
 | D4 | **Two PRs:** standard organizations first, then enterprise organizations and the flows that apply to both. |
 | D5 | **Not drawn:** social login (Keycloak treats it as any identity provider); native and Bearer clients and API keys (GU-79, GU-80, Phase 26, add their diagrams when built). |
-| D6 | **Cleanup:** remove the unused `FlowType` values `EnterpriseFirstAdmin` and `EnterpriseSsoAutoJoin`. |
+| D6 | **Cleanup:** remove the unused `FlowType` values `EnterpriseFirstAdmin`, `EnterpriseSsoAutoJoin` and `TokenRefresh` (Rob, 2026-12-21: token refresh stays as built, in the app only; only the enum value goes). |
+| D7 | **A test checks the references** (Rob, 2026-12-21): every test and TESTING.md part that the document names exists, so a rename fails the build until the document follows. |
 
 ## Requirements
 
@@ -64,15 +65,15 @@ The shared realm, on the app's address or an organization's own host.
 8. Leaving an organization, and an admin removing a member or a role (the token cut-off, GU-71).
 9. Token refresh (sliding, up to the absolute lifetime).
 10. Signing out, on the app's address and on an organization's host.
-11. Someone leaving the company (removed in the company's sign-in system), described with the outcome and no test of its own (GroundUp is not told; D6 of GU-69).
+11. Someone leaving the company: disabled in the company's sign-in system, they cannot sign in again (e2e 16B.7); their GroundUp session lasts until its absolute lifetime, because GroundUp is not told (D6 of GU-69).
 
 ### Requirement 5: Links and cleanup
 
 1. ARCHITECTURE.md links `docs/auth-flows.md` from its sign-in sections; `docs/enterprise-admin-guide.md` links the enterprise flows.
-2. `.kiro/specs/phase-10-cleanup/auth-flows-design.md` is deleted, and nothing links it.
-3. `FlowType.EnterpriseFirstAdmin` and `FlowType.EnterpriseSsoAutoJoin` are removed; the other values keep their numbers.
+2. `.kiro/specs/phase-10-cleanup/auth-flows-design.md` is deleted. Finished specs that mention it stay as they are.
+3. `FlowType.EnterpriseFirstAdmin`, `FlowType.EnterpriseSsoAutoJoin` and `FlowType.TokenRefresh` are removed; the other values keep their numbers. The repository test that used `TokenRefresh` as sample data uses `Login`.
 
-## Questions
+### Requirement 6: The references are checked
 
-1. **`FlowType.TokenRefresh` is unused too** (only a repository test uses it as sample data). Remove it with the other two? Recommended: yes, and the test uses `Login`.
-2. **A check that the named tests exist.** A unit test can read `docs/auth-flows.md`, take each "Proved by" `Class.Method`, and check that a file `Class.cs` under `tests/` or `apps/` declares `Method` (and each e2e title is in its spec file). Renaming a test then fails the build until the document follows. Recommended: yes; it is the only way D3 stays true. It reads files from the repository, as `ClaimReadRulesTests` and `LogTemplateRulesTests` already do (in `tests/GroundUp.Tests.Unit/Architecture/`, finding the root by `groundup.sln`).
+1. A unit test reads `docs/auth-flows.md` and fails, listing each broken reference, when a named .NET test class or method, an e2e test title, or a TESTING.md part does not exist.
+2. It also fails when a flow names no test, unless the flow says why on a `No test:` line.
