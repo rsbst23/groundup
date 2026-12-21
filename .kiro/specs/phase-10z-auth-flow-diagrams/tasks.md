@@ -19,11 +19,12 @@ Requirements and design approved (2026-12-21). One numbered task at a time, then
   - [x] 1.4 Delete `.kiro/specs/phase-10-cleanup/auth-flows-design.md`
   - [x] 1.5 Build; GroundUp unit and integration suites green
   - **Stop: Rob reviews.**
-- [ ] 2. Standard organizations: joining
-  - [ ] 2.1 The setup wizard; simple sign-up; sign-up that creates an organization (email verification, the 30-minute window, the other browser); creating another organization
-  - [ ] 2.2 Accepting an invitation; joining through a join link
-  - [ ] 2.3 Each flow checked against its code and its tests; a step no test proves is listed for the PR (a small test added, or a story)
-  - [ ] 2.4 Unit suite green (the reference check)
+- [x] 2. Standard organizations: joining
+  - [x] 2.1 The setup wizard; simple sign-up; sign-up that creates an organization (email verification, the 30-minute window, the other browser); creating another organization
+  - [x] 2.2 Accepting an invitation; joining through a join link
+  - [x] 2.3 Each flow checked against its code and its tests; a step no test proves is listed for the PR (a small test added, or a story)
+  - [x] 2.4 Unit suite green (the reference check)
+  - Gap found (for the PR): `POST /setup/complete` succeeding over HTTP has no test of its own; `BootstrapConcurrencyTests` covers the service and every e2e run starts from `dev-setup.ps1`, which calls it. No story: the coverage is enough.
   - **Stop: Rob reviews.**
 - [ ] 3. Standard organizations: signing in
   - [ ] 3.1 Signing in (one, several, no organization); on an organization's own address; a System Admin's sign-in; signing in again after the session limit
