@@ -389,10 +389,25 @@ export interface InvitationDto {
 }
 
 /** POST /api/invitations. `expiresAt` (UTC) can only shorten the configured lifetime. */
-export interface CreateInvitationRequest {
-  email: string;
+/** Several invitations with one role (GU-69 part 2): at most {@link MaxInvitationEmails} emails. */
+export interface CreateInvitationsRequest {
+  emails: string[];
   roleId: string;
   expiresAt?: string;
+}
+
+/** The most emails one bulk invitation request takes (CreateInvitationsDto.MaxEmails). */
+export const MaxInvitationEmails = 50;
+
+/** What became of one email of a bulk invitation request. */
+export type InvitationBatchOutcome = 'created' | 'alreadyMember' | 'alreadyInvited' | 'invalid' | 'refused';
+
+/** One email's result: the invitation when created, else why not. */
+export interface InvitationBatchItemDto {
+  email: string;
+  outcome: InvitationBatchOutcome;
+  invitation: InvitationDto | null;
+  message: string | null;
 }
 
 /** A join link (GU-68). `status` is a JoinLinkStatus; `maxUses` null means unlimited. */
@@ -432,6 +447,8 @@ export interface TokenLookupDto {
   reason: string | null;
   organizationName: string | null;
   roleName: string | null;
+  /** An enterprise organization's own address (invitations only, GU-69 part 2): the link must be opened there. */
+  organizationOrigin?: string | null;
 }
 
 /** One email kept by the sample's Development mailbox (GET /api/dev/invitation-emails). */

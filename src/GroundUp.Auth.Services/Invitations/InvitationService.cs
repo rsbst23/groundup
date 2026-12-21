@@ -77,7 +77,7 @@ internal sealed class InvitationService : IInvitationService
     public async Task<OperationResult<InvitationDto>> CreateAsync(
         CreateInvitationDto request, CancellationToken cancellationToken = default)
     {
-        var tenantResult = await GetCurrentStandardTenantAsync(cancellationToken);
+        var tenantResult = await GetCurrentTenantAsync(cancellationToken);
         if (!tenantResult.Success)
         {
             return Fail<InvitationDto, TenantDto>(tenantResult);
@@ -99,7 +99,7 @@ internal sealed class InvitationService : IInvitationService
 
         var role = roleResult.Data!;
 
-        var acceptUrl = await GetAcceptUrlTemplateAsync(cancellationToken);
+        var acceptUrl = await GetAcceptUrlTemplateAsync(tenant, cancellationToken);
         if (acceptUrl is null)
         {
             return UrlNotConfigured<InvitationDto>();
@@ -118,7 +118,7 @@ internal sealed class InvitationService : IInvitationService
         {
             transaction = await _unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
-                var userId = await FindOrCreateInviteeAsync(email, tenant.Id, ct);
+                var userId = await FindOrCreateInviteeAsync(email, tenant, ct);
                 await EnsurePendingMembershipAsync(userId, tenant.Id, ct);
 
                 var granted = await _roleGrantWriter.GrantAsync(
@@ -163,15 +163,74 @@ internal sealed class InvitationService : IInvitationService
         return OperationResult<InvitationDto>.Ok(invitation, statusCode: 201);
     }
 
+    /// <inheritdoc />
+    public async Task<OperationResult<List<InvitationBatchItemDto>>> CreateManyAsync(
+        CreateInvitationsDto request, CancellationToken cancellationToken = default)
+    {
+        var emails = (request.Emails ?? [])
+            .Select(e => e?.Trim() ?? string.Empty)
+            .Where(e => e.Length > 0)
+            .DistinctBy(Normalize)
+            .ToList();
+        if (emails.Count == 0 || emails.Count > CreateInvitationsDto.MaxEmails)
+        {
+            return OperationResult<List<InvitationBatchItemDto>>.BadRequest(
+                $"Give between 1 and {CreateInvitationsDto.MaxEmails} email addresses.");
+        }
+
+        var results = new List<InvitationBatchItemDto>(emails.Count);
+        foreach (var email in emails)
+        {
+            var single = new CreateInvitationDto(email, request.RoleId, request.ExpiresAt);
+            var validation = await _validator.ValidateAsync(single, cancellationToken);
+            if (validation.Errors.FirstOrDefault(e => e.PropertyName == nameof(CreateInvitationDto.Email)) is { } emailError)
+            {
+                results.Add(new InvitationBatchItemDto(email, "invalid", Message: emailError.ErrorMessage));
+                continue;
+            }
+
+            var created = await CreateAsync(single, cancellationToken);
+            if (created.Success)
+            {
+                results.Add(new InvitationBatchItemDto(email, "created", created.Data));
+                continue;
+            }
+
+            var outcome = created.ErrorCode switch
+            {
+                AuthErrorCodes.AlreadyMember => "alreadyMember",
+                AuthErrorCodes.InvitationPending => "alreadyInvited",
+                _ => null
+            };
+            if (outcome is not null)
+            {
+                results.Add(new InvitationBatchItemDto(email, outcome, Message: created.Message));
+            }
+            else if (!results.Any(r => r.Outcome == "created"))
+            {
+                // The role, the accept URL or the tenant: the same for every email, so the whole request is refused
+                return created.AsFailure<List<InvitationBatchItemDto>>();
+            }
+            else
+            {
+                results.Add(new InvitationBatchItemDto(email, "refused", Message: created.Message));
+            }
+        }
+
+        return OperationResult<List<InvitationBatchItemDto>>.Ok(results);
+    }
+
     /// <summary>
     /// The invitee (GU-68 Requirement 6.3): when exactly one user has the email, that user; else an
     /// unlinked pending user with the email; else a new pending user. Refuses when any user with the
     /// email is already an Active member.
     /// </summary>
-    private async Task<Guid> FindOrCreateInviteeAsync(string email, Guid tenantId, CancellationToken ct)
+    private async Task<Guid> FindOrCreateInviteeAsync(string email, TenantDto tenant, CancellationToken ct)
     {
-        // Shared-realm users only (GU-69): invitations are for standard organizations until part 2
-        var candidates = (await _userRepository.GetAllByEmailAsync(email, realmName: null, ct)).Data ?? [];
+        // Users of the organization's realm only (GU-69): an enterprise organization's invitee is never a shared-realm
+        // user or another realm's, and a standard organization's never an enterprise realm's
+        var tenantId = tenant.Id;
+        var candidates = (await _userRepository.GetAllByEmailAsync(email, tenant.RealmName, ct)).Data ?? [];
 
         foreach (var candidate in candidates)
         {
@@ -195,7 +254,7 @@ internal sealed class InvitationService : IInvitationService
         }
 
         var created = await _userRepository.AddAsync(
-            new UserDto(Guid.Empty, null, email, email, IsActive: true), ct);
+            new UserDto(Guid.Empty, null, email, email, IsActive: true, RealmName: tenant.RealmName), ct);
         if (!created.Success || created.Data is null)
         {
             throw new AbortException(created.AsFailure());
@@ -255,7 +314,7 @@ internal sealed class InvitationService : IInvitationService
     /// <inheritdoc />
     public async Task<OperationResult<InvitationDto>> ResendAsync(Guid invitationId, CancellationToken cancellationToken = default)
     {
-        var tenantResult = await GetCurrentStandardTenantAsync(cancellationToken);
+        var tenantResult = await GetCurrentTenantAsync(cancellationToken);
         if (!tenantResult.Success)
         {
             return Fail<InvitationDto, TenantDto>(tenantResult);
@@ -280,7 +339,7 @@ internal sealed class InvitationService : IInvitationService
             return Fail<InvitationDto, RoleDto>(roleResult);
         }
 
-        var acceptUrl = await GetAcceptUrlTemplateAsync(cancellationToken);
+        var acceptUrl = await GetAcceptUrlTemplateAsync(tenant, cancellationToken);
         if (acceptUrl is null)
         {
             return UrlNotConfigured<InvitationDto>();
@@ -370,8 +429,8 @@ internal sealed class InvitationService : IInvitationService
 
     // ── Shared steps ──────────────────────────────────────────────
 
-    /// <summary>The current tenant, refused for enterprise tenants until GU-69.</summary>
-    private async Task<OperationResult<TenantDto>> GetCurrentStandardTenantAsync(CancellationToken cancellationToken)
+    /// <summary>The current tenant, standard or enterprise (GU-69 part 2).</summary>
+    private async Task<OperationResult<TenantDto>> GetCurrentTenantAsync(CancellationToken cancellationToken)
     {
         var tenantId = _tenantContext.TenantId;
         if (tenantId == Guid.Empty)
@@ -384,12 +443,6 @@ internal sealed class InvitationService : IInvitationService
         if (tenant is null)
         {
             return OperationResult<TenantDto>.NotFound("Organization not found.");
-        }
-
-        if (!string.IsNullOrEmpty(tenant.RealmName))
-        {
-            return OperationResult<TenantDto>.Fail(
-                "Invitations are not available for enterprise organizations yet.", 422, AuthErrorCodes.EnterpriseNotSupported);
         }
 
         return OperationResult<TenantDto>.Ok(tenant);
@@ -416,8 +469,8 @@ internal sealed class InvitationService : IInvitationService
         return memberships.Success ? memberships.Data?.FirstOrDefault(m => m.TenantId == tenantId) : null;
     }
 
-    private Task<string?> GetAcceptUrlTemplateAsync(CancellationToken cancellationToken)
-        => InvitationLinks.GetAcceptUrlTemplateAsync(_settingsService, cancellationToken);
+    private Task<string?> GetAcceptUrlTemplateAsync(TenantDto tenant, CancellationToken cancellationToken)
+        => InvitationLinks.GetAcceptUrlTemplateForAsync(_settingsService, tenant, cancellationToken);
 
     private Task<DateTime> ComputeExpiryAsync(DateTime? requested, CancellationToken cancellationToken)
         => InvitationLinks.ComputeExpiryAsync(_settingsService, requested, cancellationToken);

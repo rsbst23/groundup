@@ -1,4 +1,5 @@
 using GroundUp.Auth.Core;
+using GroundUp.Auth.Core.Dtos;
 using GroundUp.Core.Abstractions;
 
 namespace GroundUp.Auth.Services.Invitations;
@@ -20,6 +21,27 @@ internal static class InvitationLinks
             ? null
             : template;
     }
+
+    /// <summary>
+    /// The accept URL template for an invitation into <paramref name="tenant"/>: an enterprise organization's links are on
+    /// its own host (GU-69 part 2, <see cref="Enterprise.OrganizationAddress.AcceptUrlOf"/>), which needs
+    /// <c>auth.application.public-url</c> on the default domain; null when what it needs is not set.
+    /// </summary>
+    public static async Task<string?> GetAcceptUrlTemplateForAsync(ISettingsService settings, TenantDto tenant, CancellationToken cancellationToken)
+    {
+        var template = await GetAcceptUrlTemplateAsync(settings, cancellationToken);
+        if (template is null || string.IsNullOrEmpty(tenant.RealmName))
+        {
+            return template;
+        }
+
+        var publicUrl = Enterprise.OrganizationAddress.ParsePublicUrl(
+            (await settings.GetAsync<string>(EnterpriseSettingKeys.PublicUrl, cancellationToken))?.Data,
+            (await settings.GetAsync<string>(DefaultDomainSettingKey, cancellationToken))?.Data);
+        return publicUrl is null ? null : Enterprise.OrganizationAddress.AcceptUrlOf(template, publicUrl, tenant.Slug);
+    }
+
+    private const string DefaultDomainSettingKey = "auth.application.default-domain";
 
     /// <summary>The link: the template with the token and the organization's slug filled in.</summary>
     public static string Build(string template, string token, string tenantSlug)

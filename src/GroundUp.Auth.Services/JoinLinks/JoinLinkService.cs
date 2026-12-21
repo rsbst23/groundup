@@ -163,7 +163,7 @@ internal sealed class JoinLinkService : IJoinLinkService
         return string.IsNullOrEmpty(tenant.RealmName)
             ? OperationResult<TenantDto>.Ok(tenant)
             : OperationResult<TenantDto>.Fail(
-                "Join links are not available for enterprise organizations yet.", 422, AuthErrorCodes.EnterpriseNotSupported);
+                "Join links are not available for enterprise organizations: people get in through the organization's own sign-in, or by invitation.", 422, AuthErrorCodes.EnterpriseNotSupported);
     }
 
     private async Task<OperationResult<RoleDto>> GetGrantableRoleAsync(Guid roleId, Guid tenantId, CancellationToken cancellationToken)

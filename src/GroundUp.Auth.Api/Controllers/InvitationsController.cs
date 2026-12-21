@@ -35,6 +35,15 @@ public sealed class InvitationsController : BaseController
         => ToActionResult(await _invitationService.CreateAsync(request, cancellationToken));
 
     /// <summary>
+    /// Invites several people with one role (GU-69 part 2): one result per email (created, alreadyMember,
+    /// alreadyInvited, invalid, refused). Links are emailed; the response never contains them.
+    /// </summary>
+    [HttpPost("bulk")]
+    public async Task<ActionResult<OperationResult<List<InvitationBatchItemDto>>>> CreateMany(
+        [FromBody] CreateInvitationsDto request, CancellationToken cancellationToken = default)
+        => ToActionResult(await _invitationService.CreateManyAsync(request, cancellationToken));
+
+    /// <summary>
     /// Lists the tenant's invitations, newest first unless sorted. Accepts <c>FilterParams</c>:
     /// <c>sortBy</c> (email, roleName, status, expiresAt, createdAt), <c>filters[status]</c>,
     /// <c>filters[roleId]</c>, <c>searchTerm</c> (email); other fields are ignored. Pagination metadata is also returned in the

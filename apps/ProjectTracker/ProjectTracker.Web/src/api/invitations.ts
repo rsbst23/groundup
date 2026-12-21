@@ -2,7 +2,7 @@ import { apiFetch } from './client';
 import type { ListState } from '../features/list/listSearch';
 import { listPath, type PaginatedData } from './paging';
 import { segment } from './query';
-import type { CreateInvitationRequest, InvitationDto } from './types';
+import type { CreateInvitationsRequest, InvitationBatchItemDto, InvitationDto } from './types';
 
 /**
  * GET /api/invitations: the current tenant's invitations (newest first unless sorted). Sort: email,
@@ -12,9 +12,12 @@ export async function listInvitations(state: ListState, signal?: AbortSignal): P
   return (await apiFetch<PaginatedData<InvitationDto>>(listPath('/api/invitations', state), { signal })).data;
 }
 
-/** POST /api/invitations: creates the invitation and emails its link (the link is never returned). */
-export async function createInvitation(request: CreateInvitationRequest): Promise<InvitationDto> {
-  return (await apiFetch<InvitationDto>('/api/invitations', { method: 'POST', body: request })).data;
+/**
+ * POST /api/invitations/bulk (GU-69 part 2): an invitation for each email, each emailed its link (never returned), and
+ * one result per email (duplicates count once). A refusal for every email (the role, the link setting) is an error.
+ */
+export async function createInvitations(request: CreateInvitationsRequest): Promise<InvitationBatchItemDto[]> {
+  return (await apiFetch<InvitationBatchItemDto[]>('/api/invitations/bulk', { method: 'POST', body: request })).data;
 }
 
 /** POST /api/invitations/{id}/resend: a new link (the old one stops working) and a new expiry. */

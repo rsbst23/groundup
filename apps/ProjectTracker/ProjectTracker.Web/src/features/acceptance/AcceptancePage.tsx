@@ -19,6 +19,7 @@ import {
   acceptanceReturnUrl,
   hasOutcome,
   lookupReasonText,
+  organizationInviteUrl,
   type AcceptanceKind,
   type AcceptanceOutcome,
 } from './outcomeSearch';
@@ -93,9 +94,20 @@ function LookupPanel({ kind, token }: { kind: AcceptanceKind; token: string }) {
   });
   const start = useStart(kind, token);
   const { me } = useSession();
+  const moveTo = organizationInviteUrl(lookup.data?.organizationOrigin, window.location.origin, token);
+
+  useEffect(() => {
+    // An enterprise organization's invitation is accepted on its own address (GU-69 part 2)
+    if (moveTo) {
+      window.location.replace(moveTo);
+    }
+  }, [moveTo]);
 
   if (lookup.isPending) {
     return <Typography color="text.secondary">Checking the {text[kind].noun}…</Typography>;
+  }
+  if (moveTo) {
+    return <Typography color="text.secondary">Opening the invitation on {new URL(moveTo).host}…</Typography>;
   }
   if (lookup.isError) {
     return <ErrorPanel error={lookup.error} title={`Could not check the ${text[kind].noun}`} />;

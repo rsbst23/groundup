@@ -90,14 +90,67 @@ public sealed class InvitationServiceTests
     }
 
     [Fact]
-    public async Task CreateAsync_EnterpriseTenant_RefusedBeforeAnyWrite()
+    public async Task CreateAsync_EnterpriseTenantWithoutThePublicUrl_RefusedBeforeAnyWrite()
     {
+        // GU-69 part 2: the link must be on the organization's host, which needs auth.application.public-url
         GivenTenant(realmName: "acme-realm");
 
         var result = await _sut.CreateAsync(Request());
 
         result.StatusCode.Should().Be(422);
-        result.ErrorCode.Should().Be(AuthErrorCodes.EnterpriseNotSupported);
+        result.ErrorCode.Should().Be(AuthErrorCodes.InvitationUrlNotConfigured);
+        await AssertNothingWrittenAsync();
+    }
+
+    [Fact]
+    public async Task CreateAsync_EnterpriseTenant_InvitesAUserOfItsRealm_WithTheLinkOnItsHost()
+    {
+        GivenTenant(realmName: "acme-realm");
+        GivenSetting(EnterpriseSettingKeys.PublicUrl, "https://app.test");
+        GivenSetting("auth.application.default-domain", "app.test");
+
+        var result = await _sut.CreateAsync(Request());
+
+        result.StatusCode.Should().Be(201);
+        await _users.Received(1).GetAllByEmailAsync("ana@example.com", "acme-realm", Arg.Any<CancellationToken>());
+        await _users.Received(1).AddAsync(Arg.Is<UserDto>(u => u.RealmName == "acme-realm" && u.ExternalUserId == null), Arg.Any<CancellationToken>());
+        await _emailSender.Received(1).SendAsync(
+            Arg.Is<InvitationEmail>(e => e.AcceptUrl.StartsWith("https://acme.app.test/invite/")), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateManyAsync_EachEmailOnce_WithAResultEach()
+    {
+        var result = await _sut.CreateManyAsync(new CreateInvitationsDto(
+            ["ana@example.com", " ANA@example.com ", "not-an-email", "ben@example.com"], Editor.Id));
+
+        result.Success.Should().BeTrue();
+        result.Data!.Select(r => (r.Email, r.Outcome)).Should().Equal(
+            ("ana@example.com", "created"), ("not-an-email", "invalid"), ("ben@example.com", "created"));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(CreateInvitationsDto.MaxEmails + 1)]
+    public async Task CreateManyAsync_NoneOrTooMany_BadRequest(int count)
+    {
+        var emails = Enumerable.Range(0, count).Select(i => $"p{i}@example.com").ToList();
+
+        var result = await _sut.CreateManyAsync(new CreateInvitationsDto(emails, Editor.Id));
+
+        result.StatusCode.Should().Be(400);
+        await AssertNothingWrittenAsync();
+    }
+
+    [Fact]
+    public async Task CreateManyAsync_ARefusalForEveryEmail_IsTheResult()
+    {
+        GivenSetting(InvitationSettingKeys.AcceptUrl, "");
+
+        var result = await _sut.CreateManyAsync(new CreateInvitationsDto(["ana@example.com", "ben@example.com"], Editor.Id));
+
+        result.StatusCode.Should().Be(422);
+        result.ErrorCode.Should().Be(AuthErrorCodes.InvitationUrlNotConfigured);
         await AssertNothingWrittenAsync();
     }
 

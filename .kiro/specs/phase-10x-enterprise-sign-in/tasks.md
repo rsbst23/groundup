@@ -51,16 +51,16 @@ Requirements and design approved (2026-12-20), with the gap analysis (design §1
 
 ## PR 4: enterprise invitations
 
-- [ ] 9. Invitations per realm
-  - [ ] 9.1 `InvitationService`: no enterprise refusal, invitees in the organization's realm, the link on its host; `MemberManagementService` email lookups per realm (design §3, §9.1)
-  - [ ] 9.2 `POST /api/invitations/bulk` and `CreateManyAsync` (design §9.2)
-  - [ ] 9.3 `lookup` returns `organizationOrigin`; join links keep their refusal with the new message (design §9.3, §9.5)
-  - [ ] 9.4 Unit tests (bulk); API integration: realm users, a shared-realm user with the same email not reused, bulk results, accept on the shared host 403, acceptance at sign-in under both policies
-- [ ] 10. Pages and wrap-up
-  - [ ] 10.1 Members › Invite with several emails and the result table; the invite page's redirect to the organization's host (design §11.2, §11.6)
-  - [ ] 10.2 Vitest; e2e: an invited person accepts on the host
-  - [ ] 10.3 ARCHITECTURE.md (enterprise sign-in, cookies per host, console rights); BUILD_PHASES.md; Jira comment on GU-69
-  - [ ] 10.4 All suites and e2e green
+- [x] 9. Invitations per realm
+  - [x] 9.1 `InvitationService`: no enterprise refusal, invitees in the organization's realm, the link on its host; `MemberManagementService` email lookups per realm (design §3, §9.1)
+  - [x] 9.2 `POST /api/invitations/bulk` and `CreateManyAsync` (design §9.2)
+  - [x] 9.3 `lookup` returns `organizationOrigin`; join links keep their refusal with the new message (design §9.3, §9.5)
+  - [x] 9.4 Unit tests (bulk); API integration: realm users, a shared-realm user with the same email not reused, bulk results, accept on the shared host 403, acceptance at sign-in under both policies
+- [x] 10. Pages and wrap-up
+  - [x] 10.1 Members › Invite with several emails and the result table; the invite page's redirect to the organization's host (design §11.2, §11.6)
+  - [x] 10.2 Vitest; e2e: an invited person accepts on the host
+  - [x] 10.3 ARCHITECTURE.md (enterprise sign-in, cookies per host, console rights); BUILD_PHASES.md; Jira comment on GU-69
+  - [x] 10.4 All suites and e2e green
   - **Stop: Rob reviews PR 4. Open the PR.**
 
 ## After the last merge

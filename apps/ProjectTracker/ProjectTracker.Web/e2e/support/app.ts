@@ -170,12 +170,7 @@ export async function createRole(page: Page, name: string, target: string | RegE
 export async function inviteAndAccept(inviter: Person, invitee: Person, role: string): Promise<void> {
   const { page } = inviter;
   await openArea(page, 'Invitations');
-  await page.getByRole('button', { name: 'Invite', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Invite someone' });
-  await dialog.getByLabel('Email').fill(invitee.user.email);
-  await pickOption(page, dialog, 'Role', role);
-  await dialog.getByRole('button', { name: 'Send invitation' }).click();
-  await expect(dialog).toBeHidden();
+  await sendInvitations(page, [invitee.user.email], role);
 
   // The dev API keeps invitation emails instead of sending them
   const emails = (await (await page.request.get('/api/dev/invitation-emails')).json()) as {
@@ -191,6 +186,24 @@ export async function inviteAndAccept(inviter: Person, invitee: Person, role: st
   await expect(invitee.page.getByText(/You joined/)).toBeVisible();
   // The organization the invitation joined is the session's default now
   await goHome(invitee.page);
+}
+
+/**
+ * From the Invitations page: invites `emails` with `role` in one go, checks each was invited in the result table, and
+ * closes the dialog.
+ */
+export async function sendInvitations(page: Page, emails: string[], role: string): Promise<void> {
+  await page.getByRole('button', { name: 'Invite', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Invite people' });
+  await dialog.getByLabel('Emails').fill(emails.join('\n'));
+  await pickOption(page, dialog, 'Role', role);
+  await dialog.getByRole('button', { name: emails.length > 1 ? `Send ${emails.length} invitations` : 'Send invitation' }).click();
+  const results = dialog.getByRole('table', { name: 'Invitation results' });
+  for (const email of emails) {
+    await expect(results.getByRole('row').filter({ hasText: email })).toContainText('Invited');
+  }
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(dialog).toBeHidden();
 }
 
 /** Picks an option of an MUI select by its label. */

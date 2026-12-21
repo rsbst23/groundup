@@ -175,14 +175,16 @@ public sealed class InvitationsApiTests : AuthFlowTestBase
     }
 
     [Fact]
-    public async Task Create_EnterpriseTenant_Unprocessable()
+    public async Task Create_EnterpriseTenantWithoutPublicUrl_Unprocessable()
     {
+        // The accept link for an enterprise organization is on its own host, which needs
+        // auth.application.public-url; this fixture does not set it.
         var org = await SeedOrganizationAsync(realmName: $"realm-{Guid.NewGuid():N}");
 
         var response = await CreateAsync(org, $"ent-{org.Suffix}@example.com", org.EditorRoleId);
 
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
-        (await ErrorCodeAsync(response)).Should().Be(AuthErrorCodes.EnterpriseNotSupported);
+        (await ErrorCodeAsync(response)).Should().Be(AuthErrorCodes.InvitationUrlNotConfigured);
     }
 
     [Fact]

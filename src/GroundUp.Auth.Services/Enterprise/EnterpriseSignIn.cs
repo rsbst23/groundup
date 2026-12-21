@@ -23,7 +23,7 @@ internal readonly record struct EnterpriseJoin(UserDto? User, FlowResult? Refusa
 /// with its role, under either policy.</item>
 /// <item>None (or Pending with no usable invitation): the organization's join policy. Pre-registered only refuses
 /// (<c>INVITATION_REQUIRED</c>) and writes nothing; Open creates the user if needed and an Active membership, with the
-/// organization's default role when one is set.</item>
+/// organization's default role when one is set. An expired invitation's role is removed first, so it is not kept.</item>
 /// </list>
 /// </summary>
 internal sealed class EnterpriseSignIn
@@ -33,6 +33,7 @@ internal sealed class EnterpriseSignIn
     private readonly IInvitationRepository _invitations;
     private readonly InvitationAcceptor _acceptor;
     private readonly DefaultRoleAssigner _defaultRoles;
+    private readonly IRoleGrantWriter _roleGrantWriter;
     private readonly TenantContext _tenantContext;
     private readonly ILogger<EnterpriseSignIn> _logger;
 
@@ -42,6 +43,7 @@ internal sealed class EnterpriseSignIn
         IInvitationRepository invitations,
         InvitationAcceptor acceptor,
         DefaultRoleAssigner defaultRoles,
+        IRoleGrantWriter roleGrantWriter,
         TenantContext tenantContext,
         ILogger<EnterpriseSignIn> logger)
     {
@@ -50,6 +52,7 @@ internal sealed class EnterpriseSignIn
         _invitations = invitations;
         _acceptor = acceptor;
         _defaultRoles = defaultRoles;
+        _roleGrantWriter = roleGrantWriter;
         _tenantContext = tenantContext;
         _logger = logger;
     }
@@ -114,7 +117,16 @@ internal sealed class EnterpriseSignIn
         }
         else
         {
-            // A Pending membership whose invitation expired: the same row (unique per user and tenant)
+            // A Pending membership whose invitation expired: the role it granted when it was sent goes, so the person
+            // joins like anyone else under Open (the default role only); then the same row (unique per user and tenant)
+            var removed = await _roleGrantWriter.RemoveBySourceAsync(user.Id, tenant.Id, RoleAssignmentSource.Invitation, cancellationToken);
+            if (!removed.Success)
+            {
+                _logger.LogError("Enterprise sign-in: the expired invitation's role for user {UserId} in tenant {TenantId} could not be removed: {Reason}",
+                    user.Id, tenant.Id, removed.Message);
+                return new EnterpriseJoin(null, FlowResult.Error("AUTO_JOIN_FAILED", $"Joining {tenant.Name} failed. Please try again.", 500));
+            }
+
             var reactivated = await _memberships.ReactivateMembershipAsync(user.Id, tenant.Id, cancellationToken);
             (joinedOk, reason) = (reactivated.Success, reactivated.Message);
         }

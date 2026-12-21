@@ -1,8 +1,8 @@
 import type { ListState } from '../list/listSearch';
 import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
-import { createInvitation, listInvitations, resendInvitation, revokeInvitation } from '../../api/invitations';
+import { createInvitations, listInvitations, resendInvitation, revokeInvitation } from '../../api/invitations';
 import { InvitationStatus } from '../../api/labels';
-import type { InvitationDto } from '../../api/types';
+import type { InvitationBatchOutcome, InvitationDto } from '../../api/types';
 import { membersKey } from '../members/membersQuery';
 
 /** Every invitations query key starts with this; the tenant is part of the key. */
@@ -28,6 +28,32 @@ export function looksLikeEmail(value: string): boolean {
 }
 
 /**
+ * The emails typed into the invite form: one per line or separated by commas or semicolons, trimmed, blanks dropped,
+ * and each address once (ignoring case), in the order typed. `invalid` holds those that are not email addresses.
+ */
+export function parseEmails(text: string): { emails: string[]; invalid: string[] } {
+  const seen = new Set<string>();
+  const emails: string[] = [];
+  for (const part of text.split(/[\n,;]/)) {
+    const email = part.trim();
+    if (email !== '' && !seen.has(email.toLowerCase())) {
+      seen.add(email.toLowerCase());
+      emails.push(email);
+    }
+  }
+  return { emails, invalid: emails.filter((email) => !looksLikeEmail(email)) };
+}
+
+/** How each bulk result reads in the result table. */
+export const invitationOutcomeLabel: Record<InvitationBatchOutcome, string> = {
+  created: 'Invited',
+  alreadyMember: 'Already a member',
+  alreadyInvited: 'Already invited',
+  invalid: 'Not an email address',
+  refused: 'Not invited',
+};
+
+/**
  * The invitation actions. Each reloads the invitations, and the members too: an invitation adds
  * a pending member, and revoking it removes that member.
  */
@@ -39,7 +65,7 @@ export function useInvitationActions() {
   };
 
   return {
-    create: useMutation({ mutationFn: createInvitation, onSuccess: reload }),
+    create: useMutation({ mutationFn: createInvitations, onSuccess: reload }),
     resend: useMutation({ mutationFn: (invitation: InvitationDto) => resendInvitation(invitation.id), onSuccess: reload }),
     revoke: useMutation({ mutationFn: (invitation: InvitationDto) => revokeInvitation(invitation.id), onSuccess: reload }),
   };
