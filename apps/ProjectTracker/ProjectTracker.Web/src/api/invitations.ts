@@ -1,15 +1,16 @@
 import { apiFetch } from './client';
 import type { ListState } from '../features/list/listSearch';
-import { listPath, type PaginatedData } from './paging';
+import { invitationFilters } from '../features/invitations/invitationFilters';
+import { listPath, PAGE_SIZE, type PaginatedData } from './paging';
 import { segment } from './query';
 import type { CreateInvitationsRequest, InvitationBatchItemDto, InvitationDto, SentInvitationDto } from './types';
 
 /**
  * GET /api/invitations: the current tenant's invitations (newest first unless sorted). Sort: email,
- * roleName, status, expiresAt, createdAt; filter: status (as shown); search: email. Needs auth.invitations.read.
+ * roleName, status, expiresAt, createdAt; filter: status (as shown, several: the Status column, GU-92B); search: email. Needs auth.invitations.read.
  */
 export async function listInvitations(state: ListState, signal?: AbortSignal): Promise<PaginatedData<InvitationDto>> {
-  return (await apiFetch<PaginatedData<InvitationDto>>(listPath('/api/invitations', state), { signal })).data;
+  return (await apiFetch<PaginatedData<InvitationDto>>(listPath('/api/invitations', state, PAGE_SIZE, { filters: invitationFilters }), { signal })).data;
 }
 
 /**

@@ -37,14 +37,11 @@ describe('paging', () => {
 
   it('builds the FilterParams query for a list view', () => {
     expect(listPath('/api/members', { page: 1 })).toBe('/api/members?pageNumber=1&pageSize=25');
-    const url = new URL(listPath('/api/invitations', { page: 2, sort: 'email desc', q: ' a&b ', status: 3 }), 'http://x');
+    const url = new URL(listPath('/api/invitations', { page: 2, sort: 'email desc', q: ' a&b ' }), 'http://x');
     expect(url.searchParams.get('pageNumber')).toBe('2');
     expect(url.searchParams.get('sortBy')).toBe('email desc');
     expect(url.searchParams.get('searchTerm')).toBe('a&b');
-    expect(url.searchParams.get('filters[status]')).toBe('3');
-    expect(listPath('/api/join-links', { page: 0, sort: '', q: '  ', status: 0 })).toBe(
-      '/api/join-links?pageNumber=1&pageSize=25&filters%5Bstatus%5D=0',
-    );
+    expect(listPath('/api/join-links', { page: 0, sort: '', q: '  ' })).toBe('/api/join-links?pageNumber=1&pageSize=25');
   });
 });
 
@@ -61,10 +58,10 @@ describe('members', () => {
 
   it('sends the sort, search and status of the view', async () => {
     const mock = mockFetch({
-      '/api/members?pageNumber=1&pageSize=25&sortBy=email+desc&searchTerm=ali&filters%5Bstatus%5D=2': [ok(page([]))],
+      '/api/members?pageNumber=1&pageSize=25&sortBy=email+desc&searchTerm=ali&containsFilters%5Bemail%5D=acme&multiValueFilters%5Bstatus%5D=0&multiValueFilters%5Bstatus%5D=2': [ok(page([]))],
     });
 
-    await listMembers({ page: 1, sort: 'email desc', q: 'ali', status: 2 });
+    await listMembers({ page: 1, sort: 'email desc', q: 'ali', filters: { email: 'acme', status: ['0', '2'] } });
 
     expect(mock).toHaveBeenCalledOnce();
   });

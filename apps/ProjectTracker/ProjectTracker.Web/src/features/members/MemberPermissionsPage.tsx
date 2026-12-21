@@ -17,19 +17,17 @@ import { useAdminNavigate, usePageSearch } from '../../routing/adminPaths';
 import { PermissionKeys } from '../access/permissions';
 import { RequirePermission } from '../access/RequirePermission';
 import { RequireTenant } from '../access/RequireTenant';
-import { ListTable, type ListColumn, type StatusOption } from '../list/ListTable';
+import { ListTable, type ListColumn } from '../list/ListTable';
 import { usePageBack, type ListView } from '../list/useListView';
 import { permissionModulesQueryOptions } from '../policies/policiesQuery';
 import { useSession } from '../session/sessionQuery';
 import { childLevels, scopeKey } from '../scopes/scopeTree';
 import { useScopeLevels } from '../scopes/useScopeLevels';
 import { membersListSearch, parseAt, toMemberPermissionsSearch, toMemberPermissionsState, whyLines, type MemberPermissionsSearch } from './memberPermissions';
+import { memberPermissionFilters } from './memberFilters';
 import { memberName, memberPermissionsQueryOptions, memberQueryOptions } from './membersQuery';
 
 
-const effectOptions: StatusOption[] = [EffectiveDecision.Allowed, EffectiveDecision.Denied, EffectiveDecision.NotGranted].map(
-  (value) => ({ value, label: effectiveDecisionLabel(value) }),
-);
 
 /**
  * A member's effective permissions and why (GU-103): every permission with its outcome and the
@@ -115,6 +113,7 @@ function MemberPermissions() {
     {
       label: 'Effect',
       sortField: 'effect',
+      filter: 'status',
       render: (row) => (
         <Chip
           size="small"
@@ -172,8 +171,8 @@ function MemberPermissions() {
           state={view.state}
           onChange={view.change}
           searchLabel="Search key or name"
-          statusOptions={effectOptions}
-          statusLabel="Effect"
+          columnFilters={memberPermissionFilters}
+          pageSize={permissions.data?.pageSize}
           filters={
             <>
               <ScopeSelect value={search.at} onChange={setAt} />

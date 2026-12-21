@@ -15,8 +15,9 @@ import { PermissionButton } from '../access/PermissionButton';
 import { PermissionKeys } from '../access/permissions';
 import { RequirePermission } from '../access/RequirePermission';
 import { RequireTenant } from '../access/RequireTenant';
-import { ListTable, type ListColumn, type StatusOption } from '../list/ListTable';
+import { ListTable, type ListColumn } from '../list/ListTable';
 import { useListView, usePageBack } from '../list/useListView';
+import { invitationFilters } from './invitationFilters';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { formatDateTime } from '../common/dates';
 import { useSession } from '../session/sessionQuery';
@@ -39,18 +40,13 @@ const statusColor: Record<number, 'warning' | 'success' | 'default'> = {
   [InvitationStatus.Accepted]: 'success',
 };
 
-/** Every status the list shows; Expired is a Pending invitation past its expiry. */
-const invitationStatusOptions: StatusOption[] = Object.values(InvitationStatus).map((value) => ({
-  value,
-  label: invitationStatusLabel(value),
-}));
 
 function InvitationsTable() {
   const { me, currentTenant } = useSession();
   const tenantId = me!.tenantId!;
   const organizationName = currentTenant?.name ?? 'this organization';
   const navigate = useAdminNavigate();
-  const view = useListView(usePageSearch<ListSearch>(), (search, replace) => void navigate({ search, replace }));
+  const view = useListView(usePageSearch<ListSearch>(), (search, replace) => void navigate({ search, replace }), invitationFilters);
   const [inviting, setInviting] = useState(false);
   const [dialogKey, setDialogKey] = useState(0);
   const [revoking, setRevoking] = useState<InvitationDto | null>(null);
@@ -70,6 +66,7 @@ function InvitationsTable() {
     {
       label: 'Status',
       sortField: 'status',
+      filter: 'status',
       render: (invitation) => (
         <Chip
           size="small"
@@ -161,7 +158,8 @@ function InvitationsTable() {
           state={view.state}
           onChange={view.change}
           searchLabel="Search email"
-          statusOptions={invitationStatusOptions}
+          columnFilters={invitationFilters}
+          pageSize={invitations.data?.pageSize}
           emptyText="No invitations yet."
         />
       )}

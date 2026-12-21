@@ -2,10 +2,11 @@ import { z } from 'zod';
 import { EffectiveDecision, EffectiveReason } from '../../api/labels';
 import type { MemberPermissionsState } from '../../api/members';
 import { PermissionEffect, type EffectivePermissionDto, type PermissionSourceDto } from '../../api/types';
-import { listSearchSchema, type ListSearch } from '../list/listSearch';
+import { listSearchSchemaFor, toListSearch, toListState, type ListSearch } from '../list/listSearch';
+import { memberFilters, memberPermissionFilters } from './memberFilters';
 
-/** The permissions table's view: the list view (status = effect) plus a module (GU-103). */
-export const memberPermissionsViewSchema = listSearchSchema.extend({
+/** The permissions table's view: the list view with the Effect column's filter (`status`, GU-92B) plus a module (GU-103). */
+export const memberPermissionsViewSchema = listSearchSchemaFor(memberPermissionFilters).extend({
   module: z.string().trim().min(1).max(100).optional().catch(undefined),
 });
 
@@ -13,7 +14,7 @@ export const memberPermissionsViewSchema = listSearchSchema.extend({
  * The member permissions page's search params: the members list's view (for **‹ Members**) plus the
  * table's view under `permissions`. The router writes the nested view as JSON; an invalid one is dropped.
  */
-export const memberPermissionsSearchSchema = listSearchSchema.extend({
+export const memberPermissionsSearchSchema = listSearchSchemaFor(memberFilters).extend({
   permissions: memberPermissionsViewSchema.optional().catch(undefined),
   /** The scope explained, `{levelKey}:{scopeId}` (GU-105): the current scope when left out, else one below it. */
   at: z.string().regex(/^[a-z][a-z0-9-]*:[0-9a-fA-F-]{36}$/).optional().catch(undefined),
@@ -30,25 +31,19 @@ export function parseAt(at: string | undefined): { levelKey: string; scopeId: st
 
 export type MemberPermissionsSearch = z.infer<typeof memberPermissionsSearchSchema>;
 
-/** The members list's view, for the back link. */
+/** The members list's view, with its column filters, for the back link. */
 export function membersListSearch(search: MemberPermissionsSearch): ListSearch {
-  return { page: search.page, sort: search.sort, q: search.q, status: search.status };
+  return toListSearch(toListState(search, memberFilters), memberFilters);
 }
 
 /** The table's view with defaults. */
 export function toMemberPermissionsState(search: z.infer<typeof memberPermissionsViewSchema> | undefined): MemberPermissionsState {
-  return { page: search?.page ?? 1, sort: search?.sort, q: search?.q, status: search?.status, module: search?.module };
+  return { ...toListState(search ?? {}, memberPermissionFilters), module: search?.module };
 }
 
 /** The table's view as search params (defaults left out). */
 export function toMemberPermissionsSearch(state: MemberPermissionsState): z.infer<typeof memberPermissionsViewSchema> {
-  return {
-    page: state.page > 1 ? state.page : undefined,
-    sort: state.sort || undefined,
-    q: state.q?.trim() || undefined,
-    status: state.status,
-    module: state.module || undefined,
-  };
+  return { ...toListSearch(state, memberPermissionFilters), module: state.module || undefined } as z.infer<typeof memberPermissionsViewSchema>;
 }
 
 /** One source as a sentence: "Denied by policy No settings (role Auditor, Acme West)". */

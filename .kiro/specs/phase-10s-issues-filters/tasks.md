@@ -48,13 +48,13 @@ Requirements and design approved (2026-12-21). One numbered task at a time, then
 
 ## PR 3: The other lists
 
-- [ ] 5. Every list on the column filters
-  - [ ] 5.1 Invitations, join links, members (organization and project), member permissions (Effect), role members: the Status dropdown becomes the column filter (design §7); old `?status=1` links work
-  - [ ] 5.2 The Members list: Name and Email (contains), through the nested fields
-  - [ ] 5.3 `statusOptions`, `statusLabel` and `ListState.status` removed from `ListTable`
-  - [ ] 5.4 e2e: the invitations status filter, the Members list by email; the e2e that used a Status dropdown updated
-  - [ ] 5.5 TESTING.md: the parts that used a Status dropdown use the column filter; a Members step by email
-  - [ ] 5.6 BUILD_PHASES.md: 92B done; tick this list
-  - [ ] 5.7 All suites green; push
+- [x] 5. Every list on the column filters
+  - [x] 5.1 Invitations, join links, members (organization and project), member permissions (Effect), role members: the Status dropdown becomes the column filter (design §7); old `?status=1` links work
+  - [x] 5.2 The Members list: Name and Email (contains), through the nested fields
+  - [x] 5.3 `statusOptions`, `statusLabel` and `ListState.status` removed from `ListTable`
+  - [x] 5.4 e2e: the invitations status filter, the Members list by email; the e2e that used a Status dropdown updated
+  - [x] 5.5 TESTING.md: the parts that used a Status dropdown use the column filter; a Members step by email
+  - [x] 5.6 BUILD_PHASES.md: 92B done; tick this list
+  - [x] 5.7 All suites green; push
   - **Stop: Rob reviews PR 3. Open the PR.**
 - [ ] 6. After the merge: switch to main and pull; GU-92 comment (92B done, 92D next); GU-92 stays In Progress for 92D

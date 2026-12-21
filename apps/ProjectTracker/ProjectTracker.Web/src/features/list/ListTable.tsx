@@ -1,7 +1,6 @@
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import InputAdornment from '@mui/material/InputAdornment';
-import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
@@ -35,12 +34,6 @@ export interface ListColumn<T> {
   filter?: string;
 }
 
-/** A status the filter offers: the enum number and its label. */
-export interface StatusOption {
-  value: number;
-  label: string;
-}
-
 export interface ListTableProps<T> {
   columns: ListColumn<T>[];
   /** The page's rows; undefined while the first page loads. */
@@ -52,10 +45,6 @@ export interface ListTableProps<T> {
   onChange: (state: ListState, options?: { replace?: boolean }) => void;
   /** What the search covers, for the box's label ("Search email"). Omit to hide the box. */
   searchLabel?: string;
-  /** The status filter's options. Omit to hide the filter. */
-  statusOptions?: StatusOption[];
-  /** The status filter's label; "Status" unless the list filters something else by number (an effect). */
-  statusLabel?: string;
   /** Other filters (for example a module select), shown next to the search box; the page keeps their state. */
   filters?: ReactNode;
   emptyText: string;
@@ -84,8 +73,6 @@ export function ListTable<T>({
   state,
   onChange,
   searchLabel,
-  statusOptions,
-  statusLabel = 'Status',
   filters,
   emptyText,
   onRowClick,
@@ -128,7 +115,7 @@ export function ListTable<T>({
 
   return (
     <>
-      {(searchLabel || statusOptions || filters) && (
+      {(searchLabel || filters) && (
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ my: 2 }}>
           {searchLabel && (
             <TextField
@@ -150,26 +137,6 @@ export function ListTable<T>({
               }}
               sx={{ minWidth: 260 }}
             />
-          )}
-          {statusOptions && (
-            <TextField
-              select
-              size="small"
-              label={statusLabel}
-              value={state.status === undefined ? '' : String(state.status)}
-              onChange={(event) => {
-                const value = event.target.value;
-                onChange({ ...state, status: value === '' ? undefined : Number(value), page: 1 });
-              }}
-              sx={{ minWidth: 160 }}
-            >
-              <MenuItem value="">All</MenuItem>
-              {statusOptions.map((option) => (
-                <MenuItem key={option.value} value={String(option.value)}>
-                  {option.label}
-                </MenuItem>
-              ))}
-            </TextField>
           )}
           {filters}
         </Stack>
@@ -243,7 +210,7 @@ export function ListTable<T>({
           )}
           {rows?.length === 0 && (
             <TableRow>
-              <TableCell colSpan={columns.length}>{state.q || state.status !== undefined || filtered ? 'Nothing matches.' : emptyText}</TableCell>
+              <TableCell colSpan={columns.length}>{state.q || filtered ? 'Nothing matches.' : emptyText}</TableCell>
             </TableRow>
           )}
           {rows?.map((row) => (

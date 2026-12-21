@@ -13,17 +13,14 @@ import { PermissionButton } from '../access/PermissionButton';
 import { can, PermissionKeys, permissionRequiredText } from '../access/permissions';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { toListSearch, toListState } from '../list/listSearch';
-import { ListTable, type ListColumn, type StatusOption } from '../list/ListTable';
+import { ListTable, type ListColumn } from '../list/ListTable';
 import { usePageBack, type ListView } from '../list/useListView';
 import { memberName, roleChipLabel } from '../members/membersQuery';
 import { useSession } from '../session/sessionQuery';
+import { memberFilters } from '../members/memberFilters';
 import { AddMemberDialog } from './AddMemberDialog';
 import { roleMembersQueryOptions, useRoleMemberActions } from './rolesQuery';
 
-const statusOptions: StatusOption[] = [MembershipStatus.Active, MembershipStatus.Pending].map((value) => ({
-  value,
-  label: membershipStatusLabel(value),
-}));
 
 /**
  * The people holding the role (GU-97d): a table with its own view in the URL (`members`), Remove from
@@ -36,9 +33,9 @@ export function RoleMembersSection({ role, tenantId }: { role: TenantRoleDto; te
   const navigate = useAdminNavigate();
   const search = usePageSearch<RoleDetailSearch>();
   const view: ListView = {
-    state: toListState(search.members ?? {}),
+    state: toListState(search.members ?? {}, memberFilters),
     change: (state, options) =>
-      void navigate({ search: { ...search, members: toListSearch(state) }, replace: options?.replace ?? false }),
+      void navigate({ search: { ...search, members: toListSearch(state, memberFilters) }, replace: options?.replace ?? false }),
   };
 
   const members = useQuery(roleMembersQueryOptions(tenantId, role.id, view.state, canRead));
@@ -53,6 +50,7 @@ export function RoleMembersSection({ role, tenantId }: { role: TenantRoleDto; te
     {
       label: 'Name',
       sortField: 'displayName',
+      filter: 'name',
       render: (member) => (
         <Typography variant="body2">
           {memberName(member)}
@@ -60,10 +58,11 @@ export function RoleMembersSection({ role, tenantId }: { role: TenantRoleDto; te
         </Typography>
       ),
     },
-    { label: 'Email', sortField: 'email', render: (member) => member.email },
+    { label: 'Email', sortField: 'email', filter: 'email', render: (member) => member.email },
     {
       label: 'Status',
       sortField: 'status',
+      filter: 'status',
       render: (member) => (
         <Chip
           size="small"
@@ -147,7 +146,8 @@ export function RoleMembersSection({ role, tenantId }: { role: TenantRoleDto; te
               state={view.state}
               onChange={view.change}
               searchLabel="Search name or email"
-              statusOptions={statusOptions}
+              columnFilters={memberFilters}
+              pageSize={members.data?.pageSize}
               emptyText="Nobody holds this role."
             />
           )}
