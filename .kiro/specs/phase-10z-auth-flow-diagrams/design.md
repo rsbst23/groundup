@@ -85,6 +85,7 @@ sequenceDiagram
 - **Size:** at most about 25 messages; a longer flow is split into two diagrams under the same heading (for example "the link" and "the callback").
 - **Written** names entities by their class (`Tenant`, `User`, `UserTenant`, `UserRole`, `Invitation`, `JoinLink`, `AuthFlowState`); "nothing" is a valid row.
 - **Errors** lists the codes the flow ends with, not every 500.
+- **Characters:** no `;` or `#` in a sequence diagram's message text (Mermaid reads them as a line break and an entity); a flowchart label with `{`, `(` or `|` is quoted.
 
 **Proved by** (one line per flow, checked by §5):
 - a .NET test: `` `Class.Method` ``, the class's file name without `.cs`; a `[Theory]` is named by its method;
@@ -165,8 +166,10 @@ A flow with no test that proves a step it draws is a gap: it is noted in the PR,
 - `DotNetReferences_Exist`: each `` `Class.Method` `` on a Proved by line; a file `Class.cs` under `tests/` or `apps/` (not `bin`, `obj` or `node_modules`) contains `Method(` after a `[Fact]` or `[Theory]` (a simple text check: the method name followed by `(`, in the file of that name).
 - `E2eReferences_Exist`: each `` e2e `file.spec.ts` "title" ``; the file is under `apps/ProjectTracker/ProjectTracker.Web/e2e/` and contains the title as a test's title (in `'`, `"` or `` ` `` quotes; an escaped `\'` in the file counts as `'`).
 - `TestingReferences_Exist`: each `TESTING.md n.m` (or `Part n`); the web guide has a heading `### n.m` (or `## Part n:`).
+- `ArchitectureLinks_PointAtHeadings`: each `docs/auth-flows.md#anchor` link in ARCHITECTURE.md and `docs/enterprise-admin-guide.md` matches a heading of the document (GitHub's anchor: lower case, spaces to `-`, punctuation other than `-` dropped).
 - Failures list every broken reference with its section, so one run shows them all.
-- **Unit tests of the parser itself** are not needed: the four facts run on the real document; a broken parser shows up as a failure there, or as a count of references that is zero (`DotNetReferences_Exist` also asserts at least one reference was found).
+- A class name found in more than one file (the GroundUp and Project Tracker test projects) passes when any of them has the method.
+- **Unit tests of the parser itself** are not needed: the facts run on the real document; a broken parser shows up as a failure there, or as a count of references that is zero (`DotNetReferences_Exist` also asserts at least one reference was found).
 
 ## 6. Cleanup
 
