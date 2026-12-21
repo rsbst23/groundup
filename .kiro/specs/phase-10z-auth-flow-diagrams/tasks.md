@@ -12,12 +12,12 @@ Requirements and design approved (2026-12-21). One numbered task at a time, then
 
 ## PR 1: The frame, the callback, standard organizations
 
-- [ ] 1. The frame, the callback and the check
-  - [ ] 1.1 `docs/auth-flows.md`: the introduction, how to read a diagram, the contents (all 21 flows, the PR 2 ones marked "to come"), the sign-in callback (decision diagram, the handlers table, the security properties, Proved by), checked against `AuthFlowService` and the handlers
-  - [ ] 1.2 `AuthFlowsDocTests` (design §5): every flow names its proof, the .NET, e2e and TESTING.md references exist, the ARCHITECTURE.md and admin guide anchors exist
-  - [ ] 1.3 `FlowType`: remove `EnterpriseFirstAdmin`, `EnterpriseSsoAutoJoin`, `TokenRefresh`; the summary says the numbers are stored and never reused; `AuthFlowStateCleanupSweeperTests` uses `Login`
-  - [ ] 1.4 Delete `.kiro/specs/phase-10-cleanup/auth-flows-design.md`
-  - [ ] 1.5 Build; GroundUp unit and integration suites green
+- [x] 1. The frame, the callback and the check
+  - [x] 1.1 `docs/auth-flows.md`: the introduction, how to read a diagram, the contents (all 21 flows, the PR 2 ones marked "to come"), the sign-in callback (decision diagram, the handlers table, the security properties, Proved by), checked against `AuthFlowService` and the handlers
+  - [x] 1.2 `AuthFlowsDocTests` (design §5): every flow names its proof, the .NET, e2e and TESTING.md references exist, the ARCHITECTURE.md and admin guide anchors exist
+  - [x] 1.3 `FlowType`: remove `EnterpriseFirstAdmin`, `EnterpriseSsoAutoJoin`, `TokenRefresh`; the summary says the numbers are stored and never reused; `AuthFlowStateCleanupSweeperTests` uses `Login`
+  - [x] 1.4 Delete `.kiro/specs/phase-10-cleanup/auth-flows-design.md`
+  - [x] 1.5 Build; GroundUp unit and integration suites green
   - **Stop: Rob reviews.**
 - [ ] 2. Standard organizations: joining
   - [ ] 2.1 The setup wizard; simple sign-up; sign-up that creates an organization (email verification, the 30-minute window, the other browser); creating another organization

@@ -26,7 +26,7 @@ public sealed class AuthFlowStateCleanupSweeperTests : AuthIntegrationTestBase, 
 
     private static AuthFlowStateDto CreateDto(DateTime expiresAt) => new(
         Id: Guid.Empty,
-        FlowType: FlowType.TokenRefresh,
+        FlowType: FlowType.Login,
         Status: FlowStatus.Pending,
         TenantId: null,
         InvitationId: null,

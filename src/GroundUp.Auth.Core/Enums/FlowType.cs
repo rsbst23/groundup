@@ -3,6 +3,10 @@ namespace GroundUp.Auth.Core.Enums;
 /// <summary>
 /// Identifies the type of OAuth authentication flow being initiated.
 /// Each value corresponds to a distinct onboarding or authentication scenario.
+/// The numbers are stored (<c>AuthFlowStates.FlowType</c>) and are never reused: 3, 4 and 6 were removed
+/// unused (GU-84). The first admin of an enterprise organization uses <see cref="Invitation"/>, a sign-in
+/// through the company's sign-in system is <see cref="Login"/> on the organization's host, and token
+/// refresh happens in the app without a sign-in flow.
 /// </summary>
 public enum FlowType
 {
@@ -15,17 +19,11 @@ public enum FlowType
     /// <summary>User is joining a tenant via a public join link.</summary>
     JoinLink = 2,
 
-    /// <summary>First admin bootstrapping an enterprise tenant.</summary>
-    EnterpriseFirstAdmin = 3,
 
-    /// <summary>Enterprise SSO auto-join for federated users.</summary>
-    EnterpriseSsoAutoJoin = 4,
 
     /// <summary>Standard login flow with membership resolution and tenant selection.</summary>
     Login = 5,
 
-    /// <summary>Silent token refresh flow.</summary>
-    TokenRefresh = 6,
 
     /// <summary>Simple signup flow: user registers and auto-joins the configured default tenant.</summary>
     SimpleSignup = 7,
