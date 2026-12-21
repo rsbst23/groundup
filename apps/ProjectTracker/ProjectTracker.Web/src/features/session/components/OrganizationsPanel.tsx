@@ -71,9 +71,12 @@ export function OrganizationsPanel({ tenants, currentTenantId, choosing, loading
                   <TableCell align="right">
                     <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end', alignItems: 'center' }}>
                       {!canSwitch ? (
-                        <Typography variant="body2" color="text.secondary">
-                          Not switchable here{tenant.subdomain ? ` (sign in on ${tenant.subdomain})` : ''}
-                        </Typography>
+                        // The organization the session is in needs no note (on its own address, it is where you are)
+                        !isCurrent && (
+                          <Typography variant="body2" color="text.secondary">
+                            Not switchable here{tenant.subdomain ? ` (sign in on ${tenant.subdomain})` : ''}
+                          </Typography>
+                        )
                       ) : (
                         !isCurrent && (
                           <Button
