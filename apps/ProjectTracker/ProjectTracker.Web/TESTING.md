@@ -284,10 +284,10 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 2. Click **Switch to it**. **Expected:** current tenant **Tenantless Org**, role **TenantAdmin**; **Diagnostics** › **Call a tenant endpoint** succeeds.
 
 ### 3.10 Forced sign-in and the session times (Alice)
-1. Profile menu › **Sign out**, **Sign in** as Alice with the password, and choose **My Test Org** if asked. On **Session**, note **Signed in with password** and **Token expires**.
-2. Wait 2 minutes. On **Session**, click **Sign out of this app** (Keycloak keeps its session), then **Sign in**. **Expected:** no Keycloak form (single sign-on), and **Signed in with password** is the **same** time as in step 1; **Token issued** is later.
-3. **Refresh token**. **Expected:** **Token issued** and **Token expires** move forward; **Signed in with password** does not.
-4. **Sign out of this app**, then **Sign in and ask for my password**. **Expected:** Keycloak shows the form; afterwards **Signed in with password** is now.
+1. Profile menu › **Sign out**, **Sign in** as Alice with the password, and choose **My Test Org** if asked. On **Session**, note **Signed in at** and **Token expires**.
+2. Wait 2 minutes. On **Session**, click **Sign out of this app** (Keycloak keeps its session), then **Sign in**. **Expected:** no Keycloak form (single sign-on), and **Signed in at** is the **same** time as in step 1; **Token issued** is later.
+3. **Refresh token**. **Expected:** **Token issued** and **Token expires** move forward; **Signed in at** does not.
+4. **Sign out of this app**, then **Sign in and ask for my password**. **Expected:** Keycloak shows the form; afterwards **Signed in at** is now.
 5. (The API guide's 14.4, an old session asking for the password because of `max_age`, needs the session settings changed as SuperAdmin; it moves here with the settings pages, GU-91.)
 
 **Record the result** in `.kiro/specs/phase-10t-web-session/tasks.md`, task 3.2.
@@ -957,12 +957,12 @@ An enterprise organization is for a company that manages its own accounts in its
 3. **Password** and **Confirm password** `Corp123!Corp`, **Email** `robertsbeck1979+acme-admin@gmail.com` (Keycloak fills only the username), **First name** `Ada`, **Last name** `Admin`, **Register**.
 4. **Expected:** Keycloak wants to check the email: either "We are sorry… Failed to send email, please try again later." (the dev Keycloak sends real email, and the organization's realm cannot: see Troubleshooting) or **Email verification** (it sent one to Mailpit). Either way, verify it as the Keycloak admin instead, in a new tab: http://localhost:8080/admin/master/console (`admin` / `admin`), the realm list (top left) › `{Acme}` › **Users** › `robertsbeck1979+acme-admin@gmail.com` › **Details**: turn **Email verified** on, clear **Required user actions** (the × in the field), **Save**. **Expected:** "The user has been saved".
 5. Back in the first tab, reload the Keycloak page. **Expected:** the app on `{host}`: "You joined {Acme}." with **Session** and **Members**.
-6. **Session**. **Expected:** Ada (Ada Admin, `robertsbeck1979+acme-admin@gmail.com`), **Current tenant** `{Acme}`, **Roles** Tenant Admin, and **Signed in with password**. Copy her **User id** (for 16.10).
+6. **Session**. **Expected:** Ada (Ada Admin, `robertsbeck1979+acme-admin@gmail.com`), **Current tenant** `{Acme}`, **Roles** Tenant Admin, and **Signed in at** a moment ago. Copy her **User id** (for 16.8).
 7. Reopen the copied link. **Expected:** "This invitation was already used."
 8. On the shared address (http://localhost:5173/session), as Olive, reload. **Expected:** `{Acme}`: "Its first admin, robertsbeck1979+acme-admin@gmail.com, has joined. Its admins invite everyone else." and no **First admin** button: from here the organization's own admins take over. In the Keycloak console (admin tab), `{Acme}` › **Realm settings** › **Login**: **User registration** is off (it closed as Ada joined; within a few minutes if Keycloak was slow).
 
 ### 16.3 Ada connects Corp in the realm's console
-1. On `{host}`, gear › **Sign-in**. **Expected:** **Sign-in for {Acme}**: **Who can join at their first sign-in** (**Anyone the company sign-in lets in…** chosen), an empty **Company sign-in**, and **Open the realm's console**.
+1. Open `{host}` (her **For you** page; the gear lists the organization's pages only on an organization page, not on **Session**), gear › **Sign-in**. **Expected:** **Sign-in for {Acme}**: **Who can join at their first sign-in** (**Anyone the company sign-in lets in…** chosen), an empty **Company sign-in**, and **Open the realm's console**.
 2. **Open the realm's console** (a new tab). **Expected:** the Keycloak console signed in as Ada Admin (no password asked: her realm session), "Welcome to {Acme}", and a short menu: **Realm roles**, **Realm settings**, **Identity providers**, **User federation**. No **Clients**, **Users** or **Authentication**: a Tenant Admin may connect identity providers and only look at the rest.
 3. **Identity providers**. **Expected:** "To get started, select a provider from the list below." › click the **OpenID Connect v1.0** card.
 4. On **Add OpenID Connect provider**: **Alias** `corp` (replace `oidc`), **Display name** `Corp`; **Use discovery endpoint** stays **On**; **Discovery endpoint** `http://localhost:8080/realms/corp-idp/.well-known/openid-configuration` (**Expected:** a green tick in the field); **Client authentication** stays **Client secret sent as post**; **Client ID** `groundup-broker`; **Client Secret** `corp-idp-dev-secret`. **Add**.
@@ -982,7 +982,7 @@ An enterprise organization is for a company that manages its own accounts in its
 
 ### 16.6 Invited people only
 1. **Sign in with a password account**. **Expected:** the organization's own sign-in page (title `{Acme}`), not Corp's. Sign in as Ada: `robertsbeck1979+acme-admin@gmail.com` / `Corp123!Corp`. This is the way back for an admin when the company's sign-in is misconfigured or down.
-2. Gear › **Sign-in**: **Invited people only**, **Save**. **Expected:** "Saved…".
+2. **Project Tracker** (top left), then gear › **Sign-in**: **Invited people only**, **Save**. **Expected:** "Saved…".
 3. Gear › **Invitations** › **Invite**: **Emails** `robertsbeck1979+corp-ben@gmail.com` and, on a second line, `robertsbeck1979+corp-guest@gmail.com`; **Role** `Member (default for new members)`; **Send 2 invitations**. **Expected:** "All 2 invitations were sent.", a note to copy each link now, both rows **Invited**, each with its link. Copy Ben's (**Link for robertsbeck1979+corp-ben@gmail.com** › **Copy link**). **Done**.
 4. Profile menu › **Sign out**.
 5. Open Ben's link with its address changed to the shared one: replace `{slug}.localhost:5173` with `localhost:5173` (`http://localhost:5173/invite/…`). **Expected:** the page moves by itself to `{host}/invite/…` and shows "Join **{Acme}** as **Member**.": an enterprise organization's invitation is accepted only on its own address.
@@ -990,7 +990,7 @@ An enterprise organization is for a company that manages its own accounts in its
 7. **Sign in** as `leo` (not invited). **Expected:** "The sign-in did not complete: INVITATION_REQUIRED", "This organization lets in invited people only. Ask one of its administrators to invite you.", and **Sign out**. **Sign out**. **Expected:** Keycloak's **Logging out**, "Do you want to log out?": **Logout**. **Expected:** back on `{host}/session`, signed out.
 
 ### 16.7 A removed member
-1. **Sign in with a password account** as Ada. Gear › **Members**. **Expected:** Ada Admin (you) **Active** Tenant Admin · Invitation; Ana Employee **Active** Member · Default role; Ben Employee **Active** Member · Invitation; `robertsbeck1979+corp-guest@gmail.com` **Pending** Member · Invitation.
+1. **Sign in with a password account** as Ada. **Project Tracker** (top left), then gear › **Members**. **Expected:** Ada Admin (you) **Active** Tenant Admin · Invitation; Ana Employee **Active** Member · Default role; Ben Employee **Active** Member · Invitation; `robertsbeck1979+corp-guest@gmail.com` **Pending** Member · Invitation.
 2. Click Ana's row › **Remove from {Acme}** › **Remove member**: **Remove**.
 3. Profile menu › **Sign out**. **Sign in** as `ana`. **Expected:** "The sign-in did not complete: ACCESS_REMOVED", "Your access to this organization was removed…". **Sign out** › **Logout**.
 

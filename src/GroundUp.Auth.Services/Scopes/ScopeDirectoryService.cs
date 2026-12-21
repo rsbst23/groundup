@@ -305,7 +305,7 @@ internal sealed class ScopeDirectoryService : IScopeDirectoryService
             Item(chain.Scope),
             chain.Nodes.Skip(1).Select(Item).ToList());
 
-    private static ScopeItemDto Item(ScopeNode node) => new(node.LevelKey, node.Scope.ScopeId, node.Name, node.Key);
+    private static ScopeItemDto Item(ScopeNode node) => new(node.LevelKey, node.Scope.ScopeId, node.Name, node.Key, node.Tags);
 
     // The same answer for "does not exist" and "may not enter": an address does not reveal a private scope
     private static OperationResult<ResolvedScopeDto> NotResolved() => OperationResult<ResolvedScopeDto>.NotFound("Not found");

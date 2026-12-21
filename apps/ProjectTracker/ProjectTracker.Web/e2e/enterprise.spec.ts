@@ -348,7 +348,11 @@ test.describe.serial('Part 16B: a company on corp-idp', () => {
 
   test('16B.3 The first admin connects the company sign-in, sets a default role and opens a project', async () => {
     await connectCorpIdp(realmName());
-    await admin.goto(`${host}/admin/sign-in`);
+    // From the gear, as the walkthrough does: an enterprise organization has Sign-in there
+    await admin.goto(`${host}/`);
+    await admin.getByRole('banner').getByRole('button', { name: 'Administration' }).click();
+    await admin.getByRole('menuitem', { name: 'Sign-in' }).click();
+    await expect(admin).toHaveURL(`${host}/admin/sign-in`);
     await admin.getByRole('textbox', { name: 'Company sign-in' }).fill(CORP_ALIAS);
     await admin.getByRole('button', { name: 'Save' }).click();
     await expect(admin.getByText(/^Saved\./)).toBeVisible();

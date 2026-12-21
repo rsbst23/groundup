@@ -47,16 +47,16 @@ public sealed class TenantScopeHierarchy : IScopeHierarchy
         var rows = await _context.Database
             .SqlQuery<AncestorRow>($"""
                 WITH RECURSIVE chain AS (
-                    SELECT "Id", "Name", "Slug", "ParentTenantId", "IsDeleted", 0 AS "Depth"
+                    SELECT "Id", "Name", "Slug", "ParentTenantId", "IsDeleted", "TenantType", "ProvisioningStartedAt", 0 AS "Depth"
                     FROM "AuthTenants"
                     WHERE "Id" = {scopeId}
                     UNION ALL
-                    SELECT t."Id", t."Name", t."Slug", t."ParentTenantId", t."IsDeleted", c."Depth" + 1
+                    SELECT t."Id", t."Name", t."Slug", t."ParentTenantId", t."IsDeleted", t."TenantType", t."ProvisioningStartedAt", c."Depth" + 1
                     FROM "AuthTenants" t
                     JOIN chain c ON t."Id" = c."ParentTenantId"
                     WHERE c."Depth" < {lastDepth}
                 )
-                SELECT "Id", "Name", "Slug", "ParentTenantId", "IsDeleted", "Depth" FROM chain
+                SELECT "Id", "Name", "Slug", "ParentTenantId", "IsDeleted", "TenantType", "ProvisioningStartedAt", "Depth" FROM chain
                 """)
             .ToListAsync(cancellationToken);
 
@@ -66,7 +66,8 @@ public sealed class TenantScopeHierarchy : IScopeHierarchy
             return [];
         }
 
-        return ordered.Select(r => ToInfo(r.Id, r.Name, r.Slug, r.ParentTenantId)).ToList();
+        // With the tags (GU-69): the scope an address resolves to tells its enterprise organization apart, as lists do
+        return ordered.Select(r => ToInfo(r.Id, r.Name, r.Slug, r.ParentTenantId, TagsOf((TenantType)r.TenantType, r.ProvisioningStartedAt))).ToList();
     }
 
     /// <inheritdoc />
@@ -165,9 +166,9 @@ public sealed class TenantScopeHierarchy : IScopeHierarchy
         var tenant = await _context.Tenants
             .AsNoTracking()
             .Where(t => t.Slug == slug && t.IsActive && t.Id != AuthRoleNames.SystemTenantId)
-            .Select(t => new { t.Id, t.Name, t.Slug, t.ParentTenantId })
+            .Select(t => new { t.Id, t.Name, t.Slug, t.ParentTenantId, t.TenantType, t.ProvisioningStartedAt })
             .FirstOrDefaultAsync(cancellationToken);
-        return tenant is null ? null : ToInfo(tenant.Id, tenant.Name, tenant.Slug, tenant.ParentTenantId);
+        return tenant is null ? null : ToInfo(tenant.Id, tenant.Name, tenant.Slug, tenant.ParentTenantId, TagsOf(tenant.TenantType, tenant.ProvisioningStartedAt));
     }
 
     private static ScopeNodeInfo ToInfo(Guid id, string name, string slug, Guid? parentTenantId, IReadOnlyList<string>? tags = null)
@@ -201,6 +202,10 @@ public sealed class TenantScopeHierarchy : IScopeHierarchy
         public Guid? ParentTenantId { get; set; }
 
         public bool IsDeleted { get; set; }
+
+        public int TenantType { get; set; }
+
+        public DateTime? ProvisioningStartedAt { get; set; }
 
         public int Depth { get; set; }
     }
