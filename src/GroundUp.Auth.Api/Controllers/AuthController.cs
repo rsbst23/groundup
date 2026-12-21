@@ -73,6 +73,26 @@ public sealed class AuthController : ControllerBase
     }
 
     /// <summary>
+    /// How to sign in on this host (GU-69 part 2), for a sign-in page before anyone is signed in: the organization the
+    /// host names, whether it is an enterprise organization (its own realm: sign-in and invitations only, no sign-up
+    /// and no System sign-in), and whether sign-in goes straight to the company's sign-in (so a page offers the
+    /// password sign-in as the other way). The provider's alias itself is not shown.
+    /// </summary>
+    /// <returns>HTTP 200 with <c>{ organizationName, enterprise, companySignIn }</c>.</returns>
+    [HttpGet("host")]
+    public IActionResult HostSignIn()
+    {
+        var tenant = HttpContext.RequestServices?.GetService<HostResolvedTenant>()?.Tenant;
+        var enterprise = !string.IsNullOrEmpty(tenant?.RealmName);
+        return Ok(new
+        {
+            organizationName = tenant?.Name,
+            enterprise,
+            companySignIn = enterprise && !string.IsNullOrEmpty(tenant!.IdentityProviderAlias)
+        });
+    }
+
+    /// <summary>
     /// Initiates the standard login flow. Returns the Keycloak authorization URL as JSON
     /// for the client to navigate to.
     /// </summary>

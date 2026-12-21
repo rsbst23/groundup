@@ -1,6 +1,7 @@
 import type { MeDto, MyTenantDto, ScopeItemDto } from '../../api/types';
 import { scopeHref } from '../../routing/addresses';
 import { can, missingPermissionText, PermissionKeys } from '../access/permissions';
+import { hasTag, SCOPE_TAG } from './scopeTags';
 
 /** One entry of a shell menu (GU-117): where it goes, and why it is disabled when it is. */
 export interface ShellItem {
@@ -37,6 +38,9 @@ const organizationPages: readonly PageDef[] = [
   { label: 'Projects', page: 'admin/projects' },
 ];
 
+/** An enterprise organization's sign-in (GU-69 part 2): who may join, and the company's sign-in. */
+const signIn: PageDef = { label: 'Sign-in', page: 'admin/sign-in', anyOf: [PermissionKeys.SignInRead] };
+
 /** A project's Project settings (D6); Access only where the parent can give its members a role (GU-116). */
 const projectPages: readonly PageDef[] = [{ label: 'Details', page: 'admin/project' }, members, { label: 'Access', page: 'admin/access' }, roles, policies, settings];
 
@@ -65,10 +69,14 @@ function itemsFor(defs: readonly PageDef[], scope: ScopeItemDto, chain: readonly
 
 /**
  * The gear's Organization items, from the session in the organization's scope. A child organization
- * also has Access: its parent's members can be given a role in it (GU-116).
+ * also has Access: its parent's members can be given a role in it (GU-116). An enterprise organization also has
+ * Sign-in, after Join links (GU-69 part 2).
  */
 export function organizationItems(organization: ScopeItemDto, chain: readonly ScopeItemDto[], me: MeDto | null): ShellItem[] {
-  const defs = chain[0]?.levelKey === 'tenant' ? [...organizationPages.slice(0, 1), { label: 'Access', page: 'admin/access' }, ...organizationPages.slice(1)] : organizationPages;
+  const base = hasTag(organization.tags, SCOPE_TAG.enterprise)
+    ? [...organizationPages.slice(0, 3), signIn, ...organizationPages.slice(3)]
+    : organizationPages;
+  const defs = chain[0]?.levelKey === 'tenant' ? [...base.slice(0, 1), { label: 'Access', page: 'admin/access' }, ...base.slice(1)] : base;
   return itemsFor(defs, organization, chain, me);
 }
 

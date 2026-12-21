@@ -6,6 +6,7 @@ import Typography from '@mui/material/Typography';
 import { Link, type ErrorComponentProps } from '@tanstack/react-router';
 import { ApiError } from '../../api/errors';
 import { ErrorPanel } from '../../components/ErrorPanel';
+import { useHostSignIn } from '../session/useHostSignIn';
 import { useStartSignIn } from '../session/useStartSignIn';
 
 /**
@@ -35,14 +36,29 @@ export function AddressError({ error }: ErrorComponentProps) {
 }
 
 /**
- * A System page that does not open (GU-117, D16): only System Admins may open System. On any host,
- * including an organization's own one, a System Admin signs in through the shared realm and comes back.
+ * A System page that does not open (GU-117, D16): only System Admins may open System. A System Admin signs in through
+ * the shared realm and comes back; on an enterprise organization's host, which signs in through its own realm only
+ * (GU-69 part 2), System is on the shared address instead.
  */
 export function SystemAddressError(props: ErrorComponentProps) {
   const startSignIn = useStartSignIn();
+  const host = useHostSignIn().data;
   const apiError = props.error instanceof ApiError ? props.error : null;
   if (apiError?.status !== 404 && apiError?.status !== 401) {
     return <AddressError {...props} />;
+  }
+  if (host?.enterprise) {
+    return (
+      <Paper sx={{ p: 3, maxWidth: 720 }}>
+        <Stack spacing={2}>
+          <Typography variant="h5">System administration is not on this address</Typography>
+          <Alert severity="info">
+            {host.organizationName ?? 'This organization'} signs in through its own sign-in. Open System on the shared
+            address and sign in there with a System Admin account.
+          </Alert>
+        </Stack>
+      </Paper>
+    );
   }
   return (
     <Paper sx={{ p: 3, maxWidth: 720 }}>

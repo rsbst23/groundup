@@ -35,6 +35,14 @@ describe('the gear (GU-117)', () => {
     expect(enabled(items)).toHaveLength(7);
   });
 
+  it("puts an enterprise organization's Sign-in after Join links (GU-69 part 2)", () => {
+    const bigco = { ...acme, tags: ['enterprise'] };
+    const items = organizationItems(bigco, [system], me({ permissions: ['auth.sign-in.read'] }));
+    expect(labels(items)).toEqual(['Members', 'Invitations', 'Join links', 'Sign-in', 'Roles', 'Policies', 'Settings', 'Projects']);
+    expect(items.find((i) => i.label === 'Sign-in')).toMatchObject({ href: '/acme/admin/sign-in', enabled: true });
+    expect(labels(organizationItems(acme, [system], me()))).not.toContain('Sign-in');
+  });
+
   it('disables what the person may not open, saying which permission it needs', () => {
     const items = organizationItems(acme, [system], me({ permissions: ['auth.roles.read'] }));
 

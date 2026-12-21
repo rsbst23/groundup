@@ -22,7 +22,22 @@ const messages: Record<string, string> = {
   JOIN_LINK_NO_LONGER_VALID:
     'The join link can no longer be used: it was withdrawn, expired or used up, or whoever made it can no longer give its role.',
   ENTERPRISE_NOT_SUPPORTED: 'Invitations and join links are not available for this kind of organization yet.',
+  // GU-69 part 2: sign-in on an enterprise organization's host
+  INVITATION_REQUIRED: 'This organization lets in invited people only. Ask one of its administrators to invite you.',
+  ACCESS_REMOVED: 'Your access to this organization was removed. Ask one of its administrators if you need it back.',
+  WRONG_REALM: 'This sign-in was for another organization. Start again on this address.',
 };
+
+/**
+ * Refusals after the company's sign-in let the person in (GU-69 part 2): the next sign-in would reuse that session and
+ * be refused again, so the page offers to sign out of it, for example to use another account.
+ */
+const endsCompanySession = new Set(['INVITATION_REQUIRED', 'ACCESS_REMOVED']);
+
+/** Whether the outcome page offers Sign out (of the identity provider too) for this code. */
+export function offersSignOut(code: string): boolean {
+  return endsCompanySession.has(code);
+}
 
 export const GENERIC_OUTCOME_MESSAGE = 'The sign-in did not complete.';
 

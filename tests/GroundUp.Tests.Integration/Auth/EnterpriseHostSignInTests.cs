@@ -170,6 +170,36 @@ public sealed class EnterpriseHostSignInTests : AuthFlowTestBase
     }
 
     [Fact]
+    public async Task HostSignIn_SaysWhetherTheHostIsAnEnterpriseOrganizationsAndSendsToItsCompanySignIn()
+    {
+        var org = await SeedEnterpriseAsync();
+        await PutSignInSettingsAsync(org, await TenantAdminTokenAsync(org), new { joinPolicy = 1, identityProviderAlias = "corp" });
+
+        var onEnterprise = await HostAsync(org.Host);
+        var onShared = await HostAsync(null);
+
+        onEnterprise.GetProperty("organizationName").GetString().Should().Be("Enterprise Inc");
+        onEnterprise.GetProperty("enterprise").GetBoolean().Should().BeTrue();
+        onEnterprise.GetProperty("companySignIn").GetBoolean().Should().BeTrue();
+        onEnterprise.ToString().Should().NotContain("corp", "the alias itself is not shown");
+        onShared.GetProperty("enterprise").GetBoolean().Should().BeFalse();
+        onShared.GetProperty("companySignIn").GetBoolean().Should().BeFalse();
+    }
+
+    private async Task<JsonElement> HostAsync(string? host)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, "/auth/host");
+        if (host is not null)
+        {
+            request.Headers.Host = host;
+        }
+
+        var response = await Client.SendAsync(request);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        return JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+    }
+
+    [Fact]
     public async Task SignInSettings_AnAliasKeycloakWouldNotAccept_400()
     {
         var org = await SeedEnterpriseAsync();

@@ -28,6 +28,7 @@ import { Route as OrgAdminInvitationsRouteImport } from './routes/$org/admin.inv
 import { Route as OrgAdminJoinLinksRouteImport } from './routes/$org/admin.join-links'
 import { Route as OrgAdminMembersRouteImport } from './routes/$org/admin.members'
 import { Route as OrgAdminProjectsRouteImport } from './routes/$org/admin.projects'
+import { Route as OrgAdminSignInRouteImport } from './routes/$org/admin.sign-in'
 import { Route as OrgBrowseIssueKeyRouteImport } from './routes/$org/browse.$issueKey'
 import { Route as OrgProjectsIndexRouteImport } from './routes/$org/projects.index'
 import { Route as OrgProjectsKeyRouteImport } from './routes/$org/projects.$key'
@@ -154,6 +155,11 @@ const OrgAdminMembersRoute = OrgAdminMembersRouteImport.update({
 const OrgAdminProjectsRoute = OrgAdminProjectsRouteImport.update({
   id: '/admin/projects',
   path: '/admin/projects',
+  getParentRoute: () => OrgRoute,
+} as any)
+const OrgAdminSignInRoute = OrgAdminSignInRouteImport.update({
+  id: '/admin/sign-in',
+  path: '/admin/sign-in',
   getParentRoute: () => OrgRoute,
 } as any)
 const OrgBrowseIssueKeyRoute = OrgBrowseIssueKeyRouteImport.update({
@@ -356,6 +362,7 @@ export interface FileRoutesByFullPath {
   '/$org/admin/join-links': typeof OrgAdminJoinLinksRoute
   '/$org/admin/members': typeof OrgAdminMembersRoute
   '/$org/admin/projects': typeof OrgAdminProjectsRoute
+  '/$org/admin/sign-in': typeof OrgAdminSignInRoute
   '/$org/browse/$issueKey': typeof OrgBrowseIssueKeyRoute
   '/$org/projects/$key': typeof OrgProjectsKeyRouteWithChildren
   '/system/admin/members': typeof SystemAdminMembersRoute
@@ -407,6 +414,7 @@ export interface FileRoutesByTo {
   '/$org/admin/join-links': typeof OrgAdminJoinLinksRoute
   '/$org/admin/members': typeof OrgAdminMembersRoute
   '/$org/admin/projects': typeof OrgAdminProjectsRoute
+  '/$org/admin/sign-in': typeof OrgAdminSignInRoute
   '/$org/browse/$issueKey': typeof OrgBrowseIssueKeyRoute
   '/system/admin/members': typeof SystemAdminMembersRoute
   '/system/admin/organizations': typeof SystemAdminOrganizationsRoute
@@ -460,6 +468,7 @@ export interface FileRoutesById {
   '/$org/admin/join-links': typeof OrgAdminJoinLinksRoute
   '/$org/admin/members': typeof OrgAdminMembersRoute
   '/$org/admin/projects': typeof OrgAdminProjectsRoute
+  '/$org/admin/sign-in': typeof OrgAdminSignInRoute
   '/$org/browse/$issueKey': typeof OrgBrowseIssueKeyRoute
   '/$org/projects/$key': typeof OrgProjectsKeyRouteWithChildren
   '/system/admin/members': typeof SystemAdminMembersRoute
@@ -515,6 +524,7 @@ export interface FileRouteTypes {
     | '/$org/admin/join-links'
     | '/$org/admin/members'
     | '/$org/admin/projects'
+    | '/$org/admin/sign-in'
     | '/$org/browse/$issueKey'
     | '/$org/projects/$key'
     | '/system/admin/members'
@@ -566,6 +576,7 @@ export interface FileRouteTypes {
     | '/$org/admin/join-links'
     | '/$org/admin/members'
     | '/$org/admin/projects'
+    | '/$org/admin/sign-in'
     | '/$org/browse/$issueKey'
     | '/system/admin/members'
     | '/system/admin/organizations'
@@ -618,6 +629,7 @@ export interface FileRouteTypes {
     | '/$org/admin/join-links'
     | '/$org/admin/members'
     | '/$org/admin/projects'
+    | '/$org/admin/sign-in'
     | '/$org/browse/$issueKey'
     | '/$org/projects/$key'
     | '/system/admin/members'
@@ -797,6 +809,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/projects'
       fullPath: '/$org/admin/projects'
       preLoaderRoute: typeof OrgAdminProjectsRouteImport
+      parentRoute: typeof OrgRoute
+    }
+    '/$org/admin/sign-in': {
+      id: '/$org/admin/sign-in'
+      path: '/admin/sign-in'
+      fullPath: '/$org/admin/sign-in'
+      preLoaderRoute: typeof OrgAdminSignInRouteImport
       parentRoute: typeof OrgRoute
     }
     '/$org/browse/$issueKey': {
@@ -1073,6 +1092,7 @@ interface OrgRouteChildren {
   OrgAdminJoinLinksRoute: typeof OrgAdminJoinLinksRoute
   OrgAdminMembersRoute: typeof OrgAdminMembersRoute
   OrgAdminProjectsRoute: typeof OrgAdminProjectsRoute
+  OrgAdminSignInRoute: typeof OrgAdminSignInRoute
   OrgBrowseIssueKeyRoute: typeof OrgBrowseIssueKeyRoute
   OrgProjectsKeyRoute: typeof OrgProjectsKeyRouteWithChildren
   OrgProjectsIndexRoute: typeof OrgProjectsIndexRoute
@@ -1095,6 +1115,7 @@ const OrgRouteChildren: OrgRouteChildren = {
   OrgAdminJoinLinksRoute: OrgAdminJoinLinksRoute,
   OrgAdminMembersRoute: OrgAdminMembersRoute,
   OrgAdminProjectsRoute: OrgAdminProjectsRoute,
+  OrgAdminSignInRoute: OrgAdminSignInRoute,
   OrgBrowseIssueKeyRoute: OrgBrowseIssueKeyRoute,
   OrgProjectsKeyRoute: OrgProjectsKeyRouteWithChildren,
   OrgProjectsIndexRoute: OrgProjectsIndexRoute,

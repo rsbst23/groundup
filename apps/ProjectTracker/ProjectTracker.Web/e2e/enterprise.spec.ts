@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { openBrowser, signIn, type Person } from './support/app';
 import { softDeleteEnterpriseTenant } from './support/devDatabase';
 import { signInOnKeycloak } from './support/keycloak';
@@ -18,7 +18,8 @@ interface DevEmail {
  * (with the dev password length and session times), and its first admin an invitation whose link is on
  * the organization's host. Then the first-admin dialog: Resend, Revoke, and Invite someone else; a taken
  * slug is refused. Part 2: the first admin accepts on the organization's host, through its realm, and the realm closes
- * registration; the panel then shows it and the realm's console.
+ * registration; the panel then shows it and the realm's console. With invited people only, someone not invited is refused
+ * on the organization's host and offered Sign out.
  *
  * Afterwards the realm is deleted and the organization soft-deleted (there is no offboarding yet), so
  * runs do not fill auth.enterprise.max-organizations or Keycloak.
@@ -30,6 +31,9 @@ test.describe.serial('Part 16: enterprise organizations', () => {
   const secondAdmin = `e2e-second-admin-${runId}@example.com`;
   let sammy: Person;
   let tenantId: string | undefined;
+  // The first admin's browser, signed in on the organization's host (16.6), for its sign-in settings (16.7)
+  let firstAdminContext: BrowserContext | undefined;
+  let firstAdminPage: Page | undefined;
 
   const realmName = () => `org-${tenantId!.replace(/-/g, '')}`;
 
@@ -39,6 +43,7 @@ test.describe.serial('Part 16: enterprise organizations', () => {
 
   test.afterAll(async () => {
     await sammy?.context.close().catch(() => undefined);
+    await firstAdminContext?.close().catch(() => undefined);
     if (tenantId) {
       await deleteRealm(realmName());
       softDeleteEnterpriseTenant(tenantId);
@@ -132,19 +137,17 @@ test.describe.serial('Part 16: enterprise organizations', () => {
     // The account in the organization's realm, made verified so Keycloak sends no email (as the other tests do)
     const admin = { first: 'Second', last: 'Admin', email: secondAdmin, password: 'Test123!Test' };
     await ensureKeycloakUser(admin, realmName());
-    const context = await browser.newContext();
-    try {
-      const invitee = await context.newPage();
-      await invitee.goto(invitation.acceptUrl);
-      expect(new URL(invitee.url()).host).toBe(`${slug}.localhost:5173`);
-      await invitee.getByRole('button', { name: 'Accept invitation' }).click();
-      // The sign-in is the organization's realm, not the shared one
-      await invitee.waitForURL(new RegExp(`/realms/${realmName()}/`));
-      await signInOnKeycloak(invitee, admin);
-      await expect(invitee.getByText(`You joined ${organization}.`)).toBeVisible();
-    } finally {
-      await context.close();
-    }
+    // The first admin's browser stays open for 16.7 (closed in afterAll)
+    firstAdminContext = await browser.newContext();
+    const invitee = await firstAdminContext.newPage();
+    firstAdminPage = invitee;
+    await invitee.goto(invitation.acceptUrl);
+    expect(new URL(invitee.url()).host).toBe(`${slug}.localhost:5173`);
+    await invitee.getByRole('button', { name: 'Accept invitation' }).click();
+    // The sign-in is the organization's realm, not the shared one
+    await invitee.waitForURL(new RegExp(`/realms/${realmName()}/`));
+    await signInOnKeycloak(invitee, admin);
+    await expect(invitee.getByText(`You joined ${organization}.`)).toBeVisible();
 
     // Registration closes as the first admin joins
     await expect.poll(async () => (await getRealm(realmName()))?.registrationAllowed, { timeout: 15_000 }).toBe(false);
@@ -156,7 +159,34 @@ test.describe.serial('Part 16: enterprise organizations', () => {
     await panel.getByRole('button', { name: 'Close' }).click();
   });
 
-  test('16.7 A slug in use is refused', async () => {
+  test('16.7 Invited people only: someone not invited is refused and offered Sign out (part 2)', async ({ browser }) => {
+    // The first admin sets who may join, on Organization › Sign-in
+    const admin = firstAdminPage!;
+    await admin.goto(`http://${slug}.localhost:5173/admin/sign-in`);
+    await expect(admin.getByRole('heading', { name: `Sign-in for ${organization}` })).toBeVisible();
+    await admin.getByRole('radio', { name: 'Invited people only' }).check();
+    await admin.getByRole('button', { name: 'Save' }).click();
+    await expect(admin.getByText('Saved.')).toBeVisible();
+
+    // Someone with an account in the realm (as the company's sign-in would make it), but no invitation
+    const outsider = { first: 'Outside', last: 'Person', email: `e2e-outsider-${runId}@example.com`, password: 'Test123!Test' };
+    await ensureKeycloakUser(outsider, realmName());
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await page.goto(`http://${slug}.localhost:5173/session`);
+      await expect(page.getByText('Sign up')).toBeHidden();
+      await page.getByRole('main').getByRole('button', { name: 'Sign in', exact: true }).click();
+      await signInOnKeycloak(page, outsider);
+      await expect(page.getByText('The sign-in did not complete: INVITATION_REQUIRED')).toBeVisible();
+      await expect(page.getByText('This organization lets in invited people only.')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('16.8 A slug in use is refused', async () => {
     const { page } = sammy;
     await page.getByRole('button', { name: 'New enterprise organization' }).click();
     const dialog = page.getByRole('dialog', { name: 'New enterprise organization' });
