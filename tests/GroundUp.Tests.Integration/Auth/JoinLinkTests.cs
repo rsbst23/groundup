@@ -249,7 +249,7 @@ public sealed class JoinLinkTests : AuthFlowTestBase
         invitationRequest.Content = JsonContent.Create(new { email, roleId = viewerRoleId });
         var invitationResponse = await Client.SendAsync(invitationRequest);
         invitationResponse.StatusCode.Should().Be(HttpStatusCode.Created);
-        var invitation = JsonDocument.Parse(await invitationResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data");
+        var invitation = JsonDocument.Parse(await invitationResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("invitation");
         var invitationId = Guid.Parse(invitation.GetProperty("id").GetString()!);
         var pendingId = Guid.Parse(invitation.GetProperty("userId").GetString()!);
         var sub = $"kc-pendjoin-{org.Suffix}";

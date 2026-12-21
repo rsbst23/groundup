@@ -402,12 +402,22 @@ export const MaxInvitationEmails = 50;
 /** What became of one email of a bulk invitation request. */
 export type InvitationBatchOutcome = 'created' | 'alreadyMember' | 'alreadyInvited' | 'invalid' | 'refused';
 
-/** One email's result: the invitation when created, else why not. */
+/** One email's result: the invitation and its link (shown once) when created, else why not. */
 export interface InvitationBatchItemDto {
   email: string;
   outcome: InvitationBatchOutcome;
   invitation: InvitationDto | null;
   message: string | null;
+  acceptUrl: string | null;
+}
+
+/**
+ * An invitation just sent (created or resent) and its accept link (GU-69 part 3): returned once, since only the
+ * token's hash is stored; the sender passes it on until invitation emails exist. Resend gives a new one.
+ */
+export interface SentInvitationDto {
+  invitation: InvitationDto;
+  acceptUrl: string;
 }
 
 /** A join link (GU-68). `status` is a JoinLinkStatus; `maxUses` null means unlimited. */

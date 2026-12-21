@@ -40,7 +40,7 @@ describe('enterprise organization endpoints (GU-69)', () => {
   });
 
   it('creates one with a POST of the name, slug and email', async () => {
-    const created = { id: 't1', name: 'Acme', slug: 'acme', address: 'http://acme.localhost:5173', firstAdminEmail: 'a@acme.example', firstAdminInvitationSent: true };
+    const created = { id: 't1', name: 'Acme', slug: 'acme', address: 'http://acme.localhost:5173', firstAdminEmail: 'a@acme.example', firstAdminInvitationSent: true, firstAdminAcceptUrl: 'http://acme.localhost:5173/invite/tok' };
     const mock = mockFetch({ '/auth/csrf': [csrf], '/api/organizations/enterprise': [ok(created, 201)] });
 
     await expect(createEnterpriseOrganization({ name: 'Acme', slug: 'acme', firstAdminEmail: 'a@acme.example' })).resolves.toEqual(created);
@@ -52,18 +52,19 @@ describe('enterprise organization endpoints (GU-69)', () => {
 
   it('reads, resends, revokes and invites the first admin', async () => {
     const invitation = { id: 'i1', email: 'a@acme.example', status: 0 };
+    const sent = { invitation, acceptUrl: 'http://acme.localhost:5173/invite/tok' };
     const path = '/api/organizations/enterprise/t1/first-admin-invitation';
     const mock = mockFetch({
       '/auth/csrf': [csrf],
-      [path]: [ok(invitation), ok(invitation, 201)],
-      [`${path}/resend`]: [ok(invitation)],
+      [path]: [ok(invitation), ok(sent, 201)],
+      [`${path}/resend`]: [ok(sent)],
       [`${path}/revoke`]: [ok(null)],
     });
 
     await expect(getFirstAdminInvitation('t1')).resolves.toEqual(invitation);
-    await expect(resendFirstAdminInvitation('t1')).resolves.toEqual(invitation);
+    await expect(resendFirstAdminInvitation('t1')).resolves.toEqual(sent);
     await expect(revokeFirstAdminInvitation('t1')).resolves.toBeUndefined();
-    await expect(inviteFirstAdmin('t1', 'next@acme.example')).resolves.toEqual(invitation);
+    await expect(inviteFirstAdmin('t1', 'next@acme.example')).resolves.toEqual(sent);
 
     const invite = mock.mock.calls.filter((c) => String(c[0]) === path).at(-1);
     expect(JSON.parse(String((invite?.[1] as RequestInit).body))).toEqual({ email: 'next@acme.example' });

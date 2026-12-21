@@ -21,6 +21,15 @@ public interface IEnterpriseOrganizationRepository
     /// <summary>Enterprise organizations <paramref name="createdBy"/> (a user id, as the audit fields store it) created, in any state.</summary>
     Task<int> CountCreatedByAsync(string createdBy, CancellationToken cancellationToken = default);
 
+    /// <summary>Whether <paramref name="createdBy"/> (a user id, as the audit fields store it) created the enterprise tenant.</summary>
+    Task<bool> IsCreatedByAsync(Guid tenantId, string createdBy, CancellationToken cancellationToken = default);
+
+    /// <summary>The Active enterprise tenants <paramref name="createdBy"/> created (GU-69 part 3), by name.</summary>
+    Task<IReadOnlyList<TenantDto>> ListCreatedByAsync(string createdBy, CancellationToken cancellationToken = default);
+
+    /// <summary>Whether any first-admin invitation of the tenant was accepted: a first admin has joined.</summary>
+    Task<bool> HasAcceptedFirstAdminAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Adds an enterprise tenant in Provisioning: inactive, <c>ProvisioningStartedAt</c> set, and its realm name taken
     /// from its new id. 409 when the slug is taken.

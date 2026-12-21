@@ -116,6 +116,9 @@ public sealed class InvitationServiceTests
         await _users.Received(1).AddAsync(Arg.Is<UserDto>(u => u.RealmName == "acme-realm" && u.ExternalUserId == null), Arg.Any<CancellationToken>());
         await _emailSender.Received(1).SendAsync(
             Arg.Is<InvitationEmail>(e => e.AcceptUrl.StartsWith("https://acme.app.test/invite/")), Arg.Any<CancellationToken>());
+        // The sender gets the emailed link itself, once (GU-69 part 3)
+        await _emailSender.Received(1).SendAsync(
+            Arg.Is<InvitationEmail>(e => e.AcceptUrl == result.Data!.AcceptUrl), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -127,6 +130,9 @@ public sealed class InvitationServiceTests
         result.Success.Should().BeTrue();
         result.Data!.Select(r => (r.Email, r.Outcome)).Should().Equal(
             ("ana@example.com", "created"), ("not-an-email", "invalid"), ("ben@example.com", "created"));
+        // Each created invitation carries its own link; the others none
+        result.Data!.Select(r => r.AcceptUrl is not null).Should().Equal(true, false, true);
+        result.Data![0].AcceptUrl.Should().StartWith("https://app.test/invite/").And.NotBe(result.Data[2].AcceptUrl);
     }
 
     [Theory]
@@ -232,7 +238,7 @@ public sealed class InvitationServiceTests
 
         var result = await _sut.CreateAsync(Request(expiresAt: DateTime.UtcNow.AddDays(10)));
 
-        result.Data!.ExpiresAt.Should().BeCloseTo(DateTime.UtcNow.AddHours(24), TimeSpan.FromMinutes(1));
+        result.Data!.Invitation.ExpiresAt.Should().BeCloseTo(DateTime.UtcNow.AddHours(24), TimeSpan.FromMinutes(1));
     }
 
     [Fact]
@@ -242,16 +248,19 @@ public sealed class InvitationServiceTests
 
         var result = await _sut.CreateAsync(Request(expiresAt: requested));
 
-        result.Data!.ExpiresAt.Should().BeCloseTo(requested, TimeSpan.FromSeconds(1));
+        result.Data!.Invitation.ExpiresAt.Should().BeCloseTo(requested, TimeSpan.FromSeconds(1));
     }
 
     [Fact]
-    public async Task CreateAsync_EmailSenderThrows_InvitationStillCreated()
+    public async Task CreateAsync_EmailSenderThrows_InvitationStillCreated_WithItsLink()
     {
         _emailSender.SendAsync(Arg.Any<InvitationEmail>(), Arg.Any<CancellationToken>())
             .Returns<Task>(_ => throw new InvalidOperationException("smtp down"));
 
-        (await _sut.CreateAsync(Request())).StatusCode.Should().Be(201);
+        var result = await _sut.CreateAsync(Request());
+
+        result.StatusCode.Should().Be(201);
+        result.Data!.AcceptUrl.Should().StartWith("https://app.test/invite/", "the link is how the sender delivers it now");
     }
 
     private static CreateInvitationDto Request(Guid? roleId = null, DateTime? expiresAt = null)

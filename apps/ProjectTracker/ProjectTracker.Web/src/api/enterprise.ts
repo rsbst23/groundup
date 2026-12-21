@@ -1,6 +1,6 @@
 import { apiFetch } from './client';
 import { segment } from './query';
-import type { InvitationDto } from './types';
+import type { InvitationDto, SentInvitationDto } from './types';
 
 /** GET /api/organizations/enterprise/creation (GU-69): whether the caller may create one now. */
 export interface EnterpriseCreationOptions {
@@ -27,6 +27,8 @@ export interface EnterpriseOrganizationDto {
   address: string;
   firstAdminEmail: string;
   firstAdminInvitationSent: boolean;
+  /** The first admin's accept link, shown once to the creator to pass on (GU-69 part 3). */
+  firstAdminAcceptUrl: string;
 }
 
 /** GET /api/organizations/enterprise/{id}/realm-status (GU-69 part 2): the organization's realm, for System Admins. */
@@ -62,9 +64,9 @@ export async function getEnterpriseRealmStatus(tenantId: string, signal?: AbortS
   return (await apiFetch<EnterpriseRealmStatus>(`${BASE}/${segment(tenantId)}/realm-status`, { signal })).data;
 }
 
-/** Sends the pending first-admin invitation again with a new link; the old link stops working. */
-export async function resendFirstAdminInvitation(tenantId: string): Promise<InvitationDto> {
-  return (await apiFetch<InvitationDto>(`${BASE}/${segment(tenantId)}/first-admin-invitation/resend`, { method: 'POST' })).data;
+/** Sends the pending first-admin invitation again with a new link (returned once); the old link stops working. */
+export async function resendFirstAdminInvitation(tenantId: string): Promise<SentInvitationDto> {
+  return (await apiFetch<SentInvitationDto>(`${BASE}/${segment(tenantId)}/first-admin-invitation/resend`, { method: 'POST' })).data;
 }
 
 /** Revokes the pending first-admin invitation. */
@@ -72,9 +74,9 @@ export async function revokeFirstAdminInvitation(tenantId: string): Promise<void
   await apiFetch<unknown>(`${BASE}/${segment(tenantId)}/first-admin-invitation/revoke`, { method: 'POST' });
 }
 
-/** Invites a new first admin after a revoke, while the organization has no admin. */
-export async function inviteFirstAdmin(tenantId: string, email: string): Promise<InvitationDto> {
-  return (await apiFetch<InvitationDto>(`${BASE}/${segment(tenantId)}/first-admin-invitation`, { method: 'POST', body: { email } })).data;
+/** Invites a new first admin after a revoke, while the organization has no admin; the link is returned once. */
+export async function inviteFirstAdmin(tenantId: string, email: string): Promise<SentInvitationDto> {
+  return (await apiFetch<SentInvitationDto>(`${BASE}/${segment(tenantId)}/first-admin-invitation`, { method: 'POST', body: { email } })).data;
 }
 
 /** The slug the form suggests from a name: lower-case letters, digits and single hyphens, at most 63 (a host label). */

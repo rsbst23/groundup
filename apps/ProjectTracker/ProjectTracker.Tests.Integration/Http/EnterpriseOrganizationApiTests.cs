@@ -7,7 +7,8 @@ namespace ProjectTracker.Tests.Integration.Http;
 /// <summary>
 /// GU-69 in the sample: the enterprise organization endpoints are wired (Project Tracker registers the auth module
 /// with Keycloak; the factory's realm provisioner is a substitute). The behaviour is the framework's
-/// EnterpriseOrganizationsApiTests.
+/// EnterpriseOrganizationsApiTests. The factory runs only the seeders its tests need, so creation is GroundUp's default
+/// (System Admins only) here; Project Tracker's own value (self-service, GU-69 part 3) is tested in DevToolsTests.
 /// </summary>
 [Collection("Auth")]
 public sealed class EnterpriseOrganizationApiTests : OrganizationApiTestBase

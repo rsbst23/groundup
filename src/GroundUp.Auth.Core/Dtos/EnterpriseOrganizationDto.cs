@@ -9,5 +9,9 @@ namespace GroundUp.Auth.Core.Dtos;
 /// <param name="Address">Its own address (<c>https://acme.example.com</c>).</param>
 /// <param name="FirstAdminEmail">Who was invited as its first admin.</param>
 /// <param name="FirstAdminInvitationSent">Whether the invitation email was handed to the sender.</param>
+/// <param name="FirstAdminAcceptUrl">
+/// The first admin's accept link (GU-69 part 3), returned once to the creator to pass on, whether or not the email went;
+/// as in <see cref="SentInvitationDto"/>.
+/// </param>
 public sealed record EnterpriseOrganizationDto(
-    Guid Id, string Name, string Slug, string Address, string FirstAdminEmail, bool FirstAdminInvitationSent);
+    Guid Id, string Name, string Slug, string Address, string FirstAdminEmail, bool FirstAdminInvitationSent, string FirstAdminAcceptUrl);

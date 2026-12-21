@@ -299,8 +299,14 @@ public sealed class EnterpriseOrganizationServiceTests
         var result = await _sut.CreateAsync(Request());
 
         result.StatusCode.Should().Be(201);
-        result.Data.Should().BeEquivalentTo(new EnterpriseOrganizationDto(
-            _tenant.Id, "Acme", "acme", "http://acme.localhost:5173", Email, FirstAdminInvitationSent: true));
+        result.Data.Should().BeEquivalentTo(
+            new EnterpriseOrganizationDto(
+                _tenant.Id, "Acme", "acme", "http://acme.localhost:5173", Email, FirstAdminInvitationSent: true, FirstAdminAcceptUrl: ""),
+            options => options.Excluding(o => o.FirstAdminAcceptUrl));
+        // The creator gets the emailed link itself (GU-69 part 3)
+        await _emails.Received(1).SendAsync(
+            Arg.Is<InvitationEmail>(e => e.AcceptUrl == result.Data!.FirstAdminAcceptUrl), Arg.Any<CancellationToken>());
+        result.Data!.FirstAdminAcceptUrl.Should().StartWith("http://acme.localhost:5173/invite/");
         Received.InOrder(() =>
         {
             _repository.AddProvisioningAsync("Acme", "acme", Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
@@ -472,6 +478,71 @@ public sealed class EnterpriseOrganizationServiceTests
         (await _sut.ResendFirstAdminInvitationAsync(_tenant.Id)).StatusCode.Should().Be(403);
     }
 
+    // ── The creator, until a first admin joins (GU-69 part 3, D8) ─
+
+    [Fact]
+    public async Task FirstAdmin_TheCreator_BeforeAFirstAdminJoins_MayReadResendRevokeAndSeeTheRealm()
+    {
+        GivenNotSystemAdmin();
+        GivenCreatedByCaller(firstAdminJoined: false);
+        GivenActiveTenant();
+        var invitation = GivenFirstAdminInvitation(InvitationStatus.Pending);
+        _invitations.ReissueAsync(_tenant.Id, invitation.Id, Arg.Any<string>(), Arg.Any<DateTime>(), _callerId, Arg.Any<CancellationToken>())
+            .Returns(OperationResult.Ok());
+
+        (await _sut.GetFirstAdminInvitationAsync(_tenant.Id)).Success.Should().BeTrue();
+        (await _sut.GetRealmStatusAsync(_tenant.Id)).Success.Should().BeTrue();
+        var resent = await _sut.ResendFirstAdminInvitationAsync(_tenant.Id);
+        resent.Success.Should().BeTrue();
+        resent.Data!.AcceptUrl.Should().StartWith("http://acme.localhost:5173/invite/");
+    }
+
+    [Fact]
+    public async Task FirstAdmin_TheCreator_AfterAFirstAdminJoined_403()
+    {
+        GivenNotSystemAdmin();
+        GivenCreatedByCaller(firstAdminJoined: true);
+        GivenActiveTenant();
+        GivenFirstAdminInvitation(InvitationStatus.Accepted);
+
+        (await _sut.GetFirstAdminInvitationAsync(_tenant.Id)).StatusCode.Should().Be(403);
+        (await _sut.ResendFirstAdminInvitationAsync(_tenant.Id)).StatusCode.Should().Be(403);
+        (await _sut.RevokeFirstAdminInvitationAsync(_tenant.Id)).StatusCode.Should().Be(403);
+        (await _sut.CreateFirstAdminInvitationAsync(_tenant.Id, "next@acme.example")).StatusCode.Should().Be(403);
+        (await _sut.GetRealmStatusAsync(_tenant.Id)).StatusCode.Should().Be(403);
+    }
+
+    [Fact]
+    public async Task FirstAdmin_SomeoneElse_403_AndTheCreatorIsCheckedForThatOrganization()
+    {
+        GivenNotSystemAdmin();
+        GivenActiveTenant();
+
+        (await _sut.GetFirstAdminInvitationAsync(_tenant.Id)).StatusCode.Should().Be(403);
+        await _repository.Received().IsCreatedByAsync(_tenant.Id, _callerId.ToString(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ListCreatedByMe_TheCallersOrganizations_WithTheirAddressAndFirstAdminInvitation()
+    {
+        GivenNotSystemAdmin();
+        _repository.ListCreatedByAsync(_callerId.ToString(), Arg.Any<CancellationToken>()).Returns([_tenant with { IsActive = true }]);
+        var invitation = GivenFirstAdminInvitation(InvitationStatus.Pending);
+
+        var result = await _sut.ListCreatedByMeAsync();
+
+        result.Data.Should().ContainSingle().Which.Should().Be(
+            new CreatedEnterpriseOrganizationDto(_tenant.Id, _tenant.Name, _tenant.Slug, "http://acme.localhost:5173", invitation));
+    }
+
+    [Fact]
+    public async Task ListCreatedByMe_NotSignedIn_401()
+    {
+        _currentUser.UserId.Returns(Guid.Empty);
+
+        (await _sut.ListCreatedByMeAsync()).StatusCode.Should().Be(401);
+    }
+
     [Fact]
     public async Task Resend_Pending_ReissuesAndSendsOnTheOrganizationsHost()
     {
@@ -486,6 +557,9 @@ public sealed class EnterpriseOrganizationServiceTests
         await _emails.Received(1).SendAsync(
             Arg.Is<InvitationEmail>(e => e.AcceptUrl.StartsWith("http://acme.localhost:5173/invite/", StringComparison.Ordinal)),
             Arg.Any<CancellationToken>());
+        // The resender gets the new link (GU-69 part 3)
+        await _emails.Received(1).SendAsync(
+            Arg.Is<InvitationEmail>(e => e.AcceptUrl == result.Data!.AcceptUrl), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -529,6 +603,9 @@ public sealed class EnterpriseOrganizationServiceTests
         result.StatusCode.Should().Be(201);
         await _users.Received(1).AddAsync(
             Arg.Is<UserDto>(u => u.Email == "next@acme.example" && u.RealmName == _tenant.RealmName), Arg.Any<CancellationToken>());
+        result.Data!.AcceptUrl.Should().StartWith("http://acme.localhost:5173/invite/");
+        await _emails.Received(1).SendAsync(
+            Arg.Is<InvitationEmail>(e => e.AcceptUrl == result.Data.AcceptUrl), Arg.Any<CancellationToken>());
     }
 
     // ── Helpers ───────────────────────────────────────────────────
@@ -543,6 +620,12 @@ public sealed class EnterpriseOrganizationServiceTests
     }
 
     private void GivenNotSystemAdmin() => _permissions.IsSystemAdminAsync(_callerId, Arg.Any<CancellationToken>()).Returns(false);
+
+    private void GivenCreatedByCaller(bool firstAdminJoined)
+    {
+        _repository.IsCreatedByAsync(_tenant.Id, _callerId.ToString(), Arg.Any<CancellationToken>()).Returns(true);
+        _repository.HasAcceptedFirstAdminAsync(_tenant.Id, Arg.Any<CancellationToken>()).Returns(firstAdminJoined);
+    }
 
     private void GivenCallerAccount(bool emailVerified, string? realmName = null)
     {

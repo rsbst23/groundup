@@ -65,4 +65,4 @@ Requirements and design approved (2026-12-20), with the gap analysis (design §1
 
 ## After the last merge
 
-- [ ] 11. Switch to main and pull; tick this list; delete merged branches; GU-69 stays In Progress; next: part 3 (walkthrough, `corp-idp`, the enterprise admin guide).
+- [x] 11. Switch to main and pull; tick this list; delete merged branches; GU-69 stays In Progress; next: part 3 (walkthrough, `corp-idp`, the enterprise admin guide).

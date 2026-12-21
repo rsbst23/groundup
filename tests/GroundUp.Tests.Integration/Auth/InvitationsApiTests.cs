@@ -32,7 +32,8 @@ public sealed class InvitationsApiTests : AuthFlowTestBase
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var body = await response.Content.ReadAsStringAsync();
-        var invitationId = Guid.Parse(JsonDocument.Parse(body).RootElement.GetProperty("data").GetProperty("id").GetString()!);
+        var data = JsonDocument.Parse(body).RootElement.GetProperty("data");
+        var invitationId = Guid.Parse(data.GetProperty("invitation").GetProperty("id").GetString()!);
 
         await using var context = Fixture.CreateAuthDbContext();
         var invitation = await context.Invitations.AsNoTracking().SingleAsync(i => i.Id == invitationId);
@@ -52,14 +53,19 @@ public sealed class InvitationsApiTests : AuthFlowTestBase
         role.RoleId.Should().Be(org.EditorRoleId);
         role.Source.Should().Be(RoleAssignmentSource.Invitation);
 
-        // The link carries the token; only its hash is stored, and the API never returns it
+        // The link carries the token; only its hash is stored. The creator gets the emailed link once (GU-69 part 3)
         var sent = Fixture.InvitationEmails.LatestFor(invitationId);
         sent.To.Should().Be(email);
         sent.AcceptUrl.Should().Contain($"org={org.Slug}");
         var token = Fixture.InvitationEmails.TokenFor(invitationId);
         token.Should().HaveLength(43);
         invitation.TokenHash.Should().Be(Sha256Hex(token));
-        body.Should().NotContain(token);
+        data.GetProperty("acceptUrl").GetString().Should().Be(sent.AcceptUrl);
+
+        // No read carries it
+        var list = await Client.SendAsync(CreateBearerRequest(HttpMethod.Get, "/api/invitations", org.AdminToken));
+        list.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await list.Content.ReadAsStringAsync()).Should().NotContain(token).And.NotContain("acceptUrl");
     }
 
     [Fact]
@@ -200,6 +206,9 @@ public sealed class InvitationsApiTests : AuthFlowTestBase
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var newToken = Fixture.InvitationEmails.TokenFor(invitationId);
         newToken.Should().NotBe(oldToken);
+        // The resender gets the new link, once (GU-69 part 3)
+        JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("acceptUrl").GetString()
+            .Should().Be(Fixture.InvitationEmails.LatestFor(invitationId).AcceptUrl).And.Contain(newToken);
         await using var context = Fixture.CreateAuthDbContext();
         var invitation = await context.Invitations.AsNoTracking().SingleAsync(i => i.Id == invitationId);
         invitation.TokenHash.Should().Be(Sha256Hex(newToken), "the old link stops working");
@@ -299,7 +308,7 @@ public sealed class InvitationsApiTests : AuthFlowTestBase
         var response = await CreateAsync(org, email, org.EditorRoleId);
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         return Guid.Parse(JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement
-            .GetProperty("data").GetProperty("id").GetString()!);
+            .GetProperty("data").GetProperty("invitation").GetProperty("id").GetString()!);
     }
 
     private async Task SetExpiryAsync(Guid invitationId, DateTime expiresAt)

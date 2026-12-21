@@ -61,8 +61,9 @@ builder.Services.AddGroundUpAuthKeycloak();
 // its reads and writes itself (ISettingsAuthorizer, GU-91).
 builder.Services.AddAuthorized<ISettingsAdminService, SettingsAdminService>();
 
-// Settings seeder
+// Settings seeders: the sample's example settings, and its choices among GroundUp's (self-service enterprise creation)
 builder.Services.AddScoped<IDataSeeder, DefaultSettingsSeeder>();
+builder.Services.AddScoped<IDataSeeder, ProjectTrackerSettingsSeeder>();
 
 // Development only: the dev mailbox for invitation emails and the accept-URL seed (GU-90)
 builder.Services.AddProjectTrackerDevTools(builder.Environment);

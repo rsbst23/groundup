@@ -66,13 +66,16 @@ export function FirstAdminInvitationDialog({ tenantId, organizationName, onClose
     }
     await queryClient.invalidateQueries({ queryKey });
   };
-  const resend = useMutation({ mutationFn: () => resendFirstAdminInvitation(tenantId), onSuccess: settle('The invitation was sent again with a new link.') });
+  const resend = useMutation({
+    mutationFn: () => resendFirstAdminInvitation(tenantId),
+    onSuccess: (data) => settle('The invitation was sent again with a new link.')(data.invitation),
+  });
   const revoke = useMutation({ mutationFn: () => revokeFirstAdminInvitation(tenantId), onSuccess: settle('The invitation was revoked; its link no longer works.') });
   const invite = useMutation({
     mutationFn: () => inviteFirstAdmin(tenantId, email.trim()),
     onSuccess: async (data) => {
       setEmail('');
-      await settle(`An invitation was sent to ${data.email}.`)(data);
+      await settle(`An invitation was sent to ${data.invitation.email}.`)(data.invitation);
     },
   });
   const failed = [resend, revoke, invite].find((mutation) => mutation.isError);

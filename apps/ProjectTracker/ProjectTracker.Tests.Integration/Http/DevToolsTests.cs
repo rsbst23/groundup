@@ -148,6 +148,7 @@ public sealed class DevToolsTests
     [InlineData(EnterpriseSettingKeys.PublicUrl, DevSettingsSeeder.PublicUrl)]
     [InlineData(EnterpriseSettingKeys.PasswordMinLength, "8")]
     [InlineData(SessionSettingKeys.TokenLifetimeMinutes, "120")]
+    [InlineData(EnterpriseSettingKeys.MaxPerCreator, "50")]
     public async Task Seeder_SetsTheEnterpriseDevValues_WhenMissing(string key, string expected)
     {
         using var scope = _factory.Services.CreateScope();
@@ -167,6 +168,41 @@ public sealed class DevToolsTests
         else
         {
             await RemoveValueAsync(db, definitionId, levelId);
+        }
+    }
+
+    // ── Project Tracker's settings (every environment) ─────────────
+
+    [Fact]
+    public async Task ProjectTrackerSettingsSeeder_IsRegistered_TurnsOnSelfService_AndKeepsAnAdminsValue()
+    {
+        using var scope = _factory.Services.CreateScope();
+        scope.ServiceProvider.GetServices<IDataSeeder>().Should().ContainSingle(s => s is ProjectTrackerSettingsSeeder);
+        var db = scope.ServiceProvider.GetRequiredService<ProjectTrackerDbContext>();
+        var (definitionId, levelId) = await EnsureDefinitionAndSystemLevelAsync(db, EnterpriseSettingKeys.Creation);
+        var seeder = new ProjectTrackerSettingsSeeder(db, NullLogger<ProjectTrackerSettingsSeeder>.Instance);
+        var before = await ValueAsync(db, definitionId, levelId);
+
+        try
+        {
+            await RemoveValueAsync(db, definitionId, levelId);
+            await seeder.SeedAsync();
+            (await ValueAsync(db, definitionId, levelId)).Should().Be(EnterpriseSettingKeys.CreationVerifiedUsers, "missing");
+
+            await SetValueAsync(db, definitionId, levelId, EnterpriseSettingKeys.CreationSystemAdmins);
+            await seeder.SeedAsync();
+            (await ValueAsync(db, definitionId, levelId)).Should().Be(EnterpriseSettingKeys.CreationSystemAdmins, "set by an admin");
+        }
+        finally
+        {
+            if (before is not null)
+            {
+                await SetValueAsync(db, definitionId, levelId, before);
+            }
+            else
+            {
+                await RemoveValueAsync(db, definitionId, levelId);
+            }
         }
     }
 

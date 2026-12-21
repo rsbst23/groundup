@@ -2,7 +2,7 @@ import { apiFetch } from './client';
 import type { ListState } from '../features/list/listSearch';
 import { listPath, type PaginatedData } from './paging';
 import { segment } from './query';
-import type { CreateInvitationsRequest, InvitationBatchItemDto, InvitationDto } from './types';
+import type { CreateInvitationsRequest, InvitationBatchItemDto, InvitationDto, SentInvitationDto } from './types';
 
 /**
  * GET /api/invitations: the current tenant's invitations (newest first unless sorted). Sort: email,
@@ -20,9 +20,9 @@ export async function createInvitations(request: CreateInvitationsRequest): Prom
   return (await apiFetch<InvitationBatchItemDto[]>('/api/invitations/bulk', { method: 'POST', body: request })).data;
 }
 
-/** POST /api/invitations/{id}/resend: a new link (the old one stops working) and a new expiry. */
-export async function resendInvitation(id: string): Promise<InvitationDto> {
-  return (await apiFetch<InvitationDto>(`/api/invitations/${segment(id)}/resend`, { method: 'POST' })).data;
+/** POST /api/invitations/{id}/resend: a new link (the old one stops working, the new one returned once) and a new expiry. */
+export async function resendInvitation(id: string): Promise<SentInvitationDto> {
+  return (await apiFetch<SentInvitationDto>(`/api/invitations/${segment(id)}/resend`, { method: 'POST' })).data;
 }
 
 /** POST /api/invitations/{id}/revoke: the link stops working and the waiting membership is removed. */

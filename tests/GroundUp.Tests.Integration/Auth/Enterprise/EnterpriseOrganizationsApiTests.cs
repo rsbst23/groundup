@@ -89,6 +89,8 @@ public sealed class EnterpriseOrganizationsApiTests : AuthFlowTestBase, IAsyncLi
         (await context.Users.AsNoTracking().SingleAsync(u => u.Id == invitation.UserId)).RealmName.Should().Be(tenant.RealmName);
         Fixture.InvitationEmails.LatestFor(invitation.Id).AcceptUrl
             .Should().StartWith($"https://{slug}.{AuthFlowTestFixture.TestDefaultDomain}/invite/");
+        // The creator gets the same link to pass on (GU-69 part 3)
+        data.GetProperty("firstAdminAcceptUrl").GetString().Should().Be(Fixture.InvitationEmails.LatestFor(invitation.Id).AcceptUrl);
         await _fixture.MockProvisioner.Received(1).CreateRealmAsync(
             Arg.Is<EnterpriseRealmSpec>(s => s.RealmName == tenant.RealmName), Arg.Any<CancellationToken>());
     }
@@ -246,16 +248,24 @@ public sealed class EnterpriseOrganizationsApiTests : AuthFlowTestBase, IAsyncLi
         var tenantId = (await GetTenantBySlugAsync(slug))!.Id;
         var path = $"/api/organizations/enterprise/{tenantId}/first-admin-invitation";
 
-        (await Client.SendAsync(CreateBearerRequest(HttpMethod.Post, $"{path}/resend", token))).StatusCode.Should().Be(HttpStatusCode.OK);
+        var resent = await Client.SendAsync(CreateBearerRequest(HttpMethod.Post, $"{path}/resend", token));
+        resent.StatusCode.Should().Be(HttpStatusCode.OK);
+        var resentData = JsonDocument.Parse(await resent.Content.ReadAsStringAsync()).RootElement.GetProperty("data");
+        resentData.GetProperty("acceptUrl").GetString().Should()
+            .Be(Fixture.InvitationEmails.LatestFor(resentData.GetProperty("invitation").GetProperty("id").GetGuid()).AcceptUrl);
         (await Client.SendAsync(CreateBearerRequest(HttpMethod.Post, $"{path}/revoke", token))).StatusCode.Should().Be(HttpStatusCode.OK);
         var again = CreateBearerRequest(HttpMethod.Post, path, token);
         again.Content = JsonContent.Create(new FirstAdminInvitationRequestDto($"next-{slug}@acme.example"));
         var invited = await Client.SendAsync(again);
 
         invited.StatusCode.Should().Be(HttpStatusCode.Created);
+        JsonDocument.Parse(await invited.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("acceptUrl").GetString()
+            .Should().StartWith($"https://{slug}.{AuthFlowTestFixture.TestDefaultDomain}/invite/");
         var latest = await Client.SendAsync(CreateBearerRequest(HttpMethod.Get, path, token));
-        JsonDocument.Parse(await latest.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("email").GetString()
+        var latestBody = await latest.Content.ReadAsStringAsync();
+        JsonDocument.Parse(latestBody).RootElement.GetProperty("data").GetProperty("email").GetString()
             .Should().Be($"next-{slug}@acme.example");
+        latestBody.Should().NotContain("acceptUrl", "a read never carries the link");
     }
 
     [Fact]
@@ -267,6 +277,47 @@ public sealed class EnterpriseOrganizationsApiTests : AuthFlowTestBase, IAsyncLi
             $"/api/organizations/enterprise/{Guid.NewGuid()}/first-admin-invitation/resend", token));
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task FirstAdminInvitation_TheSelfServiceCreator_ListsAndResendsIt_UntilAFirstAdminJoins()
+    {
+        await SetAsync(EnterpriseSettingKeys.Creation, EnterpriseSettingKeys.CreationVerifiedUsers);
+        var (creator, _) = await PlainUserAsync(emailVerified: true);
+        var (someoneElse, _) = await PlainUserAsync(emailVerified: true);
+        var slug = NewSlug();
+        (await CreateAsync(creator, slug, $"first-{slug}@acme.example")).StatusCode.Should().Be(HttpStatusCode.Created);
+        var tenantId = (await GetTenantBySlugAsync(slug))!.Id;
+        var path = $"/api/organizations/enterprise/{tenantId}/first-admin-invitation";
+
+        // The creator's organizations, with the pending first-admin invitation and no link
+        var mine = await Client.SendAsync(CreateBearerRequest(HttpMethod.Get, "/api/organizations/enterprise/created-by-me", creator));
+        mine.StatusCode.Should().Be(HttpStatusCode.OK);
+        var mineBody = await mine.Content.ReadAsStringAsync();
+        var listed = JsonDocument.Parse(mineBody).RootElement.GetProperty("data").EnumerateArray().Should().ContainSingle().Subject;
+        listed.GetProperty("id").GetGuid().Should().Be(tenantId);
+        listed.GetProperty("address").GetString().Should().Be($"https://{slug}.{AuthFlowTestFixture.TestDefaultDomain}");
+        listed.GetProperty("firstAdminInvitation").GetProperty("email").GetString().Should().Be($"first-{slug}@acme.example");
+        mineBody.Should().NotContain("acceptUrl");
+
+        // The creator resends it and gets the new link; someone else may not, and has no organizations
+        var resent = await Client.SendAsync(CreateBearerRequest(HttpMethod.Post, $"{path}/resend", creator));
+        resent.StatusCode.Should().Be(HttpStatusCode.OK);
+        JsonDocument.Parse(await resent.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("acceptUrl").GetString()
+            .Should().StartWith($"https://{slug}.{AuthFlowTestFixture.TestDefaultDomain}/invite/");
+        (await Client.SendAsync(CreateBearerRequest(HttpMethod.Post, $"{path}/resend", someoneElse))).StatusCode
+            .Should().Be(HttpStatusCode.Forbidden);
+        var theirs = await Client.SendAsync(CreateBearerRequest(HttpMethod.Get, "/api/organizations/enterprise/created-by-me", someoneElse));
+        JsonDocument.Parse(await theirs.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetArrayLength().Should().Be(0);
+
+        // Once a first admin has joined, the organization's own admins take over
+        await using (var context = Fixture.CreateAuthDbContext())
+        {
+            await context.Invitations.Where(i => i.TenantId == tenantId)
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.Status, InvitationStatus.Accepted));
+        }
+
+        (await Client.SendAsync(CreateBearerRequest(HttpMethod.Get, path, creator))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     // ── Helpers ───────────────────────────────────────────────────

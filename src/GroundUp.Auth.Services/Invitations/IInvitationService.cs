@@ -19,13 +19,13 @@ public interface IInvitationService
     /// membership with the role already granted, and the invitation, then emails the link.
     /// </summary>
     /// <returns>
-    /// 201 with the invitation; 400 for invalid input; 403 when the caller may not grant the role;
+    /// 201 with the invitation and its accept link, returned only here (GU-69 part 3); 400 for invalid input; 403 when the caller may not grant the role;
     /// 404 for an unknown role; 409 <c>ALREADY_MEMBER</c> or <c>INVITATION_PENDING</c>;
     /// 422 <c>INVITATION_URL_NOT_CONFIGURED</c>. An enterprise organization's invitee is a user of its realm, and the
     /// link is on its host (GU-69 part 2).
     /// </returns>
     [RequiresPermission(PermissionKeysAuth.InvitationsCreate)]
-    Task<OperationResult<InvitationDto>> CreateAsync(CreateInvitationDto request, CancellationToken cancellationToken = default);
+    Task<OperationResult<SentInvitationDto>> CreateAsync(CreateInvitationDto request, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Invites each of <see cref="CreateInvitationsDto.Emails"/> with one role (GU-69 part 2): each email as
@@ -42,10 +42,11 @@ public interface IInvitationService
 
     /// <summary>
     /// Sends a pending (or expired) invitation again with a new token and a fresh expiry; the old
-    /// link stops working. The caller becomes the invitation's creator for the acceptance re-check.
+    /// link stops working. The caller becomes the invitation's creator for the acceptance re-check. Returns the
+    /// invitation with its new link, which only this result carries.
     /// </summary>
     [RequiresPermission(PermissionKeysAuth.InvitationsUpdate)]
-    Task<OperationResult<InvitationDto>> ResendAsync(Guid invitationId, CancellationToken cancellationToken = default);
+    Task<OperationResult<SentInvitationDto>> ResendAsync(Guid invitationId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Revokes a pending (or expired) invitation. A membership that is still Pending is deactivated
