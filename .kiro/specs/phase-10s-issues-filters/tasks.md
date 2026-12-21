@@ -21,13 +21,13 @@ Requirements and design approved (2026-12-21). One numbered task at a time, then
   - [x] 1.4 Build; GroundUp unit and integration suites green
   - Result: ASP.NET delivers the empty values (`EmptyFilterValueHttpTests` passes over Postgres), so no `none` fallback; no existing test relied on the old behaviour.
   - **Stop: Rob reviews.**
-- [ ] 2. Nested properties and the field maps
-  - [ ] 2.1 `NestedListFilterTests` (design §2): contains, exact, several values (with the empty value on `User.RealmName`), min and max, sort both ways, through a field map and a dot path
-  - [ ] 2.2 `MembershipRepository.ListAtAsync` and `UserTenantRepository.ListMembersAsync`: `email` and `displayName` filterable; `ListPeopleAtAsync`: `userId` filterable; tests over HTTP (Members by email, people by ids)
-  - [ ] 2.3 `EffectivePermissionRows`: `multiValueFilters[effect]`; unit tests
-  - [ ] 2.4 `IssueRepository`: `title` filterable; Project Tracker `IssueListApiTests`: Unassigned, Unassigned or a person, title contains, a due range, an updated range across midnight UTC, flagged
-  - [ ] 2.5 ARCHITECTURE.md: the empty value and nested filters, where `FilterParams` is described
-  - [ ] 2.6 All suites green
+- [x] 2. Nested properties and the field maps
+  - [x] 2.1 `NestedListFilterTests` (design §2): contains, exact, several values (with the empty value on `User.RealmName`), min and max, sort both ways, through a field map and a dot path
+  - [x] 2.2 `MembershipRepository.ListAtAsync` and `UserTenantRepository.ListMembersAsync`: `email` and `displayName` filterable; `ListPeopleAtAsync`: `userId` filterable; tests over HTTP (Members by email, people by ids)
+  - [x] 2.3 `EffectivePermissionRows`: `multiValueFilters[effect]`; unit tests
+  - [x] 2.4 `IssueRepository`: `title` filterable; Project Tracker `IssueListApiTests`: Unassigned, Unassigned or a person, title contains, a due range, an updated range across midnight UTC, flagged
+  - [x] 2.5 ARCHITECTURE.md: the empty value and nested filters, where `FilterParams` is described
+  - [x] 2.6 All suites green
   - **Stop: Rob reviews PR 1. Open the PR.**
 
 ## PR 2: `ListTable` and the issue list

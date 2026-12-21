@@ -115,6 +115,19 @@ public sealed class EffectivePermissionRowsTests
     }
 
     [Fact]
+    public void Page_SeveralEffects_AnyOfThem()
+    {
+        var rows = Rows(Allow(Acme, "docs.read"), Deny(Acme, "docs.write"));
+        var page = EffectivePermissionRows.Page(rows, new FilterParams { MultiValueFilters = new() { ["effect"] = ["Denied", "0"] } });
+        page.Items.Select(r => r.Key).Should().Equal("docs.read", "docs.write");
+    }
+
+    [Fact]
+    public void Page_SeveralEffects_NoneValid_Nothing()
+        => EffectivePermissionRows.Page(Rows(), new FilterParams { MultiValueFilters = new() { ["effect"] = ["Maybe"] } })
+            .Items.Should().BeEmpty();
+
+    [Fact]
     public void Page_UnknownEffect_Nothing()
         => EffectivePermissionRows.Page(Rows(), new FilterParams { Filters = new() { ["effect"] = "Maybe" } })
             .Items.Should().BeEmpty();

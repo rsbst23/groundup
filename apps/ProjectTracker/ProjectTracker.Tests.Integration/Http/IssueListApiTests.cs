@@ -106,6 +106,68 @@ public sealed class IssueListApiTests : OrganizationApiTestBase
         mine.GetProperty("items")[0].GetProperty("assigneeName").GetString().Should().Be("Admin");
     }
 
+    [Fact]
+    public async Task List_Unassigned_AndUnassignedOrAPerson()
+    {
+        // GU-92B: an empty value means no value, so Unassigned is an empty assigneeId
+        var (org, projectId) = await SeedAsync();
+        await PutAsync(org, "LST-4", new { title = "Issue 4", assigneeId = org.AdminId });
+
+        var (unassigned, _) = await ListAsync(org, projectId, "sortBy=key&pageSize=100&multiValueFilters[assigneeId]=");
+        var (unassignedOrAdmin, _) = await ListAsync(org, projectId,
+            $"sortBy=key&pageSize=100&multiValueFilters[assigneeId]=&multiValueFilters[assigneeId]={org.AdminId}");
+        var (unassignedOrSomeoneElse, _) = await ListAsync(org, projectId,
+            $"sortBy=key&pageSize=100&multiValueFilters[assigneeId]=&multiValueFilters[assigneeId]={Guid.NewGuid()}");
+
+        Numbers(unassigned).Should().Equal(1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12);
+        Numbers(unassignedOrAdmin).Should().Equal(Enumerable.Range(1, 12));
+        Numbers(unassignedOrSomeoneElse).Should().Equal(1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12);
+    }
+
+    [Fact]
+    public async Task List_TitleContains()
+    {
+        var (org, projectId) = await SeedAsync();
+        var (data, _) = await ListAsync(org, projectId, "sortBy=key&containsFilters[title]=SUE%201");
+        Numbers(data).Should().Equal(1, 10, 11, 12);
+    }
+
+    [Fact]
+    public async Task List_DueRange_IsInclusive()
+    {
+        var (org, projectId) = await SeedAsync();
+        await PutAsync(org, "LST-2", new { title = "Issue 2", dueDate = "2027-01-01" });
+        await PutAsync(org, "LST-3", new { title = "Issue 3", dueDate = "2027-01-31" });
+        await PutAsync(org, "LST-5", new { title = "Issue 5", dueDate = "2027-02-01" });
+
+        var (data, _) = await ListAsync(org, projectId, "sortBy=key&minFilters[dueDate]=2027-01-01&maxFilters[dueDate]=2027-01-31");
+
+        Numbers(data).Should().Equal(2, 3);
+    }
+
+    [Fact]
+    public async Task List_UpdatedRange_TakesUtcInstants()
+    {
+        // GU-92B (D6): the web app sends a local day as UTC instants; they must stay UTC for timestamptz
+        var (org, projectId) = await SeedAsync();
+        await PutAsync(org, "LST-6", new { title = "Issue 6" });
+        var now = DateTime.UtcNow;
+        string Utc(DateTime t) => Uri.EscapeDataString(t.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", System.Globalization.CultureInfo.InvariantCulture));
+
+        var (around, _) = await ListAsync(org, projectId,
+            $"pageSize=100&minFilters[updatedAt]={Utc(now.AddMinutes(-5))}&maxFilters[updatedAt]={Utc(now.AddMinutes(5))}");
+        var (before, _) = await ListAsync(org, projectId, $"pageSize=100&maxFilters[updatedAt]={Utc(now.AddMinutes(-5))}");
+
+        Numbers(around).Should().Equal(6);
+        Numbers(before).Should().BeEmpty();
+    }
+
+    private async Task PutAsync(Organization org, string key, object body)
+    {
+        var response = await SendAsync(HttpMethod.Put, $"/api/issues/{key}", org.AdminToken, body);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+    }
+
     [Theory]
     [InlineData("LST-7")]
     [InlineData("lst-7")]

@@ -204,8 +204,8 @@ public sealed class UserTenantRepository : TenantScopedRepository<Membership, Us
         var options = new ListQueryOptions<Membership>
         {
             Fields = new ListFieldMap<Membership>()
-                .Sort("email", ut => ut.User.Email)
-                .Sort("displayName", ut => ut.User.DisplayName)
+                .SortAndFilter("email", ut => ut.User.Email)
+                .SortAndFilter("displayName", ut => ut.User.DisplayName)
                 .SortAndFilter("status", ut => ut.Status)
                 .Search(ut => ut.User.Email, ut => ut.User.DisplayName),
             DefaultOrder = q => q.OrderBy(ut => ut.User.Email),
