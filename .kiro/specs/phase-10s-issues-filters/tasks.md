@@ -32,10 +32,10 @@ Requirements and design approved (2026-12-21). One numbered task at a time, then
 
 ## PR 2: `ListTable` and the issue list
 
-- [ ] 3. The model
-  - [ ] 3.1 `listFilters.ts`: the `ListFilter` kinds, `listSearchSchemaFor`, `filterQuery`, `chipText` (design §4, §5); `withQuery` with repeated values; `ListState.filters` and `pageSize`; `listPath` sends them
-  - [ ] 3.2 Vitest: the schema per kind (invalid values dropped, `status=1` as `['1']`, the base `status` left out), the translation per kind (`none`, `me` with and without a user, day ranges in a fixed time zone), chip text, the cap message
-  - [ ] 3.3 `tsc`, ESLint, Vitest green; the 14 lists unchanged on screen
+- [x] 3. The model
+  - [x] 3.1 `listFilters.ts`: the `ListFilter` kinds, `listSearchSchemaFor`, `filterQuery`, `chipText` (design §4, §5); `withQuery` with repeated values; `ListState.filters` and `pageSize`; `listPath` sends them
+  - [x] 3.2 Vitest: the schema per kind (invalid values dropped, `status=1` as `['1']`, the base `status` left out), the translation per kind (`none`, `me` with and without a user, day ranges in a fixed time zone), chip text, the cap message
+  - [x] 3.3 `tsc`, ESLint, Vitest green; the 14 lists unchanged on screen
   - **Stop: Rob reviews.**
 - [ ] 4. The components and the issue list
   - [ ] 4.1 `ColumnFilterButton` and the five panels, `FilterChips`, the page size and the cap alert in `ListTable` (design §5)

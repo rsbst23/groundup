@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
-import { PAGE_SIZE } from '../../api/paging';
-import { pageBackTarget, toListSearch, toListState, type ListSearch, type ListState } from './listSearch';
+import type { ListFilter } from './listFilters';
+import { DEFAULT_PAGE_SIZE, pageBackTarget, toListSearch, toListState, type ListSearch, type ListState } from './listSearch';
 
 /** A list page's view and how to change it. */
 export interface ListView {
@@ -10,12 +10,17 @@ export interface ListView {
 
 /**
  * The view from the route's validated search params, and a `change` that writes it back to the URL.
- * `go` is the route's navigate: `(search, replace) => navigate({ search, replace })`.
+ * `go` is the route's navigate: `(search, replace) => navigate({ search, replace })`. `filters` are the list's
+ * column filters (GU-92B), the same ones its route's schema was built from.
  */
-export function useListView(search: ListSearch, go: (search: ListSearch, replace: boolean) => void): ListView {
+export function useListView(
+  search: ListSearch,
+  go: (search: ListSearch, replace: boolean) => void,
+  filters: readonly ListFilter[] = [],
+): ListView {
   return {
-    state: toListState(search),
-    change: (state, options) => go(toListSearch(state), options?.replace ?? false),
+    state: toListState(search, filters),
+    change: (state, options) => go(toListSearch(state, filters), options?.replace ?? false),
   };
 }
 
@@ -25,11 +30,13 @@ export function useListView(search: ListSearch, go: (search: ListSearch, replace
  * counts, not the previous page kept on screen while the next one loads.
  */
 export function usePageBack(
-  data: { items: unknown[]; pageNumber: number; totalRecords: number } | undefined,
+  data: { items: unknown[]; pageNumber: number; pageSize?: number; totalRecords: number } | undefined,
   isPlaceholderData: boolean,
   view: ListView,
 ) {
-  const target = data && !isPlaceholderData ? pageBackTarget(data, PAGE_SIZE) : undefined;
+  // The page size in force: the response's (the API may have capped what the address asked for)
+  const pageSize = data?.pageSize ?? view.state.pageSize ?? DEFAULT_PAGE_SIZE;
+  const target = data && !isPlaceholderData ? pageBackTarget(data, pageSize) : undefined;
   const { state, change } = view;
   useEffect(() => {
     if (target !== undefined && target !== state.page) {

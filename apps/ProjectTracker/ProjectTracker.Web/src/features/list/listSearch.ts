@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { PAGE_SIZE } from '../../api/paging';
+import { filterSearchShape, readFilters, writeFilters, type FilterValues, type ListFilter } from './listFilters';
 
 /**
  * A list page's view, kept in the URL (`?page=2&sort=email%20desc&q=ali&status=2`) so a refresh, the
@@ -10,7 +12,14 @@ export interface ListState {
   sort?: string;
   q?: string;
   status?: number;
+  /** Rows per page asked for (GU-92B); undefined for the list's default. */
+  pageSize?: number;
+  /** The active column filters, by address parameter (GU-92B, see listFilters.ts). */
+  filters?: FilterValues;
 }
+
+/** The page size a list uses unless the address asks for another (GU-92B). */
+export const DEFAULT_PAGE_SIZE = PAGE_SIZE;
 
 // The router parses query values as JSON, so `q=123` arrives as a number; keep it as text.
 const text = (schema: z.ZodString) =>
@@ -25,23 +34,44 @@ export const listSearchSchema = z.object({
   sort: text(z.string().regex(/^[A-Za-z]{1,64}( (asc|desc))?$/)),
   q: text(z.string().trim().min(1).max(200)),
   status: z.coerce.number().int().min(0).max(99).optional().catch(undefined),
+  // Any whole number: the API caps it at 100, and the list says so (GU-92B). Larger is a hand-edited link: dropped
+  pageSize: z.coerce.number().int().min(1).max(1000).optional().catch(undefined),
 });
+
+/**
+ * The search params of a list with column filters (GU-92B): the list's view plus one parameter per filter. When
+ * a filter is named `status` (a Status column), it replaces the single-number `status` of older lists, so old
+ * `?status=1` links open filtered on that status.
+ */
+export function listSearchSchemaFor(filters: readonly ListFilter[]) {
+  const base = filters.some((filter) => filter.param === 'status') ? listSearchSchema.omit({ status: true }) : listSearchSchema;
+  return base.extend(filterSearchShape(filters));
+}
 
 export type ListSearch = z.infer<typeof listSearchSchema>;
 
-/** The view for validated search params, with the defaults filled in. */
-export function toListState(search: ListSearch): ListState {
-  return { page: search.page ?? 1, sort: search.sort, q: search.q, status: search.status };
+/** The view for validated search params, with the defaults filled in; `filters` are the list's column filters. */
+export function toListState(search: ListSearch, filters: readonly ListFilter[] = []): ListState {
+  const state: ListState = { page: search.page ?? 1, sort: search.sort, q: search.q, status: search.status, pageSize: search.pageSize };
+  if (filters.length > 0) {
+    state.filters = readFilters(filters, search as Record<string, unknown>);
+    if (filters.some((filter) => filter.param === 'status')) {
+      state.status = undefined;
+    }
+  }
+  return state;
 }
 
 /** The search params for a view: defaults are left out so the URL stays short. */
-export function toListSearch(state: ListState): ListSearch {
-  return {
+export function toListSearch(state: ListState, filters: readonly ListFilter[] = []): ListSearch {
+  const search: ListSearch = {
     page: state.page > 1 ? state.page : undefined,
     sort: state.sort || undefined,
     q: state.q?.trim() || undefined,
     status: state.status,
+    pageSize: state.pageSize && state.pageSize !== DEFAULT_PAGE_SIZE ? state.pageSize : undefined,
   };
+  return filters.length > 0 ? ({ ...search, ...writeFilters(filters, state.filters) } as ListSearch) : search;
 }
 
 export type SortDirection = 'asc' | 'desc';

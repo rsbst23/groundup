@@ -43,13 +43,13 @@ type ListFilter =
   | { kind: 'contains'; param: string; field: string; label: string }
   | { kind: 'range'; param: string; field: string; label: string; type: 'date' | 'timestamp' }
   | { kind: 'flag'; param: string; field: string; label: string; yes: string; no: string }
-  | { kind: 'member'; param: string; field: string; label: string; people: PeopleSource };
+  | { kind: 'member'; param: string; field: string; label: string };
 
 type FilterValue = string[] | { from?: string; to?: string } | boolean | string;
 ```
 
 - `param` is the address name (`status`, `assignee`, `due`); `field` is the API's (`status`, `assigneeId`, `dueDate`).
-- `PeopleSource` gives the member panel its choices and the chips their names: `search(text)` (up to 20) and `byIds(ids)`. For issues, both are `GET /api/scopes/project/{id}/people` (search, and `multiValueFilters[userId]`).
+- `PeopleSource` gives the member panel its choices and the chips their names. It depends on the page (the project), so the page passes it to `ListTable` by the filter's `param`; the filter definitions stay static data the route can import (changed in task 3): `search(text)` (up to 20) and `byIds(ids)`. For issues, both are `GET /api/scopes/project/{id}/people` (search, and `multiValueFilters[userId]`).
 - A column names its filter: `ListColumn.filter?: string` (a `param` of the list's filters).
 
 **`ListState`** gains `pageSize?: number` and `filters: Record<string, FilterValue>`. The `status` field and `ListTable`'s `statusOptions` stay until PR 3 has moved every list; then they are removed.
