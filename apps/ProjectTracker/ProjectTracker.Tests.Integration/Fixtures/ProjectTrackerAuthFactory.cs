@@ -2,6 +2,7 @@
 using GroundUp.Auth.Tests.Common.Fixtures;
 using GroundUp.Data.Abstractions;
 using GroundUp.Events;
+using GroundUp.Events.Outbox;
 using Microsoft.Extensions.DependencyInjection;
 using ProjectTracker.Api.Data;
 using ProjectTracker.Api.Dtos;
@@ -34,6 +35,8 @@ public sealed class ProjectTrackerAuthFactory : GroundUpAuthWebApplicationFactor
     /// <inheritdoc />
     protected override void ConfigureTestServices(IServiceCollection services)
     {
+        // GU-125: no background worker; a test that needs deliveries runs a round itself (IOutboxDispatcher)
+        services.PostConfigure<OutboxOptions>(o => o.RunInBackground = false);
         services.AddSingleton(IssueEvents);
         services.AddScoped<IssueEventRecorder.Handler>();
         services.AddScoped<IEventHandler<EntityCreatedEvent<IssueDto>>>(sp => sp.GetRequiredService<IssueEventRecorder.Handler>());

@@ -1,5 +1,6 @@
 using FluentValidation;
 using GroundUp.Core.Results;
+using GroundUp.Data.Abstractions;
 using GroundUp.Events;
 using GroundUp.Services.Validation;
 using Microsoft.Extensions.DependencyInjection;
@@ -84,4 +85,58 @@ public abstract class BaseService
             // Fire-and-forget: event publishing failures do not affect the operation result
         }
     }
-}
+
+    /// <summary>
+    /// Saves a change and publishes its event in one database transaction (GU-125): runs <paramref name="save"/> in
+    /// <paramref name="unitOfWork"/>'s transaction and, when it succeeds, publishes the event <paramref name="eventFor"/>
+    /// makes from its result (none when it returns null). With the outbox the event is stored in the same transaction, so
+    /// either both are saved or neither: a failed result rolls the change back, and an event that cannot be stored fails
+    /// the operation (the exception propagates, 500). Its immediate listeners run after the commit. Use the unit of work
+    /// of the context the repository saves in.
+    /// </summary>
+    /// <typeparam name="T">The result's data type.</typeparam>
+    /// <typeparam name="TEvent">The event's type.</typeparam>
+    /// <param name="unitOfWork">The unit of work of the repository's database context.</param>
+    /// <param name="save">The repository call.</param>
+    /// <param name="eventFor">The event for the saved result, or null for none.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The repository's result.</returns>
+    protected Task<OperationResult<T>> SaveAndPublishAsync<T, TEvent>(
+        IUnitOfWork unitOfWork,
+        Func<CancellationToken, Task<OperationResult<T>>> save,
+        Func<T, TEvent?> eventFor,
+        CancellationToken cancellationToken = default)
+        where TEvent : class, IEvent
+    {
+        ArgumentNullException.ThrowIfNull(unitOfWork);
+        ArgumentNullException.ThrowIfNull(save);
+        ArgumentNullException.ThrowIfNull(eventFor);
+        return unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            var result = await save(ct);
+            if (result.Success && result.Data is not null && eventFor(result.Data) is { } @event)
+                await EventBus.PublishAsync(@event, ct);
+            return result;
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// <see cref="SaveAndPublishAsync{T, TEvent}"/> for a change with no data in its result (a delete): publishes
+    /// <paramref name="eventFor"/>'s event when <paramref name="save"/> succeeds, in the same transaction.
+    /// </summary>
+    protected async Task<OperationResult> SaveAndPublishAsync<TEvent>(
+        IUnitOfWork unitOfWork,
+        Func<CancellationToken, Task<OperationResult>> save,
+        Func<TEvent?> eventFor,
+        CancellationToken cancellationToken = default)
+        where TEvent : class, IEvent
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        ArgumentNullException.ThrowIfNull(eventFor);
+        var result = await SaveAndPublishAsync(unitOfWork, async ct =>
+        {
+            var saved = await save(ct);
+            return saved.Success ? OperationResult<bool>.Ok(true, saved.Message, saved.StatusCode) : saved.AsFailure<bool>();
+        }, _ => eventFor(), cancellationToken);
+        return result.Success ? OperationResult.Ok(result.Message, result.StatusCode) : result.AsFailure();
+    }}

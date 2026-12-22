@@ -2,6 +2,7 @@ using GroundUp.Auth.Services.Scopes;
 using GroundUp.Core.Results;
 using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
+using GroundUp.Events.Outbox;
 using ProjectTracker.Api.Data;
 using GroundUp.Tests.Common.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,6 +36,8 @@ public sealed class ProjectTrackerApiFactory : GroundUpWebApplicationFactory<Pro
     /// </summary>
     protected override void ConfigureTestServices(IServiceCollection services)
     {
+        // GU-125: no background worker in tests
+        services.PostConfigure<OutboxOptions>(o => o.RunInBackground = false);
         services.RemoveAll<IScopeLifecycleService>();
         services.AddScoped<IScopeLifecycleService, AllowAllScopeLifecycle>();
     }

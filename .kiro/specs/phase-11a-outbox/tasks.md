@@ -23,11 +23,11 @@ Requirements and design approved (2026-12-21); the gap analysis is design §10. 
 
 ## PR 2 (125A-2): using it
 
-- [ ] 3. Changed fields and the helper, in Project Tracker
-  - [ ] 3.1 `FieldChange`, `EntityChanges.Between`, `EntityUpdatedEvent<T>.Changes`
-  - [ ] 3.2 `BaseService.SaveAndPublishAsync`
-  - [ ] 3.3 Project Tracker: `UseOutbox(o => o.Store = OutboxStoring.All)`; `IssueService` create, update (with the changes) and delete on the helper, with the record label
-  - [ ] 3.4 Unit tests (`EntityChanges`, the helper) and Project Tracker integration tests (one event per change, the changes, one transaction)
+- [x] 3. Changed fields and the helper, in Project Tracker
+  - [x] 3.1 `FieldChange`, `EntityChanges.Between`, `EntityUpdatedEvent<T>.Changes`
+  - [x] 3.2 `BaseService.SaveAndPublishAsync`
+  - [x] 3.3 Project Tracker: `UseOutbox(o => o.Store = OutboxStoring.All)`; `IssueService` create, update (with the changes) and delete on the helper, with the record label
+  - [x] 3.4 Unit tests (`EntityChanges`, the helper) and Project Tracker integration tests (one event per change, the changes, one transaction)
 - [ ] 4. Reading and retrying events
   - [ ] 4.1 `EventsPermissionKeys`, `IEventsAuthorizer`, `AllowAllEventsAuthorizer`; auth's `EventsAuthorizer`, the keys' definitions, Tenant Admin and System Admin get them
   - [ ] 4.2 `EventsService` (list across the stores, one, retry, dismiss)

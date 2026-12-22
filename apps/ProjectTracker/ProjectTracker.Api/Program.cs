@@ -9,6 +9,7 @@ using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using GroundUp.Data.Postgres;
 using GroundUp.Events;
+using GroundUp.Events.Outbox;
 using ProjectTracker.Api.Data;
 using ProjectTracker.Api.Dev;
 using ProjectTracker.Api.Dtos;
@@ -31,7 +32,8 @@ builder.AddGroundUpObservability(o => o.ServiceName = "project-tracker-api");
 
 // GroundUp framework services
 builder.Services.AddGroundUpPostgres<ProjectTrackerDbContext>(connectionString);
-builder.Services.AddGroundUpEvents();
+// GU-125: events through the outbox, every event stored (for the Events page), delivered by the worker in the app
+builder.Services.AddGroundUpEvents(events => events.UseOutbox(outbox => outbox.Store = OutboxStoring.All));
 builder.Services.AddGroundUpServices(typeof(Program).Assembly);
 builder.Services.AddGroundUpApi();
 // Levels (GU-105): System and Tenant from GroundUp, plus Project Tracker's projects. Roles held in the organization do not count inside a
@@ -77,6 +79,7 @@ builder.Services.AddScoped<ProjectService>();
 // Issue (GU-92): its repository numbers new issues per project; the service checks access at the issue's project
 builder.Services.AddScoped<IssueRepository>();
 builder.Services.AddScoped<IIssueRepository>(sp => sp.GetRequiredService<IssueRepository>());
+builder.Services.AddScoped<IProjectTrackerUnitOfWork, ProjectTrackerUnitOfWork>();
 builder.Services.AddScoped<IssueService>();
 
 // ASP.NET Core services
