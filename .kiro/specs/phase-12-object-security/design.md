@@ -117,3 +117,23 @@ public sealed record ScopeAccess(ScopeRef Scope, bool FeatureHeld, IReadOnlyList
 
 ## Performance test results
 To be filled in by task 1: data sizes, timings against D20, query plans, and the decisions they settle (E2's pair key or per-scope match, E4's recompute in C#, where Apply runs, the count option).
+
+## Gap analysis (2026-12-22)
+Fixed in this design:
+| # | Gap | Fix |
+|---|---|---|
+| G1 | A record could point at a container of another scope (an issue in WEB with an area of API). | The secured repository refuses an access key whose container is not in the record's scope (validation error). |
+| G2 | Deleting a secured record left its single-record grants behind. | The interceptor removes a deleted record's grants and effective rows in the same write. |
+| G3 | Two recomputes in one scope at once (two admins, or Apply and an Immediate change) could interleave. | Recomputes of a scope are serialized with a Postgres advisory lock on the scope id (`GroundUp.Security.Data.Postgres`). |
+| G4 | Moving a container under its own descendant would make a loop. | The interceptor refuses it before saving (and the recompute never follows a loop). |
+| G5 | In Deferred, a new container would have no effective rows until Apply: hidden from everyone in Explicit. | Creating a container always computes its rows at once (a copy of its parent's), whatever the recompute mode. Moves and grants wait. |
+| G6 | The mode and recompute settings are per secured type, which only the app knows. | At startup the module seeds one setting definition per secured type (`security.{type}.mode`, `security.{type}.recompute`) with the setup's defaults; changing them needs the settings permissions of that scope. |
+| G7 | A person's role changes (added to Security team, removed from Developer). | Nothing to recompute: pairs are worked out per request; the auth cache invalidation already clears them. |
+| G8 | Changing a scope's mode (Implied to Explicit). | No recompute: the effective rows are the same in every mode; it takes effect on the next request. |
+
+Questions for Rob:
+| # | Gap | Recommendation |
+|---|---|---|
+| Q1 | **The Audit log and the Events page leak restricted records.** An organization admin with `audit.read` or `events.read` sees the changes and full content of every issue, including ones in areas they may not read. That contradicts D9 (no bypass). | Hide them: audit entries and stored events of a secured record keep its scope and access key, and those pages apply the same check (read permission of the record's type). Entries of records without security are unchanged. |
+| Q2 | **Background work has no signed-in person.** A durable listener or a job that reads secured records (the assignment notice reading an issue) would see nothing. | An explicit, logged system access (`access.AsSystem()`), usable only from code, never taken from a request; the framework's listeners use it only where they must. |
+| Q3 | **Assigning an issue to someone who may not read it** (Carl assigned a pen test) gives him a notice about an issue he cannot open. | Refuse it with a clear message ("Carl cannot see issues in Pen tests"); the assignee picker leaves such people out. Needs a check for another person, which the explain call already does. |
