@@ -31,7 +31,7 @@ public static class ServicesServiceCollectionExtensions
 
         // GU-125: the stored events (an Events page); every event unless the auth module checks events.read
         services.TryAddScoped<IEventsService, EventsService>();
-        services.TryAddScoped<IEventsAuthorizer, AllowAllEventsAuthorizer>();
+        services.TryAddScoped<IScopeWideAuthorizer, AllowAllScopeWideAuthorizer>();
         return services;
     }
 }

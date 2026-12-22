@@ -84,7 +84,9 @@ public sealed class IssueOutboxApiTests : OrganizationApiTestBase
     {
         var (org, projectId) = await SeedAsync("EVA");
         var (other, otherProject) = await SeedAsync("EVB");
-        await SendAsync(HttpMethod.Post, $"/api/projects/{projectId}/issues", org.AdminToken, new { title = "Mine" });
+        // A session token carries the name (the test tokens leave it out unless asked)
+        var named = Fixture.GenerateTestToken(org.AdminId, org.TenantId, additionalClaims: [new System.Security.Claims.Claim("name", "Admin")]);
+        await SendAsync(HttpMethod.Post, $"/api/projects/{projectId}/issues", named, new { title = "Mine" });
         await SendAsync(HttpMethod.Post, $"/api/projects/{otherProject}/issues", other.AdminToken, new { title = "Theirs" });
 
         var admin = await SendAsync(HttpMethod.Get, "/api/events?pageSize=100&filters[recordType]=Issue", org.AdminToken);
@@ -93,6 +95,7 @@ public sealed class IssueOutboxApiTests : OrganizationApiTestBase
         admin.StatusCode.Should().Be(HttpStatusCode.OK, await admin.Content.ReadAsStringAsync());
         Labels(await DataAsync(admin)).Should().Equal("EVA-1");
         admin.Headers.GetValues("X-Total-Count").Single().Should().Be("1");
+        (await DataAsync(admin)).GetProperty("items")[0].GetProperty("userName").GetString().Should().Be("Admin", "GU-39: the name at the change");
         (await DataAsync(member)).GetProperty("items").GetArrayLength().Should().Be(0, "a member without events.read sees none");
     }
 

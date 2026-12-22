@@ -3,9 +3,8 @@ import Chip from '@mui/material/Chip';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { EventStatus, type EventDto } from '../../api/events';
-import { listScopePeopleByIds } from '../../api/issues';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { useAdminNavigate, usePageSearch } from '../../routing/adminPaths';
 import { PermissionKeys } from '../access/permissions';
@@ -46,25 +45,14 @@ function EventsList() {
   usePageBack(events.data, events.isPlaceholderData, view);
   const [selected, setSelected] = useState<string | null>(null);
 
-  // Who, by name: the organization's members (someone else, or the system, as their id or "System")
-  const userIds = useMemo(
-    () => [...new Set((events.data?.items ?? []).map((e) => e.userId).filter((id): id is string => id !== null))].sort(),
-    [events.data],
-  );
-  const tenantId = me?.tenantId ?? null;
-  const people = useQuery({
-    queryKey: ['event-people', tenantId, userIds] as const,
-    queryFn: ({ signal }) => listScopePeopleByIds({ levelKey: 'tenant', scopeId: tenantId! }, userIds, signal),
-    enabled: tenantId !== null && userIds.length > 0,
-  });
-  const who = (userId: string | null) =>
-    userId === null ? 'System' : (people.data?.find((p) => p.userId === userId)?.displayName ?? `user ${userId.slice(0, 8)}`);
+  // Who, by the name stored with the event (GU-39); a user without one by the start of their id, no user is the system
+  const who = (e: EventDto) => e.userName ?? (e.userId === null ? 'System' : `user ${e.userId.slice(0, 8)}`);
 
   const columns: ListColumn<EventDto>[] = [
     { label: 'When', sortField: 'occurredAt', filter: 'when', render: (e) => formatDateTime(e.occurredAt) },
     { label: 'Event', sortField: 'type', filter: 'type', render: (e) => eventTypeLabel(e.type) },
     { label: 'Record', sortField: 'recordLabel', filter: 'record', render: (e) => e.recordLabel ?? e.recordType ?? '' },
-    { label: 'Who', render: (e) => who(e.userId) },
+    { label: 'Who', render: (e) => who(e) },
     {
       label: 'Status',
       sortField: 'status',
@@ -111,7 +99,7 @@ function EventsList() {
           <EventDetail
             key={selected}
             eventId={selected}
-            who={selectedEvent ? who(selectedEvent.userId) : ''}
+            who={selectedEvent ? who(selectedEvent) : ''}
             onClose={() => setSelected(null)}
           />
         </Paper>

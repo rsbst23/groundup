@@ -330,7 +330,7 @@ public sealed class OutboxPostgresTests
             var store = scope.ServiceProvider.GetRequiredService<IOutboxStore>();
             var now = _time.GetUtcNow().UtcDateTime;
             OutboxEventRecord Record(Guid? t, int minutes, string label) =>
-                new(Guid.NewGuid(), "Some.Event", t, null, "corr", null, now.AddMinutes(minutes), "Issue", null, label, "{}");
+                new(Guid.NewGuid(), "Some.Event", t, null, "corr", null, now.AddMinutes(minutes), "Issue", null, label, "{}", $"Name {label}");
             await store.WriteAsync(Record(tenant, 1, "WEB-1"), ["L"], now);
             await store.WriteAsync(Record(tenant, 2, "WEB-2"), [], now);
             await store.WriteAsync(Record(tenant, 3, "API-1"), [], now);
@@ -353,6 +353,7 @@ public sealed class OutboxPostgresTests
         web.Select(e => e.RecordLabel).Should().Equal("WEB-1", "WEB-2");
         webCount.Should().Be(2);
         newest[0].Module.Should().Be("Host");
+        newest[0].UserName.Should().Be("Name API-1", "GU-39: the name is stored with the event");
         waiting.Should().ContainSingle().Which.Listeners.Should().Be(1);
     }
 

@@ -12,6 +12,7 @@ namespace GroundUp.Events.Outbox;
 /// <param name="RecordId">The record's id, or null.</param>
 /// <param name="RecordLabel">The record's label (<c>WEB-12</c>), or null.</param>
 /// <param name="Content">The event as JSON (<see cref="EventJson"/>).</param>
+/// <param name="UserName">Who caused it, by name at the time (GU-39), or null.</param>
 public sealed record OutboxEventRecord(
     Guid EventId,
     string Type,
@@ -23,4 +24,5 @@ public sealed record OutboxEventRecord(
     string? RecordType,
     string? RecordId,
     string? RecordLabel,
-    string Content);
+    string Content,
+    string? UserName = null);

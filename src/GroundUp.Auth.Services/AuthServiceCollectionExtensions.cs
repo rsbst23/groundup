@@ -18,7 +18,7 @@ using GroundUp.Auth.Services.Policies;
 using GroundUp.Auth.Services.Revocation;
 using GroundUp.Auth.Services.Roles;
 using GroundUp.Auth.Services.Session;
-using GroundUp.Auth.Services.Events;
+using GroundUp.Auth.Services.Authorization;
 using GroundUp.Auth.Services.Settings;
 using GroundUp.Auth.Services.Token;
 using GroundUp.Core.Abstractions;
@@ -171,7 +171,7 @@ public static class AuthServiceCollectionExtensions
         // it after this call.
         services.Replace(ServiceDescriptor.Scoped<ISettingsAuthorizer, SettingsAuthorizer>());
         // GU-125: events.read and events.retry decide which stored events the caller sees
-        services.Replace(ServiceDescriptor.Scoped<IEventsAuthorizer, EventsAuthorizer>());
+        services.Replace(ServiceDescriptor.Scoped<IScopeWideAuthorizer, ScopeWideAuthorizer>());
         // The settings tree's children a caller is a member of (GU-91), from the scope directory
         services.Replace(ServiceDescriptor.Scoped<ISettingsScopeBrowser, MemberSettingsScopeBrowser>());
 

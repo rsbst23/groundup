@@ -26,6 +26,7 @@ public sealed class InProcessEventBusDurableTests
         await scope.ServiceProvider.GetRequiredService<IEventBus>().PublishAsync(new EntityCreatedEvent<WidgetDto> { Entity = new WidgetDto(Guid.NewGuid(), "A") });
 
         order.Should().Equal("immediate", "durable");
+        durable.Seen.Should().NotBeNull("GU-39: a listener in the request has the delivery context too");
         durable.Received.Should().ContainSingle();
     }
 

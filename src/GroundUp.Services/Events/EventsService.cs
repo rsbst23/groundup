@@ -18,11 +18,11 @@ public sealed class EventsService : IEventsService
     private static readonly HashSet<string> SortFields = new(StringComparer.OrdinalIgnoreCase) { "occurredAt", "type", "status", "recordLabel" };
 
     private readonly IEnumerable<IOutboxStore> _stores;
-    private readonly IEventsAuthorizer _authorizer;
+    private readonly IScopeWideAuthorizer _authorizer;
     private readonly IServiceProvider _services;
 
     /// <summary>Creates the service.</summary>
-    public EventsService(IEnumerable<IOutboxStore> stores, IEventsAuthorizer authorizer, IServiceProvider services)
+    public EventsService(IEnumerable<IOutboxStore> stores, IScopeWideAuthorizer authorizer, IServiceProvider services)
     {
         _stores = stores;
         _authorizer = authorizer;
@@ -88,7 +88,7 @@ public sealed class EventsService : IEventsService
         return OperationResult<OutboxEventDetailDto>.Ok(changed!);
     }
 
-    private async Task<(IOutboxStore? Store, OutboxEventDetailDto? Detail)> FindAsync(Guid eventId, EventsAccess access, CancellationToken cancellationToken)
+    private async Task<(IOutboxStore? Store, OutboxEventDetailDto? Detail)> FindAsync(Guid eventId, ScopeWideAccess access, CancellationToken cancellationToken)
     {
         if (!access.Any)
             return (null, null);

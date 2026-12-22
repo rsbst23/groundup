@@ -6,7 +6,7 @@ namespace GroundUp.Services.Events;
 
 /// <summary>
 /// The stored events of every outbox of the app (GU-125), for an Events page: listed, opened, and a failed delivery
-/// retried or dismissed. The caller sees the events <see cref="GroundUp.Core.Abstractions.IEventsAuthorizer"/> allows
+/// retried or dismissed. The caller sees the events <see cref="GroundUp.Core.Abstractions.IScopeWideAuthorizer"/> allows
 /// (<c>events.read</c>; <c>events.retry</c> to retry and dismiss).
 /// </summary>
 public interface IEventsService

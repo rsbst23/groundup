@@ -21,6 +21,8 @@ export interface EventDto {
   type: string;
   tenantId: string | null;
   userId: string | null;
+  /** Who caused it, by name at the time (GU-39), or null. */
+  userName: string | null;
   correlationId: string | null;
   occurredAt: string;
   recordType: string | null;

@@ -9,7 +9,9 @@ namespace GroundUp.Services.Bootstrap;
 /// <summary>
 /// Runs database migrations during host startup BEFORE the application accepts traffic.
 /// Registered as IHostedService; StartAsync awaits <see cref="IDatabaseMigrator.MigrateAsync"/> to completion.
-/// The database provider (for example <c>AddGroundUpPostgres</c>) registers the migrator.
+/// The database provider (for example <c>AddGroundUpPostgres</c>) registers the app's migrator; a module with a context
+/// of its own registers another (GU-39: the audit module). All run, in registration order (the app's first when it is
+/// registered first); none is an error, as before.
 /// </summary>
 public sealed class MigrationStartupHostedService : IHostedService
 {
@@ -30,8 +32,11 @@ public sealed class MigrationStartupHostedService : IHostedService
         try
         {
             using var scope = _serviceProvider.CreateScope();
-            var migrator = scope.ServiceProvider.GetRequiredService<IDatabaseMigrator>();
-            await migrator.MigrateAsync(cancellationToken);
+            var migrators = scope.ServiceProvider.GetServices<IDatabaseMigrator>().ToList();
+            if (migrators.Count == 0)
+                throw new InvalidOperationException("No database migrator is registered: register the app's database with AddGroundUpPostgres<TContext>().");
+            foreach (var migrator in migrators)
+                await migrator.MigrateAsync(cancellationToken);
         }
         catch (Exception ex)
         {

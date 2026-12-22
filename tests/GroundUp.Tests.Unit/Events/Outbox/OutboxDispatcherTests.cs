@@ -29,6 +29,7 @@ public sealed class OutboxDispatcherTests
     private Guid _seenTenant;
     private Guid? _seenUser;
     private string? _seenCorrelation;
+    private EventDeliveryInfo? _seenDelivery;
 
     public OutboxDispatcherTests()
     {
@@ -38,6 +39,7 @@ public sealed class OutboxDispatcherTests
         {
             _seenUser = AmbientIdentity.UserId;
             _seenCorrelation = new CorrelationContext().CorrelationId;
+            _seenDelivery = new EventDeliveryContext().Current;
             return Task.CompletedTask;
         };
     }
@@ -70,7 +72,7 @@ public sealed class OutboxDispatcherTests
 
     private OutboxClaim Claim(EntityCreatedEvent<WidgetDto> created, int attempts = 0, string listener = Recording, string type = CreatedType)
         => new(Guid.NewGuid(), created.EventId, listener, attempts, type, _tenantId, _userId, "corr-1", null,
-            JsonSerializer.Serialize(created, EventJson.Options));
+            JsonSerializer.Serialize(created, EventJson.Options), "Dana Admin", created.OccurredAt);
 
     private void GivenClaims(params OutboxClaim[] claims)
         => _store.ClaimAsync(default, default, default, default).ReturnsForAnyArgs(claims, Array.Empty<OutboxClaim>());
@@ -102,6 +104,7 @@ public sealed class OutboxDispatcherTests
         _listener.Received.Should().ContainSingle().Which.Should().Be(created);
         _seenUser.Should().Be(_userId);
         _seenCorrelation.Should().Be("corr-1");
+        _seenDelivery.Should().Be(new EventDeliveryInfo(created.EventId, _userId, "Dana Admin", _tenantId, "corr-1", created.OccurredAt));
         AmbientIdentity.UserId.Should().BeNull("the identity ends with the delivery");
         await _store.Received(1).RecordDeliveredAsync(claim.DeliveryId, Now.UtcDateTime, Arg.Any<CancellationToken>());
     }

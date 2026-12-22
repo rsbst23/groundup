@@ -64,6 +64,8 @@ test.describe.serial('Part 18: events', () => {
     await openArea(page, 'Events');
     await expect(page).toHaveURL(new RegExp(`${orgPath}/admin/events`));
     await expect(eventRow(page, `${key}-1`)).toContainText('Delivered', { timeout: 15_000 });
+    // GU-39: who, by the name stored with the event
+    await expect(eventRow(page, `${key}-1`)).toContainText('Dana');
 
     await eventRow(page, `${key}-1`).click();
     const detail = page.getByRole('region', { name: 'Event' });

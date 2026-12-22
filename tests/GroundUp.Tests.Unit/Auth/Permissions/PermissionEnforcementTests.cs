@@ -30,8 +30,8 @@ public sealed class PermissionEnforcementTests
         PermissionKeysAuth.SettingsBelowRead,      // SettingsAuthorizer
         PermissionKeysAuth.SettingsBelowUpdate,    // SettingsAuthorizer
         PermissionKeysAuth.SettingsBelowDelete,    // SettingsAuthorizer
-        PermissionKeysAuth.EventsRead,             // EventsAuthorizer, through EventsService (GU-125)
-        PermissionKeysAuth.EventsRetry             // EventsAuthorizer, through EventsService (GU-125)
+        PermissionKeysAuth.EventsRead,             // ScopeWideAuthorizer, through EventsService (GU-125)
+        PermissionKeysAuth.EventsRetry             // ScopeWideAuthorizer, through EventsService (GU-125)
     ];
 
     private static readonly PermissionCatalog Catalog = new([new AuthPermissionDefinitions(), new SettingsPermissionDefinitions(), new EventsPermissionDefinitions()]);
