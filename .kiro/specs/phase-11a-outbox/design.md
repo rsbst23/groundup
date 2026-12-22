@@ -4,7 +4,7 @@ Requirements: `requirements.md` (approved 2026-12-21; R9.3 the assignment notice
 
 ## 0. Two findings that adjust the requirements
 
-- **Two outboxes, not three (D5).** An app's database context derives from the framework's `GroundUpDbContext` (Project Tracker's `ProjectTrackerDbContext` does; it holds the framework's tables such as `SettingDefinitions`). So the framework's outbox tables are the app's: `OutboxEvents` and `OutboxDeliveries`, mapped in `GroundUpDbContext` and created by the app's migrations. Auth has its own context: `AuthOutboxEvents` and `AuthOutboxDeliveries`. No `ProjectTrackerOutbox…` tables, and no clash (an app has one `GroundUpDbContext`).
+- **Two outboxes, not three (D5).** An app's database context derives from the framework's `GroundUpDbContext` (Project Tracker's `ProjectTrackerDbContext` does; it holds the framework's tables such as `SettingDefinitions`). So there are two outboxes, the app's and auth's. The tables keep the module-then-purpose names (Rob, 2026-12-21): the module is the context's name without `DbContext`, so `ProjectTrackerOutboxEvents` and `ProjectTrackerOutboxDeliveries` (mapped in `GroundUpDbContext`, created by the app's migrations), and `AuthOutboxEvents` and `AuthOutboxDeliveries`. A context can set another module name (`OutboxModule`).
 - **Framework services (R5.3).** Auth's services that publish inside `ExecuteInTransactionAsync` get the guarantee with no change: a publish inside a unit of work joins it (§3). The publishes outside one (some in `PolicyService`, `RoleService`, `ScopeAccessService`, `SettingsService`) keep working without the guarantee; none has a durable listener yet, so they are listed here and left as they are. Moving them is part of the story that first needs a durable listener on them (GU-39 for entity events).
 
 ## 1. The pieces and where they live
@@ -12,8 +12,8 @@ Requirements: `requirements.md` (approved 2026-12-21; R9.3 the assignment notice
 | Project | Adds |
 |---|---|
 | `GroundUp.Events` (Core only) | `IDurableEventHandler<T>`; `EventsOptions` and `UseOutbox(...)`; `OutboxEventBus`; `OutboxScope`; `OutboxDispatcher` (the worker); `IOutboxStore` and its records; `EventTypeNames`; `FieldChange` and `EntityChanges`; `IOutboxDeliveryFilter`; `IEntityEvent` on the three entity events |
-| `GroundUp.Data.Postgres` | `OutboxEvent` and `OutboxDelivery` mapping (`OutboxModel.Apply(builder, prefix)`), applied by `GroundUpDbContext`; `PostgresOutboxStore<TContext>`; `DbContextUnitOfWork<TContext>`; `AddGroundUpOutboxStore<TContext>(name)` |
-| `GroundUp.Auth.Data.Postgres` | Applies the mapping with the prefix `Auth`; registers its store; `AuthDbContextUnitOfWork` derives from `DbContextUnitOfWork<AuthDbContext>`; a migration |
+| `GroundUp.Data.Postgres` | `OutboxEvent` and `OutboxDelivery` mapping (`OutboxModel.Apply(builder, module)`), applied by `GroundUpDbContext` with its `OutboxModule` (the context's name without `DbContext` by default); `PostgresOutboxStore<TContext>`; `DbContextUnitOfWork<TContext>`; `AddGroundUpOutboxStore<TContext>(name)` |
+| `GroundUp.Auth.Data.Postgres` | Applies the mapping with the module `Auth`; registers its store; `AuthDbContextUnitOfWork` derives from `DbContextUnitOfWork<AuthDbContext>`; a migration |
 | `GroundUp.Core` | `EventsPermissionKeys` (`events.read`, `events.retry`); `IEventsAuthorizer`; `AmbientIdentity` (the user and tenant of background work) |
 | `GroundUp.Services` | `BaseService.SaveAndPublishAsync`; `EventsService` (list, one, retry, dismiss); `AllowAllEventsAuthorizer` (no auth module) |
 | `GroundUp.Api` | `EventsController` |
@@ -34,11 +34,14 @@ builder.Services.AddGroundUpEvents(events => events.UseOutbox(o =>    // with op
     o.MaxAttempts = 10;
     o.Lease = TimeSpan.FromMinutes(5);
     o.Retention = TimeSpan.FromDays(30);
+    o.Store = OutboxStoring.Listened;       // the default; OutboxStoring.All stores every event
+    o.Skip<SettingChangedEvent>();          // never stored, even with All
 }));
 ```
 
 - `UseOutbox` registers `OutboxEventBus` as `IEventBus` (instead of `InProcessEventBus`), the dispatcher as a hosted service and the options. A later broker package adds its own option on the same builder (for example `UseRabbitMq(...)`), delivering from the outbox.
-- The stores: `AddGroundUpPostgres<TContext>` registers the app's store (`OutboxEvents`, the default store); `AddGroundUpAuthPostgres` registers auth's. They are registered whether or not the outbox is on (the tables exist either way; empty when off). `UseOutbox` with no store throws at startup with a message naming `AddGroundUpPostgres`.
+- **Which events are stored (R1.5):** with `Listened` (the default) only an event with at least one durable listener is written; with `All` every event is, less the `Skip` types. Project Tracker uses `All` for its Events page. An event that is not stored is published as by `InProcessEventBus`: no write, so nothing extra can fail, and no transaction is needed for it. Turning events off for a whole app is not registering listeners (immediate listeners of the framework's own caches stay, they are part of the modules).
+- The stores: `AddGroundUpPostgres<TContext>` registers the app's store (`ProjectTrackerOutboxEvents` in Project Tracker; the default store); `AddGroundUpAuthPostgres` registers auth's. They are registered whether or not the outbox is on (the tables exist either way; empty when off). `UseOutbox` with no store throws at startup with a message naming `AddGroundUpPostgres`.
 - **Durable listeners** implement `IDurableEventHandler<T>` (same `HandleAsync` as `IEventHandler<T>`) and are registered as usual: `services.AddScoped<IDurableEventHandler<EntityUpdatedEvent<IssueDto>>, IssueAssignedNotice>()`. With the outbox off, `InProcessEventBus` runs them in the request after the immediate ones (R1.4).
 
 ## 3. Publishing (R2, R5)
@@ -46,6 +49,7 @@ builder.Services.AddGroundUpEvents(events => events.UseOutbox(o =>    // with op
 **`OutboxScope`** (async-local, in Events): the store of the transaction in progress and a list of work for after the commit. `DbContextUnitOfWork<TContext>.ExecuteInTransactionAsync` opens one with its context's store when it begins a transaction (a nested call joins the outer scope, as today's join), runs the after-commit work once the commit succeeds, and drops it on a rollback.
 
 **`OutboxEventBus.PublishAsync(event)`:**
+0. Not stored (R1.5): runs the immediate listeners as `InProcessEventBus` and stops.
 1. Builds the row: `EventId`, `Type` (`EventTypeNames.Of(typeof(T))`), `TenantId` (the event's, else `ITenantContext`), `UserId` (the event's, else `ICurrentUser`), `CorrelationId` (`ICorrelationContext`), `TraceParent` (`Activity.Current?.Id`), `OccurredAt`, the record (from `IEntityEvent`: type `Issue`, id, label `WEB-12`), `Content` (JSON, web defaults), and one delivery per registered durable listener of `T` (`Listener` = `EventTypeNames.Of(handlerType)`). No durable listener: the event is Delivered at once (kept for the Events page, R4.4).
 2. Inside an `OutboxScope`: adds the row to that store (same context, same transaction) and queues the immediate listeners for after the commit. Outside: saves the row in the default store at once, then runs the immediate listeners.
 3. Immediate listeners run as `InProcessEventBus` runs them (spans, a failure logged and dropped).
@@ -69,9 +73,9 @@ Runs `save` and, when it succeeds, publishes `eventFor(result.Data)` in one tran
 
 ## 4. The tables (R7)
 
-`{Prefix}OutboxEvents`: `Id` (the event id, primary key), `Type`, `TenantId?`, `UserId?`, `CorrelationId?`, `TraceParent?`, `OccurredAt`, `RecordType?`, `RecordId?`, `RecordLabel?`, `Content` (jsonb), `Status` (Waiting, Delivered, Failed), `CompletedAt?`. Indexes: (`Status`, `OccurredAt`), (`TenantId`, `OccurredAt`), (`CorrelationId`).
+`{Module}OutboxEvents`: `Id` (the event id, primary key), `Type`, `TenantId?`, `UserId?`, `CorrelationId?`, `TraceParent?`, `OccurredAt`, `RecordType?`, `RecordId?`, `RecordLabel?`, `Content` (jsonb), `Status` (Waiting, Delivered, Failed), `CompletedAt?`. Indexes: (`Status`, `OccurredAt`), (`TenantId`, `OccurredAt`), (`CorrelationId`).
 
-`{Prefix}OutboxDeliveries`: `Id`, `EventId` (cascade), `Listener`, `Status` (Waiting, Delivered, Failed, Dismissed), `Attempts`, `NextAttemptAt`, `LockedUntil?`, `LastError?` (the exception type and message, 2,000 characters at most; no stack trace), `DeliveredAt?`. Unique (`EventId`, `Listener`). Index (`Status`, `NextAttemptAt`).
+`{Module}OutboxDeliveries`: `Id`, `EventId` (cascade), `Listener`, `Status` (Waiting, Delivered, Failed, Dismissed), `Attempts`, `NextAttemptAt`, `LockedUntil?`, `LastError?` (the exception type and message, 2,000 characters at most; no stack trace), `DeliveredAt?`. Unique (`EventId`, `Listener`). Index (`Status`, `NextAttemptAt`).
 
 Not tenant entities: the worker reads every tenant's rows; the events API filters by tenant itself (§6).
 
@@ -133,7 +137,7 @@ var changes = EntityChanges.Between(before, after, ignore: ["description"]);
 
 - **Unit** (`GroundUp.Tests.Unit`): `EntityChanges` (changed, unchanged, nested, the audit fields left out, the ignore list); the retry waits and jitter bounds; `OutboxEventBus` (inside a scope: row added, immediate listeners after the commit, none on rollback; outside: saved then run); `InProcessEventBus` runs durable listeners when the outbox is off; the dispatcher with a substitute store (claims, records success and failure, Failed at the limit, unknown types, the filters, paused); `EventsService` merging two stores and the authorizer's three answers.
 - **Integration** (`GroundUp.Tests.Integration`, Testcontainers, a test app with the outbox on and small intervals): a rolled-back change leaves no event; an event saved while the dispatcher is stopped is delivered once when it starts; two dispatchers deliver once; a failing listener is retried, Failed after the limit, delivered on Retry; a succeeded listener is not called again when another is retried; the tenant, user and correlation ID reach the listener; retention deletes old Delivered events only; the endpoints' permissions (organization admin: own tenant only; another organization's events never listed; system admin: all).
-- **Project Tracker integration:** create, update and delete each write one event to `OutboxEvents` with the record `WEB-n`; the update's changes (priority old and new); an issue change and its event are in one transaction (a forced failure after the save leaves neither).
+- **Project Tracker integration:** create, update and delete each write one event to `ProjectTrackerOutboxEvents` with the record `WEB-n`; the update's changes (priority old and new); an issue change and its event are in one transaction (a forced failure after the save leaves neither).
 - **e2e and TESTING.md** (125B).
 
 ## 9. The PRs

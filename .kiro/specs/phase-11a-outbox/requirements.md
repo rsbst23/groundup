@@ -15,9 +15,9 @@ The first story of Phase 11 (GU-10). Today an event can be lost: a service saves
 |---|---|
 | D1 | **Build our own outbox behind `IEventBus`,** not a library (MassTransit v9 needs a commercial license; Wolverine and CAP bring their own listener model). It is the foundation for later: a broker package (Phase 23) delivers from the same outbox. |
 | D2 | **The delivery is chosen at setup.** The app picks how events are delivered when it registers the events module: immediately in the request (today), through the outbox, and later a broker. Services that publish and the listeners do not change with the choice. |
-| D3 | **Immediate listeners stay immediate.** The cache listeners keep running in the request, so a permission or setting change applies on the next request. A listener that must not miss an event opts in to the outbox. With the outbox on, every event is written to it, so the Events page shows them all. |
+| D3 | **Immediate listeners stay immediate.** The cache listeners keep running in the request, so a permission or setting change applies on the next request. A listener that must not miss an event opts in to the outbox. With the outbox on, only the events that have a durable listener are stored by default; an app can store every event (Project Tracker does, for its Events page) or leave out event types (Rob, 2026-12-21: not every system needs every event). |
 | D4 | **A transaction helper** in `BaseService` saves the change and writes the event in one database transaction. A publish outside it still works, without the guarantee. The issue service and the framework's services that publish use the helper. |
-| D5 | **One outbox per database context,** with the same shape from the framework. Tables start with the module, as the others do: `AuthOutboxEvents` and `AuthOutboxDeliveries`, the framework's `OutboxEvents` and `OutboxDeliveries`, Project Tracker's `ProjectTrackerOutboxEvents` and `ProjectTrackerOutboxDeliveries`. One worker reads them all. |
+| D5 | **One outbox per database context,** with the same shape from the framework. Tables start with the module, as the others do: `AuthOutboxEvents` and `AuthOutboxDeliveries`, Project Tracker's (its context holds the framework's tables, so the framework's outbox is the app's) `ProjectTrackerOutboxEvents` and `ProjectTrackerOutboxDeliveries`. One worker reads them all. |
 | D6 | **The worker runs inside the app** (a hosted service), started with it; nothing else to deploy. Several copies of the app never deliver the same event twice. |
 | D7 | **Changed fields on `EntityUpdatedEvent`:** each changed field's name, old value and new value, worked out by comparing the record before and after (the DTOs, not the database rows). An app can leave fields out. |
 | D8 | **Delivered events are kept 30 days** (configurable), then deleted by the worker. Failed ones are kept until retried or dismissed. |
@@ -31,9 +31,10 @@ The first story of Phase 11 (GU-10). Today an event can be lost: a service saves
 2. An option turns the outbox on (for example `AddGroundUpEvents(events => events.UseOutbox())`); each data project that should hold an outbox registers it for its context.
 3. A later delivery (a broker package) plugs into the same option without changes to services or listeners.
 4. With the outbox off, a listener that opted in to the outbox runs in the request like the others, so an app works with either choice.
+5. Which events are stored is chosen at setup: those with a durable listener (the default), or every event, less the types the app leaves out. An event that is not stored costs nothing extra (no write, nothing to fail) and its immediate listeners run as today.
 
 ### Requirement 2: Writing an event to the outbox
-1. With the outbox on, every published event is stored: its id, type, tenant, user, the correlation ID and trace of the request, when it happened, its content as JSON, and the record it is about when there is one (type and id, for example `Issue` and its id, with a label such as `WEB-12`).
+1. With the outbox on, a published event is stored when it has a durable listener, or when the app stores every event and has not left its type out (R1.5): its id, type, tenant, user, the correlation ID and trace of the request, when it happened, its content as JSON, and the record it is about when there is one (type and id, for example `Issue` and its id, with a label such as `WEB-12`).
 2. Published through the transaction helper, the event row and the change are saved together: if either fails, neither is saved.
 3. A publish that is not in a transaction stores the event right away in the default outbox.
 4. Immediate listeners run when the event is published, as today, whether or not the outbox is on.
