@@ -101,3 +101,18 @@ builder.Services.AddGroundUpAuditPostgres(connectionString);   // the app's data
 1. **39A-1 the events follow-up:** the user's name in the outbox (migrations), `IEventDeliveryContext`, the scope-wide authorizer rename, the startup migrators, the Events page's names; tests.
 2. **39A-2 the audit module:** the four projects, listeners, `LogAsync`, the repository and migration, the API and `audit.read`; tests.
 3. **39B the sample:** Project Tracker's registration, `ProjectService`, History (API and web), the Audit log page, Vitest, e2e, TESTING.md Part 19, BUILD_PHASES.md.
+
+## 12. Gap analysis (after approval, 2026-12-22)
+
+Each point is a task.
+
+1. **EF tools need a design-time factory for `AuditDbContext`**, as auth's: it reads `GROUNDUP_DESIGN_CONNECTION`, so `dotnet ef migrations add` works for the audit project.
+2. **Test hosts migrate the audit context too.** `MigrationStartupHostedService` runs in the test hosts (`AddGroundUpBootstrap`), so the audit migrator creates `AuditEntries` there; the fixtures that migrate by hand (`GroundUpWebApplicationFactory`, `GroundUpAuthWebApplicationFactory`) need nothing new. Checked in Project Tracker's integration tests.
+3. **A missing name.** `ICurrentUser.DisplayName` can be null (a user without one): the name stays null and the pages show "user {first 8 of the id}". The email is never used as a name in the audit log.
+4. **The order of History** is `OccurredAt`, then the event id: an event delivered late (paused or retried) still takes its place by when it happened.
+5. **Old labels.** An entry keeps the record's label at the time (`WS-1` before the key became `WEB`). History finds entries by the record's id, so it shows them all; the Audit log shows the label as it was, which is what an audit trail should say. Documented on the page.
+6. **Audit without the outbox:** entries are written in the request after the change by `InProcessEventBus` (durable listeners after the immediate ones); a failure is logged and the change stands. Documented on `AddGroundUpAudit`.
+7. **Personal data in entries:** the values hold the record's fields (titles, descriptions, assignee names). Only `audit.read` holders and readers of the record see them; logs never include them.
+8. **The renamed authorizer** is a breaking change for an app that implemented `IEventsAuthorizer`; none does yet (only the framework). Noted in the PR.
+9. **Registration order** of the migrators: the app's first when `AddGroundUpPostgres` is called before `AddGroundUpAuditPostgres` (both orders work: the tables are separate). Documented.
+10. **The key counts** in the catalogue tests (34 → 35) and the web app's `PermissionKeys` test follow `audit.read`.
