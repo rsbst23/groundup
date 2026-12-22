@@ -23,11 +23,11 @@ The story of Phase 12 (GU-11). Role-based access control on the data: which reco
 | D10 | **Not found:** a record a person may not read is not found (404), so its existence is not revealed. |
 | D11 | **Tables in any context.** GroundUp provides the tables' model (`{Module}AccessGrants`, `{Module}EffectiveGrants`) for any database context to apply, as the outbox does: the app's context, each case's context, or both. The app owns their migrations. |
 | D12 | **Access comes in as ids.** An interface in Core gives, for a scope and a permission, the mode, the person's (scope, role) pairs and their policies that allow or deny it. The auth module implements it from its cached data; without auth, security is Off. A case database (GU-101) can implement it later. |
-| D13 | **The tree is read from the app's table:** a container entity implements an interface with its id and parent id. No copy. |
+| D13 | **The tree is read from the app's table:** the app names a container type's parent and scope (expressions, design E1). No copy. |
 | D14 | **Lists across scopes** match grants on (scope, role) pairs, in one query. Each secured record names its scope (an issue: its project). |
 | D15 | **Where checks happen:** a `BaseSecuredRepository` filters every read and checks update and delete; the app's own actions are checked by the service through a set-based call (many records, one query). |
 | D16 | **A performance test first:** a console project, run by hand against a Testcontainers Postgres, not in the CI suites; its results are recorded here and settle the query shape. |
-| D17 | **Projects:** `GroundUp.Security.Core`, `GroundUp.Security`, `GroundUp.Security.Data.Postgres`, `GroundUp.Security.Api`. |
+| D17 | **Projects:** `GroundUp.Security.Core`, `GroundUp.Security.Repositories`, `GroundUp.Security`, `GroundUp.Security.Data.Postgres`, `GroundUp.Security.Api` (design E9). |
 | D18 | **Two parts:** 40A the framework (with the performance test first); 40B the sample (Areas). |
 | D19 | **The app names its containers.** "Container" is the framework's word; an app calls them what fits (Discover: levels; Project Tracker: areas, or boards). The app gives each container type a display name, used in GroundUp's messages, events and audit entries. |
 | D20 | **Performance targets** (Rob: the recommendation, to revisit with real numbers): a first page of 50 with its count under 200 ms at 10 million records, a fetch by id under 20 ms, a set-based check on 100,000 records under 1 s. |
@@ -41,8 +41,8 @@ The story of Phase 12 (GU-11). Role-based access control on the data: which reco
 
 ### Requirement 2: Setup
 1. `AddGroundUpSecurity(security => ...)` registers the module. `security.Secure<TEntity>(...)` marks a type as secured, naming its read, update and delete permissions, its default mode and its default recompute.
-2. `security.Container<TEntity>(...)` names a container type with its display name, singular and plural, as resource strings (D19); the entity implements the container interface (id, parent id, scope).
-3. A secured entity implements the secured-record interface: its scope id and its access key.
+2. `security.Container<TEntity>(...)` names a container type with its display name, singular and plural, as resource strings (D19); its parent and scope are given as expressions (design E1).
+3. A secured entity gives its scope and its access key as expressions (design E1); its columns keep the app's names.
 4. A database context applies the module's model (`{Module}AccessGrants`, `{Module}EffectiveGrants`) with one call; several contexts in one app may each apply it.
 
 ### Requirement 3: Grants
