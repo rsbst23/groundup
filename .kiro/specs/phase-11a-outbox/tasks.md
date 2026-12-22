@@ -38,10 +38,10 @@ Requirements and design approved (2026-12-21); the gap analysis is design §10. 
 
 ## PR 3 (125B): the sample
 
-- [ ] 5. The responder and Dev tools (API)
-  - [ ] 5.1 `IssueAssignedNotice` (created with an assignee, or `assigneeId` changed; one mail per event id), registered with the dev mailbox
-  - [ ] 5.2 Dev tools: `/api/dev/events` pause, resume, faults (`DevListenerFaults : IOutboxDeliveryFilter`)
-  - [ ] 5.3 Project Tracker integration tests (the mail once, paused, two faults then delivered)
+- [x] 5. The responder and Dev tools (API)
+  - [x] 5.1 `IssueAssignedNotice` (created with an assignee, or `assigneeId` changed; one mail per event id), registered with the dev mailbox
+  - [x] 5.2 Dev tools: `/api/dev/events` pause, resume, faults (`DevListenerFaults : IOutboxDeliveryFilter`)
+  - [x] 5.3 Project Tracker integration tests (the mail once, paused, two faults then delivered)
 - [ ] 6. The Events page
   - [ ] 6.1 `src/api/events.ts`, the event filters, `/{org}/admin/events` on `ListTable` with the event beside the list (content, listeners, Retry, Dismiss); the admin menu entry
   - [ ] 6.2 The Dev tools panel (Development only)

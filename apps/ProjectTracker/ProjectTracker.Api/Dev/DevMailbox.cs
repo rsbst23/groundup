@@ -54,4 +54,37 @@ public sealed class DevMailbox
             return _emails.ToList();
         }
     }
+
+    private readonly LinkedList<DevNotice> _notices = new();
+
+    /// <summary>
+    /// Keeps a notice (GU-125), dropping the oldest beyond <see cref="Capacity"/>; false when a notice for the same event
+    /// is already kept, so a redelivered event sends nothing twice.
+    /// </summary>
+    public bool AddNotice(DevNotice notice)
+    {
+        ArgumentNullException.ThrowIfNull(notice);
+        lock (_gate)
+        {
+            if (_notices.Any(n => n.EventId == notice.EventId))
+            {
+                return false;
+            }
+            _notices.AddFirst(notice);
+            while (_notices.Count > Capacity)
+            {
+                _notices.RemoveLast();
+            }
+            return true;
+        }
+    }
+
+    /// <summary>The kept notices, newest first.</summary>
+    public IReadOnlyList<DevNotice> Notices()
+    {
+        lock (_gate)
+        {
+            return _notices.ToList();
+        }
+    }
 }
