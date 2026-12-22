@@ -29,6 +29,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\GroundUp.Audit.Core\GroundUp.Audit.Core.csproj" />
+    <ProjectReference Include="..\..\src\GroundUp.Audit.Data.Postgres\GroundUp.Audit.Data.Postgres.csproj" />
     <ProjectReference Include="..\..\src\GroundUp.Core\GroundUp.Core.csproj" />
     <ProjectReference Include="..\..\src\GroundUp.Auth.Core\GroundUp.Auth.Core.csproj" />
     <ProjectReference Include="..\..\src\GroundUp.Auth.Data.Abstractions\GroundUp.Auth.Data.Abstractions.csproj" />
