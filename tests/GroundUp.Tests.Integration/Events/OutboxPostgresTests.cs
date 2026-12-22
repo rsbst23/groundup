@@ -318,6 +318,82 @@ public sealed class OutboxPostgresTests
         events.Single().CorrelationId.Should().Be("corr-outbox");
     }
 
+    // ── reading and retrying (the Events page) ───────────────────────────────
+
+    [Fact]
+    public async Task List_FiltersSortsAndCounts_OneOrganizationsEvents()
+    {
+        await using var provider = Build(NewDatabase());
+        var tenant = Guid.NewGuid();
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<IOutboxStore>();
+            var now = _time.GetUtcNow().UtcDateTime;
+            OutboxEventRecord Record(Guid? t, int minutes, string label) =>
+                new(Guid.NewGuid(), "Some.Event", t, null, "corr", null, now.AddMinutes(minutes), "Issue", null, label, "{}");
+            await store.WriteAsync(Record(tenant, 1, "WEB-1"), ["L"], now);
+            await store.WriteAsync(Record(tenant, 2, "WEB-2"), [], now);
+            await store.WriteAsync(Record(tenant, 3, "API-1"), [], now);
+            await store.WriteAsync(Record(Guid.NewGuid(), 4, "WEB-3"), [], now);
+            await store.WriteAsync(Record(null, 5, "SYS"), [], now);
+        }
+
+        await using var read = provider.CreateAsyncScope();
+        var outbox = read.ServiceProvider.GetRequiredService<IOutboxStore>();
+        var (newest, all) = await outbox.ListAsync(new GroundUp.Core.Models.FilterParams(), tenant, 2);
+        var (web, webCount) = await outbox.ListAsync(new GroundUp.Core.Models.FilterParams
+        {
+            ContainsFilters = new() { ["recordLabel"] = "web" },
+            SortBy = "occurredAt",
+        }, tenant, 10);
+        var (waiting, _) = await outbox.ListAsync(new GroundUp.Core.Models.FilterParams { Filters = new() { ["status"] = "0" } }, null, 10);
+
+        newest.Select(e => e.RecordLabel).Should().Equal("API-1", "WEB-2");
+        all.Should().Be(3, "the other organization's and the system's are left out");
+        web.Select(e => e.RecordLabel).Should().Equal("WEB-1", "WEB-2");
+        webCount.Should().Be(2);
+        newest[0].Module.Should().Be("Host");
+        waiting.Should().ContainSingle().Which.Listeners.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task RetryAndDismiss_ChangeOnlyAFailedDelivery_AndTheEventsStatus()
+    {
+        await using var provider = Build(NewDatabase(), flaky: true);
+        var note = Note();
+        await PublishAsync(provider, note);
+        for (var i = 0; i < 3; i++)
+        {
+            await RoundAsync(provider);
+            _time.Advance(TimeSpan.FromMinutes(1));
+        }
+        await using var scope = provider.CreateAsyncScope();
+        var store = scope.ServiceProvider.GetRequiredService<IOutboxStore>();
+        var detail = (await store.GetAsync(note.EventId))!;
+        var failed = detail.Deliveries.Single(d => d.Status == OutboxDeliveryStatus.Failed);
+        var delivered = detail.Deliveries.Single(d => d.Status == OutboxDeliveryStatus.Delivered);
+        var now = _time.GetUtcNow().UtcDateTime;
+
+        (await store.RetryAsync(note.EventId, delivered.Id, now)).Should().BeFalse("only a failed delivery");
+        (await store.RetryAsync(note.EventId, failed.Id, now)).Should().BeTrue();
+        var retried = (await store.GetAsync(note.EventId))!;
+        for (var i = 0; i < 3; i++)
+        {
+            await RoundAsync(provider);
+            _time.Advance(TimeSpan.FromMinutes(1));
+        }
+        (await store.DismissAsync(note.EventId, failed.Id, _time.GetUtcNow().UtcDateTime)).Should().BeTrue();
+        var dismissed = (await store.GetAsync(note.EventId))!;
+
+        detail.Content.GetProperty("entity").GetProperty("name").GetString().Should().Be("Note");
+        retried.Event.Status.Should().Be(OutboxEventStatus.Waiting);
+        retried.Deliveries.Single(d => d.Id == failed.Id).Attempts.Should().Be(0);
+        _probe.FlakyAttempts.Should().Be(6, "three before the retry, three after");
+        dismissed.Event.Status.Should().Be(OutboxEventStatus.Delivered);
+        dismissed.Deliveries.Single(d => d.Id == failed.Id).Status.Should().Be(OutboxDeliveryStatus.Dismissed);
+        _probe.Durable.Should().ContainSingle("the delivered listener is never called again");
+    }
+
     // ── retention ────────────────────────────────────────────────────────────
 
     [Fact]

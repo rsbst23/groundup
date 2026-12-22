@@ -172,10 +172,26 @@ public sealed class IssueRepository : BaseTenantRepository<Issue, IssueDto>, IIs
         var tenantId = TenantContext.TenantId;
         var projectId = dto.ProjectId;
 
-        var strategy = _context.Database.CreateExecutionStrategy();
-        var created = await strategy.ExecuteAsync(async () =>
+        // GU-125: inside the service's unit of work (the issue and its event together), take part in its transaction;
+        // the counter's lock then lasts until that commit
+        var created = _context.Database.CurrentTransaction is not null
+            ? await InsertNumberedAsync()
+            : await _context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+                var inserted = await InsertNumberedAsync();
+                if (inserted.Success)
+                    await transaction.CommitAsync(cancellationToken);
+                return inserted;
+            });
+
+        if (!created.Success)
+            return created.AsFailure<IssueDto>();
+        var read = await GetByIdAsync(created.Data, cancellationToken);
+        return read.Success ? OperationResult<IssueDto>.Ok(read.Data, "Created", 201) : read;
+
+        async Task<OperationResult<Guid>> InsertNumberedAsync()
         {
-            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
             var counted = await _context.Projects
                 .Where(p => p.Id == projectId && p.TenantId == tenantId)
                 .ExecuteUpdateAsync(s => s.SetProperty(p => p.LastIssueNumber, p => p.LastIssueNumber + 1), cancellationToken);
@@ -199,15 +215,8 @@ public sealed class IssueRepository : BaseTenantRepository<Issue, IssueDto>, IIs
                 DiscardRejectedChanges(entity);
                 return OperationResult<Guid>.Fail("A conflict occurred while saving the issue.", 409, ErrorCodes.Conflict);
             }
-
-            await transaction.CommitAsync(cancellationToken);
             return OperationResult<Guid>.Ok(entity.Id);
-        });
-
-        if (!created.Success)
-            return created.AsFailure<IssueDto>();
-        var read = await GetByIdAsync(created.Data, cancellationToken);
-        return read.Success ? OperationResult<IssueDto>.Ok(read.Data, "Created", 201) : read;
+        }
     }
 
     /// <summary>Saves the issue's fields and returns it with its key.</summary>

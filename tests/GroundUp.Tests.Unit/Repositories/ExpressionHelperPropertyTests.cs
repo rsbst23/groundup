@@ -25,7 +25,8 @@ public sealed class ExpressionHelperPropertyTests
         var matching = new TestEntity { Name = value.Get };
         var matchingUpper = new TestEntity { Name = value.Get.ToUpper() };
 
-        return (compiled(matching) && compiled(matchingUpper)).ToProperty();
+        // A blank value means "no value" (GU-92B), covered by its own tests; FsCheck sometimes generates one
+        return (compiled(matching) && compiled(matchingUpper)).ToProperty().When(!string.IsNullOrWhiteSpace(value.Get));
     }
 
     /// <summary>

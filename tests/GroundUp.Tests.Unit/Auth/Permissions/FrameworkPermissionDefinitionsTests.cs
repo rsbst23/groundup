@@ -8,8 +8,8 @@ namespace GroundUp.Tests.Unit.Auth.Permissions;
 
 /// <summary>
 /// The build-failing checks on GroundUp's own permissions (GU-118): every definition follows the
-/// convention and has its texts, and the 32 keys with their access levels are the reviewed table (GU-69 part 2 added the
-/// two sign-in keys).
+/// convention and has its texts, and the 34 keys with their access levels are the reviewed table (GU-69 part 2 added the
+/// two sign-in keys, GU-125 the two events keys).
 /// </summary>
 public sealed class FrameworkPermissionDefinitionsTests
 {
@@ -27,11 +27,11 @@ public sealed class FrameworkPermissionDefinitionsTests
 
     [Fact]
     public void Scan_FindsTheFrameworksProvidersWithoutAnyoneListingThem()
-        => Scan.Value.Providers.Select(p => p.GetType()).Should().BeEquivalentTo([typeof(AuthPermissionDefinitions), typeof(SettingsPermissionDefinitions)]);
+        => Scan.Value.Providers.Select(p => p.GetType()).Should().BeEquivalentTo([typeof(AuthPermissionDefinitions), typeof(SettingsPermissionDefinitions), typeof(EventsPermissionDefinitions)]);
 
     [Fact]
-    public void Catalogue_HasThirtyTwoKeys()
-        => All.Should().HaveCount(32);
+    public void Catalogue_HasThirtyFourKeys()
+        => All.Should().HaveCount(34);
 
     /// <summary>The reviewed table: every key and its access level (requirements, "The mapping").</summary>
     public static TheoryData<string, PermissionAccessLevel> KeysAndLevels => new()
@@ -67,7 +67,9 @@ public sealed class FrameworkPermissionDefinitionsTests
         { "settings.delete", PermissionAccessLevel.Write },
         { "settings.below.read", PermissionAccessLevel.Read },
         { "settings.below.update", PermissionAccessLevel.Write },
-        { "settings.below.delete", PermissionAccessLevel.Write }
+        { "settings.below.delete", PermissionAccessLevel.Write },
+        { "events.read", PermissionAccessLevel.Read },
+        { "events.retry", PermissionAccessLevel.Write }
     };
 
     [Theory]
@@ -101,6 +103,7 @@ public sealed class FrameworkPermissionDefinitionsTests
     [InlineData("auth.policies.delete", new[] { "auth.policies.read", "auth.permissions.read" })]
     [InlineData("settings.update", new[] { "settings.read" })]
     [InlineData("settings.below.delete", new[] { "settings.below.read" })]
+    [InlineData("events.retry", new[] { "events.read" })]
     public void Requires_AcrossResourcesAndSettings_AsDesigned(string key, string[] requires)
         => All.Single(d => d.Key == key).Requires.Should().BeEquivalentTo(requires);
 

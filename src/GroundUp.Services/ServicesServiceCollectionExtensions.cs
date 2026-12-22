@@ -2,6 +2,7 @@ using System.Reflection;
 using FluentValidation;
 using GroundUp.Core;
 using GroundUp.Core.Abstractions;
+using GroundUp.Services.Events;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -27,6 +28,10 @@ public static class ServicesServiceCollectionExtensions
         services.AddValidatorsFromAssembly(assembly, ServiceLifetime.Scoped);
         // GU-123: services read the correlation ID without the API module (SDK use)
         services.TryAddSingleton<ICorrelationContext, CorrelationContext>();
+
+        // GU-125: the stored events (an Events page); every event unless the auth module checks events.read
+        services.TryAddScoped<IEventsService, EventsService>();
+        services.TryAddScoped<IEventsAuthorizer, AllowAllEventsAuthorizer>();
         return services;
     }
 }

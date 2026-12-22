@@ -4,6 +4,7 @@ using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using GroundUp.Events;
 using GroundUp.Services;
+using ProjectTracker.Api.Data;
 using ProjectTracker.Api.Dtos;
 using ProjectTracker.Api.Entities;
 using ProjectTracker.Api.Permissions;
@@ -26,6 +27,7 @@ public sealed class IssueService : BaseService
     private readonly ProjectAccess _projectAccess;
     private readonly IScopePeopleService _people;
     private readonly ICurrentUser _currentUser;
+    private readonly IProjectTrackerUnitOfWork _unitOfWork;
 
     public IssueService(
         IIssueRepository repository,
@@ -34,7 +36,8 @@ public sealed class IssueService : BaseService
         IServiceProvider serviceProvider,
         ProjectAccess projectAccess,
         IScopePeopleService people,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IProjectTrackerUnitOfWork unitOfWork)
         : base(eventBus, serviceProvider)
     {
         _repository = repository;
@@ -42,6 +45,7 @@ public sealed class IssueService : BaseService
         _projectAccess = projectAccess;
         _people = people;
         _currentUser = currentUser;
+        _unitOfWork = unitOfWork;
     }
 
     /// <summary>A page of a project's issues; 404 when the project does not exist or the caller may not read its issues.</summary>
@@ -173,10 +177,12 @@ public sealed class IssueService : BaseService
             return assignee.AsFailure<IssueDto>();
         issue.AssigneeName = assignee.Data;
 
-        var result = await _repository.AddAsync(issue, ct);
-        if (result.Success && result.Data is not null)
-            await PublishEventSafelyAsync(new EntityCreatedEvent<IssueDto> { Entity = result.Data }, ct);
-        return result;
+        // GU-125: the issue and its event in one transaction
+        return await SaveAndPublishAsync(
+            _unitOfWork,
+            c => _repository.AddAsync(issue, c),
+            created => new EntityCreatedEvent<IssueDto> { Entity = created, RecordLabel = created.Key },
+            ct);
     }
 
     /// <summary>
@@ -206,10 +212,17 @@ public sealed class IssueService : BaseService
             issue.AssigneeName = assignee.Data;
         }
 
-        var result = await _repository.UpdateAsync(current.Id, issue, ct);
-        if (result.Success && result.Data is not null)
-            await PublishEventSafelyAsync(new EntityUpdatedEvent<IssueDto> { Entity = result.Data }, ct);
-        return result;
+        // GU-125: the change and its event, with the changed fields, in one transaction
+        return await SaveAndPublishAsync(
+            _unitOfWork,
+            c => _repository.UpdateAsync(current.Id, issue, c),
+            updated => new EntityUpdatedEvent<IssueDto>
+            {
+                Entity = updated,
+                Changes = EntityChanges.Between(current, updated),
+                RecordLabel = updated.Key,
+            },
+            ct);
     }
 
     /// <summary>Deletes an issue (soft delete: it is hidden everywhere and its number stays used).</summary>
@@ -222,10 +235,12 @@ public sealed class IssueService : BaseService
         if (denied is not null)
             return denied.AsFailure();
 
-        var result = await _repository.DeleteAsync(existing.Data.Id, ct);
-        if (result.Success)
-            await PublishEventSafelyAsync(new EntityDeletedEvent<IssueDto> { EntityId = existing.Data.Id }, ct);
-        return result;
+        var deleted = existing.Data;
+        return await SaveAndPublishAsync(
+            _unitOfWork,
+            c => _repository.DeleteAsync(deleted.Id, c),
+            () => new EntityDeletedEvent<IssueDto> { EntityId = deleted.Id, RecordLabel = deleted.Key },
+            ct);
     }
 
     /// <summary>The fields a request may set, copied from <paramref name="request"/> onto <paramref name="issue"/>.</summary>

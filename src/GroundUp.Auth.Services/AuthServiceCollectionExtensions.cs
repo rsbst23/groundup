@@ -18,6 +18,7 @@ using GroundUp.Auth.Services.Policies;
 using GroundUp.Auth.Services.Revocation;
 using GroundUp.Auth.Services.Roles;
 using GroundUp.Auth.Services.Session;
+using GroundUp.Auth.Services.Events;
 using GroundUp.Auth.Services.Settings;
 using GroundUp.Auth.Services.Token;
 using GroundUp.Core.Abstractions;
@@ -114,6 +115,7 @@ public static class AuthServiceCollectionExtensions
         // seeded by DefaultPermissionSeeder and checked at startup
         services.AddPermissionDefinitions<AuthPermissionDefinitions>();
         services.AddPermissionDefinitions<SettingsPermissionDefinitions>();
+        services.AddPermissionDefinitions<EventsPermissionDefinitions>();
         services.AddHostedService<PermissionCatalogStartupValidator>();
         // Roles an application defines in code (GU-113): none unless it registers a provider
         services.AddBuiltInRoleCatalog();
@@ -168,6 +170,8 @@ public static class AuthServiceCollectionExtensions
         // whatever the call order. An application or module that wants its own authorizer registers
         // it after this call.
         services.Replace(ServiceDescriptor.Scoped<ISettingsAuthorizer, SettingsAuthorizer>());
+        // GU-125: events.read and events.retry decide which stored events the caller sees
+        services.Replace(ServiceDescriptor.Scoped<IEventsAuthorizer, EventsAuthorizer>());
         // The settings tree's children a caller is a member of (GU-91), from the scope directory
         services.Replace(ServiceDescriptor.Scoped<ISettingsScopeBrowser, MemberSettingsScopeBrowser>());
 

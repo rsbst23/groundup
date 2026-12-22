@@ -11,6 +11,7 @@ using GroundUp.Core.Scopes;
 using GroundUp.Events;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
+using ProjectTracker.Api.Data;
 using ProjectTracker.Api.Dtos;
 using ProjectTracker.Api.Entities;
 using ProjectTracker.Api.Permissions;
@@ -39,10 +40,16 @@ public sealed class IssueServiceTests
     private readonly IScopePeopleService _people = Substitute.For<IScopePeopleService>();
     private readonly IEventBus _events = Substitute.For<IEventBus>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IProjectTrackerUnitOfWork _unitOfWork = Substitute.For<IProjectTrackerUnitOfWork>();
 
     public IssueServiceTests()
     {
         _currentUser.UserId.Returns(_userId);
+        // The unit of work runs the operation (the transaction itself is the integration tests')
+        _unitOfWork.ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task<OperationResult<IssueDto>>>>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<Func<CancellationToken, Task<OperationResult<IssueDto>>>>()(CancellationToken.None));
+        _unitOfWork.ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task<OperationResult<bool>>>>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<Func<CancellationToken, Task<OperationResult<bool>>>>()(CancellationToken.None));
         _currentUser.DisplayName.Returns("Rob Reporter");
         _projects.GetByIdAsync(_projectId, Arg.Any<CancellationToken>()).Returns(OperationResult<ProjectDto>.Ok(new ProjectDto { Id = _projectId, Name = "Web", Key = "WEB" }));
         _repository.AddAsync(Arg.Any<IssueDto>(), Arg.Any<CancellationToken>())
@@ -66,7 +73,7 @@ public sealed class IssueServiceTests
         services.AddSingleton<IValidator<IssueDto>, IssueDtoValidator>();
         return new IssueService(
             _repository, _projects, _events, services.BuildServiceProvider(),
-            new ProjectAccess(_permissions, _currentUser, tenantContext, levels), _people, _currentUser);
+            new ProjectAccess(_permissions, _currentUser, tenantContext, levels), _people, _currentUser, _unitOfWork);
     }
 
     /// <summary>The caller holds these keys at the project.</summary>
@@ -399,6 +406,26 @@ public sealed class IssueServiceTests
             && i.ReporterId == existing.ReporterId && i.ReporterName == "First reporter"
             && i.CreatedAt == existing.CreatedAt), Arg.Any<CancellationToken>());
         await _events.Received(1).PublishAsync(Arg.Any<EntityUpdatedEvent<IssueDto>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_PublishesTheChangedFields_WithTheKey_InTheUnitOfWork()
+    {
+        // GU-125: old and new values, from the issue before and the repository's result
+        var existing = Existing();
+        GivenStored(existing);
+        GivenKeys(ProjectPermissionKeys.IssuesRead, ProjectPermissionKeys.IssuesUpdate);
+        EntityUpdatedEvent<IssueDto>? published = null;
+        await _events.PublishAsync(Arg.Do<EntityUpdatedEvent<IssueDto>>(e => published = e), Arg.Any<CancellationToken>());
+
+        await CreateSut().UpdateAsync("WEB-12", new IssueDto { Title = "Old title", Type = IssueType.Bug, Status = IssueStatus.InProgress, Priority = IssuePriority.Lowest });
+
+        published.Should().NotBeNull();
+        published!.RecordLabel.Should().Be("WEB-12");
+        published.Changes.Select(c => c.Field).Should().Equal("priority");
+        published.Changes[0].OldValue!.Value.GetInt32().Should().Be((int)IssuePriority.High);
+        published.Changes[0].NewValue!.Value.GetInt32().Should().Be((int)IssuePriority.Lowest);
+        await _unitOfWork.Received(1).ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task<OperationResult<IssueDto>>>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
