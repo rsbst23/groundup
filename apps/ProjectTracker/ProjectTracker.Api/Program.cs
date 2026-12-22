@@ -1,4 +1,6 @@
 using GroundUp.Api;
+using GroundUp.Audit;
+using GroundUp.Audit.Data.Postgres;
 using GroundUp.Auth.Api;
 using GroundUp.Auth.Data.Postgres;
 using GroundUp.Observability;
@@ -34,6 +36,9 @@ builder.AddGroundUpObservability(o => o.ServiceName = "project-tracker-api");
 builder.Services.AddGroundUpPostgres<ProjectTrackerDbContext>(connectionString);
 // GU-125: events through the outbox, every event stored (for the Events page), delivered by the worker in the app
 builder.Services.AddGroundUpEvents(events => events.UseOutbox(outbox => outbox.Store = OutboxStoring.All));
+// GU-39: the audit log of issues and projects, from their events, on the app's database (its table is migrated at startup)
+builder.Services.AddGroundUpAudit(audit => audit.Record<IssueDto>().Record<ProjectDto>());
+builder.Services.AddGroundUpAuditPostgres(connectionString);
 builder.Services.AddGroundUpServices(typeof(Program).Assembly);
 builder.Services.AddGroundUpApi();
 // Levels (GU-105): System and Tenant from GroundUp, plus Project Tracker's projects. Roles held in the organization do not count inside a

@@ -30,10 +30,10 @@ Requirements and design approved (2026-12-22); the gap analysis is design §12. 
 
 ## PR 3 (39B): the sample
 
-- [ ] 4. Project Tracker's API
-  - [ ] 4.1 Registration; `ProjectService` update and delete on `SaveAndPublishAsync` with changes and the key change's manual entry
-  - [ ] 4.2 `GET /api/issues/{key}/history`
-  - [ ] 4.3 Integration tests (an issue's History, the key change entry, History 404, another organization's entries)
+- [x] 4. Project Tracker's API
+  - [x] 4.1 Registration; `ProjectService` update and delete on `SaveAndPublishAsync` with changes and the key change's manual entry
+  - [x] 4.2 `GET /api/issues/{key}/history`
+  - [x] 4.3 Integration tests (an issue's History, the key change entry, History 404, another organization's entries)
 - [ ] 5. The web app
   - [ ] 5.1 `src/api/audit.ts`; `IssueHistory` and `issueHistoryLines` under the issue's form; refresh
   - [ ] 5.2 The Audit log page at `/{org}/admin/audit` and `/system/admin/audit`, the menu entries, `PermissionKeys.AuditRead`

@@ -41,6 +41,7 @@ public sealed class IssueServiceTests
     private readonly IEventBus _events = Substitute.For<IEventBus>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IProjectTrackerUnitOfWork _unitOfWork = Substitute.For<IProjectTrackerUnitOfWork>();
+    private readonly GroundUp.Audit.Core.IAuditService _audit = Substitute.For<GroundUp.Audit.Core.IAuditService>();
 
     public IssueServiceTests()
     {
@@ -73,7 +74,7 @@ public sealed class IssueServiceTests
         services.AddSingleton<IValidator<IssueDto>, IssueDtoValidator>();
         return new IssueService(
             _repository, _projects, _events, services.BuildServiceProvider(),
-            new ProjectAccess(_permissions, _currentUser, tenantContext, levels), _people, _currentUser, _unitOfWork);
+            new ProjectAccess(_permissions, _currentUser, tenantContext, levels), _people, _currentUser, _unitOfWork, _audit);
     }
 
     /// <summary>The caller holds these keys at the project.</summary>

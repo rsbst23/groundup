@@ -68,7 +68,8 @@ public sealed class ProjectServiceTests
             .Returns(call => OperationResult<ProjectDto>.Ok(call.Arg<ProjectDto>(), statusCode: 201));
         return new ProjectService(
             _repository, Substitute.For<IEventBus>(), services.BuildServiceProvider(), _lifecycle, _chains, _directory, _access, _builtInRoles, _permissions,
-            new ProjectAccess(_permissions, currentUser, tenantContext, levels), currentUser, tenantContext, levels, Substitute.For<ISettingsService>());
+            new ProjectAccess(_permissions, currentUser, tenantContext, levels), currentUser, tenantContext, levels, Substitute.For<ISettingsService>(),
+            PassThroughUnitOfWork(), Substitute.For<GroundUp.Audit.Core.IAuditService>());
     }
 
     private void GivenCreateAllowed(bool allowed)
@@ -186,6 +187,17 @@ public sealed class ProjectServiceTests
     }
 
     private static readonly Guid ProjectId = Guid.NewGuid();
+
+    /// <summary>A unit of work that runs the operation (the transaction itself is the integration tests').</summary>
+    private static ProjectTracker.Api.Data.IProjectTrackerUnitOfWork PassThroughUnitOfWork()
+    {
+        var unitOfWork = Substitute.For<ProjectTracker.Api.Data.IProjectTrackerUnitOfWork>();
+        unitOfWork.ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task<OperationResult<ProjectDto>>>>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<Func<CancellationToken, Task<OperationResult<ProjectDto>>>>()(CancellationToken.None));
+        unitOfWork.ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task<OperationResult<bool>>>>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<Func<CancellationToken, Task<OperationResult<bool>>>>()(CancellationToken.None));
+        return unitOfWork;
+    }
 
     private ProjectService GivenAnExistingProject(string name = "Web", string key = "WEB")
     {
