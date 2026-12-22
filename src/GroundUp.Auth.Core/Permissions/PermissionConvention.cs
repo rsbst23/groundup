@@ -12,7 +12,7 @@ namespace GroundUp.Auth.Core.Permissions;
 ///   <item><b>Operations:</b> <see cref="StandardOperations"/> for create, read, update and delete; the
 ///   <see cref="ExtraVerbs"/> only for an action that is not one of them, each with its reason.</item>
 ///   <item><b>Access levels</b> as AWS: <c>read</c> is Read; <c>create</c>, <c>update</c>, <c>delete</c> and
-///   <c>revoke</c> are Write; <c>assign</c> and <c>delegate</c> are Permissions management; every
+///   <c>revoke</c> and <c>retry</c> are Write; <c>assign</c> and <c>delegate</c> are Permissions management; every
 ///   non-read operation on a <see cref="PermissionsManagementResources">resource that edits who may do what</see>
 ///   is Permissions management.</item>
 ///   <item><b>Nothing is implied:</b> no key allows another. <c>requires</c> is advice for the editor.</item>
@@ -37,7 +37,8 @@ public static class PermissionConvention
     {
         ["assign"] = "Gives a role to a member or takes it away. It changes no role and no member, only who holds what.",
         ["delegate"] = "Lets a management right held at a scope count in the scopes below it. It acts on no data.",
-        ["revoke"] = "Withdraws an invitation or a join link while keeping its record, so it is not a delete."
+        ["revoke"] = "Withdraws an invitation or a join link while keeping its record, so it is not a delete.",
+        ["retry"] = "Sends a failed event delivery again, or gives up on it (GU-125). It changes no record of the app, only whether a listener is called again."
     };
 
     /// <summary>
@@ -51,7 +52,7 @@ public static class PermissionConvention
         @"^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*(-[a-z0-9]+)*)?\.[a-z]+$",
         RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
-    private static readonly string[] WriteOperations = ["create", "update", "delete", "revoke"];
+    private static readonly string[] WriteOperations = ["create", "update", "delete", "revoke", "retry"];
 
     /// <summary>Whether <paramref name="key"/> has the shape of a permission key.</summary>
     /// <param name="key">The key to check.</param>

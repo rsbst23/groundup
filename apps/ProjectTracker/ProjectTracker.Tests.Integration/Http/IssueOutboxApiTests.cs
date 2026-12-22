@@ -74,6 +74,70 @@ public sealed class IssueOutboxApiTests : OrganizationApiTestBase
         changes["priority"].Should().Be(("1", "4"));
     }
 
+    // ── the events API ───────────────────────────────────────────────────────
+
+    private static List<string?> Labels(JsonElement page)
+        => page.GetProperty("items").EnumerateArray().Select(e => e.GetProperty("recordLabel").GetString()).ToList();
+
+    [Fact]
+    public async Task EventsApi_AnOrganizationsAdmin_SeesItsEventsOnly_AMemberNone()
+    {
+        var (org, projectId) = await SeedAsync("EVA");
+        var (other, otherProject) = await SeedAsync("EVB");
+        await SendAsync(HttpMethod.Post, $"/api/projects/{projectId}/issues", org.AdminToken, new { title = "Mine" });
+        await SendAsync(HttpMethod.Post, $"/api/projects/{otherProject}/issues", other.AdminToken, new { title = "Theirs" });
+
+        var admin = await SendAsync(HttpMethod.Get, "/api/events?pageSize=100&filters[recordType]=Issue", org.AdminToken);
+        var member = await SendAsync(HttpMethod.Get, "/api/events", org.MemberToken);
+
+        admin.StatusCode.Should().Be(HttpStatusCode.OK, await admin.Content.ReadAsStringAsync());
+        Labels(await DataAsync(admin)).Should().Equal("EVA-1");
+        admin.Headers.GetValues("X-Total-Count").Single().Should().Be("1");
+        (await DataAsync(member)).GetProperty("items").GetArrayLength().Should().Be(0, "a member without events.read sees none");
+    }
+
+    [Fact]
+    public async Task EventsApi_OneEvent_HasItsContent_AndAnotherOrganizationsIsNotFound()
+    {
+        var (org, projectId) = await SeedAsync("EVC");
+        var (other, _) = await SeedAsync("EVD");
+        await SendAsync(HttpMethod.Post, $"/api/projects/{projectId}/issues", org.AdminToken, new { title = "Shown" });
+        var list = await DataAsync(await SendAsync(HttpMethod.Get, "/api/events?filters[recordType]=Issue", org.AdminToken));
+        var id = list.GetProperty("items")[0].GetProperty("id").GetGuid();
+
+        var mine = await SendAsync(HttpMethod.Get, $"/api/events/{id}", org.AdminToken);
+        var theirs = await SendAsync(HttpMethod.Get, $"/api/events/{id}", other.AdminToken);
+
+        mine.StatusCode.Should().Be(HttpStatusCode.OK, await mine.Content.ReadAsStringAsync());
+        (await DataAsync(mine)).GetProperty("content").GetProperty("entity").GetProperty("title").GetString().Should().Be("Shown");
+        theirs.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task EventsApi_RetryingAFailedDelivery_ByTheAdmin_PutsItBackInTheQueue_AMemberIsRefused()
+    {
+        var (org, projectId) = await SeedAsync("EVR");
+        await SendAsync(HttpMethod.Post, $"/api/projects/{projectId}/issues", org.AdminToken, new { title = "Failed" });
+        await using var context = Fixture.CreateAppDbContext();
+        var stored = await context.Set<OutboxEvent>().SingleAsync(e => e.TenantId == org.TenantId && e.RecordLabel == "EVR-1");
+        // A delivery that failed every attempt (Project Tracker has no durable listener yet: GU-125 task 5)
+        var delivery = new OutboxDelivery { Id = Guid.NewGuid(), EventId = stored.Id, Listener = "Gone.Listener", Status = GroundUp.Events.Outbox.OutboxDeliveryStatus.Failed, Attempts = 10, NextAttemptAt = DateTime.UtcNow, LastError = "boom" };
+        context.Set<OutboxDelivery>().Add(delivery);
+        stored.Status = GroundUp.Events.Outbox.OutboxEventStatus.Failed;
+        await context.SaveChangesAsync();
+
+        var refused = await SendAsync(HttpMethod.Post, $"/api/events/{stored.Id}/deliveries/{delivery.Id}/retry", org.MemberToken);
+        var retried = await SendAsync(HttpMethod.Post, $"/api/events/{stored.Id}/deliveries/{delivery.Id}/retry", org.AdminToken);
+        var again = await SendAsync(HttpMethod.Post, $"/api/events/{stored.Id}/deliveries/{delivery.Id}/retry", org.AdminToken);
+
+        refused.StatusCode.Should().Be(HttpStatusCode.NotFound, "a member cannot read the event");
+        retried.StatusCode.Should().Be(HttpStatusCode.OK, await retried.Content.ReadAsStringAsync());
+        var detail = await DataAsync(retried);
+        detail.GetProperty("event").GetProperty("status").GetInt32().Should().Be(0);
+        detail.GetProperty("deliveries")[0].GetProperty("attempts").GetInt32().Should().Be(0);
+        again.StatusCode.Should().Be(HttpStatusCode.Conflict, "it is no longer failed");
+    }
+
     [Fact]
     public async Task Create_WhenItsEventCannotBeStored_SavesNoIssue_AndFails()
     {

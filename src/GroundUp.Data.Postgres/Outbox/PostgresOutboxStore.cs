@@ -1,5 +1,8 @@
 using System.Data;
 using System.Data.Common;
+using System.Text.Json;
+using GroundUp.Core.Models;
+using GroundUp.Repositories;
 using GroundUp.Events.Outbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -143,6 +146,96 @@ public sealed class PostgresOutboxStore<TContext> : IOutboxStore where TContext 
     public Task ReleaseAsync(Guid deliveryId, CancellationToken cancellationToken = default)
         => ExecuteAsync($"""UPDATE {_tables.Value.Deliveries} SET "LockedUntil" = NULL WHERE "Id" = @id""",
             command => Add(command, "id", deliveryId), cancellationToken);
+
+    /// <summary>The Events list's fields (the same names the events service sorts by when it merges outboxes).</summary>
+    private static readonly ListQueryOptions<OutboxEvent> ListOptions = new()
+    {
+        Fields = new ListFieldMap<OutboxEvent>()
+            .SortAndFilter("type", e => e.Type)
+            .SortAndFilter("status", e => e.Status)
+            .Filter("recordType", e => e.RecordType)
+            .Filter("recordId", e => e.RecordId)
+            .SortAndFilter("recordLabel", e => e.RecordLabel)
+            .SortAndFilter("occurredAt", e => e.OccurredAt)
+            .Filter("correlationId", e => e.CorrelationId)
+            .Filter("userId", e => e.UserId)
+            .Search(e => e.RecordLabel, e => e.Type),
+        DefaultOrder = q => q.OrderByDescending(e => e.OccurredAt),
+        TieBreaker = e => e.Id,
+    };
+
+    /// <inheritdoc />
+    public async Task<(IReadOnlyList<OutboxEventDto> Rows, int Total)> ListAsync(
+        FilterParams filter, Guid? tenantId, int take, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        var query = _context.Set<OutboxEvent>().AsNoTracking();
+        if (tenantId is { } tenant)
+            query = query.Where(e => e.TenantId == tenant);
+        query = query.ApplyListFilters(filter, ListOptions);
+        var total = await query.CountAsync(cancellationToken);
+        var module = Module;
+        var rows = await query.ApplyListOrder(filter.SortBy, ListOptions)
+            .Take(Math.Max(0, take))
+            .Select(e => new OutboxEventDto(
+                e.Id, module, e.Type, e.TenantId, e.UserId, e.CorrelationId, e.OccurredAt, e.RecordType, e.RecordId,
+                e.RecordLabel, e.Status, e.CompletedAt, e.Deliveries.Count, e.Deliveries.Sum(d => d.Attempts)))
+            .ToListAsync(cancellationToken);
+        return (rows, total);
+    }
+
+    /// <inheritdoc />
+    public async Task<OutboxEventDetailDto?> GetAsync(Guid eventId, CancellationToken cancellationToken = default)
+    {
+        var found = await _context.Set<OutboxEvent>().AsNoTracking()
+            .Include(e => e.Deliveries)
+            .SingleOrDefaultAsync(e => e.Id == eventId, cancellationToken);
+        if (found is null)
+            return null;
+        using var content = JsonDocument.Parse(found.Content);
+        return new OutboxEventDetailDto(
+            new OutboxEventDto(found.Id, Module, found.Type, found.TenantId, found.UserId, found.CorrelationId, found.OccurredAt,
+                found.RecordType, found.RecordId, found.RecordLabel, found.Status, found.CompletedAt,
+                found.Deliveries.Count, found.Deliveries.Sum(d => d.Attempts)),
+            content.RootElement.Clone(),
+            found.Deliveries
+                .OrderBy(d => d.Listener, StringComparer.Ordinal)
+                .Select(d => new OutboxDeliveryDto(d.Id, d.Listener, d.Status, d.Attempts, d.NextAttemptAt, d.LastError, d.DeliveredAt))
+                .ToList());
+    }
+
+    /// <inheritdoc />
+    public Task<bool> RetryAsync(Guid eventId, Guid deliveryId, DateTime now, CancellationToken cancellationToken = default)
+        => ChangeFailedAsync(
+            $"""UPDATE {_tables.Value.Deliveries} SET "Status" = 0, "Attempts" = 0, "NextAttemptAt" = @now, "LockedUntil" = NULL WHERE "Id" = @id AND "EventId" = @event AND "Status" = 2""",
+            eventId, deliveryId, now, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<bool> DismissAsync(Guid eventId, Guid deliveryId, DateTime now, CancellationToken cancellationToken = default)
+        => ChangeFailedAsync(
+            $"""UPDATE {_tables.Value.Deliveries} SET "Status" = 3, "LockedUntil" = NULL WHERE "Id" = @id AND "EventId" = @event AND "Status" = 2""",
+            eventId, deliveryId, now, cancellationToken);
+
+    /// <summary>Runs <paramref name="sql"/> on a Failed delivery, then brings its event's status up to date.</summary>
+    private async Task<bool> ChangeFailedAsync(string sql, Guid eventId, Guid deliveryId, DateTime now, CancellationToken cancellationToken)
+    {
+        var changed = 0;
+        await WithCommandAsync(_context, sql, async command =>
+        {
+            Add(command, "id", deliveryId);
+            Add(command, "event", eventId);
+            Add(command, "now", now);
+            changed = await command.ExecuteNonQueryAsync(cancellationToken);
+        }, cancellationToken);
+        if (changed == 0)
+            return false;
+        await ExecuteAsync(EventStatusSql(_tables.Value), command =>
+        {
+            Add(command, "id", deliveryId);
+            Add(command, "now", now);
+        }, cancellationToken);
+        return true;
+    }
 
     /// <inheritdoc />
     public async Task<int> DeleteDeliveredBeforeAsync(DateTime before, CancellationToken cancellationToken = default)

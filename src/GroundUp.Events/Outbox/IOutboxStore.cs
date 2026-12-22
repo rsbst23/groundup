@@ -37,6 +37,23 @@ public interface IOutboxStore
     /// <summary>Unlocks a delivery that was not attempted (the app is stopping), so another worker takes it at once.</summary>
     Task ReleaseAsync(Guid deliveryId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// A list of events for the Events page: <paramref name="filter"/>'s filters and sort (fields <c>type</c>,
+    /// <c>status</c>, <c>recordType</c>, <c>recordId</c>, <c>recordLabel</c>, <c>occurredAt</c>, <c>correlationId</c>,
+    /// <c>userId</c>; newest first by default), only <paramref name="tenantId"/>'s events when it is set, at most the
+    /// first <paramref name="take"/> rows, with the count of all that match. Paging across outboxes is the caller's.
+    /// </summary>
+    Task<(IReadOnlyList<OutboxEventDto> Rows, int Total)> ListAsync(GroundUp.Core.Models.FilterParams filter, Guid? tenantId, int take, CancellationToken cancellationToken = default);
+
+    /// <summary>One event with its content and deliveries, or null when this outbox does not hold it.</summary>
+    Task<OutboxEventDetailDto?> GetAsync(Guid eventId, CancellationToken cancellationToken = default);
+
+    /// <summary>A Failed delivery of the event back to Waiting, due now, with its attempts reset; false when it is not Failed.</summary>
+    Task<bool> RetryAsync(Guid eventId, Guid deliveryId, DateTime now, CancellationToken cancellationToken = default);
+
+    /// <summary>A Failed delivery of the event marked Dismissed (the event can then be Delivered); false when it is not Failed.</summary>
+    Task<bool> DismissAsync(Guid eventId, Guid deliveryId, DateTime now, CancellationToken cancellationToken = default);
+
     /// <summary>Deletes Delivered events completed before <paramref name="before"/>, with their deliveries; returns how many.</summary>
     Task<int> DeleteDeliveredBeforeAsync(DateTime before, CancellationToken cancellationToken = default);
 }
