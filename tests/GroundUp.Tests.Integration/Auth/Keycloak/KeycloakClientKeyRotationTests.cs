@@ -343,7 +343,7 @@ public sealed class KeycloakClientKeyRotationTests : IClassFixture<AuthPostgresF
         return new ClientKeyRotator(
             new ClientKeyRepository(context, detector),
             _organizations,
-            new AuthDbContextUnitOfWork(context, detector, NullLogger<AuthDbContextUnitOfWork>.Instance),
+            new AuthDbContextUnitOfWork(context, detector, new GroundUp.Data.Postgres.Outbox.PostgresOutboxStore<AuthDbContext>(context, new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), false), NullLogger<AuthDbContextUnitOfWork>.Instance),
             _settings,
             [_provider],
             _authOptions,

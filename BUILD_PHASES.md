@@ -860,7 +860,7 @@ GU-92 (issues, done 2026-12-21; spec `.kiro/specs/phase-10s-issues/`): the sampl
 
 GU-123 (logging and telemetry, done: PRs #128 and #129; spec `.kiro/specs/phase-10u-observability/`): structured logging and tracing before the enterprise flows. Code logs through `ILogger<T>`; Serilog is the provider, set up only in a new optional package `GroundUp.Observability` with OpenTelemetry traces (ASP.NET Core, HttpClient, Npgsql, GroundUp's events and background runs) and the built-in metrics, exported over OTLP. `ICorrelationContext` in Core; every log line carries the correlation ID, trace ID, tenant, user and scope of its own request (two tabs never mix). No emails, names or tokens in logs, and no query strings in request logs or spans (the sign-in callback's `code`, Keycloak's `?email=`). The sample sends everything to an Aspire Dashboard container in development and writes a JSON log file there that can be searched by correlation ID. TESTING.md Part 15 "Logs and traces" (Sample data and Diagnostics move to 16 and 17; GU-69 then took Part 16, and they are 17 and 18). No `ILoggingService`: `ILogger<T>` is the swappable layer.
 
-**Order agreed with Rob (2026-12-17), up to closing authentication:** GU-92A (the Issue and its API) → GU-92C (the list on `ListTable`, the slide-out panel, the full page, Create) → GU-123 (logging and telemetry, before the riskiest flow) → GU-69 enterprise organizations, a realm per customer, in three parts (creating one with its realm and first admin; sign-in on its host, the join policy and enterprise invitations; TESTING.md, e2e and an enterprise organization using Project Tracker on its subdomain) → GU-74 and GU-75 (email verification at sign-up: whether the app checks `email_verified`, and a sign-up that finishes late) → GU-84 (auth flow diagrams, `docs/auth-flows.md`) → Phase 10 (GU-9) Done. Moved out of Phase 10 at its close (Rob, 2026-12-20): GU-64 to Notifications (GU-44); GU-79 and GU-80 to a new Phase 26, API Access (GU-152); GU-83 to the Settings module (GU-7); GU-107 to Phase 25 (GU-57), with GU-76. Then GU-92B (column filters), GU-92D (My issues), GU-125 outbox and GU-39 Audit, Notifications with Background jobs (GU-44, GU-45), GU-47 Caching. Foundation stories that each come with a small sample feature: GU-123 to GU-128, and reminders GU-129 to GU-138. Framework pieces are built as Project Tracker needs them, never all up front.
+**Order agreed with Rob (2026-12-17), up to closing authentication:** GU-92A (the Issue and its API) → GU-92C (the list on `ListTable`, the slide-out panel, the full page, Create) → GU-123 (logging and telemetry, before the riskiest flow) → GU-69 enterprise organizations, a realm per customer, in three parts (creating one with its realm and first admin; sign-in on its host, the join policy and enterprise invitations; TESTING.md, e2e and an enterprise organization using Project Tracker on its subdomain) → GU-74 and GU-75 (email verification at sign-up: whether the app checks `email_verified`, and a sign-up that finishes late) → GU-84 (auth flow diagrams, `docs/auth-flows.md`) → Phase 10 (GU-9) Done. Moved out of Phase 10 at its close (Rob, 2026-12-20): GU-64 to Notifications (GU-44); GU-79 and GU-80 to a new Phase 26, API Access (GU-152); GU-83 to the Settings module (GU-7); GU-107 to Phase 25 (GU-57), with GU-76. Then GU-92B (column filters), GU-92D (My issues), GU-125 outbox and GU-39 Audit (Phase 11, in progress since 2026-12-21; events demoable: an Events page and issue History), Notifications with Background jobs (GU-44, GU-45), GU-47 Caching. Foundation stories that each come with a small sample feature: GU-123 to GU-128, and reminders GU-129 to GU-138. Framework pieces are built as Project Tracker needs them, never all up front.
 Verification: per story; for the phase, a person signs up, creates a project and issues, invites a teammate, and an enterprise organization does the same on its subdomain.
 
 #### Phase 10e — Enterprise organizations: a realm per customer, first admin, sign-in on the organization's host (GU-69)
@@ -936,30 +936,35 @@ git commit -m "Phase 10: Keycloak integration and auth flows (10a–10e)"
 ## Phase 11: Audit Module
 
 ### Goal
-Build the audit system with both event-driven and manual audit logging.
+Events that are never lost, and an audit trail built on them. Events must be demoable in the GroundUp presentation: that they are fired and that something responds (backlog review with Rob, 2026-12-21). Not on the day each story closes; once both are done.
 
 ### What to Build
-- AuditLog entity and DTOs
-- Event handlers subscribing to EntityCreated/Updated/Deleted events
-- IAuditService with LogAsync for manual entries
-- [Audited] attribute for entity opt-in
-- Audit data layer (same or separate DB)
-- Audit query endpoints (search by entity, user, tenant, date range, correlation ID)
+**GU-125, the transactional outbox (first):**
+- Events written in the same transaction as the change (an outbox table), delivered by a background worker, retried, marked done; listeners idempotent by event id. The in-process bus first; the distributed bus (Phase 23) reuses it.
+- `EntityUpdatedEvent` carries the changed fields (name, old value, new value).
+- Project Tracker: an **Events** page (type, record, who, when, status Waiting/Delivered/Failed, attempts, each listener's result). Organization admins see their organization's events, a system admin all of them; the full content is shown to admins (sample data).
+- Dev tools switches, Development only: pause delivery; make a listener fail the next N times.
 
-### Manual Verification
-1. Enable auditing on TodoItem with [Audited]
-2. Create/Update/Delete a todo item via Swagger
-3. Query audit logs → should show all changes with old/new values and correlation ID
-4. Call IAuditService.LogAsync for a custom event
-5. Query audit logs → should include the manual entry
+**GU-39, the audit module (second):**
+- AuditLog entity and DTOs; listeners for EntityCreated/Updated/Deleted, delivered through the outbox; `IAuditService.LogAsync` for manual entries; an opt-in per entity; the audit data layer (same database, or its own connection string); query endpoints (entity, user, tenant, date range, correlation ID).
+- Project Tracker: **History** on each issue ("Erin changed Priority from High to Lowest"), and an **Audit log** page for organization admins on `ListTable` with column filters, manual entries included.
+
+**Later, its own story:** GU-155, live refresh of open pages when issues change (Project Tracker epic GU-114).
+
+### Manual Verification (the demo, once both are done)
+1. Change an issue. **Events** shows its event Delivered, with the Audit listener's result; the issue's **History** shows the change with old and new values.
+2. Dev tools: pause delivery. Change the issue again: it is saved, its event is Waiting and History has no new line. Resume: the event is Delivered once and the line appears.
+3. Dev tools: make the Audit listener fail twice. Change the issue: Events shows two failed attempts, then Delivered; History has one line, not three.
+4. A manual entry (for example removing a member) appears in the **Audit log**, filterable by who, record, date and correlation ID.
 
 ### Success Criteria
-- [ ] Automatic audit logging for [Audited] entities
+- [ ] No event lost when the process stops between the save and the delivery; none delivered twice to a listener
+- [ ] Automatic audit logging for audited entities, with old and new values
 - [ ] Manual audit entries via IAuditService
 - [ ] Audit logs include: who, what, when, old values, new values, correlation ID
 - [ ] Audit log queries work
 - [ ] Audit failures don't block business operations
-
+- [ ] The demo above runs in TESTING.md and e2e
 ### Commit
 ```powershell
 git add -A

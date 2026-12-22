@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using FluentAssertions;
 using GroundUp.Auth.Core.Entities;
 using GroundUp.Auth.Core.Enums;
@@ -120,7 +121,7 @@ public sealed class ClientKeyRotationRaceTests : AuthIntegrationTestBase, IAsync
         return new ClientKeyRotator(
             new ClientKeyRepository(context, detector),
             new EnterpriseOrganizationRepository(context, detector),
-            new AuthDbContextUnitOfWork(context, detector, NullLogger<AuthDbContextUnitOfWork>.Instance),
+            new AuthDbContextUnitOfWork(context, detector, new GroundUp.Data.Postgres.Outbox.PostgresOutboxStore<AuthDbContext>(context, new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), false), NullLogger<AuthDbContextUnitOfWork>.Instance),
             _settings,
             [_provider],
             options,

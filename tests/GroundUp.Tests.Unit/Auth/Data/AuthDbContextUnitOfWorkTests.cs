@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using FluentAssertions;
 using GroundUp.Auth.Data.Postgres;
 using GroundUp.Data.Abstractions;
@@ -25,7 +26,7 @@ public sealed class AuthDbContextUnitOfWorkTests : IDisposable
         _context = new AuthDbContext(options);
         _context.Database.OpenConnection();
         _context.Database.EnsureCreated();
-        _sut = new AuthDbContextUnitOfWork(_context, _detector, NullLogger<AuthDbContextUnitOfWork>.Instance);
+        _sut = new AuthDbContextUnitOfWork(_context, _detector, new GroundUp.Data.Postgres.Outbox.PostgresOutboxStore<AuthDbContext>(_context, new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), false), NullLogger<AuthDbContextUnitOfWork>.Instance);
     }
 
     public void Dispose() => _context.Dispose();

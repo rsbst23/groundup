@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using FluentAssertions;
 using GroundUp.Auth.Core;
 using GroundUp.Auth.Core.Dtos;
@@ -213,7 +214,7 @@ public sealed class MemberManagementServiceIntegrationTests : AuthIntegrationTes
         var roles = new RoleRepository(context, tenantContext, TestLevels.Auth);
         var memberships = new MembershipRepository(context, new MembershipTreeQuery(context));
         var permissions = TestPermissionServices.Create(context, userRoles, currentTenantId, cache);
-        var unitOfWork = new AuthDbContextUnitOfWork(context, new PostgresUniqueConstraintDetector(), NullLogger<AuthDbContextUnitOfWork>.Instance);
+        var unitOfWork = new AuthDbContextUnitOfWork(context, new PostgresUniqueConstraintDetector(), new GroundUp.Data.Postgres.Outbox.PostgresOutboxStore<AuthDbContext>(context, new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), false), NullLogger<AuthDbContextUnitOfWork>.Instance);
         var revoker = new ScopeAccessRevoker(new InMemoryTokenRevocationStore(TimeProvider.System), cache, NullLogger<ScopeAccessRevoker>.Instance);
 
         return new MemberManagementService(

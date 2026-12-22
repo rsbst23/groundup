@@ -8,6 +8,7 @@ using GroundUp.Core.Abstractions;
 using GroundUp.Data.Abstractions;
 using GroundUp.Data.Postgres;
 using GroundUp.Data.Postgres.Interceptors;
+using GroundUp.Data.Postgres.Outbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -134,6 +135,9 @@ public static class AuthServiceCollectionExtensions
 
         // Unit of Work for transactional operations (e.g., NewOrganizationFlowHandler)
         services.AddScoped<IUnitOfWork, AuthDbContextUnitOfWork>();
+
+        // GU-125: auth's outbox (AuthOutboxEvents); a transaction above stores its events there
+        services.AddGroundUpOutboxStore<AuthDbContext>(isDefault: false);
 
         // Provider-specific error detection, used by repositories that react to duplicates
         services.TryAddSingleton<IUniqueConstraintDetector, PostgresUniqueConstraintDetector>();
