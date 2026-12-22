@@ -17,7 +17,7 @@ The story of Phase 12 (GU-11). Role-based access control on the data: which reco
 | D4 | **One access key per secured record:** its container's id, its own id (single-record grants), or empty. |
 | D5 | **Nested containers:** a grant covers the containers inside; one lower down can be restricted further. **Deny wins** across a person's roles and down the tree; below a Deny nothing allows again. |
 | D6 | **Effective grants are stored** per securable item (its own and inherited grants). They hold policy ids, not permissions: a policy edit needs no recompute. |
-| D7 | **Recompute: a switch.** Immediate (in the same database write as the change) or Deferred (changes wait; an admin applies them together). |
+| D7 | **Recompute: a switch.** Immediate (in the same database write as the change) or Deferred (changes wait; an admin applies them together, in the background so the site is not slowed). Where Apply runs is settled by the performance test: on the outbox worker if a large recompute takes seconds (its lease is 5 minutes and a long delivery holds up the others); otherwise Deferred waits for background jobs (GU-45). |
 | D8 | **Modes per secured type:** Off, Implied (visible unless denied), Explicit (needs an Allow). Set at setup, changeable per scope through settings. Records without an access key are visible; an Explicit option hides them. |
 | D9 | **No bypass:** a built-in Admin and a System Admin see restricted records only through a grant; giving themselves one is audited. |
 | D10 | **Not found:** a record a person may not read is not found (404), so its existence is not revealed. |
@@ -29,6 +29,8 @@ The story of Phase 12 (GU-11). Role-based access control on the data: which reco
 | D16 | **A performance test first:** a console project, run by hand against a Testcontainers Postgres, not in the CI suites; its results are recorded here and settle the query shape. |
 | D17 | **Projects:** `GroundUp.Security.Core`, `GroundUp.Security`, `GroundUp.Security.Data.Postgres`, `GroundUp.Security.Api`. |
 | D18 | **Two parts:** 40A the framework (with the performance test first); 40B the sample (Areas). |
+| D19 | **The app names its containers.** "Container" is the framework's word; an app calls them what fits (Discover: levels; Project Tracker: areas, or boards). The app gives each container type a display name, used in GroundUp's messages, events and audit entries. |
+| D20 | **Performance targets** (Rob: the recommendation, to revisit with real numbers): a first page of 50 with its count under 200 ms at 10 million records, a fetch by id under 20 ms, a set-based check on 100,000 records under 1 s. |
 
 ## Requirements
 ### Requirement 1: Performance test (first)
@@ -39,7 +41,7 @@ The story of Phase 12 (GU-11). Role-based access control on the data: which reco
 
 ### Requirement 2: Setup
 1. `AddGroundUpSecurity(security => ...)` registers the module. `security.Secure<TEntity>(...)` marks a type as secured, naming its read, update and delete permissions, its default mode and its default recompute.
-2. `security.Container<TEntity>()` names a container type; the entity implements the container interface (id, parent id, scope).
+2. `security.Container<TEntity>(...)` names a container type with its display name, singular and plural, as resource strings (D19); the entity implements the container interface (id, parent id, scope).
 3. A secured entity implements the secured-record interface: its scope id and its access key.
 4. A database context applies the module's model (`{Module}AccessGrants`, `{Module}EffectiveGrants`) with one call; several contexts in one app may each apply it.
 
@@ -57,7 +59,7 @@ The story of Phase 12 (GU-11). Role-based access control on the data: which reco
 
 ### Requirement 5: Recompute
 1. **Immediate:** a grant, revoke or move recomputes in the same database write; it takes effect on the next request.
-2. **Deferred:** changes are saved and wait; the item shows they are pending; **Apply** recomputes them together, in the background (a durable outbox listener), with its status (pending, applying, applied). Until then the old effective grants apply.
+2. **Deferred:** changes are saved and wait; the item shows they are pending; **Apply** recomputes them together in the background, with its status (pending, applying, applied). Until then the old effective grants apply. It runs on the outbox worker if the performance test shows a large recompute takes seconds; otherwise Deferred is offered once background jobs exist (GU-45) (D7).
 3. The default is set at setup per secured type and can be changed per scope through settings.
 
 ### Requirement 6: Access resolution
@@ -97,5 +99,5 @@ The story of Phase 12 (GU-11). Role-based access control on the data: which reco
 3. The architecture tests keep the layer rules: repositories reach access only through the Core interface.
 
 ## Open questions for the design
-1. Performance targets: for example a first page with its count under 200 ms at 10 million records (counting millions of rows is slow with or without security; an estimated count may be needed).
-2. The names: "container", "access key", "effective grants", and the permission keys for reading and managing grants.
+1. The permission keys for reading and managing grants (GU-118 convention; no app words such as "project").
+2. If the 200 ms target cannot be met because of the count itself (counting millions of rows is slow with or without security), whether a list may show an estimated count.
