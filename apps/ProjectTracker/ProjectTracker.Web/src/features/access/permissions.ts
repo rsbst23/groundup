@@ -41,6 +41,7 @@ export const PermissionKeys = {
   SettingsBelowDelete: 'settings.below.delete',
   EventsRead: 'events.read',
   EventsRetry: 'events.retry',
+  AuditRead: 'audit.read',
 } as const;
 
 /**

@@ -116,6 +116,7 @@ public static class AuthServiceCollectionExtensions
         services.AddPermissionDefinitions<AuthPermissionDefinitions>();
         services.AddPermissionDefinitions<SettingsPermissionDefinitions>();
         services.AddPermissionDefinitions<EventsPermissionDefinitions>();
+        services.AddPermissionDefinitions<AuditPermissionDefinitions>();
         services.AddHostedService<PermissionCatalogStartupValidator>();
         // Roles an application defines in code (GU-113): none unless it registers a provider
         services.AddBuiltInRoleCatalog();

@@ -33,6 +33,10 @@ public sealed class LayerRulesTests
         ["GroundUp.Auth.Api"] = Layer.Api,
         ["GroundUp.Auth.Keycloak"] = Layer.IdentityProvider,
         ["GroundUp.Observability"] = Layer.Observability,
+        ["GroundUp.Audit.Core"] = Layer.ModuleCore,
+        ["GroundUp.Audit.Data.Postgres"] = Layer.DataProvider,
+        ["GroundUp.Audit"] = Layer.Services,
+        ["GroundUp.Audit.Api"] = Layer.Api,
     };
 
     private static readonly string[] NotProduction = ["GroundUp.Tests.Common", "GroundUp.Auth.Tests.Common"];
