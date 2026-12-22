@@ -1,3 +1,4 @@
+using FluentAssertions;
 using GroundUp.Core.Entities;
 using GroundUp.Data.Abstractions;
 using GroundUp.Data.Postgres;
@@ -34,6 +35,35 @@ public sealed class MigrationStartupHostedServiceTests : IDisposable
     public void Dispose()
     {
         _serviceProvider.Dispose();
+    }
+
+    [Fact]
+    public async Task StartAsync_RunsEveryMigrator_InRegistrationOrder()
+    {
+        // GU-39: a module with its own context (the audit module) registers a migrator of its own
+        var order = new List<string>();
+        var app = Substitute.For<IDatabaseMigrator>();
+        app.MigrateAsync(Arg.Any<CancellationToken>()).Returns(_ => { order.Add("app"); return Task.CompletedTask; });
+        var audit = Substitute.For<IDatabaseMigrator>();
+        audit.MigrateAsync(Arg.Any<CancellationToken>()).Returns(_ => { order.Add("audit"); return Task.CompletedTask; });
+        var services = new ServiceCollection();
+        services.AddScoped(_ => app);
+        services.AddScoped(_ => audit);
+        using var provider = services.BuildServiceProvider();
+
+        await new MigrationStartupHostedService(provider, _logger).StartAsync(CancellationToken.None);
+
+        order.Should().Equal("app", "audit");
+    }
+
+    [Fact]
+    public async Task StartAsync_WithoutAMigrator_Fails()
+    {
+        using var provider = new ServiceCollection().BuildServiceProvider();
+
+        var start = () => new MigrationStartupHostedService(provider, _logger).StartAsync(CancellationToken.None);
+
+        await start.Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]

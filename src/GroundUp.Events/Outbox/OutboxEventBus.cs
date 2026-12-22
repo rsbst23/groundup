@@ -93,10 +93,13 @@ public sealed class OutboxEventBus : IEventBus
         => _registry.HasListeners(eventType)
            || (_options.Store == OutboxStoring.All && !_options.IsSkipped(eventType));
 
-    private Task RunImmediateAsync<T>(T @event, string eventName, CancellationToken cancellationToken) where T : IEvent
-        => EventHandlerInvoker.RunAsync(
+    private async Task RunImmediateAsync<T>(T @event, string eventName, CancellationToken cancellationToken) where T : IEvent
+    {
+        using var delivery = EventDelivery.Begin(EventPublisherIdentity.Of(@event, _serviceProvider));
+        await EventHandlerInvoker.RunAsync(
             _serviceProvider.GetServices<IEventHandler<T>>(), eventName, @event,
             handler => handler.HandleAsync(@event, cancellationToken), _logger);
+    }
 
     private IOutboxStore DefaultStore()
         => _serviceProvider.GetServices<IOutboxStore>().FirstOrDefault(store => store.IsDefault)
@@ -105,23 +108,20 @@ public sealed class OutboxEventBus : IEventBus
 
     private OutboxEventRecord RecordOf<T>(T @event) where T : IEvent
     {
-        var tenantId = @event.TenantId ?? NonEmpty(_serviceProvider.GetService<ITenantContext>()?.TenantId);
-        var userId = @event.UserId ?? NonEmpty(_serviceProvider.GetService<ICurrentUser>()?.UserId) ?? AmbientIdentity.UserId;
+        var who = EventPublisherIdentity.Of(@event, _serviceProvider);
         var entity = @event as IEntityEvent;
         return new OutboxEventRecord(
             @event.EventId,
             EventTypeNames.Of(typeof(T)),
-            tenantId,
-            userId,
-            // The registered context, else the framework's async-local one (a host without the API module)
-            (_serviceProvider.GetService<ICorrelationContext>() ?? new CorrelationContext()).CorrelationId,
+            who.TenantId,
+            who.UserId,
+            who.CorrelationId,
             Activity.Current?.Id,
-            @event.OccurredAt.Kind == DateTimeKind.Utc ? @event.OccurredAt : @event.OccurredAt.ToUniversalTime(),
+            who.OccurredAt,
             entity?.RecordType,
             entity?.RecordId,
             entity?.RecordLabel,
-            JsonSerializer.Serialize(@event, typeof(T), EventJson.Options));
+            JsonSerializer.Serialize(@event, typeof(T), EventJson.Options),
+            who.UserName);
     }
-
-    private static Guid? NonEmpty(Guid? id) => id is { } value && value != Guid.Empty ? value : null;
 }

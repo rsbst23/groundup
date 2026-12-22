@@ -78,7 +78,7 @@ public sealed class PostgresOutboxStore<TContext> : IOutboxStore where TContext 
             FROM due, {t.Events} e
             WHERE d."Id" = due."Id" AND e."Id" = d."EventId"
             RETURNING d."Id", d."EventId", d."Listener", d."Attempts", e."Type", e."TenantId", e."UserId",
-                      e."CorrelationId", e."TraceParent", e."Content"::text
+                      e."CorrelationId", e."TraceParent", e."Content"::text, e."UserName", e."OccurredAt"
             """;
         var claims = new List<OutboxClaim>();
         await WithCommandAsync(_context, sql, async command =>
@@ -99,7 +99,9 @@ public sealed class PostgresOutboxStore<TContext> : IOutboxStore where TContext 
                     reader.IsDBNull(6) ? null : reader.GetGuid(6),
                     reader.IsDBNull(7) ? null : reader.GetString(7),
                     reader.IsDBNull(8) ? null : reader.GetString(8),
-                    reader.GetString(9)));
+                    reader.GetString(9),
+                    reader.IsDBNull(10) ? null : reader.GetString(10),
+                    DateTime.SpecifyKind(reader.GetDateTime(11), DateTimeKind.Utc)));
             }
         }, cancellationToken);
         return claims;
@@ -179,7 +181,7 @@ public sealed class PostgresOutboxStore<TContext> : IOutboxStore where TContext 
             .Take(Math.Max(0, take))
             .Select(e => new OutboxEventDto(
                 e.Id, module, e.Type, e.TenantId, e.UserId, e.CorrelationId, e.OccurredAt, e.RecordType, e.RecordId,
-                e.RecordLabel, e.Status, e.CompletedAt, e.Deliveries.Count, e.Deliveries.Sum(d => d.Attempts)))
+                e.RecordLabel, e.Status, e.CompletedAt, e.Deliveries.Count, e.Deliveries.Sum(d => d.Attempts), e.UserName))
             .ToListAsync(cancellationToken);
         return (rows, total);
     }
@@ -196,7 +198,7 @@ public sealed class PostgresOutboxStore<TContext> : IOutboxStore where TContext 
         return new OutboxEventDetailDto(
             new OutboxEventDto(found.Id, Module, found.Type, found.TenantId, found.UserId, found.CorrelationId, found.OccurredAt,
                 found.RecordType, found.RecordId, found.RecordLabel, found.Status, found.CompletedAt,
-                found.Deliveries.Count, found.Deliveries.Sum(d => d.Attempts)),
+                found.Deliveries.Count, found.Deliveries.Sum(d => d.Attempts), found.UserName),
             content.RootElement.Clone(),
             found.Deliveries
                 .OrderBy(d => d.Listener, StringComparer.Ordinal)
@@ -275,9 +277,9 @@ public sealed class PostgresOutboxStore<TContext> : IOutboxStore where TContext 
         var t = Tables.Of(context);
         var delivered = listeners.Count == 0;
         await WithCommandAsync(context, $"""
-            INSERT INTO {t.Events} ("Id", "Type", "TenantId", "UserId", "CorrelationId", "TraceParent", "OccurredAt",
+            INSERT INTO {t.Events} ("Id", "Type", "TenantId", "UserId", "UserName", "CorrelationId", "TraceParent", "OccurredAt",
                                     "RecordType", "RecordId", "RecordLabel", "Content", "Status", "CompletedAt")
-            VALUES (@id, @type, @tenant, @user, @correlation, @trace, @occurred, @recordType, @recordId, @recordLabel,
+            VALUES (@id, @type, @tenant, @user, @userName, @correlation, @trace, @occurred, @recordType, @recordId, @recordLabel,
                     @content, @status, @completed)
             """, async command =>
         {
@@ -285,6 +287,7 @@ public sealed class PostgresOutboxStore<TContext> : IOutboxStore where TContext 
             Add(command, "type", e.Type);
             Add(command, "tenant", e.TenantId, NpgsqlDbType.Uuid);
             Add(command, "user", e.UserId, NpgsqlDbType.Uuid);
+            Add(command, "userName", e.UserName, NpgsqlDbType.Text);
             Add(command, "correlation", e.CorrelationId, NpgsqlDbType.Text);
             Add(command, "trace", e.TraceParent, NpgsqlDbType.Text);
             Add(command, "occurred", e.OccurredAt);

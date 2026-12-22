@@ -48,6 +48,7 @@ public sealed class OutboxEventBusTests
         services.AddSingleton(tenant);
         var user = Substitute.For<ICurrentUser>();
         user.UserId.Returns(_userId);
+        user.DisplayName.Returns("Dana Admin");
         services.AddSingleton(user);
         var provider = services.BuildServiceProvider();
         var scope = provider.CreateScope();
@@ -96,6 +97,38 @@ public sealed class OutboxEventBusTests
 
         content.Should().Contain("\"entity\":{").And.Contain("\"recordLabel\":\"W-1\"").And.NotContain("recordType");
         JsonSerializer.Deserialize<EntityCreatedEvent<WidgetDto>>(content!, EventJson.Options).Should().Be(created);
+    }
+
+    [Fact]
+    public async Task Publish_StoresTheSignedInUsersName_ButNotForAnotherUser()
+    {
+        // GU-39: the name as it was at the change, never guessed for someone else
+        var (bus, _) = Create();
+
+        await bus.PublishAsync(Created());
+        await bus.PublishAsync(Created() with { UserId = Guid.NewGuid() });
+
+        await _store.Received(1).WriteAsync(Arg.Is<OutboxEventRecord>(r => r.UserId == _userId && r.UserName == "Dana Admin"),
+            Arg.Any<IReadOnlyList<string>>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+        await _store.Received(1).WriteAsync(Arg.Is<OutboxEventRecord>(r => r.UserId != _userId && r.UserName == null),
+            Arg.Any<IReadOnlyList<string>>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Publish_TheImmediateListenersSeeTheEventsDelivery()
+    {
+        var (bus, _) = Create();
+        EventDeliveryInfo? seen = null;
+        _immediate.HandleAsync(default!, default).ReturnsForAnyArgs(_ => { seen = EventDelivery.Current; return Task.CompletedTask; });
+        var created = Created();
+
+        await bus.PublishAsync(created);
+
+        seen.Should().NotBeNull();
+        seen!.EventId.Should().Be(created.EventId);
+        seen.UserName.Should().Be("Dana Admin");
+        seen.TenantId.Should().Be(_tenantId);
+        EventDelivery.Current.Should().BeNull();
     }
 
     [Fact]

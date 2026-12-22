@@ -20,6 +20,9 @@ public sealed class OutboxEvent
     /// <summary>Who caused it, or null.</summary>
     public Guid? UserId { get; set; }
 
+    /// <summary>Who caused it, by name at the time (GU-39), or null.</summary>
+    public string? UserName { get; set; }
+
     /// <summary>The correlation ID of the request or run that published it.</summary>
     public string? CorrelationId { get; set; }
 

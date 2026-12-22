@@ -19,12 +19,12 @@ public sealed class EventsServiceTests
     private static readonly DateTime T0 = new(2026, 12, 21, 12, 0, 0, DateTimeKind.Utc);
     private readonly IOutboxStore _app = Substitute.For<IOutboxStore>();
     private readonly IOutboxStore _auth = Substitute.For<IOutboxStore>();
-    private readonly IEventsAuthorizer _authorizer = Substitute.For<IEventsAuthorizer>();
+    private readonly IScopeWideAuthorizer _authorizer = Substitute.For<IScopeWideAuthorizer>();
     private readonly Guid _tenant = Guid.NewGuid();
 
     public EventsServiceTests()
     {
-        _authorizer.AccessAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(EventsAccess.Everything);
+        _authorizer.AccessAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(ScopeWideAccess.Everything);
     }
 
     private EventsService Create(OutboxSignal? signal = null)
@@ -74,7 +74,7 @@ public sealed class EventsServiceTests
     [Fact]
     public async Task List_ForAnOrganization_AsksEachOutboxForItsEventsOnly()
     {
-        _authorizer.AccessAsync(EventsPermissionKeys.Read, Arg.Any<CancellationToken>()).Returns(EventsAccess.Of(_tenant));
+        _authorizer.AccessAsync(EventsPermissionKeys.Read, Arg.Any<CancellationToken>()).Returns(ScopeWideAccess.Of(_tenant));
         Holds(_app);
         Holds(_auth);
 
@@ -87,7 +87,7 @@ public sealed class EventsServiceTests
     [Fact]
     public async Task List_WithoutReadAccess_IsEmpty_AndReadsNoOutbox()
     {
-        _authorizer.AccessAsync(EventsPermissionKeys.Read, Arg.Any<CancellationToken>()).Returns(EventsAccess.None);
+        _authorizer.AccessAsync(EventsPermissionKeys.Read, Arg.Any<CancellationToken>()).Returns(ScopeWideAccess.None);
 
         var page = await Create().ListAsync(new FilterParams());
 
@@ -99,7 +99,7 @@ public sealed class EventsServiceTests
     [Fact]
     public async Task Get_AnotherOrganizationsEvent_IsNotFound()
     {
-        _authorizer.AccessAsync(EventsPermissionKeys.Read, Arg.Any<CancellationToken>()).Returns(EventsAccess.Of(_tenant));
+        _authorizer.AccessAsync(EventsPermissionKeys.Read, Arg.Any<CancellationToken>()).Returns(ScopeWideAccess.Of(_tenant));
         var other = Event("App", 1, tenant: Guid.NewGuid());
         Detail(_app, other);
         var system = Event("App", 2) with { TenantId = null };
@@ -128,7 +128,7 @@ public sealed class EventsServiceTests
     [Fact]
     public async Task Retry_WithoutTheRetryKey_IsForbidden_AndChangesNothing()
     {
-        _authorizer.AccessAsync(EventsPermissionKeys.Retry, Arg.Any<CancellationToken>()).Returns(EventsAccess.None);
+        _authorizer.AccessAsync(EventsPermissionKeys.Retry, Arg.Any<CancellationToken>()).Returns(ScopeWideAccess.None);
         var @event = Event("App", 1);
         var delivery = Delivery();
         Detail(_app, @event, delivery);

@@ -20,8 +20,12 @@ public sealed class RecordingDurableListener : IDurableEventHandler<EntityCreate
 
     public Func<CancellationToken, Task>? Before { get; set; }
 
+    /// <summary>The delivery context during the last call.</summary>
+    public EventDeliveryInfo? Seen { get; private set; }
+
     public async Task HandleAsync(EntityCreatedEvent<WidgetDto> @event, CancellationToken cancellationToken = default)
     {
+        Seen = EventDelivery.Current;
         if (Before is not null)
             await Before(cancellationToken);
         if (Throw is not null)

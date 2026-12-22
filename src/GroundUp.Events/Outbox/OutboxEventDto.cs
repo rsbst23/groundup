@@ -15,6 +15,7 @@ namespace GroundUp.Events.Outbox;
 /// <param name="CompletedAt">When it became Delivered, or null.</param>
 /// <param name="Listeners">How many durable listeners it has.</param>
 /// <param name="Attempts">The delivery attempts so far, over all its listeners.</param>
+/// <param name="UserName">Who caused it, by name at the time (GU-39), or null.</param>
 public sealed record OutboxEventDto(
     Guid Id,
     string Module,
@@ -29,4 +30,5 @@ public sealed record OutboxEventDto(
     OutboxEventStatus Status,
     DateTime? CompletedAt,
     int Listeners,
-    int Attempts);
+    int Attempts,
+    string? UserName = null);

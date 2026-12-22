@@ -11,6 +11,8 @@ namespace GroundUp.Events.Outbox;
 /// <param name="CorrelationId">The event's correlation ID, or null.</param>
 /// <param name="TraceParent">The event's trace parent, or null.</param>
 /// <param name="Content">The event as JSON.</param>
+/// <param name="UserName">The event's user by name, or null (GU-39).</param>
+/// <param name="OccurredAt">When the event happened (UTC), or null.</param>
 public sealed record OutboxClaim(
     Guid DeliveryId,
     Guid EventId,
@@ -21,4 +23,6 @@ public sealed record OutboxClaim(
     Guid? UserId,
     string? CorrelationId,
     string? TraceParent,
-    string Content);
+    string Content,
+    string? UserName = null,
+    DateTime? OccurredAt = null);

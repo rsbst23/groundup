@@ -1,6 +1,6 @@
 using FluentAssertions;
 using GroundUp.Auth.Services;
-using GroundUp.Auth.Services.Events;
+using GroundUp.Auth.Services.Authorization;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Constants;
 using GroundUp.Core.Dtos.Scopes;
@@ -9,8 +9,8 @@ using NSubstitute;
 
 namespace GroundUp.Tests.Unit.Auth.Services;
 
-/// <summary><see cref="EventsAuthorizer"/> (GU-125): every event, one organization's, or none.</summary>
-public sealed class EventsAuthorizerTests
+/// <summary><see cref="ScopeWideAuthorizer"/> (GU-125): every event, one organization's, or none.</summary>
+public sealed class ScopeWideAuthorizerTests
 {
     private static readonly ScopeLevelDto System = new(Guid.NewGuid(), ScopeLevelKeys.System, "System", null, null, true, true, 0);
     private static readonly ScopeLevelDto Tenant = new(Guid.NewGuid(), ScopeLevelKeys.Tenant, "Tenant", null, System.Id, true, true, 1);
@@ -21,7 +21,7 @@ public sealed class EventsAuthorizerTests
     private readonly Guid _userId = Guid.NewGuid();
     private readonly Guid _tenantId = Guid.NewGuid();
 
-    public EventsAuthorizerTests()
+    public ScopeWideAuthorizerTests()
     {
         _user.UserId.Returns(_userId);
         _tenant.TenantId.Returns(_tenantId);
@@ -29,14 +29,14 @@ public sealed class EventsAuthorizerTests
         _levels.GetAsync(ScopeLevelKeys.Tenant, Arg.Any<CancellationToken>()).Returns(Tenant);
     }
 
-    private Task<EventsAccess> AccessAsync() => new EventsAuthorizer(_user, _tenant, _permissions, _levels).AccessAsync(EventsPermissionKeys.Read);
+    private Task<ScopeWideAccess> AccessAsync() => new ScopeWideAuthorizer(_user, _tenant, _permissions, _levels).AccessAsync(EventsPermissionKeys.Read);
 
     [Fact]
     public async Task ASystemAdmin_SeesEveryEvent()
     {
         _permissions.IsSystemAdminAsync(_userId, Arg.Any<CancellationToken>()).Returns(true);
 
-        (await AccessAsync()).Should().Be(EventsAccess.Everything);
+        (await AccessAsync()).Should().Be(ScopeWideAccess.Everything);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class EventsAuthorizerTests
     {
         _permissions.HasPermissionAtScopeAsync(_userId, EventsPermissionKeys.Read, new ScopeRef(System.Id, ScopeIds.System), Arg.Any<CancellationToken>()).Returns(true);
 
-        (await AccessAsync()).Should().Be(EventsAccess.Everything);
+        (await AccessAsync()).Should().Be(ScopeWideAccess.Everything);
     }
 
     [Fact]
@@ -52,14 +52,14 @@ public sealed class EventsAuthorizerTests
     {
         _permissions.HasPermissionAtScopeAsync(_userId, EventsPermissionKeys.Read, new ScopeRef(Tenant.Id, _tenantId), Arg.Any<CancellationToken>()).Returns(true);
 
-        (await AccessAsync()).Should().Be(EventsAccess.Of(_tenantId));
+        (await AccessAsync()).Should().Be(ScopeWideAccess.Of(_tenantId));
     }
 
     [Fact]
     public async Task WithoutTheKey_OrSignedOut_SeesNone()
     {
-        (await AccessAsync()).Should().Be(EventsAccess.None);
+        (await AccessAsync()).Should().Be(ScopeWideAccess.None);
         _user.UserId.Returns(Guid.Empty);
-        (await AccessAsync()).Should().Be(EventsAccess.None);
+        (await AccessAsync()).Should().Be(ScopeWideAccess.None);
     }
 }

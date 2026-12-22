@@ -4,14 +4,14 @@ Requirements and design approved (2026-12-22); the gap analysis is design §12. 
 
 ## PR 1 (39A-1): the events follow-up
 
-- [ ] 1. The user's name, the delivery context, the scope-wide check, every migrator
-  - [ ] 1.1 `UserName` on `OutboxEventRecord`, `OutboxClaim` and `OutboxEventDto`; `OutboxModel` column; the store writes and reads it; migrations (Project Tracker, auth, the test host)
-  - [ ] 1.2 `OutboxEventBus` captures the signed-in user's name (only when the event's user is them)
-  - [ ] 1.3 `IEventDeliveryContext` and `EventDelivery`: set by the worker around a delivery, and by the buses around request listeners
-  - [ ] 1.4 `IScopeWideAuthorizer` and `ScopeWideAccess` (renamed), the auth module's `ScopeWideAuthorizer`, `EventsService` on it
-  - [ ] 1.5 `MigrationStartupHostedService` runs every `IDatabaseMigrator` in order
-  - [ ] 1.6 The Events page shows `userName` (the member lookup removed)
-  - [ ] 1.7 Unit, integration and Vitest updates; all suites green; push
+- [x] 1. The user's name, the delivery context, the scope-wide check, every migrator
+  - [x] 1.1 `UserName` on `OutboxEventRecord`, `OutboxClaim` and `OutboxEventDto`; `OutboxModel` column; the store writes and reads it; migrations (Project Tracker, auth, the test host)
+  - [x] 1.2 `OutboxEventBus` captures the signed-in user's name (only when the event's user is them)
+  - [x] 1.3 `IEventDeliveryContext` and `EventDelivery`: set by the worker around a delivery, and by the buses around request listeners
+  - [x] 1.4 `IScopeWideAuthorizer` and `ScopeWideAccess` (renamed), the auth module's `ScopeWideAuthorizer`, `EventsService` on it
+  - [x] 1.5 `MigrationStartupHostedService` runs every `IDatabaseMigrator` in order
+  - [x] 1.6 The Events page shows `userName` (the member lookup removed)
+  - [x] 1.7 Unit, integration and Vitest updates; all suites green; push
   - **Stop: Rob reviews PR 1. Open the PR.**
 
 ## PR 2 (39A-2): the audit module

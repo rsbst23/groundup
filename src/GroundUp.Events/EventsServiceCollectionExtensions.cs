@@ -31,6 +31,7 @@ public static class EventsServiceCollectionExtensions
         configure?.Invoke(options);
 
         services.TryAddSingleton(new DurableListenerRegistry(services));
+        services.TryAddSingleton<IEventDeliveryContext, EventDeliveryContext>();
         if (!options.OutboxEnabled)
         {
             services.AddScoped<IEventBus, InProcessEventBus>();

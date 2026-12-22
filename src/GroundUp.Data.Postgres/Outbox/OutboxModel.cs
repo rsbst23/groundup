@@ -34,6 +34,7 @@ public static class OutboxModel
             builder.HasKey(e => e.Id);
             builder.Property(e => e.Id).ValueGeneratedNever();
             builder.Property(e => e.Type).HasMaxLength(500).IsRequired();
+            builder.Property(e => e.UserName).HasMaxLength(200);
             builder.Property(e => e.CorrelationId).HasMaxLength(100);
             builder.Property(e => e.TraceParent).HasMaxLength(100);
             builder.Property(e => e.RecordType).HasMaxLength(200);
