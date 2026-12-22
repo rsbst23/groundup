@@ -23,6 +23,9 @@ public sealed class DurableListenerRegistry
     public IReadOnlyList<Type> ListenersOf(Type eventType)
         => _snapshot.Value.Listeners.TryGetValue(eventType, out var listeners) ? listeners : [];
 
+    /// <summary>Every durable listener type, once each, in registration order (for a list of listeners, such as Dev tools).</summary>
+    public IReadOnlyList<Type> AllListeners => _snapshot.Value.Listeners.Values.SelectMany(l => l).Distinct().ToList();
+
     /// <summary>Whether <paramref name="eventType"/> has a durable listener.</summary>
     public bool HasListeners(Type eventType) => ListenersOf(eventType).Count > 0;
 

@@ -939,7 +939,7 @@ git commit -m "Phase 10: Keycloak integration and auth flows (10a–10e)"
 Events that are never lost, and an audit trail built on them. Events must be demoable in the GroundUp presentation: that they are fired and that something responds (backlog review with Rob, 2026-12-21). Not on the day each story closes; once both are done.
 
 ### What to Build
-**GU-125, the transactional outbox (first):**
+**GU-125, the transactional outbox (first; done 2026-12-22, PRs #156, #157 and the events page's PR; spec `.kiro/specs/phase-11a-outbox/`):**
 - Events written in the same transaction as the change (an outbox table), delivered by a background worker, retried, marked done; listeners idempotent by event id. The in-process bus first; the distributed bus (Phase 23) reuses it.
 - `EntityUpdatedEvent` carries the changed fields (name, old value, new value).
 - Project Tracker: an **Events** page (type, record, who, when, status Waiting/Delivered/Failed, attempts, each listener's result). Organization admins see their organization's events, a system admin all of them; the full content is shown to admins (sample data).
@@ -958,7 +958,7 @@ Events that are never lost, and an audit trail built on them. Events must be dem
 4. A manual entry (for example removing a member) appears in the **Audit log**, filterable by who, record, date and correlation ID.
 
 ### Success Criteria
-- [ ] No event lost when the process stops between the save and the delivery; none delivered twice to a listener
+- [x] No event lost when the process stops between the save and the delivery; none delivered twice to a listener (GU-125)
 - [ ] Automatic audit logging for audited entities, with old and new values
 - [ ] Manual audit entries via IAuditService
 - [ ] Audit logs include: who, what, when, old values, new values, correlation ID

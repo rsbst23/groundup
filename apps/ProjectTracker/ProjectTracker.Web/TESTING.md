@@ -1093,13 +1093,42 @@ After a database restored from an older backup, or a client changed by hand, the
 **Record the result** in `.kiro/specs/phase-10w-signed-client-authentication/tasks.md`, task 10.
 
 ---
-## Parts to Come
+## Part 18: Events (GU-125)
+
+When something changes, the app records an **event** ("Issue updated, WEB-12") in the same database write as the change, and a worker inside the API hands it to everything that responds to it, retrying one that fails. The **Events** page in the organization's administration lists them: when, what, which record, who, its status (**Waiting**, **Delivered**, **Failed**) and the attempts; clicking one shows its content and each listener's delivery. Organization admins see their organization's events, a System Admin every event. In Development, the sample's **assignment notice** responds to issue events: assigning an issue puts "WEB-12 was assigned to you" under **Notices** on the Mailbox page, and the **Dev tools** on the Events page pause delivery and make a listener fail. **Scripted:** `e2e/events.spec.ts` runs 18.1 to 18.3.
+
+**Prerequisites**
+- **Setup:** S0 (the API in Development); S1 as Dana with an organization; S3 a project. Dana is its Tenant Admin, so she holds `events.read` and `events.retry`.
+- **Starting mid-part:** each step creates its own issue; 18.2 and 18.3 leave delivery resumed and no failures planned.
+
+### 18.1 An event, and what responds to it (Dana)
+1. In the project, **Create issue**: title `First`, **Assignee** Dana, **Create**.
+2. **Administration** › **Events**. **Expected:** within a second or two a row **Issue created**, the issue's key, Dana, **Delivered**, attempts 0. (There is also a row for each change the organization made before, for example its roles.)
+3. Click the row. **Expected:** beside the list, the listener **IssueAssignedNotice** **Delivered**, and the content: the issue as created, with `"title": "First"`.
+4. Change the issue's priority and open its newest event, **Issue updated**. **Expected:** the content's `changes` lists `priority` with its old and new value.
+5. Open **Mailbox** (the gear's Developer section). **Expected:** under **Notices**: "{KEY}-1 was assigned to you: First".
+
+### 18.2 Paused delivery (Dana)
+1. On the Events page, **Dev tools** › **Pause delivery**. **Expected:** "Delivery is paused: new events wait."
+2. Create an issue `While paused` assigned to Dana. **Expected:** the issue is saved as usual; on the Events page its row is **Waiting**, and the Mailbox has no notice for it.
+3. **Resume delivery**. **Expected:** the row becomes **Delivered** and exactly one notice arrives.
+
+### 18.3 A listener that fails, retried (Dana)
+1. **Dev tools**: **Listener** IssueAssignedNotice, **Fail the next** `2`, **Make it fail**. **Expected:** the listener shows "(fails next 2)".
+2. Create an issue `Fails twice` assigned to Dana, open the Events page and its row. **Expected:** its listener shows **Waiting** with 1, then 2 attempts and the last error "Failed on purpose (Dev tools)"; after about 15 seconds (the retries wait 5, then 10 seconds) **Delivered**.
+3. **Expected:** the Mailbox has exactly one notice for it.
+
+A delivery that fails all its attempts (10 by default, over about 45 minutes of waits that double from 5 seconds) becomes **Failed**, and then the event shows **Retry** (try again now) and **Dismiss** (give up; the event counts as Delivered). The integration tests cover those (`IssueOutboxApiTests`, `OutboxPostgresTests`); there is no quick way to reach them by hand.
+
+**Record the result** in `.kiro/specs/phase-11a-outbox/tasks.md`, task 6.
+
+---## Parts to Come
 
 | Part | Story | Page |
 |---|---|---|
 | 4 | GU-88 | Setup wizard (placeholder above) |
-| 18 | (none yet) | Sample data: demo projects and issues for the walkthrough (GU-92 retired the old Customers, Orders and to-do items) |
-| 19 | GU-93 | Diagnostics (health and the event log; the page exists with the checks of Part 1) |
+| 19 | (none yet) | Sample data: demo projects and issues for the walkthrough (GU-92 retired the old Customers, Orders and to-do items) |
+| 20 | GU-93 | Diagnostics (health and the event log; the page exists with the checks of Part 1) |
 
 ---
 

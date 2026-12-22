@@ -38,15 +38,15 @@ Requirements and design approved (2026-12-21); the gap analysis is design §10. 
 
 ## PR 3 (125B): the sample
 
-- [ ] 5. The responder and Dev tools (API)
-  - [ ] 5.1 `IssueAssignedNotice` (created with an assignee, or `assigneeId` changed; one mail per event id), registered with the dev mailbox
-  - [ ] 5.2 Dev tools: `/api/dev/events` pause, resume, faults (`DevListenerFaults : IOutboxDeliveryFilter`)
-  - [ ] 5.3 Project Tracker integration tests (the mail once, paused, two faults then delivered)
-- [ ] 6. The Events page
-  - [ ] 6.1 `src/api/events.ts`, the event filters, `/{org}/admin/events` on `ListTable` with the event beside the list (content, listeners, Retry, Dismiss); the admin menu entry
-  - [ ] 6.2 The Dev tools panel (Development only)
-  - [ ] 6.3 Vitest; `e2e/events.spec.ts`; TESTING.md Part 18 "Events"
-  - [ ] 6.4 BUILD_PHASES.md: GU-125 done; tick this list
-  - [ ] 6.5 All suites green; push
+- [x] 5. The responder and Dev tools (API)
+  - [x] 5.1 `IssueAssignedNotice` (created with an assignee, or `assigneeId` changed; one mail per event id), registered with the dev mailbox
+  - [x] 5.2 Dev tools: `/api/dev/events` pause, resume, faults (`DevListenerFaults : IOutboxDeliveryFilter`)
+  - [x] 5.3 Project Tracker integration tests (the mail once, paused, two faults then delivered)
+- [x] 6. The Events page
+  - [x] 6.1 `src/api/events.ts`, the event filters, `/{org}/admin/events` on `ListTable` with the event beside the list (content, listeners, Retry, Dismiss); the admin menu entry
+  - [x] 6.2 The Dev tools panel (Development only)
+  - [x] 6.3 Vitest; `e2e/events.spec.ts`; TESTING.md Part 18 "Events"
+  - [x] 6.4 BUILD_PHASES.md: GU-125 done; tick this list
+  - [x] 6.5 All suites green; push
   - **Stop: Rob reviews PR 3. Open the PR.**
 - [ ] 7. After the merge: switch to main and pull; GU-125 to Done with a comment; GU-39 next

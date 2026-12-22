@@ -141,4 +141,10 @@ public static class PermissionKeysAuth
     /// </summary>
     public const string SettingsBelowDelete = SettingsPermissionKeys.BelowDelete;
 
+    /// <summary>See the stored events (GU-125, <c>events.read</c>): at an organization its events, at the system all of them.</summary>
+    public const string EventsRead = EventsPermissionKeys.Read;
+
+    /// <summary>Retry or dismiss a failed event delivery (GU-125, <c>events.retry</c>).</summary>
+    public const string EventsRetry = EventsPermissionKeys.Retry;
+
 }

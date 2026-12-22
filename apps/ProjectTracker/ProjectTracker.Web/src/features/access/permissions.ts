@@ -39,6 +39,8 @@ export const PermissionKeys = {
   SettingsBelowRead: 'settings.below.read',
   SettingsBelowUpdate: 'settings.below.update',
   SettingsBelowDelete: 'settings.below.delete',
+  EventsRead: 'events.read',
+  EventsRetry: 'events.retry',
 } as const;
 
 /**
