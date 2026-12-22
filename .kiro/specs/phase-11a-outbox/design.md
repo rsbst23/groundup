@@ -145,3 +145,19 @@ var changes = EntityChanges.Between(before, after, ignore: ["description"]);
 1. **125A-1 the outbox:** Events (durable listeners, the outbox bus, the scope, the dispatcher, the store interface), Data.Postgres (mapping, store, unit of work), auth's mapping and migration, the app migration in Project Tracker, unit and integration tests.
 2. **125A-2 using it:** changed fields; `SaveAndPublishAsync`; Project Tracker on the outbox; the events API, the authorizer and the keys; tests.
 3. **125B the sample:** the assignment notice, Dev tools, the Events page, TESTING.md Part 18, e2e; BUILD_PHASES.md.
+
+## 10. Gap analysis (after approval, 2026-12-21)
+
+Fixes applied to the design above by these points; each is a task.
+
+1. **Writing the row never saves anything else.** Adding the row to the context and calling `SaveChanges` would also save any other change the service has tracked but not saved. The store writes the event and its deliveries with an `INSERT` through the context's connection and transaction (provider SQL in `PostgresOutboxStore`), never through the change tracker. Outside a transaction it writes in a scope of its own.
+2. **The mapping is applied in code, not discovered.** `GroundUpDbContext` discovers its configurations from its assembly; the outbox needs the context's module name, so `GroundUpDbContext.OnModelCreating` calls `OutboxModel.Apply(modelBuilder, OutboxModule)` itself. `AuthDbContext` overrides `OnModelCreating` without the base's configurations, so it calls it too, with `Auth`.
+3. **Every context built on `GroundUpDbContext` gets the tables:** Project Tracker's migration, the test host's (`tests/GroundUp.Tests.Host`, `HostOutboxEvents`), auth's migration. Test contexts created with `EnsureCreated` get them without a migration.
+4. **The worker starts after the migrations.** It waits for `IHostApplicationLifetime.ApplicationStarted`, so it never reads a table the startup migration has not made yet.
+5. **Tests never sleep.** `IOutboxDispatcher.DeliverDueAsync()` runs one round (claim, deliver, record) and returns what it did; integration tests call it instead of waiting for the loop, and an option turns the loop off in test hosts (`RunInBackground = false`). Time comes from `TimeProvider`, so tests move the clock for retries and retention.
+6. **Stopping cleanly.** A delivery cancelled because the app is stopping is not counted as an attempt: its lock is cleared so another copy takes it at once.
+7. **A listener that no longer exists** (renamed or removed with deliveries waiting): the delivery is Failed with "unknown listener"; Dismiss clears it. A listener added later is not given old events (documented).
+8. **Order is not guaranteed** between events of the same record when one is retried; listeners that care (Audit's History) order by `OccurredAt` (documented on `IDurableEventHandler<T>`).
+9. **Personal data in stored events.** With `All`, auth's events are stored too (an invitation's email, a member's name). Only holders of `events.read` see them, who already see members; logs never include the content. Documented next to `OutboxStoring.All`.
+10. **Events without a tenant** (system events) are shown only to a system admin.
+11. **Filtering the stores.** The outbox rows are not `BaseEntity`; the store applies `FilterParams` with the framework's `ExpressionHelper` and a field map of its own, so the Events list filters and sorts like every list.
