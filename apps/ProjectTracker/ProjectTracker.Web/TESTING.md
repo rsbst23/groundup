@@ -1122,13 +1122,44 @@ A delivery that fails all its attempts (10 by default, over about 45 minutes of 
 
 **Record the result** in `.kiro/specs/phase-11a-outbox/tasks.md`, task 6.
 
----## Parts to Come
+---
+
+## Part 19: Audit (GU-39)
+
+The audit log answers "who changed what, and when". It responds to the same events as Part 18: for every issue and project that is created, changed or deleted, it keeps an entry with who did it, when, the record, and each field's old and new value. The app can also write its own entries for things that are not a field change; Project Tracker writes one when a project's key changes. Entries are kept forever unless the app sets a retention. An issue's **History** (in the issue's panel, after "Created by…") shows its entries as sentences, newest first. The **Audit log** page in the organization's administration lists every entry of the organization, and a System Admin's lists every entry; both need `audit.read`. **Scripted:** `e2e/audit.spec.ts` runs 19.1 to 19.3.
+
+**Prerequisites**
+- **Setup:** S0 (the API in Development); S1 as Dana with an organization; S3 a project. Dana is its Tenant Admin, so she holds `audit.read` and the events permissions of Part 18.
+- **Starting mid-part:** 19.1 creates its own issue; 19.2 leaves delivery resumed.
+
+### 19.1 History (Dana)
+1. In the project, **Create issue**: title `Audited`, **Create**. **Expected:** the issue opens beside the list; within a second or two its **History** shows "Dana created the issue".
+2. Set **Priority** to High and **Save**. **Expected:** a new line at the top: "Dana changed Priority from Medium to High", with the time.
+
+### 19.2 Paused delivery (Dana)
+1. **Administration** › **Events** › **Dev tools** › **Pause delivery**.
+2. Open the issue, set **Status** to In Progress and **Save**. **Expected:** the change is saved; its event is **Waiting** on the Events page; the History has no line for it yet.
+3. **Resume delivery** and open the issue again. **Expected:** within a second or two the History shows "Dana changed Status from To Do to In Progress".
+
+### 19.3 The Audit log (Dana)
+1. The project's **Settings** › **Details**: change **Key** to a new key and **Save details**. **Expected:** the address uses the new key.
+2. **Administration** › **Audit log**. **Expected:** a list of entries: when, who, what, which record, and a sentence; the creations and changes of 19.1 and 19.2 are there.
+3. Filter **Action** by `key-changed`. **Expected:** one row: "Dana changed the project key from {OLD} to {NEW}".
+4. Click the row. **Expected:** beside the list, the entry's details, with `"newKey": "{NEW}"` in its values and the correlation id of the request that made it.
+
+An entry keeps the person's name and the old and new values as they were at the time, so renaming someone later does not rewrite the past. The integration tests cover what each person may read, a redelivered event adding nothing, a manual entry rolled back with its change, and the retention (`AuditApiTests`, `AuditThroughOutboxTests`, `AuditPostgresTests`).
+
+**Record the result** in `.kiro/specs/phase-11b-audit/tasks.md`, task 5.
+
+---
+
+## Parts to Come
 
 | Part | Story | Page |
 |---|---|---|
 | 4 | GU-88 | Setup wizard (placeholder above) |
-| 19 | (none yet) | Sample data: demo projects and issues for the walkthrough (GU-92 retired the old Customers, Orders and to-do items) |
-| 20 | GU-93 | Diagnostics (health and the event log; the page exists with the checks of Part 1) |
+| 20 | (none yet) | Sample data: demo projects and issues for the walkthrough (GU-92 retired the old Customers, Orders and to-do items) |
+| 21 | GU-93 | Diagnostics (health and the event log; the page exists with the checks of Part 1) |
 
 ---
 

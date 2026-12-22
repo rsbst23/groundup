@@ -1,4 +1,5 @@
 using GroundUp.Api.Controllers;
+using GroundUp.Core.Diagnostics;
 using GroundUp.Core.Results;
 using GroundUp.Events;
 using GroundUp.Events.Outbox;
@@ -93,8 +94,8 @@ public sealed class DevController : BaseController
     private DevEventsDto EventsView() => new(
         _outbox!.Paused,
         _listeners!.AllListeners
-            .Select(type => EventTypeNames.Of(type))
-            .Select(name => new DevListenerDto(name, name[(name.LastIndexOf('.') + 1)..], _faults!.RemainingFor(name)))
+            .Select(type => (Name: EventTypeNames.Of(type), Type: type))
+            .Select(l => new DevListenerDto(l.Name, GroundUpTelemetry.DisplayName(l.Type), _faults!.RemainingFor(l.Name)))
             .ToList());
 
     /// <summary>
