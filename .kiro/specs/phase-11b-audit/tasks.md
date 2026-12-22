@@ -21,11 +21,11 @@ Requirements and design approved (2026-12-22); the gap analysis is design §12. 
   - [x] 2.2 `AuditEntryDto`, `AuditRecord`, `AuditActions`, `IAuditRepository` (`AuditDescription` and `IAuditService` in task 3, with the service)
   - [x] 2.3 `AuditDbContext`, `AuditEntry` and its configuration, the design-time factory, the migration with its own history table, `AuditDatabaseMigrator`, `PostgresAuditRepository` (insert on conflict nothing, history, the list with a field map), `AddGroundUpAuditPostgres`
   - [x] 2.4 Integration tests on Postgres (insert once, history order, the list's filters, a second database, the migrator)
-- [ ] 3. Writing and reading
-  - [ ] 3.1 The projects `GroundUp.Audit` and `GroundUp.Audit.Api` (solution, layer rules); `AddGroundUpAudit` and `AuditBuilder` (`Record<TDto>`, `Event<TEvent>`); the three listeners; `AuditEntryRequestedEvent`; `AuditService` (`LogAsync`, `HistoryAsync`, `ListAsync`); the retention sweep
-  - [ ] 3.2 `audit.read`: `AuditPermissionKeys`, `PermissionKeysAuth.AuditRead`, `AuditPermissionDefinitions`; `AuditController` (`AddGroundUpAuditApi` if needed)
-  - [ ] 3.3 Unit tests and integration tests through the outbox (one entry with the name, a redelivery, a rolled-back `LogAsync`, the API's three answers); the key counts
-  - [ ] 3.4 All suites green; push
+- [x] 3. Writing and reading
+  - [x] 3.1 The projects `GroundUp.Audit` and `GroundUp.Audit.Api` (solution, layer rules); `AddGroundUpAudit` and `AuditBuilder` (`Record<TDto>`, `Event<TEvent>`); the three listeners; `AuditEntryRequestedEvent`; `AuditService` (`LogAsync`, `HistoryAsync`, `ListAsync`); the retention sweep
+  - [x] 3.2 `audit.read`: `AuditPermissionKeys`, `PermissionKeysAuth.AuditRead`, `AuditPermissionDefinitions`; `AuditController` (found by MVC from the referenced assembly; no registration needed)
+  - [x] 3.3 Unit tests and integration tests through the outbox (one entry with the name, a redelivery, a rolled-back `LogAsync`, the API's three answers); the key counts
+  - [x] 3.4 All suites green; push
   - **Stop: Rob reviews PR 2. Open the PR.**
 
 ## PR 3 (39B): the sample

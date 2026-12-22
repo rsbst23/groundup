@@ -31,10 +31,11 @@ public sealed class PermissionEnforcementTests
         PermissionKeysAuth.SettingsBelowUpdate,    // SettingsAuthorizer
         PermissionKeysAuth.SettingsBelowDelete,    // SettingsAuthorizer
         PermissionKeysAuth.EventsRead,             // ScopeWideAuthorizer, through EventsService (GU-125)
-        PermissionKeysAuth.EventsRetry             // ScopeWideAuthorizer, through EventsService (GU-125)
+        PermissionKeysAuth.EventsRetry,            // ScopeWideAuthorizer, through EventsService (GU-125)
+        PermissionKeysAuth.AuditRead               // ScopeWideAuthorizer, through AuditService (GU-39)
     ];
 
-    private static readonly PermissionCatalog Catalog = new([new AuthPermissionDefinitions(), new SettingsPermissionDefinitions(), new EventsPermissionDefinitions()]);
+    private static readonly PermissionCatalog Catalog = new([new AuthPermissionDefinitions(), new SettingsPermissionDefinitions(), new EventsPermissionDefinitions(), new AuditPermissionDefinitions()]);
 
     private static IReadOnlyList<string> KeysRequiredByAttributes()
         => typeof(AuthServiceCollectionExtensions).Assembly.GetTypes()

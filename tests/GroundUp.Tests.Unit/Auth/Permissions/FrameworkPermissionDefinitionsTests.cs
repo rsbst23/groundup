@@ -8,8 +8,8 @@ namespace GroundUp.Tests.Unit.Auth.Permissions;
 
 /// <summary>
 /// The build-failing checks on GroundUp's own permissions (GU-118): every definition follows the
-/// convention and has its texts, and the 34 keys with their access levels are the reviewed table (GU-69 part 2 added the
-/// two sign-in keys, GU-125 the two events keys).
+/// convention and has its texts, and the 35 keys with their access levels are the reviewed table (GU-69 part 2 added the
+/// two sign-in keys, GU-125 the two events keys, GU-39 the audit key).
 /// </summary>
 public sealed class FrameworkPermissionDefinitionsTests
 {
@@ -27,11 +27,11 @@ public sealed class FrameworkPermissionDefinitionsTests
 
     [Fact]
     public void Scan_FindsTheFrameworksProvidersWithoutAnyoneListingThem()
-        => Scan.Value.Providers.Select(p => p.GetType()).Should().BeEquivalentTo([typeof(AuthPermissionDefinitions), typeof(SettingsPermissionDefinitions), typeof(EventsPermissionDefinitions)]);
+        => Scan.Value.Providers.Select(p => p.GetType()).Should().BeEquivalentTo([typeof(AuthPermissionDefinitions), typeof(SettingsPermissionDefinitions), typeof(EventsPermissionDefinitions), typeof(AuditPermissionDefinitions)]);
 
     [Fact]
-    public void Catalogue_HasThirtyFourKeys()
-        => All.Should().HaveCount(34);
+    public void Catalogue_HasThirtyFiveKeys()
+        => All.Should().HaveCount(35);
 
     /// <summary>The reviewed table: every key and its access level (requirements, "The mapping").</summary>
     public static TheoryData<string, PermissionAccessLevel> KeysAndLevels => new()
@@ -69,7 +69,8 @@ public sealed class FrameworkPermissionDefinitionsTests
         { "settings.below.update", PermissionAccessLevel.Write },
         { "settings.below.delete", PermissionAccessLevel.Write },
         { "events.read", PermissionAccessLevel.Read },
-        { "events.retry", PermissionAccessLevel.Write }
+        { "events.retry", PermissionAccessLevel.Write },
+        { "audit.read", PermissionAccessLevel.Read }
     };
 
     [Theory]

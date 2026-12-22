@@ -147,4 +147,7 @@ public static class PermissionKeysAuth
     /// <summary>Retry or dismiss a failed event delivery (GU-125, <c>events.retry</c>).</summary>
     public const string EventsRetry = EventsPermissionKeys.Retry;
 
+    /// <summary>See the audit log (GU-39, <c>audit.read</c>): at an organization its entries, at the system all of them.</summary>
+    public const string AuditRead = AuditPermissionKeys.Read;
+
 }
