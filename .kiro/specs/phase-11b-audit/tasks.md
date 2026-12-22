@@ -41,4 +41,4 @@ Requirements and design approved (2026-12-22); the gap analysis is design §12. 
   - [x] 5.4 BUILD_PHASES.md: GU-39 and Phase 11 done; tick this list
   - [x] 5.5 All suites green; push
   - **Stop: Rob reviews PR 3. Open the PR.**
-- [ ] 6. After the merge: switch to main and pull; GU-39 and GU-10 to Done with comments; the next story (Notifications with Background jobs, GU-44 and GU-45)
+- [x] 6. After the merge: switch to main and pull; GU-39 and GU-10 to Done with comments; the next story (Notifications with Background jobs, GU-44 and GU-45)
