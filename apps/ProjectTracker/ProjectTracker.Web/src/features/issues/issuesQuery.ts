@@ -1,4 +1,5 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
+import { issueHistory } from '../../api/audit';
 import { ApiError } from '../../api/errors';
 import { getIssue, listIssues, listIssuesAcross, listScopePeople, listScopePeopleByIds } from '../../api/issues';
 import type { PeopleSource } from '../list/ColumnFilter';
@@ -30,6 +31,18 @@ export function myIssuesQueryOptions(organizationId: string, state: ListState, u
     queryFn: ({ signal }) => listIssuesAcross(state, userId ?? '', signal, { filters: myIssueFilters, userId }),
     enabled: userId !== undefined,
     placeholderData: keepPreviousData,
+  });
+}
+
+/** How often an open History reloads: a change's line arrives when its event is delivered (GU-125). */
+const HISTORY_REFRESH_MS = 2000;
+
+/** An issue's History (GU-39), under `issuesKey` so a save refreshes it at once. */
+export function issueHistoryQueryOptions(key: string) {
+  return queryOptions({
+    queryKey: [...issuesKey, 'history', key.toUpperCase()] as const,
+    queryFn: ({ signal }) => issueHistory(key, signal),
+    refetchInterval: HISTORY_REFRESH_MS,
   });
 }
 

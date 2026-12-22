@@ -98,6 +98,9 @@ test.describe.serial('Part 18: events', () => {
     const { page } = dana;
     await page.goto(`${orgPath}/admin/events`);
     const dev = page.getByRole('region', { name: 'Dev tools' });
+    // Audit's listeners are listed too; pick the notice
+    await dev.getByLabel('Listener').click();
+    await page.getByRole('option', { name: /IssueAssignedNotice/ }).click();
     await expect(dev.getByLabel('Listener')).toContainText('IssueAssignedNotice');
     await dev.getByLabel('Fail the next').fill('2');
     await dev.getByRole('button', { name: 'Make it fail' }).click();

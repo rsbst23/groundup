@@ -24,6 +24,7 @@ import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as JoinTokenRouteImport } from './routes/join.$token'
 import { Route as SystemIndexRouteImport } from './routes/system/index'
 import { Route as OrgAdminAccessRouteImport } from './routes/$org/admin.access'
+import { Route as OrgAdminAuditRouteImport } from './routes/$org/admin.audit'
 import { Route as OrgAdminEventsRouteImport } from './routes/$org/admin.events'
 import { Route as OrgAdminInvitationsRouteImport } from './routes/$org/admin.invitations'
 import { Route as OrgAdminJoinLinksRouteImport } from './routes/$org/admin.join-links'
@@ -33,6 +34,7 @@ import { Route as OrgAdminSignInRouteImport } from './routes/$org/admin.sign-in'
 import { Route as OrgBrowseIssueKeyRouteImport } from './routes/$org/browse.$issueKey'
 import { Route as OrgProjectsIndexRouteImport } from './routes/$org/projects.index'
 import { Route as OrgProjectsKeyRouteImport } from './routes/$org/projects.$key'
+import { Route as SystemAdminAuditRouteImport } from './routes/system/admin.audit'
 import { Route as SystemAdminEventsRouteImport } from './routes/system/admin.events'
 import { Route as SystemAdminMembersRouteImport } from './routes/system/admin.members'
 import { Route as SystemAdminOrganizationsRouteImport } from './routes/system/admin.organizations'
@@ -139,6 +141,11 @@ const OrgAdminAccessRoute = OrgAdminAccessRouteImport.update({
   path: '/admin/access',
   getParentRoute: () => OrgRoute,
 } as any)
+const OrgAdminAuditRoute = OrgAdminAuditRouteImport.update({
+  id: '/admin/audit',
+  path: '/admin/audit',
+  getParentRoute: () => OrgRoute,
+} as any)
 const OrgAdminEventsRoute = OrgAdminEventsRouteImport.update({
   id: '/admin/events',
   path: '/admin/events',
@@ -183,6 +190,11 @@ const OrgProjectsKeyRoute = OrgProjectsKeyRouteImport.update({
   id: '/projects/$key',
   path: '/projects/$key',
   getParentRoute: () => OrgRoute,
+} as any)
+const SystemAdminAuditRoute = SystemAdminAuditRouteImport.update({
+  id: '/admin/audit',
+  path: '/admin/audit',
+  getParentRoute: () => SystemRoute,
 } as any)
 const SystemAdminEventsRoute = SystemAdminEventsRouteImport.update({
   id: '/admin/events',
@@ -370,6 +382,7 @@ export interface FileRoutesByFullPath {
   '/$org/': typeof OrgIndexRoute
   '/system/': typeof SystemIndexRoute
   '/$org/admin/access': typeof OrgAdminAccessRoute
+  '/$org/admin/audit': typeof OrgAdminAuditRoute
   '/$org/admin/events': typeof OrgAdminEventsRoute
   '/$org/admin/invitations': typeof OrgAdminInvitationsRoute
   '/$org/admin/join-links': typeof OrgAdminJoinLinksRoute
@@ -378,6 +391,7 @@ export interface FileRoutesByFullPath {
   '/$org/admin/sign-in': typeof OrgAdminSignInRoute
   '/$org/browse/$issueKey': typeof OrgBrowseIssueKeyRoute
   '/$org/projects/$key': typeof OrgProjectsKeyRouteWithChildren
+  '/system/admin/audit': typeof SystemAdminAuditRoute
   '/system/admin/events': typeof SystemAdminEventsRoute
   '/system/admin/members': typeof SystemAdminMembersRoute
   '/system/admin/organizations': typeof SystemAdminOrganizationsRoute
@@ -424,6 +438,7 @@ export interface FileRoutesByTo {
   '/$org': typeof OrgIndexRoute
   '/system': typeof SystemIndexRoute
   '/$org/admin/access': typeof OrgAdminAccessRoute
+  '/$org/admin/audit': typeof OrgAdminAuditRoute
   '/$org/admin/events': typeof OrgAdminEventsRoute
   '/$org/admin/invitations': typeof OrgAdminInvitationsRoute
   '/$org/admin/join-links': typeof OrgAdminJoinLinksRoute
@@ -431,6 +446,7 @@ export interface FileRoutesByTo {
   '/$org/admin/projects': typeof OrgAdminProjectsRoute
   '/$org/admin/sign-in': typeof OrgAdminSignInRoute
   '/$org/browse/$issueKey': typeof OrgBrowseIssueKeyRoute
+  '/system/admin/audit': typeof SystemAdminAuditRoute
   '/system/admin/events': typeof SystemAdminEventsRoute
   '/system/admin/members': typeof SystemAdminMembersRoute
   '/system/admin/organizations': typeof SystemAdminOrganizationsRoute
@@ -480,6 +496,7 @@ export interface FileRoutesById {
   '/$org/': typeof OrgIndexRoute
   '/system/': typeof SystemIndexRoute
   '/$org/admin/access': typeof OrgAdminAccessRoute
+  '/$org/admin/audit': typeof OrgAdminAuditRoute
   '/$org/admin/events': typeof OrgAdminEventsRoute
   '/$org/admin/invitations': typeof OrgAdminInvitationsRoute
   '/$org/admin/join-links': typeof OrgAdminJoinLinksRoute
@@ -488,6 +505,7 @@ export interface FileRoutesById {
   '/$org/admin/sign-in': typeof OrgAdminSignInRoute
   '/$org/browse/$issueKey': typeof OrgBrowseIssueKeyRoute
   '/$org/projects/$key': typeof OrgProjectsKeyRouteWithChildren
+  '/system/admin/audit': typeof SystemAdminAuditRoute
   '/system/admin/events': typeof SystemAdminEventsRoute
   '/system/admin/members': typeof SystemAdminMembersRoute
   '/system/admin/organizations': typeof SystemAdminOrganizationsRoute
@@ -538,6 +556,7 @@ export interface FileRouteTypes {
     | '/$org/'
     | '/system/'
     | '/$org/admin/access'
+    | '/$org/admin/audit'
     | '/$org/admin/events'
     | '/$org/admin/invitations'
     | '/$org/admin/join-links'
@@ -546,6 +565,7 @@ export interface FileRouteTypes {
     | '/$org/admin/sign-in'
     | '/$org/browse/$issueKey'
     | '/$org/projects/$key'
+    | '/system/admin/audit'
     | '/system/admin/events'
     | '/system/admin/members'
     | '/system/admin/organizations'
@@ -592,6 +612,7 @@ export interface FileRouteTypes {
     | '/$org'
     | '/system'
     | '/$org/admin/access'
+    | '/$org/admin/audit'
     | '/$org/admin/events'
     | '/$org/admin/invitations'
     | '/$org/admin/join-links'
@@ -599,6 +620,7 @@ export interface FileRouteTypes {
     | '/$org/admin/projects'
     | '/$org/admin/sign-in'
     | '/$org/browse/$issueKey'
+    | '/system/admin/audit'
     | '/system/admin/events'
     | '/system/admin/members'
     | '/system/admin/organizations'
@@ -647,6 +669,7 @@ export interface FileRouteTypes {
     | '/$org/'
     | '/system/'
     | '/$org/admin/access'
+    | '/$org/admin/audit'
     | '/$org/admin/events'
     | '/$org/admin/invitations'
     | '/$org/admin/join-links'
@@ -655,6 +678,7 @@ export interface FileRouteTypes {
     | '/$org/admin/sign-in'
     | '/$org/browse/$issueKey'
     | '/$org/projects/$key'
+    | '/system/admin/audit'
     | '/system/admin/events'
     | '/system/admin/members'
     | '/system/admin/organizations'
@@ -807,6 +831,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrgAdminAccessRouteImport
       parentRoute: typeof OrgRoute
     }
+    '/$org/admin/audit': {
+      id: '/$org/admin/audit'
+      path: '/admin/audit'
+      fullPath: '/$org/admin/audit'
+      preLoaderRoute: typeof OrgAdminAuditRouteImport
+      parentRoute: typeof OrgRoute
+    }
     '/$org/admin/events': {
       id: '/$org/admin/events'
       path: '/admin/events'
@@ -869,6 +900,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/$org/projects/$key'
       preLoaderRoute: typeof OrgProjectsKeyRouteImport
       parentRoute: typeof OrgRoute
+    }
+    '/system/admin/audit': {
+      id: '/system/admin/audit'
+      path: '/admin/audit'
+      fullPath: '/system/admin/audit'
+      preLoaderRoute: typeof SystemAdminAuditRouteImport
+      parentRoute: typeof SystemRoute
     }
     '/system/admin/events': {
       id: '/system/admin/events'
@@ -1126,6 +1164,7 @@ interface OrgRouteChildren {
   OrgStarredRoute: typeof OrgStarredRoute
   OrgIndexRoute: typeof OrgIndexRoute
   OrgAdminAccessRoute: typeof OrgAdminAccessRoute
+  OrgAdminAuditRoute: typeof OrgAdminAuditRoute
   OrgAdminEventsRoute: typeof OrgAdminEventsRoute
   OrgAdminInvitationsRoute: typeof OrgAdminInvitationsRoute
   OrgAdminJoinLinksRoute: typeof OrgAdminJoinLinksRoute
@@ -1150,6 +1189,7 @@ const OrgRouteChildren: OrgRouteChildren = {
   OrgStarredRoute: OrgStarredRoute,
   OrgIndexRoute: OrgIndexRoute,
   OrgAdminAccessRoute: OrgAdminAccessRoute,
+  OrgAdminAuditRoute: OrgAdminAuditRoute,
   OrgAdminEventsRoute: OrgAdminEventsRoute,
   OrgAdminInvitationsRoute: OrgAdminInvitationsRoute,
   OrgAdminJoinLinksRoute: OrgAdminJoinLinksRoute,
@@ -1172,6 +1212,7 @@ const OrgRouteWithChildren = OrgRoute._addFileChildren(OrgRouteChildren)
 
 interface SystemRouteChildren {
   SystemIndexRoute: typeof SystemIndexRoute
+  SystemAdminAuditRoute: typeof SystemAdminAuditRoute
   SystemAdminEventsRoute: typeof SystemAdminEventsRoute
   SystemAdminMembersRoute: typeof SystemAdminMembersRoute
   SystemAdminOrganizationsRoute: typeof SystemAdminOrganizationsRoute
@@ -1187,6 +1228,7 @@ interface SystemRouteChildren {
 
 const SystemRouteChildren: SystemRouteChildren = {
   SystemIndexRoute: SystemIndexRoute,
+  SystemAdminAuditRoute: SystemAdminAuditRoute,
   SystemAdminEventsRoute: SystemAdminEventsRoute,
   SystemAdminMembersRoute: SystemAdminMembersRoute,
   SystemAdminOrganizationsRoute: SystemAdminOrganizationsRoute,

@@ -1,3 +1,4 @@
+using GroundUp.Audit.Core;
 using GroundUp.Auth.Core;
 using GroundUp.Auth.Services;
 using GroundUp.Auth.Services.Roles;
@@ -8,6 +9,7 @@ using GroundUp.Core.Results;
 using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using GroundUp.Events;
+using ProjectTracker.Api.Data;
 using ProjectTracker.Api.Dtos;
 using ProjectTracker.Api.Entities;
 using ProjectTracker.Api.Permissions;
@@ -41,6 +43,8 @@ public class ProjectService : BaseService
     private readonly ITenantContext _tenantContext;
     private readonly IScopeLevelRegistry _levels;
     private readonly ISettingsService _settings;
+    private readonly IProjectTrackerUnitOfWork _unitOfWork;
+    private readonly IAuditService _audit;
 
     public ProjectService(
         IProjectRepository repository,
@@ -56,10 +60,14 @@ public class ProjectService : BaseService
         ICurrentUser currentUser,
         ITenantContext tenantContext,
         IScopeLevelRegistry levels,
-        ISettingsService settings)
+        ISettingsService settings,
+        IProjectTrackerUnitOfWork unitOfWork,
+        IAuditService audit)
         : base(eventBus, serviceProvider)
     {
         _settings = settings;
+        _unitOfWork = unitOfWork;
+        _audit = audit;
         _repository = repository;
         _lifecycle = lifecycle;
         _chains = chains;
@@ -165,7 +173,7 @@ public class ProjectService : BaseService
             await _repository.DeleteAsync(result.Data.Id, ct);
             return applied.AsFailure<ProjectDto>();
         }
-        await PublishEventSafelyAsync(new EntityCreatedEvent<ProjectDto> { Entity = result.Data }, ct);
+        await PublishEventSafelyAsync(new EntityCreatedEvent<ProjectDto> { Entity = result.Data, RecordLabel = result.Data.Key }, ct);
         return result;
     }
 
@@ -198,7 +206,32 @@ public class ProjectService : BaseService
             if (!applied.Success)
                 return applied.AsFailure<ProjectDto>();
         }
-        var result = await _repository.UpdateAsync(id, dto, ct);
+        // GU-125, GU-39: the project, its event with the changed fields and, for a new key, the audit entry, in one
+        // transaction (the access level above is auth's data, changed first and put back if this fails)
+        var previous = existing.Data;
+        var result = await SaveAndPublishAsync(
+            _unitOfWork,
+            async c =>
+            {
+                var saved = await _repository.UpdateAsync(id, dto, c);
+                if (saved.Success && keyChanged)
+                {
+                    await _audit.LogAsync(
+                        "project.key-changed",
+                        new AuditRecord("Project", id.ToString(), dto.Key),
+                        $"changed the project key from {keyBefore} to {dto.Key}",
+                        new { oldKey = keyBefore, newKey = dto.Key },
+                        c);
+                }
+                return saved;
+            },
+            updated => new EntityUpdatedEvent<ProjectDto>
+            {
+                Entity = updated,
+                Changes = EntityChanges.Between(previous, updated),
+                RecordLabel = updated.Key,
+            },
+            ct);
         if (!result.Success && level != before)
             await ApplyAccessLevelAsync(id, before, ct);
         if (!result.Success && result.StatusCode == 409)
@@ -212,8 +245,6 @@ public class ProjectService : BaseService
                 if (projectLevel is not null)
                     _chains.Evict(new ScopeRef(projectLevel.Id, id));
             }
-
-            await PublishEventSafelyAsync(new EntityUpdatedEvent<ProjectDto> { Entity = result.Data! }, ct);
         }
 
         return result;
@@ -244,10 +275,12 @@ public class ProjectService : BaseService
                 return values;
         }
 
-        var result = await _repository.DeleteAsync(id, ct);
-        if (result.Success)
-            await PublishEventSafelyAsync(new EntityDeletedEvent<ProjectDto> { EntityId = id }, ct);
-        return result;
+        // The project and its event together (its scope and settings, auth's and the settings module's data, went first)
+        return await SaveAndPublishAsync(
+            _unitOfWork,
+            c => _repository.DeleteAsync(id, c),
+            () => new EntityDeletedEvent<ProjectDto> { EntityId = id, RecordLabel = existing.Data?.Key },
+            ct);
     }
 
     /// <summary>

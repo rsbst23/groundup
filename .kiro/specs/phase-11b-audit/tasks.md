@@ -30,15 +30,15 @@ Requirements and design approved (2026-12-22); the gap analysis is design §12. 
 
 ## PR 3 (39B): the sample
 
-- [ ] 4. Project Tracker's API
-  - [ ] 4.1 Registration; `ProjectService` update and delete on `SaveAndPublishAsync` with changes and the key change's manual entry
-  - [ ] 4.2 `GET /api/issues/{key}/history`
-  - [ ] 4.3 Integration tests (an issue's History, the key change entry, History 404, another organization's entries)
-- [ ] 5. The web app
-  - [ ] 5.1 `src/api/audit.ts`; `IssueHistory` and `issueHistoryLines` under the issue's form; refresh
-  - [ ] 5.2 The Audit log page at `/{org}/admin/audit` and `/system/admin/audit`, the menu entries, `PermissionKeys.AuditRead`
-  - [ ] 5.3 Vitest; `e2e/audit.spec.ts`; TESTING.md Part 19 "Audit" (placeholders to 20 and 21)
-  - [ ] 5.4 BUILD_PHASES.md: GU-39 and Phase 11 done; tick this list
-  - [ ] 5.5 All suites green; push
+- [x] 4. Project Tracker's API
+  - [x] 4.1 Registration; `ProjectService` update and delete on `SaveAndPublishAsync` with changes and the key change's manual entry
+  - [x] 4.2 `GET /api/issues/{key}/history`
+  - [x] 4.3 Integration tests (an issue's History, the key change entry, History 404, another organization's entries)
+- [x] 5. The web app
+  - [x] 5.1 `src/api/audit.ts`; `IssueHistory` and `issueHistoryLines` under the issue's form; refresh
+  - [x] 5.2 The Audit log page at `/{org}/admin/audit` and `/system/admin/audit`, the menu entries, `PermissionKeys.AuditRead`
+  - [x] 5.3 Vitest; `e2e/audit.spec.ts`; TESTING.md Part 19 "Audit" (placeholders to 20 and 21)
+  - [x] 5.4 BUILD_PHASES.md: GU-39 and Phase 11 done; tick this list
+  - [x] 5.5 All suites green; push
   - **Stop: Rob reviews PR 3. Open the PR.**
 - [ ] 6. After the merge: switch to main and pull; GU-39 and GU-10 to Done with comments; the next story (Notifications with Background jobs, GU-44 and GU-45)

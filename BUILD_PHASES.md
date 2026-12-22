@@ -939,13 +939,13 @@ git commit -m "Phase 10: Keycloak integration and auth flows (10a–10e)"
 Events that are never lost, and an audit trail built on them. Events must be demoable in the GroundUp presentation: that they are fired and that something responds (backlog review with Rob, 2026-12-21). Not on the day each story closes; once both are done.
 
 ### What to Build
-**GU-125, the transactional outbox (first; done 2026-12-22, PRs #156, #157 and the events page's PR; spec `.kiro/specs/phase-11a-outbox/`):**
+**GU-125, the transactional outbox (first; done 2026-12-22, PRs #156, #157 and #158; spec `.kiro/specs/phase-11a-outbox/`):**
 - Events written in the same transaction as the change (an outbox table), delivered by a background worker, retried, marked done; listeners idempotent by event id. The in-process bus first; the distributed bus (Phase 23) reuses it.
 - `EntityUpdatedEvent` carries the changed fields (name, old value, new value).
 - Project Tracker: an **Events** page (type, record, who, when, status Waiting/Delivered/Failed, attempts, each listener's result). Organization admins see their organization's events, a system admin all of them; the full content is shown to admins (sample data).
 - Dev tools switches, Development only: pause delivery; make a listener fail the next N times.
 
-**GU-39, the audit module (second; backlog review with Rob, 2026-12-22):** opt-in at setup (`AddGroundUpAudit(audit => audit.Record<IssueDto>())`, no attribute, so DTOs stay clean and an app can audit framework records and events); Project Tracker audits issues and projects for now; who is the user's id and their name at the change, captured when the event is published; Project Tracker writes one manual entry (a project key change); History for anyone who may read the issue, the Audit log page with a new `audit.read`; kept forever by default with an optional retention; projects `GroundUp.Audit`, `.Core`, `.Data.Postgres` with their own context (the app's database by default), table `AuditEntries`; 39A the framework, 39B the sample.
+**GU-39, the audit module (second; backlog review with Rob, 2026-12-22; done 2026-12-22, PRs #159, #160 and the History PR; spec `.kiro/specs/phase-11b-audit/`):** opt-in at setup (`AddGroundUpAudit(audit => audit.Record<IssueDto>())`, no attribute, so DTOs stay clean and an app can audit framework records and events); Project Tracker audits issues and projects for now; who is the user's id and their name at the change, captured when the event is published; Project Tracker writes one manual entry (a project key change); History for anyone who may read the issue, the Audit log page with a new `audit.read`; kept forever by default with an optional retention; projects `GroundUp.Audit`, `.Core`, `.Data.Postgres` with their own context (the app's database by default), table `AuditEntries`; 39A the framework, 39B the sample.
 - AuditLog entity and DTOs; listeners for EntityCreated/Updated/Deleted, delivered through the outbox; `IAuditService.LogAsync` for manual entries; an opt-in per entity; the audit data layer (same database, or its own connection string); query endpoints (entity, user, tenant, date range, correlation ID).
 - Project Tracker: **History** on each issue ("Erin changed Priority from High to Lowest"), and an **Audit log** page for organization admins on `ListTable` with column filters, manual entries included.
 
@@ -955,16 +955,16 @@ Events that are never lost, and an audit trail built on them. Events must be dem
 1. Change an issue. **Events** shows its event Delivered, with the Audit listener's result; the issue's **History** shows the change with old and new values.
 2. Dev tools: pause delivery. Change the issue again: it is saved, its event is Waiting and History has no new line. Resume: the event is Delivered once and the line appears.
 3. Dev tools: make the Audit listener fail twice. Change the issue: Events shows two failed attempts, then Delivered; History has one line, not three.
-4. A manual entry (for example removing a member) appears in the **Audit log**, filterable by who, record, date and correlation ID.
+4. A manual entry (a project key change) appears in the **Audit log**, filterable by who, record, date and correlation ID.
 
 ### Success Criteria
 - [x] No event lost when the process stops between the save and the delivery; none delivered twice to a listener (GU-125)
-- [ ] Automatic audit logging for audited entities, with old and new values
-- [ ] Manual audit entries via IAuditService
-- [ ] Audit logs include: who, what, when, old values, new values, correlation ID
-- [ ] Audit log queries work
-- [ ] Audit failures don't block business operations
-- [ ] The demo above runs in TESTING.md and e2e
+- [x] Automatic audit logging for audited entities, with old and new values (GU-39)
+- [x] Manual audit entries via IAuditService (GU-39)
+- [x] Audit logs include: who, what, when, old values, new values, correlation ID (GU-39)
+- [x] Audit log queries work (GU-39)
+- [x] Audit failures don't block business operations: the entry is written by an outbox listener after the change is saved, and retried (GU-39)
+- [x] The demo above runs in TESTING.md (Parts 18 and 19) and e2e (`events.spec.ts`, `audit.spec.ts`)
 ### Commit
 ```powershell
 git add -A

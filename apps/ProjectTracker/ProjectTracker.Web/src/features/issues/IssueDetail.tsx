@@ -18,6 +18,7 @@ import { ErrorPanel } from '../../components/ErrorPanel';
 import { missingPermissionText, ProjectPermissionKeys } from '../access/permissions';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { formatDateTime } from '../common/dates';
+import { IssueHistory } from './IssueHistory';
 import { useProjectCan } from '../shell/useProjectCan';
 import { AssigneePicker } from './AssigneePicker';
 import { changesOf, DESCRIPTION_MAX, formOf, isChanged, ISSUE_FIELDS, TITLE_MAX, type IssueForm } from './issueForm';
@@ -248,6 +249,7 @@ function IssueEditor({ issue, project, organization, actions, onDeleted }: Issue
             </>
           )}
         </Typography>
+        <IssueHistory issueKey={issue.key} />
         <Box>
           {canDelete ? (
             <Button color="error" variant="outlined" size="small" onClick={() => setDeleting(true)}>

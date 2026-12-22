@@ -1,4 +1,5 @@
 using GroundUp.Api.Controllers;
+using GroundUp.Audit.Core;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using Microsoft.AspNetCore.Mvc;
@@ -56,6 +57,17 @@ public sealed class IssuesController : BaseController
     public async Task<ActionResult<OperationResult<IssueDto>>> Get(
         string key, CancellationToken ct = default)
         => ToActionResult(await _service.GetAsync(key, ct));
+
+    /// <summary>The issue's history (GU-39), oldest first; 404 as the issue for someone who may not read it.</summary>
+    [HttpGet("issues/{key}/history")]
+    public async Task<ActionResult<OperationResult<PaginatedData<AuditEntryDto>>>> History(
+        string key, [FromQuery] FilterParams filterParams, CancellationToken ct = default)
+    {
+        var result = await _service.HistoryAsync(key, filterParams, ct);
+        if (result.Success && result.Data is not null)
+            AddPaginationHeaders(result.Data);
+        return ToActionResult(result);
+    }
 
     [HttpPut("issues/{key}")]
     public async Task<ActionResult<OperationResult<IssueDto>>> Update(

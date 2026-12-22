@@ -1,3 +1,4 @@
+using GroundUp.Audit.Core;
 using GroundUp.Auth.Services.Scopes;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
@@ -28,6 +29,7 @@ public sealed class IssueService : BaseService
     private readonly IScopePeopleService _people;
     private readonly ICurrentUser _currentUser;
     private readonly IProjectTrackerUnitOfWork _unitOfWork;
+    private readonly IAuditService _audit;
 
     public IssueService(
         IIssueRepository repository,
@@ -37,7 +39,8 @@ public sealed class IssueService : BaseService
         ProjectAccess projectAccess,
         IScopePeopleService people,
         ICurrentUser currentUser,
-        IProjectTrackerUnitOfWork unitOfWork)
+        IProjectTrackerUnitOfWork unitOfWork,
+        IAuditService audit)
         : base(eventBus, serviceProvider)
     {
         _repository = repository;
@@ -46,6 +49,7 @@ public sealed class IssueService : BaseService
         _people = people;
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
+        _audit = audit;
     }
 
     /// <summary>A page of a project's issues; 404 when the project does not exist or the caller may not read its issues.</summary>
@@ -145,6 +149,18 @@ public sealed class IssueService : BaseService
         return await _projectAccess.CanAsync(ProjectPermissionKeys.IssuesRead, found.Data.ProjectId, ct)
             ? found
             : OperationResult<IssueDto>.NotFound();
+    }
+
+    /// <summary>
+    /// An issue's history from the audit log (GU-39), oldest first: who created it and every change, with the old and new
+    /// values. 404 as <see cref="GetAsync"/> for an issue that does not exist or that the caller may not read.
+    /// </summary>
+    public async Task<OperationResult<PaginatedData<AuditEntryDto>>> HistoryAsync(string key, FilterParams filter, CancellationToken ct = default)
+    {
+        var issue = await GetAsync(key, ct);
+        if (!issue.Success || issue.Data is null)
+            return issue.AsFailure<PaginatedData<AuditEntryDto>>();
+        return await _audit.HistoryAsync("Issue", issue.Data.Id.ToString(), filter, ct);
     }
 
     /// <summary>
