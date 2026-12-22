@@ -30,15 +30,16 @@ describe('the gear (GU-117)', () => {
   it("lists the organization's pages at its addresses", () => {
     const items = organizationItems(acme, [system], me({ allPermissions: true }));
 
-    expect(labels(items)).toEqual(['Members', 'Invitations', 'Join links', 'Roles', 'Policies', 'Settings', 'Projects']);
+    expect(labels(items)).toEqual(['Members', 'Invitations', 'Join links', 'Roles', 'Policies', 'Settings', 'Projects', 'Events']);
     expect(items.find((i) => i.label === 'Join links')?.href).toBe('/acme/admin/join-links');
-    expect(enabled(items)).toHaveLength(7);
+    expect(items.find((i) => i.label === 'Events')?.href).toBe('/acme/admin/events');
+    expect(enabled(items)).toHaveLength(8);
   });
 
   it("puts an enterprise organization's Sign-in after Join links (GU-69 part 2)", () => {
     const bigco = { ...acme, tags: ['enterprise'] };
     const items = organizationItems(bigco, [system], me({ permissions: ['auth.sign-in.read'] }));
-    expect(labels(items)).toEqual(['Members', 'Invitations', 'Join links', 'Sign-in', 'Roles', 'Policies', 'Settings', 'Projects']);
+    expect(labels(items)).toEqual(['Members', 'Invitations', 'Join links', 'Sign-in', 'Roles', 'Policies', 'Settings', 'Projects', 'Events']);
     expect(items.find((i) => i.label === 'Sign-in')).toMatchObject({ href: '/acme/admin/sign-in', enabled: true });
     expect(labels(organizationItems(acme, [system], me()))).not.toContain('Sign-in');
   });
@@ -79,6 +80,7 @@ describe('the gear (GU-117)', () => {
       'Settings definitions',
       'Organizations',
       'Sign-in keys',
+      'Events',
     ]);
     expect(systemItems(me({ isSystemAdmin: true, allPermissions: true }))[5]?.href).toBe('/system/admin/organizations');
     expect(systemItems(me({ isSystemAdmin: true, allPermissions: true }))[6]?.href).toBe('/system/admin/sign-in-keys');

@@ -36,6 +36,7 @@ const organizationPages: readonly PageDef[] = [
   policies,
   settings,
   { label: 'Projects', page: 'admin/projects' },
+  { label: 'Events', page: 'admin/events', anyOf: [PermissionKeys.EventsRead] },
 ];
 
 /** An enterprise organization's sign-in (GU-69 part 2): who may join, and the company's sign-in. */
@@ -53,6 +54,7 @@ const systemPages: readonly PageDef[] = [
   { label: 'Settings definitions', page: 'admin/settings-definitions' },
   { label: 'Organizations', page: 'admin/organizations' },
   { label: 'Sign-in keys', page: 'admin/sign-in-keys' },
+  { label: 'Events', page: 'admin/events' },
 ];
 
 function itemsFor(defs: readonly PageDef[], scope: ScopeItemDto, chain: readonly ScopeItemDto[], me: MeDto | null): ShellItem[] {

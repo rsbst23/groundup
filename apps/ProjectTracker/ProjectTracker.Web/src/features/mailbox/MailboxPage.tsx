@@ -12,6 +12,7 @@ import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
 import { listDevEmails } from '../../api/devMailbox';
+import { devNoticesQueryOptions } from '../events/eventsQuery';
 import { ApiError } from '../../api/errors';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { formatDateTime } from '../common/dates';
@@ -29,6 +30,8 @@ export function MailboxPage() {
     queryFn: ({ signal }) => listDevEmails(signal),
     enabled: me !== null,
   });
+  // GU-125: what the assignment listener sent, from the outbox
+  const notices = useQuery({ ...devNoticesQueryOptions, enabled: me !== null });
 
   if (isLoading) {
     return null;
@@ -43,7 +46,10 @@ export function MailboxPage() {
     <Paper sx={{ p: 3 }}>
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
         <Typography variant="h5">Mailbox</Typography>
-        <Button startIcon={<RefreshIcon />} loading={emails.isFetching} onClick={() => void emails.refetch()}>
+        <Button startIcon={<RefreshIcon />} loading={emails.isFetching} onClick={() => {
+            void emails.refetch();
+            void notices.refetch();
+          }}>
           Refresh
         </Button>
       </Stack>
@@ -93,6 +99,40 @@ export function MailboxPage() {
             ))}
           </TableBody>
         </Table>
+      )}
+      {!notDevelopment && (
+        <>
+          <Typography variant="h6" component="h2" sx={{ mt: 4 }}>
+            Notices
+          </Typography>
+          <Typography color="text.secondary" gutterBottom>
+            What the sample sends when an issue is assigned to someone. It answers the issue's event from the outbox, so it
+            arrives a moment after the change, waits while delivery is paused, and comes once even when retried (GU-125).
+          </Typography>
+          <Table size="small" aria-label="Notices">
+            <TableHead>
+              <TableRow>
+                <TableCell>Sent</TableCell>
+                <TableCell>To</TableCell>
+                <TableCell>Notice</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {notices.data?.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={3}>No notices yet. Assign an issue to someone.</TableCell>
+                </TableRow>
+              )}
+              {notices.data?.map((notice) => (
+                <TableRow key={notice.eventId}>
+                  <TableCell>{formatDateTime(notice.sentAt)}</TableCell>
+                  <TableCell>{notice.to}</TableCell>
+                  <TableCell>{notice.subject}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
       )}
     </Paper>
   );
