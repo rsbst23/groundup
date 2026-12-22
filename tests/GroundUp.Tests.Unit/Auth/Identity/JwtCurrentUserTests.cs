@@ -22,6 +22,28 @@ public sealed class JwtCurrentUserTests
     }
 
     [Fact]
+    public void UserId_NoHttpContext_InBackgroundWork_IsTheAmbientUser()
+    {
+        // GU-125: an outbox delivery acts for the event's user
+        var user = Guid.NewGuid();
+        var sut = CreateSut(CreateAccessor(null));
+
+        using (GroundUp.Core.AmbientIdentity.Begin(user))
+            Assert.Equal(user, sut.UserId);
+        Assert.Equal(Guid.Empty, sut.UserId);
+    }
+
+    [Fact]
+    public void UserId_InARequest_IgnoresTheAmbientUser()
+    {
+        var expectedId = Guid.NewGuid();
+        var sut = CreateSut(CreateAccessorWithClaims(new Claim("sub", expectedId.ToString())));
+
+        using (GroundUp.Core.AmbientIdentity.Begin(Guid.NewGuid()))
+            Assert.Equal(expectedId, sut.UserId);
+    }
+
+    [Fact]
     public void Email_NoHttpContext_ReturnsNull()
     {
         // Arrange

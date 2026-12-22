@@ -36,14 +36,28 @@ public sealed class BackgroundRun : IDisposable
     /// <summary>Starts a run named <paramref name="name"/>, logging through <paramref name="logger"/>.</summary>
     /// <param name="logger">The logger whose scope carries the run's context (scopes reach every logger of the provider).</param>
     /// <param name="name">What the run does, as the span's name ("AuthFlowState sweep").</param>
-    public static BackgroundRun Start(ILogger logger, string name)
+    public static BackgroundRun Start(ILogger logger, string name) => Start(logger, name, null, null);
+
+    /// <summary>
+    /// Starts a run that continues earlier work (GU-125: delivering an event): it keeps <paramref name="correlationId"/>
+    /// (a new one when null), and its span links to <paramref name="linkedTraceParent"/>, the W3C trace parent of the
+    /// work it continues, so a trace viewer shows both together.
+    /// </summary>
+    /// <param name="logger">The logger whose scope carries the run's context.</param>
+    /// <param name="name">What the run does, as the span's name.</param>
+    /// <param name="correlationId">The correlation ID to keep, or null for a new one.</param>
+    /// <param name="linkedTraceParent">The trace parent to link to (<c>00-…-…-01</c>), or null; one that does not parse is ignored.</param>
+    public static BackgroundRun Start(ILogger logger, string name, string? correlationId, string? linkedTraceParent)
     {
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
-        var correlationId = Guid.NewGuid().ToString();
+        correlationId = string.IsNullOrWhiteSpace(correlationId) ? Guid.NewGuid().ToString() : correlationId;
         var correlation = CorrelationContext.Begin(correlationId);
-        var activity = GroundUpTelemetry.Background.StartActivity(name, ActivityKind.Internal);
+        var links = linkedTraceParent is not null && ActivityContext.TryParse(linkedTraceParent, null, out var linked)
+            ? new[] { new ActivityLink(linked) }
+            : null;
+        var activity = GroundUpTelemetry.Background.StartActivity(name, ActivityKind.Internal, default(ActivityContext), links: links);
         activity?.SetTag(GroundUpTelemetry.Tags.CorrelationId, correlationId);
         var scope = logger.BeginScope(new Dictionary<string, object>
         {

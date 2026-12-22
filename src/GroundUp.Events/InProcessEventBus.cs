@@ -9,6 +9,10 @@ namespace GroundUp.Events;
 /// In-process event bus that resolves handlers from the DI container
 /// and invokes them sequentially. Handler exceptions are caught, logged,
 /// and swallowed — they never propagate to the publisher.
+/// <para>
+/// The bus of an app without the outbox (GU-125): the <see cref="IEventHandler{T}"/> listeners run first, then the
+/// <see cref="IDurableEventHandler{T}"/> ones, all in the request, so an app works the same with either choice.
+/// </para>
 /// </summary>
 public sealed class InProcessEventBus : IEventBus
 {
@@ -36,28 +40,11 @@ public sealed class InProcessEventBus : IEventBus
         publish?.SetTag(GroundUpTelemetry.Tags.EventType, eventName);
         publish?.SetTag(GroundUpTelemetry.Tags.EventId, @event.EventId.ToString());
 
-        var handlers = _serviceProvider.GetServices<IEventHandler<T>>();
-
-        foreach (var handler in handlers)
-        {
-            var handlerName = GroundUpTelemetry.DisplayName(handler.GetType());
-            using var handle = GroundUpTelemetry.Events.StartActivity($"handle {eventName}", ActivityKind.Internal);
-            handle?.SetTag(GroundUpTelemetry.Tags.EventType, eventName);
-            handle?.SetTag(GroundUpTelemetry.Tags.HandlerType, handlerName);
-            try
-            {
-                await handler.HandleAsync(@event, cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                handle?.SetStatus(ActivityStatusCode.Error, ex.Message);
-                handle?.SetTag(GroundUpTelemetry.Tags.ErrorType, ex.GetType().FullName);
-                _logger.LogError(ex,
-                    "Event handler {HandlerType} failed for event {EventType} (EventId: {EventId})",
-                    handlerName,
-                    eventName,
-                    @event.EventId);
-            }
-        }
+        await EventHandlerInvoker.RunAsync(
+            _serviceProvider.GetServices<IEventHandler<T>>(), eventName, @event,
+            handler => handler.HandleAsync(@event, cancellationToken), _logger);
+        await EventHandlerInvoker.RunAsync(
+            _serviceProvider.GetServices<IDurableEventHandler<T>>(), eventName, @event,
+            handler => handler.HandleAsync(@event, cancellationToken), _logger);
     }
 }

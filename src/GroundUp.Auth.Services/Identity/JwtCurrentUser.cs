@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using GroundUp.Auth.Services.Configuration;
+using GroundUp.Core;
 using GroundUp.Core.Abstractions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
@@ -29,7 +30,10 @@ public sealed class JwtCurrentUser : ICurrentUser
     }
 
     /// <inheritdoc />
-    public Guid UserId => ParseGuidClaim(_options.Value.UserIdClaimType);
+    /// <remarks>Without a request (an outbox delivery, GU-125) it is the background work's user, <see cref="AmbientIdentity"/>.</remarks>
+    public Guid UserId => _httpContextAccessor.HttpContext is null
+        ? AmbientIdentity.UserId ?? Guid.Empty
+        : ParseGuidClaim(_options.Value.UserIdClaimType);
 
     /// <inheritdoc />
     public string? Email => GetClaim(_options.Value.EmailClaimType);

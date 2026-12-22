@@ -4,14 +4,14 @@ Requirements and design approved (2026-12-21); the gap analysis is design §10. 
 
 ## PR 1 (125A-1): the outbox
 
-- [ ] 1. The events module's outbox (no database yet)
-  - [ ] 1.1 `IDurableEventHandler<T>`; `InProcessEventBus` runs durable listeners after the immediate ones (the outbox off, R1.4)
-  - [ ] 1.2 `EventsOptions`, `UseOutbox(...)` with `OutboxOptions` (intervals, attempts, lease, retention, `Store` Listened/All, `Skip<T>()`, `RunInBackground`); `EventTypeNames`; `IEntityEvent` on the three entity events
-  - [ ] 1.3 `IOutboxStore` and its records; `OutboxScope` (async-local; after-commit work)
-  - [ ] 1.4 `OutboxEventBus` (not stored: as today; stored: the row and its deliveries, in the scope or in the default store; immediate listeners after the commit; the wake signal)
-  - [ ] 1.5 `OutboxDispatcher` and `IOutboxDispatcher.DeliverDueAsync()` (claim, context, `BackgroundRun` linked to the stored trace, `IOutboxDeliveryFilter`, record, retry waits, retention, `IOutboxControl.Paused`, starts after `ApplicationStarted`, a cancelled delivery is not an attempt); `TimeProvider`
-  - [ ] 1.6 `AmbientIdentity` (Core); `JwtCurrentUser` reads it without an HTTP request
-  - [ ] 1.7 Unit tests (design §8: the bus, the dispatcher with a substitute store, the retry waits, the setup choices)
+- [x] 1. The events module's outbox (no database yet)
+  - [x] 1.1 `IDurableEventHandler<T>`; `InProcessEventBus` runs durable listeners after the immediate ones (the outbox off, R1.4)
+  - [x] 1.2 `EventsOptions`, `UseOutbox(...)` with `OutboxOptions` (intervals, attempts, lease, retention, `Store` Listened/All, `Skip<T>()`, `RunInBackground`); `EventTypeNames`; `IEntityEvent` on the three entity events
+  - [x] 1.3 `IOutboxStore` and its records; `OutboxScope` (async-local; after-commit work)
+  - [x] 1.4 `OutboxEventBus` (not stored: as today; stored: the row and its deliveries, in the scope or in the default store; immediate listeners after the commit; the wake signal)
+  - [x] 1.5 `OutboxDispatcher` and `IOutboxDispatcher.DeliverDueAsync()` (claim, context, `BackgroundRun` linked to the stored trace, `IOutboxDeliveryFilter`, record, retry waits, retention, `IOutboxControl.Paused`, starts after `ApplicationStarted`, a cancelled delivery is not an attempt); `TimeProvider`
+  - [x] 1.6 `AmbientIdentity` (Core); `JwtCurrentUser` reads it without an HTTP request
+  - [x] 1.7 Unit tests (design §8: the bus, the dispatcher with a substitute store, the retry waits, the setup choices)
 - [ ] 2. The Postgres outbox
   - [ ] 2.1 `OutboxModel.Apply(builder, module)`; `GroundUpDbContext.OutboxModule` and the call in `OnModelCreating`; `AuthDbContext` applies it with `Auth`
   - [ ] 2.2 `PostgresOutboxStore<TContext>` (insert by SQL in the transaction or a scope of its own; claim with `FOR UPDATE SKIP LOCKED`; record; retention; queries with a field map); `AddGroundUpOutboxStore<TContext>`, registered by `AddGroundUpPostgres` and `AddGroundUpAuthPostgres`
