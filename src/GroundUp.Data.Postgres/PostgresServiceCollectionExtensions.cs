@@ -1,5 +1,6 @@
 using GroundUp.Data.Abstractions;
 using GroundUp.Data.Postgres.Interceptors;
+using GroundUp.Data.Postgres.Outbox;
 using GroundUp.Repositories.Bootstrap;
 using GroundUp.Repositories.Scopes;
 using GroundUp.Repositories.Settings;
@@ -76,6 +77,9 @@ public static class PostgresServiceCollectionExtensions
             new SetupTransactionLogRepository(
                 sp.GetRequiredService<GroundUpDbContext>(),
                 sp.GetRequiredService<ILogger<SetupTransactionLogRepository>>()));
+
+        // GU-125: the app's outbox (the default one) and the context's unit of work
+        services.AddGroundUpOutboxStore<TContext>(isDefault: true);
 
         // Register DataSeederRunner as hosted service
         services.AddHostedService<DataSeederRunner>();

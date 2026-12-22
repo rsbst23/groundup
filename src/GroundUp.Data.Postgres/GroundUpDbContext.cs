@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using GroundUp.Core.Entities;
+using GroundUp.Data.Postgres.Outbox;
 using Microsoft.EntityFrameworkCore;
 
 namespace GroundUp.Data.Postgres;
@@ -35,6 +36,12 @@ public abstract class GroundUpDbContext : DbContext
     public DbSet<SetupTransactionLog> SetupTransactionLogs => Set<SetupTransactionLog>();
 
     /// <summary>
+    /// The module the outbox tables are named after (GU-125): <c>{OutboxModule}OutboxEvents</c>. By default the context's
+    /// type name without <c>DbContext</c> (<c>ProjectTrackerDbContext</c> → <c>ProjectTracker</c>).
+    /// </summary>
+    protected virtual string OutboxModule => OutboxModel.ModuleOf(GetType());
+
+    /// <summary>
     /// Configures framework conventions: UUID v7 value generation for BaseEntity.Id
     /// and global query filters for ISoftDeletable entities.
     /// Calls base.OnModelCreating first so derived context configurations register first.
@@ -46,6 +53,9 @@ public abstract class GroundUpDbContext : DbContext
 
         // 2. Auto-discover all IEntityTypeConfiguration<T> implementations in this assembly
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(GroundUpDbContext).Assembly);
+
+        // GU-125: the app's outbox, named after the context's module (applied in code: it needs the name)
+        OutboxModel.Apply(modelBuilder, OutboxModule);
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {

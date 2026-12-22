@@ -113,7 +113,8 @@ public sealed class OutboxEventBus : IEventBus
             EventTypeNames.Of(typeof(T)),
             tenantId,
             userId,
-            _serviceProvider.GetService<ICorrelationContext>()?.CorrelationId,
+            // The registered context, else the framework's async-local one (a host without the API module)
+            (_serviceProvider.GetService<ICorrelationContext>() ?? new CorrelationContext()).CorrelationId,
             Activity.Current?.Id,
             @event.OccurredAt.Kind == DateTimeKind.Utc ? @event.OccurredAt : @event.OccurredAt.ToUniversalTime(),
             entity?.RecordType,

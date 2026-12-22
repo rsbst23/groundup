@@ -12,13 +12,13 @@ Requirements and design approved (2026-12-21); the gap analysis is design §10. 
   - [x] 1.5 `OutboxDispatcher` and `IOutboxDispatcher.DeliverDueAsync()` (claim, context, `BackgroundRun` linked to the stored trace, `IOutboxDeliveryFilter`, record, retry waits, retention, `IOutboxControl.Paused`, starts after `ApplicationStarted`, a cancelled delivery is not an attempt); `TimeProvider`
   - [x] 1.6 `AmbientIdentity` (Core); `JwtCurrentUser` reads it without an HTTP request
   - [x] 1.7 Unit tests (design §8: the bus, the dispatcher with a substitute store, the retry waits, the setup choices)
-- [ ] 2. The Postgres outbox
-  - [ ] 2.1 `OutboxModel.Apply(builder, module)`; `GroundUpDbContext.OutboxModule` and the call in `OnModelCreating`; `AuthDbContext` applies it with `Auth`
-  - [ ] 2.2 `PostgresOutboxStore<TContext>` (insert by SQL in the transaction or a scope of its own; claim with `FOR UPDATE SKIP LOCKED`; record; retention; queries with a field map); `AddGroundUpOutboxStore<TContext>`, registered by `AddGroundUpPostgres` and `AddGroundUpAuthPostgres`
-  - [ ] 2.3 `DbContextUnitOfWork<TContext>` (opens the `OutboxScope`, after-commit work, rollback on a failed result); `AuthDbContextUnitOfWork` derives from it
-  - [ ] 2.4 Migrations: auth's, the test host's, Project Tracker's
-  - [ ] 2.5 Integration tests (design §8, the framework list)
-  - [ ] 2.6 All suites green; push
+- [x] 2. The Postgres outbox
+  - [x] 2.1 `OutboxModel.Apply(builder, module)`; `GroundUpDbContext.OutboxModule` and the call in `OnModelCreating`; `AuthDbContext` applies it with `Auth`
+  - [x] 2.2 `PostgresOutboxStore<TContext>` (insert by SQL in the transaction or a scope of its own; claim with `FOR UPDATE SKIP LOCKED`; record; retention; queries with a field map); `AddGroundUpOutboxStore<TContext>`, registered by `AddGroundUpPostgres` and `AddGroundUpAuthPostgres`
+  - [x] 2.3 `DbContextUnitOfWork<TContext>` (opens the `OutboxScope`, after-commit work, rollback on a failed result); `AuthDbContextUnitOfWork` derives from it
+  - [x] 2.4 Migrations: auth's, the test host's, Project Tracker's
+  - [x] 2.5 Integration tests (design §8, the framework list)
+  - [x] 2.6 All suites green; push
   - **Stop: Rob reviews PR 1. Open the PR.**
 
 ## PR 2 (125A-2): using it

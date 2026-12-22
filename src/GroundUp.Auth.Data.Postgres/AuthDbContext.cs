@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using GroundUp.Auth.Core.Entities;
 using GroundUp.Core.Entities;
 using GroundUp.Data.Postgres;
+using GroundUp.Data.Postgres.Outbox;
 using Microsoft.EntityFrameworkCore;
 
 namespace GroundUp.Auth.Data.Postgres;
@@ -76,6 +77,9 @@ public class AuthDbContext : GroundUpDbContext
     {
         // Apply Auth module entity configurations only
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AuthDbContext).Assembly);
+
+        // GU-125: auth's outbox (AuthOutboxEvents, AuthOutboxDeliveries)
+        OutboxModel.Apply(modelBuilder, "Auth");
 
         // The base context exposes the bootstrap tables as DbSets, so they are part of this model.
         // The consuming app's own context owns and migrates them; Auth migrations must not.
