@@ -68,7 +68,7 @@ Every part starts with a **Prerequisites** block: the least state it needs and t
 
 | Recipe | What you get | Steps |
 |---|---|---|
-| **S0** The stack | Postgres, Keycloak and Mailpit running, both migrations applied, the setup wizard done (Sam, `robertsbeck1979+admin@gmail.com` / `Admin123!Admin`, a System Admin), the API on http://localhost:5000 and the web app on http://localhost:5173 | Before You Start, steps 1 to 3 (a reset only if you want an empty database). **Check:** http://localhost:5000/health answers HTTP 200 and http://localhost:5173 opens. |
+| **S0** The stack | Postgres, Keycloak and Mailpit running, the setup wizard done (Sam, `robertsbeck1979+admin@gmail.com` / `Admin123!Admin`, a System Admin), the API on http://localhost:5000 and the web app on http://localhost:5173 | Before You Start, steps 1 to 3 (a reset only if you want an empty database). **Check:** http://localhost:5000/health answers HTTP 200 and http://localhost:5173 opens. |
 | **S1** A founder with an organization `{Org}` | A person who is Tenant Admin of a new organization, in it | Signed out, open **Session** (http://localhost:5173/session), type `{Org}` in **Organization name**, **Sign up and create it**, and register a new account at Keycloak (first name the person's name, last name `User`). **Check:** the top bar shows `{Org}`. |
 | **S2** A plain member of `{Org}` | A second person in `{Org}` with the role `Member` and no other rights | As the founder: gear › **Roles** › **New role** `Member`, **People in {Org}**, **Create** (skip if it exists). Gear › **Join links** › **Create link**, role **Member**, **Copy**, **Done**. Profile menu › **Sign out**, open the link, **Join**, and register a new account (first name the person's name, last name `User`). **Check:** "You joined {Org}". Sign out and back in as the founder when the part goes on as them. (A join link needs no Mailbox; Parts 5 and 13 use invitations because they test them.) |
 | **S3** A project `{Name}` with key `{KEY}` | A Private project in `{Org}` whose Project Admin is the founder | As the founder: sidebar › **Create project**, **Project name** `{Name}`, **Key** `{KEY}` (or the suggestion when the part does not name one), **Create**. **Check:** the address ends `/projects/{KEY}/issues`. |
@@ -100,7 +100,7 @@ Keycloak and Mailpit need no manual setup: the realm, both clients, the redirect
    ```powershell
    .\scripts\dev-reset.ps1
    ```
-   It asks first, then deletes the Postgres and Keycloak volumes (every organization, user and setting, and the Keycloak users), starts fresh containers (Postgres, Keycloak, Mailpit and the Aspire Dashboard), waits for Postgres and applies both migrations. Add `-Force` to skip the question. The dashboard (http://localhost:18888) shows the API's logs and traces; the same log lines go to `apps/ProjectTracker/logs/` (Part 15).
+   It asks first, then deletes the Postgres and Keycloak volumes (every organization, user and setting, and the Keycloak users), starts fresh containers (Postgres, Keycloak, Mailpit and the Aspire Dashboard), and waits for Postgres. The API applies the migrations when it starts (step 2). Add `-Force` to skip the question. The dashboard (http://localhost:18888) shows the API's logs and traces; the same log lines go to `apps/ProjectTracker/logs/` (Part 15).
 2. **Start the API and the web app.** In Kiro, pick **API + Web app** in the Run and Debug dropdown and press F5. The browser opens http://localhost:5173. If it opens before the API is ready, reload once. After a reset, the console reports Keycloak validation errors until step 3 has run; that is expected.
 3. **Setup**, after a reset:
    ```powershell
@@ -114,12 +114,7 @@ Keycloak and Mailpit need no manual setup: the realm, both clients, the redirect
 docker compose -p groundup down -v
 ```
 
-**Keeping your data instead:** start the containers from `apps/ProjectTracker` with `docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d` (this also recreates Keycloak when its mounted files change, which is how an existing environment gets `corp-idp`, Part 16), and after pulling new migrations (app stopped) apply them:
-```powershell
-dotnet ef database update --project apps/ProjectTracker/ProjectTracker.Api --startup-project apps/ProjectTracker/ProjectTracker.Api --context ProjectTrackerDbContext
-$env:GROUNDUP_DESIGN_CONNECTION = 'Host=localhost;Port=5432;Database=project_tracker;Username=project_tracker;Password=project_tracker_dev'
-dotnet ef database update --project src/GroundUp.Auth.Data.Postgres --startup-project apps/ProjectTracker/ProjectTracker.Api --context AuthDbContext
-```
+**Keeping your data instead:** start the containers from `apps/ProjectTracker` with `docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d` (this also recreates Keycloak when its mounted files change, which is how an existing environment gets `corp-idp`, Part 16). New migrations need nothing more: the API applies them when it starts (the app's, auth's and audit's, GU-104), before its seeders run.
 
 ---
 

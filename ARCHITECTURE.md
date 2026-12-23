@@ -71,7 +71,7 @@ Postgres-specific EF Core setup:
 - Global query filters for soft-deleted entities
 - UUID v7 default value generation
 - Postgres-specific error detection (constraint violation codes)
-- Migration support
+- Migration support: at startup, before traffic, `MigrationStartupHostedService` applies every registered `IDatabaseMigrator` (the app's context, and each module's own context: auth, audit), then `DataSeederRunner` runs the seeders, in that order (GU-104). Call `AddGroundUpPostgres` before `AddGroundUpBootstrap`, whose setup-token check reads the migrated tables. Several instances starting at once each migrate; EF Core 9 and later lock the database for it (GU-159). Auth and the app share `__EFMigrationsHistory`: create migrations one at a time, as two made in the same second share an id there and one is skipped
 
 This is the **only** project that contains provider-specific code. Depends on Core, Data.Abstractions, Repositories, plus EF Core and Npgsql NuGet packages.
 

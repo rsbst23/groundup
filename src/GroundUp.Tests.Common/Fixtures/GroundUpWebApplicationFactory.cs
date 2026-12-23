@@ -82,6 +82,9 @@ public abstract class GroundUpWebApplicationFactory<TEntryPoint, TContext>
         // dashboard and no log files from tests (GroundUp.Observability reads these keys)
         builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", "");
         builder.UseSetting("GroundUp:Observability:LogFile", "");
+        // GU-104: every context the app registers from its connection string (auth, audit) is on the container too, as the
+        // startup migration migrates them all; never a database on the developer's machine
+        builder.UseSetting("ConnectionStrings:DefaultConnection", _container.GetConnectionString());
 
         builder.ConfigureTestServices(services =>
         {

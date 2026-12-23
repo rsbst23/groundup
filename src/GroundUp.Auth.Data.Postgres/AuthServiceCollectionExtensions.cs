@@ -149,6 +149,9 @@ public static class AuthServiceCollectionExtensions
                 sp.GetRequiredService<IUniqueConstraintDetector>(),
                 sp.GetRequiredService<AuthScopeLevels>()));
 
+        // GU-104: the auth schema is migrated at startup, with the app's (before the seeders below run)
+        services.AddScoped<IDatabaseMigrator, AuthDatabaseMigrator>();
+
         // Auth data seeders — discovered and run by DataSeederRunner on startup
         services.AddScoped<IDataSeeder, DefaultPermissionSeeder>();
         services.AddScoped<IDataSeeder, LevelAdminSeeder>();

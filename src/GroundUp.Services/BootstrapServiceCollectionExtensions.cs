@@ -58,8 +58,8 @@ public static class BootstrapServiceCollectionExtensions
         // AES-GCM as default ISettingEncryptionProvider (only if not already registered)
         services.TryAddSingleton<ISettingEncryptionProvider, AesGcmSettingEncryptionProvider>();
 
-        // Hosted services — order matters: migrations BEFORE token validation
-        services.AddHostedService<MigrationStartupHostedService>();
+        // The token check reads the setup state, so it runs after the migrations: AddGroundUpPostgres registers them, and
+        // must come first (GU-104)
         services.AddHostedService<BootstrapTokenStartupValidator>();
 
         return services;

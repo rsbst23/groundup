@@ -28,9 +28,8 @@ public sealed class SettingsApiFactory : GroundUpWebApplicationFactory<GroundUp.
     public static List<SettingScopeEntry> TestScopeChain { get; set; } = new();
 
     /// <summary>
-    /// Runs the level sync (<see cref="ScopeLevelSeeder"/>). The host starts before the factory migrates
-    /// the database, so the seeders that ran at startup found no tables; tests that need the registered
-    /// levels call this first. Idempotent.
+    /// Runs the level sync (<see cref="ScopeLevelSeeder"/>) again. Since GU-104 the startup migrates before it seeds, so the
+    /// levels are there; tests that need them still call this first, which costs little. Idempotent.
     /// </summary>
     public async Task SyncLevelsAsync()
     {

@@ -83,7 +83,9 @@ public static class PostgresServiceCollectionExtensions
         // GU-125: the app's outbox (the default one) and the context's unit of work
         services.AddGroundUpOutboxStore<TContext>(isDefault: true);
 
-        // Register DataSeederRunner as hosted service
+        // The migrations, then the seeders (GU-104): hosted services start in registration order, so the seeders never
+        // run against an old schema. Every module's migrator runs (the auth and audit modules register theirs)
+        services.AddHostedService<MigrationStartupHostedService>();
         services.AddHostedService<DataSeederRunner>();
 
         return services;

@@ -2,13 +2,12 @@ using FluentAssertions;
 using GroundUp.Core.Entities;
 using GroundUp.Data.Abstractions;
 using GroundUp.Data.Postgres;
-using GroundUp.Services.Bootstrap;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 
-namespace GroundUp.Tests.Unit.Services.Bootstrap;
+namespace GroundUp.Tests.Unit.Data.Postgres;
 
 /// <summary>
 /// Unit tests for <see cref="MigrationStartupHostedService"/> and <see cref="PostgresDatabaseMigrator"/>.
