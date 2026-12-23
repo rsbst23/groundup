@@ -236,6 +236,94 @@ public abstract class BaseSecuredRepository<TEntity, TDto> : BaseTenantRepositor
         return OperationResult<IReadOnlyList<Guid>>.Ok(allowed);
     }
 
+    /// <summary>
+    /// The access keys among <paramref name="accessKeys"/> (containers, or records with single-record grants) where the
+    /// current person may <paramref name="permissionKey"/> a record of <paramref name="scopeId"/>, and read it: for a
+    /// picker of the containers a record may be put in. Whether the keys exist there is not checked.
+    /// </summary>
+    public async Task<OperationResult<IReadOnlyList<Guid>>> AccessKeysAllowedAsync(
+        string permissionKey, Guid scopeId, IReadOnlyCollection<Guid> accessKeys, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(permissionKey);
+        ArgumentNullException.ThrowIfNull(accessKeys);
+        if (!HasTenant)
+            return TenantRequired<IReadOnlyList<Guid>>();
+
+        var places = await PlacesAllowedAsync(null, permissionKey, scopeId, accessKeys.Distinct().ToArray(), cancellationToken);
+        return OperationResult<IReadOnlyList<Guid>>.Ok(places.Keys.ToList());
+    }
+
+    /// <summary>
+    /// The people among <paramref name="userIds"/> who may <paramref name="permissionKey"/> (and read) a record of
+    /// <paramref name="scopeId"/> with <paramref name="accessKey"/> (null: a record without one), whether or not it exists
+    /// yet: for example an assignee (gap Q3). Each is resolved as that person, also inside system access.
+    /// </summary>
+    public async Task<OperationResult<IReadOnlyList<Guid>>> PeopleAllowedAsync(
+        string permissionKey, Guid scopeId, Guid? accessKey, IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(permissionKey);
+        ArgumentNullException.ThrowIfNull(userIds);
+        if (!HasTenant)
+            return TenantRequired<IReadOnlyList<Guid>>();
+
+        Guid[] keys = accessKey is Guid key ? [key] : [];
+        var allowed = new List<Guid>();
+        foreach (var user in userIds.Where(u => u != Guid.Empty).Distinct())
+        {
+            var places = await PlacesAllowedAsync(user, permissionKey, scopeId, keys, cancellationToken);
+            if (accessKey is null ? places.WithoutKey : places.Keys.Count > 0)
+                allowed.Add(user);
+        }
+
+        return OperationResult<IReadOnlyList<Guid>>.Ok(allowed);
+    }
+
+    /// <summary>
+    /// For one person (null: the current one) at one scope: whether a record without a key passes, and which of
+    /// <paramref name="keys"/> do, for <paramref name="permissionKey"/> and for read (the same rules as the filter).
+    /// </summary>
+    private async Task<(bool WithoutKey, HashSet<Guid> Keys)> PlacesAllowedAsync(
+        Guid? userId, string permissionKey, Guid scopeId, Guid[] keys, CancellationToken cancellationToken)
+    {
+        var action = await PlacesAllowedForAsync(userId, permissionKey, scopeId, keys, cancellationToken);
+        if (permissionKey == Secured.Permissions.Read || (!action.WithoutKey && action.Keys.Count == 0))
+            return action;
+
+        // What cannot be read cannot be acted on
+        var read = await PlacesAllowedForAsync(userId, Secured.Permissions.Read, scopeId, action.Keys.ToArray(), cancellationToken);
+        return (action.WithoutKey && read.WithoutKey, read.Keys);
+    }
+
+    private async Task<(bool WithoutKey, HashSet<Guid> Keys)> PlacesAllowedForAsync(
+        Guid? userId, string permissionKey, Guid scopeId, Guid[] keys, CancellationToken cancellationToken)
+    {
+        var plan = await _security.PlanAsync(Secured, permissionKey, [scopeId], userId, cancellationToken);
+        if (plan.IsSystem)
+            return (true, keys.ToHashSet());
+
+        var decision = plan.Scopes.SingleOrDefault();
+        if (decision is null || !decision.FeatureHeld)
+            return (false, []);
+        if (decision.Mode == AccessMode.Off)
+            return (true, keys.ToHashSet());
+
+        var pairs = plan.PairKeys;
+        var allow = plan.AllowingPolicies;
+        var deny = plan.DenyingPolicies;
+        var denied = keys.Length == 0 || pairs.Length == 0 || deny.Length == 0
+            ? []
+            : await EffectiveGrants.Where(g => keys.Contains(g.ItemId) && pairs.Contains(g.PairKey) && deny.Contains(g.PolicyId))
+                .Select(g => g.ItemId).Distinct().ToListAsync(cancellationToken);
+        var allowed = decision.Mode == AccessMode.Implied
+            ? keys.ToHashSet()
+            : keys.Length == 0 || pairs.Length == 0 || allow.Length == 0
+                ? []
+                : (await EffectiveGrants.Where(g => keys.Contains(g.ItemId) && pairs.Contains(g.PairKey) && allow.Contains(g.PolicyId))
+                    .Select(g => g.ItemId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
+        allowed.ExceptWith(denied);
+        return (decision.Mode == AccessMode.Implied || !Secured.HideRecordsWithoutKey, allowed);
+    }
+
     #endregion
 
     #region The filter
@@ -285,9 +373,10 @@ public abstract class BaseSecuredRepository<TEntity, TDto> : BaseTenantRepositor
 
     /// <summary>
     /// The container exists in the scope, and the person may <paramref name="permissionKey"/> there and read there
-    /// (Requirement 7.2, G1): a record is not put where its author could no longer see it.
+    /// (Requirement 7.2, G1): a record is not put where its author could no longer see it. For a derived class's own
+    /// insert of a container-secured type; <see cref="AddAsync"/> and <see cref="UpdateAsync"/> call it themselves.
     /// </summary>
-    private async Task<OperationResult> CheckContainerAsync(Guid scope, Guid containerId, string permissionKey, CancellationToken cancellationToken)
+    protected async Task<OperationResult> CheckContainerAsync(Guid scope, Guid containerId, string permissionKey, CancellationToken cancellationToken)
     {
         var action = await CheckContainerForAsync(scope, containerId, permissionKey, cancellationToken);
         return !action.Success || permissionKey == Secured.Permissions.Read

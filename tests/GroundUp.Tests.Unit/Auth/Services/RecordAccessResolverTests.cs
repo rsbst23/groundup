@@ -125,8 +125,8 @@ public sealed class RecordAccessResolverTests
 
         var access = await Resolver().ResolveAsync(Key, [_project, unknown]);
 
-        access.For(_project).Should().BeEquivalentTo(ScopeAccess.None(_project));
-        access.For(unknown).Should().BeEquivalentTo(ScopeAccess.None(unknown));
+        access.For(_project).Should().BeEquivalentTo(ScopeAccess.Failed(_project), "marked unreadable, so nothing may be added to it");
+        access.For(unknown).Should().BeEquivalentTo(ScopeAccess.Failed(unknown));
         access.AllowingPolicies.Should().BeEmpty();
     }
 

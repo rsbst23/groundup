@@ -32,7 +32,7 @@ Requirements and design approved (2026-12-22); the gap analysis and Rob's answer
   - [x] 4.3 `SettingsAccessModeProvider` (the type's settings along the scope's chain, else the setup's defaults) and `SecuritySettingsSeeder` (`security.{type}.mode`, `security.{type}.recompute`)
   - [x] 4.4 `GroundUp.Security.Api` (`/api/access-grants`, `/pending`, `/apply`); `SecurityPermissionKeys`, `PermissionKeysAuth`, `SecurityPermissionDefinitions`; the convention's `apply` verb and `grants` resource (B4); the web app's `PermissionKeys`
   - [x] 4.5 Integration tests over the test host (grant and revoke at once, the list with inherited grants, permissions, another organization's role, twice, an unknown folder, Deferred and Apply, Implied and Off per team); the catalogue tests; all suites green
-  - [ ] 4.6 Moved out of this story (B6): the capped count, proposed as its own story
+  - [x] 4.6 Moved out of this story (B6): the capped count is GU-156
 - [x] 5. The Audit log and the Events page follow the grants (Q1)
   - [x] 5.1 The record's tag (scope and access key) on `AuditEntries` and on each outbox's events, written when the event is published: `IRecordAccessTagger` (Core; the security module reads the record in the change's transaction, and a record deleted in the request from where it sat), carried by the delivery context to the audit listener. Migrations: audit, Project Tracker, auth, the test host
   - [x] 5.2 `IRecordVisibility` and `RecordVisibilityFilter` (Core): the Events list and the Audit log ask, per secured type found among their tagged rows, what the reader may read (the Two-step lists), and filter in their own query, in their own database; an event's detail of a record the reader may not read is not found. Untagged rows and other types are unchanged
@@ -40,12 +40,12 @@ Requirements and design approved (2026-12-22); the gap analysis and Rob's answer
 
 ## PR 4 (40B-1): Project Tracker's API
 
-- [ ] 6. Areas and secured issues
-  - [ ] 6.1 `Area`, its configuration and `ProjectTrackerAreas`; `Issue.AreaId`; `SecurityModel.Apply` in `ProjectTrackerDbContext`; the migration
-  - [ ] 6.2 `AreaService` and `/api/projects/{key}/areas` (tree, create, rename, move, delete refused while it holds issues)
-  - [ ] 6.3 `IssueRepository` on `BaseSecuredRepository`; registration (Explicit, Immediate by default); `IssueService` refuses an assignee who may not read the issue, and the assignable-people list leaves them out (Q3); the assignment notice runs as its event's user
-  - [ ] 6.4 Project Tracker audits the grant events
-  - [ ] 6.5 Integration tests: the four people of the story through the API; For You; History; the Audit log; all suites green; push
+- [x] 6. Areas and secured issues
+  - [x] 6.1 `Area`, its configuration and `ProjectTrackerAreas`; `Issue.AreaId` (and `AreaName` on reads, the list's Area filter and sort); `SecurityModel.Apply` in `ProjectTrackerDbContext`; the migration
+  - [x] 6.2 `AreaService` and `/api/projects/{projectId}/areas` (J4: tree with `mayAddIssues`, create, rename, move, delete refused while it holds issues or areas, J5)
+  - [x] 6.3 `IssueRepository` on `BaseSecuredRepository`; registration (Explicit, Immediate by default); `IssueService` refuses an assignee who may not read the issue, also when the issue moves, and `GET /api/projects/{projectId}/assignees?areaId=` leaves them out (Q3, J3); the delegate rule reaches the records (J1); the framework's `AccessKeysAllowedAsync` and `PeopleAllowedAsync` (J2). The assignment notice needed no change (J7)
+  - [x] 6.4 Project Tracker audits the grant events (ids only, J6)
+  - [x] 6.5 Integration tests: the four people of the story through the API; For You; History; the Audit log; the areas API; all suites green; push
   - **Stop: Rob reviews PR 4. Open the PR.**
 
 ## PR 5 (40B-2): the web app

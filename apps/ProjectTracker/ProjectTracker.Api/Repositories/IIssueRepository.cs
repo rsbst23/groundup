@@ -29,4 +29,10 @@ public interface IIssueRepository : IBaseRepository<IssueDto>
 
     /// <summary>The issue with <paramref name="number"/> in the project that has or had <paramref name="projectKey"/> (upper case); 404 when there is none.</summary>
     Task<OperationResult<IssueDto>> FindByKeyAsync(string projectKey, int number, CancellationToken cancellationToken = default);
+
+    /// <summary>The areas among <paramref name="areaIds"/> where the caller may <paramref name="permissionKey"/> issues of the project (GU-40).</summary>
+    Task<OperationResult<IReadOnlyList<Guid>>> AreasAllowedAsync(string permissionKey, Guid projectId, IReadOnlyCollection<Guid> areaIds, CancellationToken cancellationToken = default);
+
+    /// <summary>The people among <paramref name="people"/> who may read the project's issues in <paramref name="areaId"/> (none: without an area), GU-40 gap Q3.</summary>
+    Task<OperationResult<IReadOnlyList<Guid>>> PeopleWhoMayReadAsync(Guid projectId, Guid? areaId, IReadOnlyCollection<Guid> people, CancellationToken cancellationToken = default);
 }

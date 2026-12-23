@@ -4,6 +4,7 @@ using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using GroundUp.Repositories;
+using GroundUp.Security.Repositories;
 using Microsoft.EntityFrameworkCore;
 using ProjectTracker.Api.Data;
 using ProjectTracker.Api.Dtos;
@@ -13,7 +14,12 @@ using ProjectTracker.Api.Mappers;
 namespace ProjectTracker.Api.Repositories;
 
 /// <inheritdoc cref="IIssueRepository" />
-public sealed class IssueRepository : BaseTenantRepository<Issue, IssueDto>, IIssueRepository
+/// <remarks>
+/// GU-40: every read keeps only the issues the person may read by their area's grants, and changes need the area's
+/// update or delete permission (<see cref="BaseSecuredRepository{TEntity, TDto}"/>); an issue the person may not read
+/// is not found.
+/// </remarks>
+public sealed class IssueRepository : BaseSecuredRepository<Issue, IssueDto>, IIssueRepository
 {
     /// <summary>The row of every read: the mapped fields plus the key from the project's current key.</summary>
     private static readonly Expression<Func<Issue, IssueDto>> Row = i => new IssueDto
@@ -21,6 +27,8 @@ public sealed class IssueRepository : BaseTenantRepository<Issue, IssueDto>, IIs
         Id = i.Id,
         ProjectId = i.ProjectId,
         Number = i.Number,
+        AreaId = i.AreaId,
+        AreaName = i.Area!.Name,
         Key = i.Project!.Key + "-" + i.Number.ToString(),
         ProjectName = i.Project!.Name,
         Title = i.Title,
@@ -52,6 +60,9 @@ public sealed class IssueRepository : BaseTenantRepository<Issue, IssueDto>, IIs
             .Sort("assigneeName", i => i.AssigneeName)
             .Filter("assigneeId", i => i.AssigneeId)
             .Filter("isFlagged", i => i.IsFlagged)
+            // GU-40: the Area column and filter
+            .Filter("areaId", i => i.AreaId)
+            .Sort("areaName", i => i.Area!.Name)
             .SortAndFilter("updatedAt", i => i.UpdatedAt)
             .SortAndFilter("createdAt", i => i.CreatedAt)
             .SortAndFilter("dueDate", i => i.DueDate)
@@ -72,8 +83,8 @@ public sealed class IssueRepository : BaseTenantRepository<Issue, IssueDto>, IIs
 
     private readonly ProjectTrackerDbContext _context;
 
-    public IssueRepository(ProjectTrackerDbContext context, ITenantContext tenantContext)
-        : base(context, tenantContext, IssueMapper.ToDto, IssueMapper.ToEntity)
+    public IssueRepository(ProjectTrackerDbContext context, ITenantContext tenantContext, RecordSecurity security)
+        : base(context, tenantContext, IssueMapper.ToDto, IssueMapper.ToEntity, security)
     {
         _context = context;
     }
@@ -84,8 +95,9 @@ public sealed class IssueRepository : BaseTenantRepository<Issue, IssueDto>, IIs
         // G7: the key is not stored, so a key-shaped search is a number; other text goes to the title search
         var number = IssueKeys.SearchedNumber(filter.SearchTerm);
         var filters = number is null ? filter : filter with { SearchTerm = null };
-        return await GetAllAsync(
+        return await GetAllInScopesAsync(
             filters,
+            [projectId],
             q => number is null ? q.Where(i => i.ProjectId == projectId) : q.Where(i => i.ProjectId == projectId && i.Number == number),
             Row,
             ListOptions,
@@ -121,8 +133,9 @@ public sealed class IssueRepository : BaseTenantRepository<Issue, IssueDto>, IIs
         else
             number = IssueKeys.SearchedNumber(filter.SearchTerm);
         var filters = number is null ? filter : filter with { SearchTerm = null };
-        return await GetAllAsync(
+        return await GetAllInScopesAsync(
             filters,
+            ids,
             q => number is null
                 ? q.Where(i => ids.Contains(i.ProjectId))
                 : projectKey is null
@@ -140,12 +153,12 @@ public sealed class IssueRepository : BaseTenantRepository<Issue, IssueDto>, IIs
             return TenantRequired<IssueDto>();
         var tenantId = TenantContext.TenantId;
         // The project's old keys are rows of the key history too, so OLD-12 finds the issue now shown as WEB-12
-        var row = await DbSet.AsNoTracking()
+        var found = await DbSet.AsNoTracking()
             .Where(i => i.TenantId == tenantId && i.Number == number
                 && _context.ProjectKeyHistory.Any(k => k.TenantId == tenantId && k.Key == projectKey && k.ProjectId == i.ProjectId))
-            .Select(Row)
+            .Select(i => new { i.Id, i.ProjectId })
             .FirstOrDefaultAsync(cancellationToken);
-        return row is null ? OperationResult<IssueDto>.NotFound() : OperationResult<IssueDto>.Ok(row);
+        return found is null ? OperationResult<IssueDto>.NotFound() : await ReadAsync(found.Id, found.ProjectId, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -154,7 +167,25 @@ public sealed class IssueRepository : BaseTenantRepository<Issue, IssueDto>, IIs
         if (!HasTenant)
             return TenantRequired<IssueDto>();
         var tenantId = TenantContext.TenantId;
-        var row = await DbSet.AsNoTracking().Where(i => i.TenantId == tenantId && i.Id == id).Select(Row).FirstOrDefaultAsync(cancellationToken);
+        var projectId = await DbSet.AsNoTracking().Where(i => i.TenantId == tenantId && i.Id == id).Select(i => (Guid?)i.ProjectId).FirstOrDefaultAsync(cancellationToken);
+        return projectId is null ? OperationResult<IssueDto>.NotFound() : await ReadAsync(id, projectId.Value, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<OperationResult<IReadOnlyList<Guid>>> AreasAllowedAsync(
+        string permissionKey, Guid projectId, IReadOnlyCollection<Guid> areaIds, CancellationToken cancellationToken = default)
+        => AccessKeysAllowedAsync(permissionKey, projectId, areaIds, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<OperationResult<IReadOnlyList<Guid>>> PeopleWhoMayReadAsync(
+        Guid projectId, Guid? areaId, IReadOnlyCollection<Guid> people, CancellationToken cancellationToken = default)
+        => PeopleAllowedAsync(Secured.Permissions.Read, projectId, areaId, people, cancellationToken);
+
+    /// <summary>The issue with its key, or not found when the person may not read it (its area's grants).</summary>
+    private async Task<OperationResult<IssueDto>> ReadAsync(Guid id, Guid projectId, CancellationToken cancellationToken)
+    {
+        var readable = await AccessFilterAsync(Secured.Permissions.Read, [projectId], singleRecords: true, cancellationToken);
+        var row = await DbSet.AsNoTracking().Where(i => i.Id == id).Where(readable).Select(Row).FirstOrDefaultAsync(cancellationToken);
         return row is null ? OperationResult<IssueDto>.NotFound() : OperationResult<IssueDto>.Ok(row);
     }
 
@@ -171,6 +202,13 @@ public sealed class IssueRepository : BaseTenantRepository<Issue, IssueDto>, IIs
             return TenantRequired<IssueDto>();
         var tenantId = TenantContext.TenantId;
         var projectId = dto.ProjectId;
+        // GU-40: an issue put in an area needs the create permission there (and read), and the area must be the project's
+        if (dto.AreaId is Guid areaId)
+        {
+            var allowed = await CheckContainerAsync(projectId, areaId, Secured.Permissions.Create, cancellationToken);
+            if (!allowed.Success)
+                return allowed.AsFailure<IssueDto>();
+        }
 
         // GU-125: inside the service's unit of work (the issue and its event together), take part in its transaction;
         // the counter's lock then lasts until that commit

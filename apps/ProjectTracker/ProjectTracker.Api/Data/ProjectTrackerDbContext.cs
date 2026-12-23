@@ -1,4 +1,5 @@
 using GroundUp.Data.Postgres;
+using GroundUp.Security.Data.Postgres;
 using ProjectTracker.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,6 +10,7 @@ public class ProjectTrackerDbContext : GroundUpDbContext
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<ProjectKey> ProjectKeyHistory => Set<ProjectKey>();
     public DbSet<Issue> Issues => Set<Issue>();
+    public DbSet<Area> Areas => Set<Area>();
 
     public ProjectTrackerDbContext(DbContextOptions<ProjectTrackerDbContext> options) : base(options) { }
 
@@ -95,6 +97,21 @@ public class ProjectTrackerDbContext : GroundUpDbContext
             entity.HasIndex(e => new { e.ProjectId, e.Number }).IsUnique();
             entity.HasIndex(e => new { e.ProjectId, e.Status });
             entity.HasIndex(e => new { e.TenantId, e.AssigneeId });
+            // GU-40: the area service refuses to delete an area with issues; a soft-deleted issue loses its area then
+            entity.HasOne(e => e.Area).WithMany().HasForeignKey(e => e.AreaId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // GU-40: a project's areas, the containers of the issues' object-level security
+        modelBuilder.Entity<Area>(entity =>
+        {
+            entity.ToTable("ProjectTrackerAreas");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(Area.NameMaxLength);
+            entity.HasOne<Project>().WithMany().HasForeignKey(e => e.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Area>().WithMany().HasForeignKey(e => e.ParentId).OnDelete(DeleteBehavior.NoAction);
+            // A name is used once among an area's children, and once at the top of a project (nulls compared as equal)
+            entity.HasIndex(e => new { e.ProjectId, e.ParentId, e.Name }).IsUnique().AreNullsDistinct(false);
+            entity.HasIndex(e => e.ParentId);
         });
 
         modelBuilder.Entity<ProjectKey>(entity =>
@@ -107,5 +124,8 @@ public class ProjectTrackerDbContext : GroundUpDbContext
             entity.HasIndex(e => new { e.TenantId, e.Key }).IsUnique();
             entity.HasIndex(e => e.ProjectId);
         });
+
+        // GU-40: the grants on areas and their effective rows, beside the issues (ProjectTrackerAccessGrants, ...)
+        SecurityModel.Apply(modelBuilder, OutboxModule);
     }
 }

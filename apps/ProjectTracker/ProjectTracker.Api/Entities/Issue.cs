@@ -14,6 +14,12 @@ public class Issue : BaseEntity, ITenantEntity, IAuditable, ISoftDeletable
     /// <summary>The project, when loaded.</summary>
     public Project? Project { get; set; }
 
+    /// <summary>The area of the project the issue is in, or none (GU-40); who may see and change it follows the area's grants.</summary>
+    public Guid? AreaId { get; set; }
+
+    /// <summary>The area, when loaded.</summary>
+    public Area? Area { get; set; }
+
     /// <summary>Counts up per project from 1 and is never reused, even after a delete (<see cref="Entities.Project.LastIssueNumber"/>).</summary>
     public int Number { get; set; }
 

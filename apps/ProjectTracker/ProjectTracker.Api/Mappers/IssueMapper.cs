@@ -12,10 +12,13 @@ namespace ProjectTracker.Api.Mappers;
 public static partial class IssueMapper
 {
     [MapperIgnoreSource(nameof(Issue.Project))]
+    [MapperIgnoreSource(nameof(Issue.Area))]
     public static partial IssueDto ToDto(Issue entity);
 
     [MapperIgnoreTarget(nameof(Issue.Project))]
+    [MapperIgnoreTarget(nameof(Issue.Area))]
     [MapperIgnoreSource(nameof(IssueDto.Key))]
     [MapperIgnoreSource(nameof(IssueDto.ProjectName))]
+    [MapperIgnoreSource(nameof(IssueDto.AreaName))]
     public static partial Issue ToEntity(IssueDto dto);
 }

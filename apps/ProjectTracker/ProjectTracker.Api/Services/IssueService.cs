@@ -1,4 +1,5 @@
 using GroundUp.Audit.Core;
+using GroundUp.Auth.Core.Dtos;
 using GroundUp.Auth.Services.Scopes;
 using GroundUp.Core.Abstractions;
 using GroundUp.Core.Models;
@@ -30,6 +31,7 @@ public sealed class IssueService : BaseService
     private readonly ICurrentUser _currentUser;
     private readonly IProjectTrackerUnitOfWork _unitOfWork;
     private readonly IAuditService _audit;
+    private readonly IAreaRepository _areas;
 
     public IssueService(
         IIssueRepository repository,
@@ -40,7 +42,8 @@ public sealed class IssueService : BaseService
         IScopePeopleService people,
         ICurrentUser currentUser,
         IProjectTrackerUnitOfWork unitOfWork,
-        IAuditService audit)
+        IAuditService audit,
+        IAreaRepository areas)
         : base(eventBus, serviceProvider)
     {
         _repository = repository;
@@ -50,6 +53,7 @@ public sealed class IssueService : BaseService
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
         _audit = audit;
+        _areas = areas;
     }
 
     /// <summary>A page of a project's issues; 404 when the project does not exist or the caller may not read its issues.</summary>
@@ -192,6 +196,9 @@ public sealed class IssueService : BaseService
         if (!assignee.Success)
             return assignee.AsFailure<IssueDto>();
         issue.AssigneeName = assignee.Data;
+        var unseen = await AssigneeCannotSeeAsync(projectId, issue, ct);
+        if (unseen is not null)
+            return unseen;
 
         // GU-125: the issue and its event in one transaction
         return await SaveAndPublishAsync(
@@ -226,6 +233,14 @@ public sealed class IssueService : BaseService
             if (!assignee.Success)
                 return assignee.AsFailure<IssueDto>();
             issue.AssigneeName = assignee.Data;
+        }
+
+        // GU-40 (Q3): whoever is assigned must still see the issue where it now sits
+        if (issue.AssigneeId != current.AssigneeId || issue.AreaId != current.AreaId)
+        {
+            var unseen = await AssigneeCannotSeeAsync(current.ProjectId, issue, ct);
+            if (unseen is not null)
+                return unseen;
         }
 
         // GU-125: the change and its event, with the changed fields, in one transaction
@@ -268,6 +283,7 @@ public sealed class IssueService : BaseService
         issue.Status = request.Status ?? issue.Status;
         issue.Priority = request.Priority ?? issue.Priority;
         issue.AssigneeId = request.AssigneeId == Guid.Empty ? null : request.AssigneeId;
+        issue.AreaId = request.AreaId == Guid.Empty ? null : request.AreaId;
         issue.EstimateHours = request.EstimateHours;
         issue.StoryPoints = request.StoryPoints;
         issue.DueDate = request.DueDate;
@@ -281,6 +297,8 @@ public sealed class IssueService : BaseService
         ProjectId = issue.ProjectId,
         Number = issue.Number,
         Key = issue.Key,
+        AreaId = issue.AreaId,
+        AreaName = issue.AreaName,
         Type = issue.Type,
         Status = issue.Status,
         Priority = issue.Priority,
@@ -309,6 +327,55 @@ public sealed class IssueService : BaseService
         return person.Data is null
             ? OperationResult<string?>.FieldFailure("assigneeId", "Only a member of the project can be assigned. Add them on the project's Members page first.", "NotAMember")
             : OperationResult<string?>.Ok(person.Data.DisplayName);
+    }
+
+    /// <summary>
+    /// The people an issue of the project in <paramref name="areaId"/> (none: without an area) can be assigned to (GU-40,
+    /// Q3): the project's members matching <see cref="FilterParams.SearchTerm"/>, one page of them, without those who could
+    /// not see the issue there. 404 as the issues list; 400 for an area of another project.
+    /// </summary>
+    public async Task<OperationResult<IReadOnlyList<ScopePersonDto>>> AssignableAsync(Guid projectId, Guid? areaId, FilterParams filter, CancellationToken ct = default)
+    {
+        var project = await _projects.GetByIdAsync(projectId, ct);
+        if (!project.Success)
+            return project.AsFailure<IReadOnlyList<ScopePersonDto>>();
+        if (!await _projectAccess.CanAsync(ProjectPermissionKeys.IssuesRead, projectId, ct))
+            return OperationResult<IReadOnlyList<ScopePersonDto>>.NotFound();
+        if (areaId is Guid area && await _areas.FindAsync(projectId, area, ct) is null)
+            return OperationResult<IReadOnlyList<ScopePersonDto>>.FieldFailure("areaId", "The area is not in this project.", "InvalidArea");
+        var scope = await _projectAccess.ScopeOfAsync(projectId, ct);
+        if (scope is null)
+            return OperationResult<IReadOnlyList<ScopePersonDto>>.Fail("The Project level is not registered.", 500);
+
+        var people = await _people.ListAsync(scope.Value, filter, ct);
+        if (!people.Success || people.Data is null)
+            return people.AsFailure<IReadOnlyList<ScopePersonDto>>();
+        var allowed = await _repository.PeopleWhoMayReadAsync(projectId, areaId, people.Data.Items.Select(p => p.UserId).ToList(), ct);
+        if (!allowed.Success || allowed.Data is null)
+            return allowed.AsFailure<IReadOnlyList<ScopePersonDto>>();
+        var may = allowed.Data.ToHashSet();
+        return OperationResult<IReadOnlyList<ScopePersonDto>>.Ok(people.Data.Items.Where(p => may.Contains(p.UserId)).ToList());
+    }
+
+    /// <summary>
+    /// Null when the issue has no assignee or the assignee may read it in its area; else 400 on <c>assigneeId</c> naming
+    /// the person and the area (GU-40, Q3). An area that is not the project's is left to the repository to refuse.
+    /// </summary>
+    private async Task<OperationResult<IssueDto>?> AssigneeCannotSeeAsync(Guid projectId, IssueDto issue, CancellationToken ct)
+    {
+        if (issue.AssigneeId is not Guid assignee)
+            return null;
+        var area = issue.AreaId is Guid areaId ? await _areas.FindAsync(projectId, areaId, ct) : null;
+        if (issue.AreaId is not null && area is null)
+            return null;
+        var allowed = await _repository.PeopleWhoMayReadAsync(projectId, issue.AreaId, [assignee], ct);
+        if (!allowed.Success || allowed.Data is null)
+            return allowed.AsFailure<IssueDto>();
+        if (allowed.Data.Contains(assignee))
+            return null;
+        var where = area is null ? "this project" : area.Name;
+        return OperationResult<IssueDto>.FieldFailure(
+            "assigneeId", $"{issue.AssigneeName ?? "This person"} cannot see issues in {where}.", "CannotSeeArea");
     }
 
     /// <summary>The caller's display name, else their email's part before <c>@</c>, so the email itself is never shown.</summary>

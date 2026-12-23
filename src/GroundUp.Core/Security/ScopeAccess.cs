@@ -14,6 +14,15 @@ namespace GroundUp.Core.Security;
 /// </param>
 public sealed record ScopeAccess(ScopeRef Scope, bool FeatureHeld, IReadOnlyList<Guid> PairKeys)
 {
+    /// <summary>
+    /// True when the scope's data could not be read, so it was failed closed. Nothing may be added to such an answer
+    /// (an app's own rule that grants the feature must leave it alone).
+    /// </summary>
+    public bool Unreadable { get; init; }
+
     /// <summary>Nothing at <paramref name="scope"/>.</summary>
     public static ScopeAccess None(ScopeRef scope) => new(scope, false, []);
+
+    /// <summary>Nothing at <paramref name="scope"/>, because its data could not be read.</summary>
+    public static ScopeAccess Failed(ScopeRef scope) => new(scope, false, []) { Unreadable = true };
 }
