@@ -1,0 +1,63 @@
+# Tasks: Object-level security (GU-40)
+
+Requirements and design approved (2026-12-22); the gap analysis and Rob's answers are at the end of the design. One numbered task at a time, then stop for Rob's review. Task 1's results may change the later tasks; they are updated before task 2 starts.
+
+## PR 1 (40A-1): the performance test
+
+- [x] 1. Measure before building
+  - [x] 1.1 `perf/GroundUp.Security.Performance` (console, in the solution, not in the test suites): a Testcontainers Postgres (pinned image); prototype tables (grants, effective grants with pair keys) and a secured table with millions of rows; a container tree of thousands of containers several levels deep; roles, policies, grants with Denies
+  - [x] 1.2 Measurements (Requirement 1): first page with exact and capped counts, fetch by id, set-based check on 100,000 records, Implied and Explicit, one role and many, across many scopes, containers against single-record grants; pair key against scope and role matching (E2)
+  - [x] 1.3 Recompute in C# (E4): a top grant, a deep Deny, a large subtree move, at 5,000 and 50,000 containers
+  - [x] 1.4 Timings against D20 and query plans recorded in the design's last section; the decisions they settle (E2, E4, where Apply runs, the count option); tasks below updated if needed
+  - **Stop: Rob reviews the results and PR 1. Open the PR.**
+
+## PR 2 (40A-2): the foundation
+
+- [ ] 2. Core types and access resolution
+  - [ ] 2.1 `GroundUp.Core`: `IRecordAccessResolver` (for the current person, or a given one for Q3), `RecordAccess`, `ScopeAccess`, `AccessMode`, `RecomputeMode`, `CountMode`, `IRecordAccessScope` (`AsSystem(reason)`, `AsUser(userId)`), `SecurityPermissionKeys`
+  - [ ] 2.2 The projects `GroundUp.Security.Core` and `GroundUp.Security.Repositories` in the solution and `LayerRulesTests` (the other three with their code)
+  - [ ] 2.3 The auth module's resolver: (scope, role) pair keys from the roles counted at each scope, allowing and denying policies, `FeatureHeld`; no Admin bypass; cached with the existing data; the permission definitions for `security.grants.*`
+  - [ ] 2.4 Unit tests (pair keys, Admin and System Admin, implicit roles) and integration tests of the resolver
+- [ ] 3. Tables, effective grants and the secured repository
+  - [ ] 3.1 `GroundUp.Security.Core`: the setup builder (`Container<T>`, `Secure<T>` with expressions, E1), the grant and effective-grant records, DTOs, validators
+  - [ ] 3.2 `GroundUp.Security.Data.Postgres`: `SecurityModel.Apply(modelBuilder, module)` (three tables, E6); the save interceptor (container added, moved, deleted; loops refused; a deleted record's grants; G2, G4, G5); the recompute writer with the advisory lock (G3), writing the effective rows with COPY (P5)
+  - [ ] 3.3 The effective-row computation (inheritance, Deny below, single records)
+  - [ ] 3.4 `BaseSecuredRepository`: the filter per mode with the feature check (E7, E8), Two-step for container-secured lists and counts, Exists for single-record types and set-based checks (P2), not found, update, delete, move and create checks, the container-in-scope check (G1), `CanAsync`, the capped count (E10), `AsSystem` and `AsUser`
+  - [ ] 3.5 The test host's secured entity and container (migration); unit tests of the computation and the expressions; integration tests of every boundary, two contexts on two databases; all suites green; push
+  - **Stop: Rob reviews PR 2. Open the PR.**
+
+## PR 3 (40A-3): grants, modes and the hidden entries
+
+- [ ] 4. Grants and recompute
+  - [ ] 4.1 The project `GroundUp.Security` (solution, layer rules): `AddGroundUpSecurity`, `IAccessGrantService` (list, grant, revoke, pending, apply, explain), events, `SaveAndPublishAsync`
+  - [ ] 4.2 Immediate and Deferred; Apply on a durable listener (task 1: under 3 s for 50,000 containers, P7); the role and policy deletion listener
+  - [ ] 4.3 The mode and recompute settings per secured type, seeded at startup (G6)
+  - [ ] 4.4 The project `GroundUp.Security.Api` and its controller
+  - [ ] 4.5 Unit and integration tests (grant, revoke, apply, policy edit with no recompute, role deleted, settings per scope, the permissions)
+- [ ] 5. The Audit log and the Events page follow the grants (Q1)
+  - [ ] 5.1 The record's scope and access key on `AuditEntries` and on each outbox's events (migrations: audit, Project Tracker, auth, the test host)
+  - [ ] 5.2 The audit and events lists apply the read check of the record's secured type, in the query
+  - [ ] 5.3 Integration tests (an admin without the grant does not see the entries or events of a restricted record; others unchanged); all suites green; push
+  - **Stop: Rob reviews PR 3. Open the PR.**
+
+## PR 4 (40B-1): Project Tracker's API
+
+- [ ] 6. Areas and secured issues
+  - [ ] 6.1 `Area`, its configuration and `ProjectTrackerAreas`; `Issue.AreaId`; `SecurityModel.Apply` in `ProjectTrackerDbContext`; the migration
+  - [ ] 6.2 `AreaService` and `/api/projects/{key}/areas` (tree, create, rename, move, delete refused while it holds issues)
+  - [ ] 6.3 `IssueRepository` on `BaseSecuredRepository`; registration (Explicit, Immediate by default); `IssueService` refuses an assignee who may not read the issue, and the assignable-people list leaves them out (Q3); the assignment notice runs as its event's user
+  - [ ] 6.4 Project Tracker audits the grant events
+  - [ ] 6.5 Integration tests: the four people of the story through the API; For You; History; the Audit log; all suites green; push
+  - **Stop: Rob reviews PR 4. Open the PR.**
+
+## PR 5 (40B-2): the web app
+
+- [ ] 7. Areas in the web app
+  - [ ] 7.1 `src/api/areas.ts` and `src/api/accessGrants.ts`; the Area picker on the issue form, the Area column and filter in the lists
+  - [ ] 7.2 Project settings › Areas: the tree, the selected area's grants (inherited from where), Grant and Revoke, the mode and recompute, pending changes and Apply
+  - [ ] 7.3 Vitest; `e2e/object-security.spec.ts`; TESTING.md Part 20 "Object-level security" (placeholders to 21 and 22)
+  - [ ] 7.4 The guidance of P3 and P4 (capped counts and indexes for large secured lists) in the module's documentation
+  - [ ] 7.5 BUILD_PHASES.md: GU-40 and Phase 12 done; tick this list
+  - [ ] 7.6 All suites green; push
+  - **Stop: Rob reviews PR 5. Open the PR.**
+- [ ] 8. After the merge: switch to main and pull; GU-40 and GU-11 to Done with comments; the next story

@@ -977,30 +977,42 @@ git push
 ## Phase 12: Object-Level Security Module
 
 ### Goal
-Build the resource-level ACL system.
+Role-based access control on the data, not only on the features (GU-40). Today a permission held in a scope covers every record in it; this adds a check on the record. It must perform at Discover's size (tens of millions of documents in a case), and work unchanged with a database per case (GU-101).
+
+### Decisions (backlog review with Rob, 2026-12-22)
+- **Narrow only:** a grant can remove access the scope gives, never add it. Widening only if a real app needs it.
+- **The existing roles and policies, no groups.** A grant is a role, a container and a policy ("Reviewer has *Document reviewer* on level A"); the policy's Allow/Deny per permission covers CRUD and an app's own actions.
+- **GroundUp provides the mechanism, the app what is protected:** GroundUp the grants, effective grants, query filter, action check, services, events and audit; the app its secured entities and the entities that act as containers. No framework container entity.
+- **One access key per secured record:** its container's id, its own id (single-record grants), or empty.
+- **Nested containers:** a grant covers the containers inside; one lower down can be restricted further. Deny wins across roles and down the tree.
+- **Effective grants stored** per container (own plus inherited), recomputed when a grant changes or a container moves; they hold policy ids, so a policy edit needs no recompute.
+- **The check:** the feature permission in the scope, and an Allow on the record's container from one of the person's policies with no Deny; roles and policies worked out once per request and passed as ids.
+- **Modes per secured type:** Off, Implied (visible unless denied), Explicit (needs an Allow); set at setup, changeable per scope through settings. Records without a container are visible (an Explicit option hides them).
+- **Admins** see a restricted container only through a grant (audited). **A record you may not read is not found.**
+- **Grants beside the records,** in the same database context, as the outbox tables are. With a database per case, the case database holds its records, containers, grants, roles, policies and outbox (not built now).
+- **A performance test first** (millions of records, both modes, deep trees, containers against single-record grants).
 
 ### What to Build
-- ResourceAccess entity
-- BaseSecuredRepository extending BaseTenantRepository
-- IResourceAccessService (grant, revoke, check, list)
-- Query filter integration
-- Events published on access changes
-- Group grants: a group of users sees one subset of documents, another group a different subset (raised during GU-77). Needs its own design discussion before the spec.
-- Settings below the Tenant level (Group, Case, User) can then be authorized by grants: GU-77 left `ISettingsAuthorizer` (in `GroundUp.Core`) as the extension point; GU-91 authorizes every level over the scope chain (`settings.manage`, `settings.manage-below`) and removed `ISettingScopeOwnerResolver`.
+- The grants, effective grants and their recompute; the secured repository's filter; the action check; grant, revoke and list services with permissions, events and audit; the modes.
+- Settings below the Tenant level (Group, Case, User) can later be authorized by grants: GU-77 left `ISettingsAuthorizer` (in `GroundUp.Core`) as the extension point; GU-91 authorizes every level over the scope chain (`settings.manage`, `settings.manage-below`).
+- Project Tracker: **Areas**, a tree in each project; an issue sits in one area or none; Project settings › Areas with each area's grants and the mode.
 
-### Manual Verification
-1. Create a secured entity (e.g., Document)
-2. Grant User A read access to Document 1
-3. As User A → Get Document 1 → returns it
-4. As User B (no grant) → Get Document 1 → not found
-5. Grant User B access → now User B can see it
-6. Revoke User A access → User A can no longer see it
+### Manual Verification (the sample)
+WEB has areas Frontend, Backend › Payments, Security › Vulnerabilities and Pen tests, in Explicit mode.
+1. Developer has *Issue worker* on Frontend and Backend: Dana sees those issues and Payments', not Security's; opening a pen test by its link is not found.
+2. Sam (Developer and Security team; Security team has *Issue worker* on Security, *No update* on Pen tests) sees everything and cannot update a pen test.
+3. Carl (Contractor, *Read only* on Frontend) sees Frontend read-only.
+4. Ann (Tenant Admin) sees Security only after adding herself to Security team; the Audit log shows it.
+5. Moving an issue to Security hides it from Dana on her next page; granting Contractor on Backend shows Carl Backend and Payments.
 
 ### Success Criteria
-- [ ] Object-level security filtering works
-- [ ] Users can only see resources they have explicit access to
-- [ ] Access grants and revocations work
-- [ ] Integration tests prove security boundaries
+- [ ] Allow, inheritance and deny work in lists, counts and single fetches
+- [ ] Actions need the feature permission and the container's Allow, with no Deny
+- [ ] Off, Implied and Explicit modes, per secured type and per scope
+- [ ] Grants, revocations and policy edits take effect without rewriting records
+- [ ] Single-record grants work through the same access key
+- [ ] Integration tests prove the boundaries; the performance test results are recorded
+- [ ] The sample above runs in TESTING.md and e2e
 
 ### Commit
 ```powershell
