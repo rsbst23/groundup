@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -148,6 +149,12 @@ public abstract class GroundUpAuthWebApplicationFactory<TEntryPoint, TContext> :
         _ = Services;
 
         using var scope = Services.CreateScope();
+        // GU-159: the app's other contexts (the audit module's) on the container too, as its startup would migrate them
+        foreach (var migrator in scope.ServiceProvider.GetServices<IDatabaseMigrator>())
+        {
+            await migrator.MigrateAsync();
+        }
+
         var seeders = scope.ServiceProvider.GetServices<IDataSeeder>().ToList();
         await seeders.OfType<GroundUp.Services.Scopes.ScopeLevelSeeder>().Single().SeedAsync();
         await seeders.OfType<GroundUp.Auth.Data.Postgres.Seeders.LevelAdminSeeder>().Single().SeedAsync();
@@ -189,6 +196,9 @@ public abstract class GroundUpAuthWebApplicationFactory<TEntryPoint, TContext> :
         // dashboard and no log files from tests (GroundUp.Observability reads these keys)
         builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", "");
         builder.UseSetting("GroundUp:Observability:LogFile", "");
+        // Every context the app registers from its connection string (the audit module's) is on the container too, never a
+        // database on the developer's machine (GU-159)
+        builder.UseSetting("ConnectionStrings:DefaultConnection", ConnectionString);
 
         builder.ConfigureTestServices(services =>
         {
@@ -196,8 +206,12 @@ public abstract class GroundUpAuthWebApplicationFactory<TEntryPoint, TContext> :
             services.RemoveAll<Microsoft.Extensions.Hosting.IHostedService>();
 
             // Both contexts on the container, with the interceptors as registered in production
+            // EF Core 9 and later keep every AddDbContext configuration and apply them all (GU-159): remove the app's too, or
+            // its interceptors run twice and its connection string comes back
             services.RemoveAll<DbContextOptions<TContext>>();
+            services.RemoveAll<IDbContextOptionsConfiguration<TContext>>();
             services.RemoveAll<DbContextOptions<AuthDbContext>>();
+            services.RemoveAll<IDbContextOptionsConfiguration<AuthDbContext>>();
             services.AddDbContext<TContext>((sp, options) =>
             {
                 options.UseNpgsql(ConnectionString);
