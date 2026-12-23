@@ -45,6 +45,8 @@ public static class PostgresServiceCollectionExtensions
             options.AddInterceptors(
                 sp.GetRequiredService<AuditableInterceptor>(),
                 sp.GetRequiredService<SoftDeleteInterceptor>());
+            // A module's interceptors for this context (GU-40), in the order they were registered
+            options.AddInterceptors(sp.GetServices<ContextInterceptor<TContext>>().Select(i => i.Interceptor));
         });
 
         // Register GroundUpDbContext as a forwarding service so the framework's repositories

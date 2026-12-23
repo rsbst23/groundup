@@ -88,4 +88,12 @@ public interface IPermissionService
     /// <param name="userId">The user identifier (<see cref="Guid.Empty"/> gives false).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task<bool> IsSystemAdminAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The roles the user holds at <paramref name="scope"/>: assigned at its counted scopes through an Active
+    /// membership, or held through an implicit role (GU-40, for object-level grants). From the same cached data as
+    /// <see cref="HasPermissionAtScopeAsync"/>. A System Admin gets their real roles here, no bypass; nothing for an
+    /// unknown scope, a broken chain or a failed read.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetRoleIdsAtScopeAsync(Guid userId, ScopeRef scope, CancellationToken cancellationToken = default);
 }

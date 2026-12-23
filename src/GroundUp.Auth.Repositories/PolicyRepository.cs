@@ -251,6 +251,32 @@ public sealed class PolicyRepository : TenantScopedRepository<Policy, PolicyDto>
             .AnyAsync(rp => rp.PolicyId == policyId && rp.Role.AssignableLevelId != systemLevelId, cancellationToken);
     }
 
+    /// <inheritdoc />
+    public async Task<OperationResult<PermissionPolicyIdsDto>> GetPolicyIdsForPermissionAsync(
+        string permissionKey,
+        IReadOnlyCollection<Guid> ownerScopeIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(permissionKey);
+        ArgumentNullException.ThrowIfNull(ownerScopeIds);
+        var scopeIds = ownerScopeIds.Distinct().ToList();
+        if (scopeIds.Count == 0)
+        {
+            return OperationResult<PermissionPolicyIdsDto>.Ok(new PermissionPolicyIdsDto([], []));
+        }
+
+        var rows = await (
+            from link in Context.Set<PolicyPermission>().AsNoTracking()
+            join policy in Context.Set<Policy>() on link.PolicyId equals policy.Id
+            join permission in Context.Set<Permission>() on link.PermissionId equals permission.Id
+            where permission.Key == permissionKey && scopeIds.Contains(policy.OwnerScopeId)
+            select new { link.PolicyId, link.Effect })
+            .ToListAsync(cancellationToken);
+        return OperationResult<PermissionPolicyIdsDto>.Ok(new PermissionPolicyIdsDto(
+            rows.Where(r => r.Effect == PermissionEffect.Allow).Select(r => r.PolicyId).Distinct().ToList(),
+            rows.Where(r => r.Effect == PermissionEffect.Deny).Select(r => r.PolicyId).Distinct().ToList()));
+    }
+
     /// <summary>
     /// The policy when it is owned at one of <paramref name="ownerScopeIds"/>, with its permissions and
     /// the roles owned at those scopes that use it. SYSTEM BYPASS: the scopes are explicit.

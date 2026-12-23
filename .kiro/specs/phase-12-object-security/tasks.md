@@ -13,27 +13,26 @@ Requirements and design approved (2026-12-22); the gap analysis and Rob's answer
 
 ## PR 2 (40A-2): the foundation
 
-- [ ] 2. Core types and access resolution
-  - [ ] 2.1 `GroundUp.Core`: `IRecordAccessResolver` (for the current person, or a given one for Q3), `RecordAccess`, `ScopeAccess`, `AccessMode`, `RecomputeMode`, `CountMode`, `IRecordAccessScope` (`AsSystem(reason)`, `AsUser(userId)`), `SecurityPermissionKeys`
-  - [ ] 2.2 The projects `GroundUp.Security.Core` and `GroundUp.Security.Repositories` in the solution and `LayerRulesTests` (the other three with their code)
-  - [ ] 2.3 The auth module's resolver: (scope, role) pair keys from the roles counted at each scope, allowing and denying policies, `FeatureHeld`; no Admin bypass; cached with the existing data; the permission definitions for `security.grants.*`
-  - [ ] 2.4 Unit tests (pair keys, Admin and System Admin, implicit roles) and integration tests of the resolver
-- [ ] 3. Tables, effective grants and the secured repository
-  - [ ] 3.1 `GroundUp.Security.Core`: the setup builder (`Container<T>`, `Secure<T>` with expressions, E1), the grant and effective-grant records, DTOs, validators
-  - [ ] 3.2 `GroundUp.Security.Data.Postgres`: `SecurityModel.Apply(modelBuilder, module)` (three tables, E6); the save interceptor (container added, moved, deleted; loops refused; a deleted record's grants; G2, G4, G5); the recompute writer with the advisory lock (G3), writing the effective rows with COPY (P5)
-  - [ ] 3.3 The effective-row computation (inheritance, Deny below, single records)
-  - [ ] 3.4 `BaseSecuredRepository`: the filter per mode with the feature check (E7, E8), Two-step for container-secured lists and counts, Exists for single-record types and set-based checks (P2), not found, update, delete, move and create checks, the container-in-scope check (G1), `CanAsync`, the capped count (E10), `AsSystem` and `AsUser`
-  - [ ] 3.5 The test host's secured entity and container (migration); unit tests of the computation and the expressions; integration tests of every boundary, two contexts on two databases; all suites green; push
-  - **Stop: Rob reviews PR 2. Open the PR.**
+- [x] 2. Core types and access resolution
+  - [x] 2.1 `GroundUp.Core.Security`: `IRecordAccessResolver` (for the current person, an `AsUser` block's, or a given one for Q3), `RecordAccess`, `ScopeAccess`, `AccessMode`, `RecomputeMode`, `CountMode`, `IRecordAccessScope` and `RecordAccessScope` (`AsSystem(reason)`, logged; `AsUser(userId)`), `AccessPairKey` on `NameBasedGuid` (version 5, no package)
+  - [x] 2.2 Moved: the projects `GroundUp.Security.Core` and `GroundUp.Security.Repositories` are created in task 3 with their first code (nothing of task 2 belongs in them)
+  - [x] 2.3 The auth module's `RecordAccessResolver`: the feature from `IPermissionService`, pair keys from `GetRoleIdsAtScopeAsync` (new; the cached grants, implicit roles included, no Admin bypass), the chain's allowing and denying policies from `IPolicyRepository.GetPolicyIdsForPermissionAsync` (new), cached with the chain's versions; fails closed; registered by `AddGroundUpAuth` (replacing the module's future default). The `security.grants.*` keys and definitions moved to task 4, with the code that enforces them (GU-118)
+  - [x] 2.4 Unit tests (the RFC 9562 vector, pair keys, the access scope's blocks, the resolver: keys per scope, a given or block user, no user, failing closed, the policy cache and its versions, one read per request) and integration tests (a member's key and the chain's policies, a role with no policies, a Tenant Admin and a System Admin without bypass, the policy lookup's scopes)- [x] 3. Tables, effective grants and the secured repository
+  - [x] 3.1 The projects `GroundUp.Security.Core`, `GroundUp.Security.Repositories`, `GroundUp.Security.Data.Postgres` and `GroundUp.Security` (solution, `LayerRulesTests`); `GroundUp.Security.Core`: `SecurityBuilder` (`Container<T>`, `Secure<T>` with expressions, `InContainer<T>` or `RecordGrants`, display names, E1), `SecurityOptions`, `AccessGrant`, `EffectiveGrant`, `IAccessModeProvider`, `IAccessRecompute`. `GroundUp.Security` now holds `AddGroundUpSecurity` with the defaults (security Off without auth, the setup's mode); the grant service and its validators stay in task 4
+  - [x] 3.2 `GroundUp.Security.Data.Postgres`: `SecurityModel.Apply(modelBuilder, module)` (`{Module}AccessGrants`, `{Module}EffectiveGrants`; `{Module}AccessRecomputes` comes with Deferred in task 4); `AccessChangeInterceptor` (container added, moved, deleted; loops and parents of another scope refused; a deleted record's grants; G2, G4, G5; synchronous saves of containers refused); `AccessRecomputer` with the advisory lock (G3) and COPY (P5); `AddGroundUpSecurityPostgres<TContext>`. `GroundUp.Data.Postgres` gains `ContextInterceptor<TContext>` so a module adds interceptors to the app's context (and the auth test factory adds them too)
+  - [x] 3.3 `EffectiveGrantCalculator` (inheritance, the nearest source, Deny rows, subtrees, loops, record grants)
+  - [x] 3.4 `BaseSecuredRepository` and `RecordSecurity`: the filter per mode with the feature inside it (E7, E8), Two-step for container-secured lists, Exists for single records, record grants and set checks (P2); lists name their scopes (`GetAllInScopesAsync`) or have them read first; not found, forbidden, move and create checks with the container in the record's scope (G1); `AllowedAsync`; `AsSystem` and `AsUser`. Acting on a record, or putting one in a container, also needs read there (found by the tests: a Deny of read must win over an Allow of update). The capped count moved to task 4.6: it changes `PaginatedData`, both list pipelines and the paging headers, not only security
+  - [x] 3.5 The test host: `Folder`, `Document`, `DocumentRepository`, `DocumentService`, `DocumentsController`, `host.documents.*`, the migration. Unit tests (the computation, the filter's rules in memory, the builder's checks, the default modes); integration tests over HTTP with real roles (allow below, deny wins across roles, no feature, Admin without bypass, across teams, not found, forbidden, moves, create, delete, the set check, folder moves, new folders and deletes) and on two case databases of a plain context (each its own grants, Off, Implied and mixed modes, record grants, system access); all suites green  - **Stop: Rob reviews PR 2. Open the PR.**
 
 ## PR 3 (40A-3): grants, modes and the hidden entries
 
 - [ ] 4. Grants and recompute
-  - [ ] 4.1 The project `GroundUp.Security` (solution, layer rules): `AddGroundUpSecurity`, `IAccessGrantService` (list, grant, revoke, pending, apply, explain), events, `SaveAndPublishAsync`
+  - [ ] 4.1 `IAccessGrantService` (list, grant, revoke, pending, apply, explain), events, `SaveAndPublishAsync`
   - [ ] 4.2 Immediate and Deferred; Apply on a durable listener (task 1: under 3 s for 50,000 containers, P7); the role and policy deletion listener
   - [ ] 4.3 The mode and recompute settings per secured type, seeded at startup (G6)
-  - [ ] 4.4 The project `GroundUp.Security.Api` and its controller
+  - [ ] 4.4 The project `GroundUp.Security.Api` and its controller; `SecurityPermissionKeys` (Core), `PermissionKeysAuth` and `SecurityPermissionDefinitions` (auth) for `security.grants.*`
   - [ ] 4.5 Unit and integration tests (grant, revoke, apply, policy edit with no recompute, role deleted, settings per scope, the permissions)
+  - [ ] 4.6 The capped count (E10, P3): `CountMode` on `Secure<T>`, `PaginatedData` says the total is a floor, both list pipelines, `X-Total-Count`; the web lists show "more than 10,000"
 - [ ] 5. The Audit log and the Events page follow the grants (Q1)
   - [ ] 5.1 The record's scope and access key on `AuditEntries` and on each outbox's events (migrations: audit, Project Tracker, auth, the test host)
   - [ ] 5.2 The audit and events lists apply the read check of the record's secured type, in the query

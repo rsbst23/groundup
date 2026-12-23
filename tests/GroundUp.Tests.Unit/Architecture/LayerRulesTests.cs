@@ -37,6 +37,10 @@ public sealed class LayerRulesTests
         ["GroundUp.Audit.Data.Postgres"] = Layer.DataProvider,
         ["GroundUp.Audit"] = Layer.Services,
         ["GroundUp.Audit.Api"] = Layer.Api,
+        ["GroundUp.Security.Core"] = Layer.ModuleCore,
+        ["GroundUp.Security.Repositories"] = Layer.Repositories,
+        ["GroundUp.Security.Data.Postgres"] = Layer.DataProvider,
+        ["GroundUp.Security"] = Layer.Services,
     };
 
     private static readonly string[] NotProduction = ["GroundUp.Tests.Common", "GroundUp.Auth.Tests.Common"];

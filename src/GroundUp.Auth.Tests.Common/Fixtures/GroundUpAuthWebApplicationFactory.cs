@@ -203,6 +203,8 @@ public abstract class GroundUpAuthWebApplicationFactory<TEntryPoint, TContext> :
             {
                 options.UseNpgsql(ConnectionString);
                 options.AddInterceptors(sp.GetRequiredService<AuditableInterceptor>(), sp.GetRequiredService<SoftDeleteInterceptor>());
+                // A module's interceptors for the app's context (GU-40), as AddGroundUpPostgres adds them
+                options.AddInterceptors(sp.GetServices<ContextInterceptor<TContext>>().Select(i => i.Interceptor));
             });
             services.AddDbContext<AuthDbContext>((sp, options) =>
             {
