@@ -2,7 +2,7 @@
 
 ## What is GroundUp?
 
-GroundUp is a modular, enterprise-grade foundational framework for .NET 8+ distributed as NuGet packages. It is NOT an application — it is the building blocks that applications are built on top of. Developers consume GroundUp packages to rapidly spin up enterprise-grade software without rebuilding foundational infrastructure.
+GroundUp is a modular, enterprise-grade foundational framework for .NET 10+ distributed as NuGet packages. It is NOT an application — it is the building blocks that applications are built on top of. Developers consume GroundUp packages to rapidly spin up enterprise-grade software without rebuilding foundational infrastructure.
 
 A consuming application (e.g., "MyStore") references GroundUp NuGet packages, owns the hosting (Program.cs, Dockerfile), and provides its own controllers/services/entities that extend GroundUp's base classes and patterns.
 
@@ -723,7 +723,7 @@ Each module's extension method registers ONLY its own services. No module regist
 
 ### General
 
-- .NET 8+ (target net8.0, test with net9.0 compatibility)
+- .NET 10+ (target net10.0, the current LTS; GU-159)
 - Nullable reference types enabled everywhere (`<Nullable>enable</Nullable>`)
 - Async all the way down — no `.Result`, `.Wait()`, or `Task.Run()` wrapping async code
 - Use `sealed` on classes that are not designed for inheritance
@@ -837,12 +837,12 @@ GroundUp itself needs no running services: its integration tests start their own
 ### Production Dockerfile (Multi-stage)
 
 ```dockerfile
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY . .
 RUN dotnet publish "apps/ProjectTracker/ProjectTracker.Api/ProjectTracker.Api.csproj" -c Release -o /app
 
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /app .
 USER app

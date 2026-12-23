@@ -1,6 +1,6 @@
 # GroundUp — Architecture
 
-GroundUp is a modular, enterprise-grade foundational framework for .NET 8+ distributed as NuGet packages. It is **not** an application — it provides building blocks that applications consume. A consuming app references only the GroundUp packages it needs, wires them up in `Program.cs`, and gets CRUD, filtering, paging, multi-tenancy, auth, and more out of the box.
+GroundUp is a modular, enterprise-grade foundational framework for .NET 10+ distributed as NuGet packages. It is **not** an application — it provides building blocks that applications consume. A consuming app references only the GroundUp packages it needs, wires them up in `Program.cs`, and gets CRUD, filtering, paging, multi-tenancy, auth, and more out of the box.
 
 ## Project Naming Convention
 
@@ -665,7 +665,7 @@ GroundUp's code logs through `ILogger<T>`; there is no logging wrapper of Ground
 **`GroundUp.Observability` (optional).**
 - `builder.AddGroundUpObservability(o => o.ServiceName = "...")`: Serilog with defaults (Information; `Microsoft`, EF Core and `System.Net.Http` at Warning), overridden by the `Serilog` configuration section; readable console output in Development and compact JSON elsewhere. An `ILogEventSink` registered in services is written to as well (the sample's tests capture events this way). Each host gets its own logger (`preserveStaticLogger`), so test hosts in one process do not share sinks.
 - `GroundUp:Observability:LogFile` adds a JSON log file (relative to the content root, one file a day, three kept). `OTEL_EXPORTER_OTLP_ENDPOINT` exports logs, traces and metrics over OTLP gRPC; without it nothing is exported.
-- Traces: ASP.NET Core (health checks left out), HttpClient, Npgsql (database spans), GroundUp's events and background runs, and the application's own sources (`o.Sources`). Metrics: the built-in ASP.NET Core, HttpClient and runtime ones. OpenTelemetry is pinned to 1.15.x: later versions pull in Microsoft.Extensions packages newer than the .NET 8 framework's, and earlier ones have GHSA-4625-4j76-fww9 (fixed in 1.15.3).
+- Traces: ASP.NET Core (health checks left out), HttpClient, Npgsql (database spans), GroundUp's events and background runs, and the application's own sources (`o.Sources`). Metrics: the built-in ASP.NET Core, HttpClient and runtime ones. OpenTelemetry floats on 1.x: on .NET 10 its versions need only the 10.0 Microsoft.Extensions packages (GU-159; on .NET 8 it was pinned to 1.15.x for the same reason).
 - `app.UseGroundUpRequestLogging()`, between `UseGroundUpMiddleware()` and `UseGroundUpAuth()`: one line per request, `HTTP GET /api/projects responded 200 in 12 ms`, with the correlation ID and (filled by the auth module through `RequestLogContext`) the user, tenant and scope. Server errors are logged at Error, everything else at Information, health checks not at all.
 
 An application with its own logging setup can skip the package; the context above still reaches its provider.
