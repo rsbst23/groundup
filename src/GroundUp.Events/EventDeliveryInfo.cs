@@ -7,10 +7,12 @@ namespace GroundUp.Events;
 /// <param name="TenantId">The organization, or null for a system event.</param>
 /// <param name="CorrelationId">The correlation ID of the request or run that published it.</param>
 /// <param name="OccurredAt">When it happened (UTC).</param>
+/// <param name="Access">Where its record sat, when the record is of a secured type (GU-40), or null.</param>
 public sealed record EventDeliveryInfo(
     Guid EventId,
     Guid? UserId,
     string? UserName,
     Guid? TenantId,
     string? CorrelationId,
-    DateTime OccurredAt);
+    DateTime OccurredAt,
+    GroundUp.Core.Security.RecordAccessTag? Access = null);

@@ -32,10 +32,14 @@ public sealed class PermissionEnforcementTests
         PermissionKeysAuth.SettingsBelowDelete,    // SettingsAuthorizer
         PermissionKeysAuth.EventsRead,             // ScopeWideAuthorizer, through EventsService (GU-125)
         PermissionKeysAuth.EventsRetry,            // ScopeWideAuthorizer, through EventsService (GU-125)
-        PermissionKeysAuth.AuditRead               // ScopeWideAuthorizer, through AuditService (GU-39)
+        PermissionKeysAuth.AuditRead,              // ScopeWideAuthorizer, through AuditService (GU-39)
+        PermissionKeysAuth.SecurityGrantsRead,     // AccessGrantService, at the item's scope (GU-40)
+        PermissionKeysAuth.SecurityGrantsCreate,   // AccessGrantService (GU-40)
+        PermissionKeysAuth.SecurityGrantsDelete,   // AccessGrantService (GU-40)
+        PermissionKeysAuth.SecurityGrantsApply     // AccessGrantService (GU-40)
     ];
 
-    private static readonly PermissionCatalog Catalog = new([new AuthPermissionDefinitions(), new SettingsPermissionDefinitions(), new EventsPermissionDefinitions(), new AuditPermissionDefinitions()]);
+    private static readonly PermissionCatalog Catalog = new([new AuthPermissionDefinitions(), new SettingsPermissionDefinitions(), new EventsPermissionDefinitions(), new AuditPermissionDefinitions(), new SecurityPermissionDefinitions()]);
 
     private static IReadOnlyList<string> KeysRequiredByAttributes()
         => typeof(AuthServiceCollectionExtensions).Assembly.GetTypes()

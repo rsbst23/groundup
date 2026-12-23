@@ -49,8 +49,8 @@ public sealed class AuditServiceTests
         await Create().ListAsync(new FilterParams());
         var none = await Create().ListAsync(new FilterParams { PageSize = 10 });
 
-        await _repository.Received(1).ListAsync(Arg.Any<FilterParams>(), _tenant, Arg.Any<CancellationToken>());
-        await _repository.Received(1).ListAsync(Arg.Any<FilterParams>(), null, Arg.Any<CancellationToken>());
+        await _repository.Received(1).ListAsync(Arg.Any<FilterParams>(), _tenant, Arg.Any<GroundUp.Core.Security.RecordVisibilityQuery?>(), Arg.Any<CancellationToken>());
+        await _repository.Received(1).ListAsync(Arg.Any<FilterParams>(), null, Arg.Any<GroundUp.Core.Security.RecordVisibilityQuery?>(), Arg.Any<CancellationToken>());
         none.Data!.Items.Should().BeEmpty();
         none.Data.PageSize.Should().Be(10);
         await _repository.ReceivedWithAnyArgs(2).ListAsync(default!, default, default);

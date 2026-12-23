@@ -199,6 +199,8 @@ public abstract class BaseSecuredRepository<TEntity, TDto> : BaseTenantRepositor
         if (!await MayAsync(id, place.Scope, Secured.Permissions.Delete, cancellationToken))
             return OperationResult.Forbidden("You may not delete this record.");
 
+        // The deletion's event is tagged from here once the record is gone (gap Q1)
+        _security.RememberDeleted(Secured.ItemType, id, new RecordAccessTag(place.Scope, place.Key));
         return await base.DeleteAsync(id, cancellationToken);
     }
 

@@ -195,7 +195,8 @@ public sealed class OutboxDispatcher : BackgroundService, IOutboxDispatcher
         using var identity = AmbientIdentity.Begin(claim.UserId);
         // GU-39: the listener reads the event's who, where and when through IEventDeliveryContext
         using var delivery = EventDelivery.Begin(new EventDeliveryInfo(
-            claim.EventId, claim.UserId, claim.UserName, claim.TenantId, claim.CorrelationId, claim.OccurredAt ?? _time.GetUtcNow().UtcDateTime));
+            claim.EventId, claim.UserId, claim.UserName, claim.TenantId, claim.CorrelationId, claim.OccurredAt ?? _time.GetUtcNow().UtcDateTime,
+            claim.AccessScopeId is Guid scopeId ? new GroundUp.Core.Security.RecordAccessTag(scopeId, claim.AccessKey) : null));
         try
         {
             var @event = JsonSerializer.Deserialize(claim.Content, eventType, EventJson.Options)

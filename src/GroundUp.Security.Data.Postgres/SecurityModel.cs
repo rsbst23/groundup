@@ -6,7 +6,7 @@ namespace GroundUp.Security.Data.Postgres;
 
 /// <summary>
 /// The object-level security tables in a database context (GU-40, D11), named after the module as the outbox's are:
-/// <c>{Module}AccessGrants</c> and <c>{Module}EffectiveGrants</c>. Any context that holds secured records applies it:
+/// <c>{Module}AccessGrants</c>, <c>{Module}EffectiveGrants</c> and <c>{Module}AccessRecomputes</c>. Any context that holds secured records applies it:
 /// the app's, or each case's. The app adds the migration. No foreign keys: roles and policies may live in another
 /// context, and the items are of the app's types.
 /// </summary>
@@ -43,6 +43,18 @@ public static class SecurityModel
             builder.HasIndex(e => new { e.PairKey, e.PolicyId, e.ItemId });
             builder.HasIndex(e => e.SourceItemId);
             builder.HasIndex(e => e.ScopeId);
+        });
+
+        // Grant changes waiting to be applied where the recompute is Deferred
+        modelBuilder.Entity<AccessRecompute>(builder =>
+        {
+            builder.ToTable($"{module}AccessRecomputes");
+            builder.HasKey(r => r.Id);
+            builder.Property(r => r.Id).HasValueGenerator<UuidV7ValueGenerator>();
+            builder.Property(r => r.ItemType).HasMaxLength(MaxItemTypeLength).IsRequired();
+            builder.Property(r => r.RequestedBy).HasMaxLength(200);
+            builder.Property(r => r.Status).HasConversion<int>();
+            builder.HasIndex(r => new { r.ScopeId, r.Status });
         });
     }
 }

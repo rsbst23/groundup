@@ -81,7 +81,9 @@ public sealed class AuditPostgresTests
         var tables = await TablesAsync(connectionString);
         tables.Should().Contain(["AuditEntries", AuditDbContext.MigrationsHistoryTable, "__EFMigrationsHistory", "TestItems"]);
         await using var audit = new AuditDbContext(AuditPostgresServiceCollectionExtensions.Options(connectionString));
-        (await audit.Database.GetAppliedMigrationsAsync()).Should().ContainSingle().Which.Should().EndWith("_AuditInitial");
+        // Its own history holds its own migrations, and none of the app's
+        (await audit.Database.GetAppliedMigrationsAsync()).Should().Equal(audit.Database.GetMigrations())
+            .And.Contain(m => m.EndsWith("_AuditInitial", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using GroundUp.Core.Models;
+using GroundUp.Core.Security;
 
 namespace GroundUp.Audit.Core;
 
@@ -17,9 +18,18 @@ public interface IAuditRepository
     /// <summary>
     /// A page of entries, newest first unless sorted, filtered by <c>recordType</c>, <c>recordId</c>, <c>recordLabel</c>,
     /// <c>action</c>, <c>userId</c>, <c>userName</c>, <c>occurredAt</c> and <c>correlationId</c>; only
-    /// <paramref name="tenantId"/>'s when it is set.
+    /// <paramref name="tenantId"/>'s when it is set. With <paramref name="visibility"/>, entries of records the reader may
+    /// not read are left out (GU-40).
     /// </summary>
-    Task<PaginatedData<AuditEntryDto>> ListAsync(FilterParams filter, Guid? tenantId, CancellationToken cancellationToken = default);
+    Task<PaginatedData<AuditEntryDto>> ListAsync(
+        FilterParams filter, Guid? tenantId, RecordVisibilityQuery? visibility = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The record types and scopes of the tagged entries of <paramref name="recordTypes"/> (only <paramref name="tenantId"/>'s
+    /// when set): what the reader's visibility must be worked out for (GU-40).
+    /// </summary>
+    Task<IReadOnlyList<(string RecordType, Guid ScopeId)>> TaggedScopesAsync(
+        Guid? tenantId, IReadOnlyCollection<string> recordTypes, CancellationToken cancellationToken = default);
 
     /// <summary>Deletes entries from before <paramref name="before"/>; returns how many.</summary>
     Task<int> DeleteBeforeAsync(DateTime before, CancellationToken cancellationToken = default);

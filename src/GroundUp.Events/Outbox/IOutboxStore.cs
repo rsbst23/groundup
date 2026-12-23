@@ -1,3 +1,5 @@
+using GroundUp.Core.Security;
+
 namespace GroundUp.Events.Outbox;
 
 /// <summary>
@@ -42,8 +44,21 @@ public interface IOutboxStore
     /// <c>status</c>, <c>recordType</c>, <c>recordId</c>, <c>recordLabel</c>, <c>occurredAt</c>, <c>correlationId</c>,
     /// <c>userId</c>; newest first by default), only <paramref name="tenantId"/>'s events when it is set, at most the
     /// first <paramref name="take"/> rows, with the count of all that match. Paging across outboxes is the caller's.
+    /// With <paramref name="visibility"/>, events of records the reader may not read are left out (GU-40).
     /// </summary>
-    Task<(IReadOnlyList<OutboxEventDto> Rows, int Total)> ListAsync(GroundUp.Core.Models.FilterParams filter, Guid? tenantId, int take, CancellationToken cancellationToken = default);
+    Task<(IReadOnlyList<OutboxEventDto> Rows, int Total)> ListAsync(
+        GroundUp.Core.Models.FilterParams filter,
+        Guid? tenantId,
+        int take,
+        RecordVisibilityQuery? visibility = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The record types and scopes of the tagged events of <paramref name="recordTypes"/> (only <paramref name="tenantId"/>'s
+    /// when set): what the reader's visibility must be worked out for (GU-40).
+    /// </summary>
+    Task<IReadOnlyList<(string RecordType, Guid ScopeId)>> TaggedScopesAsync(
+        Guid? tenantId, IReadOnlyCollection<string> recordTypes, CancellationToken cancellationToken = default);
 
     /// <summary>One event with its content and deliveries, or null when this outbox does not hold it.</summary>
     Task<OutboxEventDetailDto?> GetAsync(Guid eventId, CancellationToken cancellationToken = default);

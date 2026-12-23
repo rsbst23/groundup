@@ -41,7 +41,9 @@ public sealed class InProcessEventBus : IEventBus
         publish?.SetTag(GroundUpTelemetry.Tags.EventId, @event.EventId.ToString());
 
         // GU-39: listeners read who and where through IEventDeliveryContext, as in an outbox delivery
-        using var delivery = EventDelivery.Begin(EventPublisherIdentity.Of(@event, _serviceProvider));
+        // GU-40: the record's tag, so a listener (the audit log) can keep it with what it writes
+        var tag = await EventRecordTags.OfAsync(@event, _serviceProvider, cancellationToken);
+        using var delivery = EventDelivery.Begin(EventPublisherIdentity.Of(@event, _serviceProvider) with { Access = tag });
         await EventHandlerInvoker.RunAsync(
             _serviceProvider.GetServices<IEventHandler<T>>(), eventName, @event,
             handler => handler.HandleAsync(@event, cancellationToken), _logger);

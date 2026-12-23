@@ -59,7 +59,7 @@ public sealed class PermissionCatalogRegistrationTests
 
         using var provider = services.BuildServiceProvider();
         var catalog = provider.GetRequiredService<PermissionCatalog>();
-        catalog.All.Should().HaveCount(35);
+        catalog.All.Should().HaveCount(39);
         catalog.IsValid.Should().BeTrue(string.Join("; ", catalog.Problems));
     }
 
@@ -73,7 +73,7 @@ public sealed class PermissionCatalogRegistrationTests
 
         using var provider = services.BuildServiceProvider();
         var catalog = provider.GetRequiredService<PermissionCatalog>();
-        catalog.All.Should().HaveCount(36);
+        catalog.All.Should().HaveCount(40);
         catalog.Find("orders.read").Should().NotBeNull();
         catalog.Find("auth.roles.read").Should().NotBeNull();
     }

@@ -46,6 +46,8 @@ public static class OutboxModel
             builder.HasIndex(e => new { e.Status, e.OccurredAt });
             builder.HasIndex(e => new { e.TenantId, e.OccurredAt });
             builder.HasIndex(e => e.CorrelationId);
+            // GU-40: the tagged scopes the Events page asks the reader's visibility for
+            builder.HasIndex(e => new { e.TenantId, e.RecordType, e.AccessScopeId });
         });
 
         modelBuilder.Entity<OutboxDelivery>(builder =>

@@ -1,4 +1,7 @@
+using GroundUp.Core.Abstractions;
+using GroundUp.Core.Security;
 using GroundUp.Data.Postgres;
+using GroundUp.Security.Repositories;
 using GroundUp.Security.Core;
 using GroundUp.Security.Core.Configuration;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +26,16 @@ public static class SecurityPostgresServiceCollectionExtensions
         services.AddSingleton(sp => new ContextInterceptor<TContext>(sp.GetRequiredService<AccessChangeInterceptor>()));
         services.TryAddScoped<IAccessRecompute>(sp =>
             new PostgresAccessRecompute(sp.GetRequiredService<TContext>(), sp.GetRequiredService<SecurityOptions>()));
+        services.TryAddScoped<IAccessGrantRepository>(sp => new AccessGrantRepository(
+            sp.GetRequiredService<TContext>(),
+            sp.GetRequiredService<ITenantContext>(),
+            sp.GetRequiredService<SecurityOptions>(),
+            sp.GetService<TimeProvider>() ?? TimeProvider.System,
+            sp.GetRequiredService<ICurrentUser>()));
+        services.TryAddScoped<IAccessGrantUnitOfWork, SecurityUnitOfWork<TContext>>();
+        // GU-40, gap Q1: events and audit entries of secured records are tagged and filtered with these
+        services.TryAddScoped<IRecordAccessTagger>(sp => new RecordAccessTagger(sp.GetRequiredService<TContext>(), sp.GetRequiredService<RecordSecurity>()));
+        services.TryAddScoped<IRecordVisibility>(sp => new RecordVisibilityService(sp.GetRequiredService<TContext>(), sp.GetRequiredService<RecordSecurity>()));
         return services;
     }
 }

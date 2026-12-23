@@ -41,4 +41,10 @@ public sealed class AuditEntry
 
     /// <summary>The values as JSON (jsonb), or null.</summary>
     public string? Values { get; set; }
+
+    /// <summary>The record's scope when it is of a secured type (GU-40), or null.</summary>
+    public Guid? AccessScopeId { get; set; }
+
+    /// <summary>The record's access key at the time (GU-40), or null.</summary>
+    public Guid? AccessKey { get; set; }
 }

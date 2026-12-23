@@ -41,7 +41,7 @@ public sealed partial class WebPermissionKeysTests
     [Fact]
     public void PermissionKeys_AreEveryDefinedPermission()
     {
-        var defined = new PermissionCatalog([new AuthPermissionDefinitions(), new SettingsPermissionDefinitions(), new EventsPermissionDefinitions(), new AuditPermissionDefinitions()]).All.Select(d => d.Key);
+        var defined = new PermissionCatalog([new AuthPermissionDefinitions(), new SettingsPermissionDefinitions(), new EventsPermissionDefinitions(), new AuditPermissionDefinitions(), new SecurityPermissionDefinitions()]).All.Select(d => d.Key);
 
         WebKeys().Values.Should().BeEquivalentTo(defined);
     }

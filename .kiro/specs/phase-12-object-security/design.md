@@ -182,3 +182,21 @@ Rob's answers (2026-12-22):
 - **Q1, agreed.** `AuditEntries` and the outbox's events gain the record's scope and access key (nullable; migrations for the audit context and each outbox). The Audit log and the Events page apply the secured type's read check to entries of secured records, in the query, with the same resolver. Entries of other records are unchanged. History already checks the issue.
 - **Q2, agreed, with work under a specific person.** Background work runs as a person by default: the outbox worker already runs a durable listener as the user whose change raised the event (`AmbientIdentity`), and the secured repository resolves access for that user. Background jobs (GU-45) will do the same for the user who queued the job. Where a piece of work must see everything, it asks for it explicitly: `IRecordAccessScope.AsSystem(reason)`, usable from code only (never from a request), logged with the reason. `AsUser(userId)` runs a block as a given person.
 - **Q3, agreed.** `IssueService` refuses an assignee who may not read the issue (validation error naming the person and the area); the assignee picker leaves them out. The check for another person uses the resolver with that person's id.
+
+## Decisions made while building task 4 (2026-12-23)
+| # | Decision | Why |
+|---|---|---|
+| B1 | **Container changes are recomputed at once in every mode;** Deferred applies to grant changes only (changes G5's "moves wait"). | The save interceptor is a singleton and cannot read a scope's recompute setting at save time; a move recomputes one subtree (P7: 201 ms for 1,946 containers). |
+| B2 | **No listener for deleted roles and policies.** Auth publishes no such events, and a grant naming a deleted role or policy is inert at once: nobody holds the role, and the policy allows or denies nothing. The grants list still shows it, so it can be revoked. | Housekeeping, not security; it would need new auth events. |
+| B3 | **The grant permissions are checked through `IRecordAccessResolver`** (the feature at the item's scope), and the role and policy through a new Core `IAccessGrantTargets` (auth: visible at the scope's chain). | The security module stays free of the auth module; an SDK caller is checked the same way. |
+| B4 | **`apply` is a new verb** of the permission convention, and `grants` a resource that changes who may do what (Permissions management for create, delete and apply). | Applying makes saved changes count; it creates, changes and deletes no grant. |
+| B5 | **`ExplainAsync` (who sees an item and why) is left out** until a page needs it; the grants list shows own and inherited grants. | YAGNI. |
+| B6 | **The capped count leaves this story** (proposed as its own): it changes `PaginatedData`, both list pipelines and the paging headers for every list, and Project Tracker does not need it. | Not object-level security. |
+
+## Decisions made while building task 5 (2026-12-23)
+| # | Decision | Why |
+|---|---|---|
+| H1 | **Rows are tagged when the event is published**, not looked up when listed: the event buses ask `IRecordAccessTagger` (Core), the outbox stores the tag, the delivery context gives it to the audit listener. A record deleted in the request is tagged from where it sat (`BaseSecuredRepository` remembers it). | The audit entries may be in another database, and a deleted record can no longer be read. |
+| H2 | **The Events list and the Audit log filter by lists** (`IRecordVisibility`: per secured type and scope, the items the reader may see and those they are denied), with `RecordVisibilityFilter` over their own columns. | Works in any database; the lists are the Two-step lists of P2. |
+| H3 | **A secured type is matched by name**: an event's record type (`IssueDto` gives `Issue`) is the secured type's stored name. | No new setup; the convention events already follow. |
+| H4 | **Rows written before this change stay visible** (no tag). | Nothing to backfill; the sample's data is recreated. |

@@ -514,6 +514,12 @@ namespace ProjectTracker.Api.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AccessKey")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AccessScopeId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -569,6 +575,8 @@ namespace ProjectTracker.Api.Data.Migrations
                     b.HasIndex("Status", "OccurredAt");
 
                     b.HasIndex("TenantId", "OccurredAt");
+
+                    b.HasIndex("TenantId", "RecordType", "AccessScopeId");
 
                     b.ToTable("ProjectTrackerOutboxEvents", (string)null);
                 });

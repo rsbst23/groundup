@@ -27,6 +27,12 @@ namespace GroundUp.Audit.Data.Postgres.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AccessKey")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AccessScopeId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Action")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -83,6 +89,8 @@ namespace GroundUp.Audit.Data.Postgres.Migrations
                     b.HasIndex("TenantId", "OccurredAt");
 
                     b.HasIndex("RecordType", "RecordId", "OccurredAt");
+
+                    b.HasIndex("TenantId", "RecordType", "AccessScopeId");
 
                     b.ToTable("AuditEntries", (string)null);
                 });

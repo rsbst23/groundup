@@ -42,6 +42,10 @@ export const PermissionKeys = {
   EventsRead: 'events.read',
   EventsRetry: 'events.retry',
   AuditRead: 'audit.read',
+  SecurityGrantsRead: 'security.grants.read',
+  SecurityGrantsCreate: 'security.grants.create',
+  SecurityGrantsDelete: 'security.grants.delete',
+  SecurityGrantsApply: 'security.grants.apply',
 } as const;
 
 /**

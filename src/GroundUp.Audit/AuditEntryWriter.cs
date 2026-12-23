@@ -36,7 +36,9 @@ internal sealed class AuditEntryWriter
             record?.Label,
             action,
             description,
-            Json(values));
+            Json(values),
+            context?.Access?.ScopeId,
+            context?.Access?.AccessKey);
         return _repository.AddAsync(entry, cancellationToken);
     }
 

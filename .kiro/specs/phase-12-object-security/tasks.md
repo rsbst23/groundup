@@ -26,18 +26,17 @@ Requirements and design approved (2026-12-22); the gap analysis and Rob's answer
 
 ## PR 3 (40A-3): grants, modes and the hidden entries
 
-- [ ] 4. Grants and recompute
-  - [ ] 4.1 `IAccessGrantService` (list, grant, revoke, pending, apply, explain), events, `SaveAndPublishAsync`
-  - [ ] 4.2 Immediate and Deferred; Apply on a durable listener (task 1: under 3 s for 50,000 containers, P7); the role and policy deletion listener
-  - [ ] 4.3 The mode and recompute settings per secured type, seeded at startup (G6)
-  - [ ] 4.4 The project `GroundUp.Security.Api` and its controller; `SecurityPermissionKeys` (Core), `PermissionKeysAuth` and `SecurityPermissionDefinitions` (auth) for `security.grants.*`
-  - [ ] 4.5 Unit and integration tests (grant, revoke, apply, policy edit with no recompute, role deleted, settings per scope, the permissions)
-  - [ ] 4.6 The capped count (E10, P3): `CountMode` on `Secure<T>`, `PaginatedData` says the total is a floor, both list pipelines, `X-Total-Count`; the web lists show "more than 10,000"
-- [ ] 5. The Audit log and the Events page follow the grants (Q1)
-  - [ ] 5.1 The record's scope and access key on `AuditEntries` and on each outbox's events (migrations: audit, Project Tracker, auth, the test host)
-  - [ ] 5.2 The audit and events lists apply the read check of the record's secured type, in the query
-  - [ ] 5.3 Integration tests (an admin without the grant does not see the entries or events of a restricted record; others unchanged); all suites green; push
-  - **Stop: Rob reviews PR 3. Open the PR.**
+- [x] 4. Grants and recompute
+  - [x] 4.1 `IAccessGrantService` and `AccessGrantService` (list own and inherited, grant, revoke, pending, apply), `AccessGrantRepository`, `IAccessGrantUnitOfWork`, `AccessGrantedEvent` and `AccessRevokedEvent` through `SaveAndPublishAsync`; permissions checked at the item's scope (B3); role and policy usable there (`IAccessGrantTargets`, auth's `AccessGrantTargets`). `ExplainAsync` left out (B5)
+  - [x] 4.2 Immediate (recomputed in the change's transaction) and Deferred (`{Module}AccessRecomputes`, `AccessApplyRequestedEvent`, `AccessApplyListener`: marks Applying, recomputes, marks Applied; a failed run is retried). Container changes stay immediate in every mode (B1); no role or policy deletion listener (B2)
+  - [x] 4.3 `SettingsAccessModeProvider` (the type's settings along the scope's chain, else the setup's defaults) and `SecuritySettingsSeeder` (`security.{type}.mode`, `security.{type}.recompute`)
+  - [x] 4.4 `GroundUp.Security.Api` (`/api/access-grants`, `/pending`, `/apply`); `SecurityPermissionKeys`, `PermissionKeysAuth`, `SecurityPermissionDefinitions`; the convention's `apply` verb and `grants` resource (B4); the web app's `PermissionKeys`
+  - [x] 4.5 Integration tests over the test host (grant and revoke at once, the list with inherited grants, permissions, another organization's role, twice, an unknown folder, Deferred and Apply, Implied and Off per team); the catalogue tests; all suites green
+  - [ ] 4.6 Moved out of this story (B6): the capped count, proposed as its own story
+- [x] 5. The Audit log and the Events page follow the grants (Q1)
+  - [x] 5.1 The record's tag (scope and access key) on `AuditEntries` and on each outbox's events, written when the event is published: `IRecordAccessTagger` (Core; the security module reads the record in the change's transaction, and a record deleted in the request from where it sat), carried by the delivery context to the audit listener. Migrations: audit, Project Tracker, auth, the test host
+  - [x] 5.2 `IRecordVisibility` and `RecordVisibilityFilter` (Core): the Events list and the Audit log ask, per secured type found among their tagged rows, what the reader may read (the Two-step lists), and filter in their own query, in their own database; an event's detail of a record the reader may not read is not found. Untagged rows and other types are unchanged
+  - [x] 5.3 Unit tests (the rule, the filter and the one-row check agree; the query); integration tests through the outbox and the audit module (a reader with `events.read` and `audit.read` sees only the granted document's event and entry, the other's detail is not found, a deletion's event keeps its tag); all suites green. Found: two contexts' migrations made in the same second share an id in one history table, so one is skipped; the Project Tracker migration was made again  - **Stop: Rob reviews PR 3. Open the PR.**
 
 ## PR 4 (40B-1): Project Tracker's API
 

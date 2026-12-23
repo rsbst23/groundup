@@ -19,6 +19,8 @@ namespace GroundUp.Audit.Core;
 /// <param name="Action">What happened (<see cref="AuditActions"/>, or a manual action).</param>
 /// <param name="Description">A sentence for a manual or framework entry ("changed the project key from WS to WEB"), or null.</param>
 /// <param name="Values">The record (created), its changes as <c>[{ field, oldValue, newValue }]</c> (updated), or a manual entry's details; null when none.</param>
+/// <param name="AccessScopeId">The record's scope when it is of a secured type (GU-40), or null; the Audit log hides entries of records the reader may not read.</param>
+/// <param name="AccessKey">That record's access key at the time, or null.</param>
 public sealed record AuditEntryDto(
     Guid Id,
     Guid EventId,
@@ -32,4 +34,6 @@ public sealed record AuditEntryDto(
     string? RecordLabel,
     string Action,
     string? Description,
-    JsonElement? Values);
+    JsonElement? Values,
+    Guid? AccessScopeId = null,
+    Guid? AccessKey = null);
