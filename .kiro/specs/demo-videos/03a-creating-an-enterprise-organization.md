@@ -20,14 +20,18 @@ the password).
 
 ### Scene 2: Standard and enterprise (30 s)
 **Screen:** a slide with two columns.
-*Standard*: one shared address · one shared sign-in · people sign up and create or join organizations.
-*Enterprise*: its own address · its own sign-in, with its own users, sessions and keys · people sign in with their
-work account (Entra ID, Okta, Google Workspace).
-**Narration:** "A GroundUp application has two kinds of organization. A standard one lives on the shared address:
-people sign up, create an organization, and invite others. An enterprise one is for a company that manages its own
-accounts. It gets its own address and its own sign-in, separate from everyone else's. In most products, setting that
-up takes a support ticket and an engineer. In GroundUp, the customer does it."
-**Caption:** Standard: the shared sign-in. Enterprise: the company's own.
+*Standard*: the shared sign-in, one realm for every standard organization · people sign up, then create or join
+organizations · a shared address, or one of its own.
+*Enterprise*: its own realm, with its own users, sessions and keys · its own identity providers (Entra ID, Okta, Google
+Workspace) · people sign in with their work account.
+The difference is the realm, not the address: a standard organization can have its own address too (TESTING.md Part
+11.5) and still sign in through the shared realm. Only a realm of its own lets a company connect its identity provider.
+**Narration:** "A GroundUp application has two kinds of organization. A standard one uses the shared sign-in: people
+sign up once, then create organizations or join them. An enterprise one gets a sign-in realm of its own, separate from
+everyone else's. So the company can connect its own identity provider, like Entra ID or Okta, and its people sign in
+with their work accounts. In most products, setting that up takes a support ticket and an engineer. In GroundUp, the
+customer does it."
+**Caption:** Standard: the shared realm. Enterprise: its own realm and identity providers.
 
 ### Scene 3: Olive creates the organization (35 s)
 **Screen:** Olive's browser on the Session page (address strip `localhost:5173`). **Create an enterprise
@@ -51,10 +55,10 @@ realm.
 (highlighted). "Join **Acme** as **Tenant Admin**", **Accept invitation**. Keycloak's **Register** page titled
 *Acme* (highlighted): she registers. Keycloak's **Email verification** page: "an email was sent". Cut (the recording
 confirms the email off camera). "You joined Acme." Then her Session page: Tenant Admin.
-**Narration:** "Ada runs IT at Acme. Her link opens on Acme's own address, and she registers in Acme's realm, not in
+**Narration:** "Ada runs IT at Acme. Her link opens on Acme's address, and she registers in Acme's realm, not in
 the shared one. Acme's realm sends her its own verification email. Now she is Acme's admin, and GroundUp closes
 registration in the realm: from here on, Acme's people come from Acme's own sign-in system. That is part two."
-**Captions:** Acme's own address. / Registration closes after the first admin.
+**Captions:** Acme's address. / Acme's own realm, not the shared one. / Registration closes after the first admin.
 
 ### Scene 6: What a developer writes (25 s)
 **Screen:** code slides, each line highlighted as it is read.
@@ -75,10 +79,10 @@ provider can take its place."
 **Captions:** Three lines and one setting. / Keycloak behind an interface.
 
 ### Scene 7: Where else it fits (10 s)
-**Screen:** a slide: *Any product you sell to companies* · *small teams on standard organizations* · *companies with
-an IT department on enterprise ones* · *in one deployment*.
-**Narration:** "Use it in any product you sell to businesses: small teams on the shared address, companies with an IT
-department on their own, in one deployment."
+**Screen:** a slide: *Any product you sell to companies* · *small teams on the shared sign-in* · *companies with an
+IT department on their own, with their identity provider* · *in one deployment*.
+**Narration:** "Use it in any product you sell to businesses: small teams on the shared sign-in, companies with an IT
+department on their own, with their own identity provider, in one deployment."
 **Caption:** Standard and enterprise, side by side.
 
 ### Scene 8: End card (5 s)

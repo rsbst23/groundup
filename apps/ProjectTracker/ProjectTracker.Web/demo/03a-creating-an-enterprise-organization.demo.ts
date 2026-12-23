@@ -8,7 +8,7 @@ import { codeSlide, columnsSlide, endSlide, listSlide, titleSlide } from './lib/
 /**
  * Video 3a, "Creating an enterprise organization" (`.kiro/specs/demo-videos/03a-creating-an-enterprise-organization.md`):
  * Olive creates Acme's enterprise organization on the shared address, Acme gets its own realm, and Ada, its first
- * admin, accepts on Acme's own address and registers in Acme's realm.
+ * admin, accepts on Acme's address and registers in Acme's realm.
  */
 
 const olive: TestUser = { first: 'Olive', last: 'Owner', email: 'robertsbeck1979+owner@gmail.com', password: 'Owner123!Owner' };
@@ -48,11 +48,19 @@ test('03a Creating an enterprise organization', async ({ browser }) => {
   // ---- Scene 2: standard and enterprise ----
   await slides.show(
     columnsSlide('Two kinds of organization', [
-      { id: 'standard', title: 'Standard', items: ['One shared address', 'One shared sign-in', 'People sign up, then create or join organizations'] },
+      {
+        id: 'standard',
+        title: 'Standard',
+        items: ['**The shared sign-in:** one realm for every standard organization', 'People sign up, then create or join organizations', 'A shared address, or one of its own'],
+      },
       {
         id: 'enterprise',
         title: 'Enterprise',
-        items: ['**Its own address**', '**Its own sign-in:** its own users, sessions and keys', 'People sign in with their **work account** (Entra ID, Okta, Google Workspace)'],
+        items: [
+          '**Its own realm:** its own users, sessions and keys',
+          '**Its own identity providers:** Entra ID, Okta, Google Workspace',
+          'People sign in with their **work account**',
+        ],
       },
     ]),
   );
@@ -60,17 +68,18 @@ test('03a Creating an enterprise organization', async ({ browser }) => {
     {
       on: slides,
       narration:
-        'A GroundUp application has two kinds of organization. A standard one lives on the shared address: people sign up, create an organization, and invite others. ' +
-        "An enterprise one is for a company that manages its own accounts. It gets its own address and its own sign-in, separate from everyone else's. " +
+        'A GroundUp application has two kinds of organization. A standard one uses the shared sign-in: people sign up once, then create organizations or join them. ' +
+        "An enterprise one gets a sign-in realm of its own, separate from everyone else's. " +
+        'So the company can connect its own identity provider, like Entra ID or Okta, and its people sign in with their work accounts. ' +
         'In most products, setting that up takes a support ticket and an engineer. In GroundUp, the customer does it.',
     },
     async (run) => {
       await run.at(0.05);
       await slides.highlightSlide('standard');
-      await run.at(0.33);
+      await run.at(0.3);
       await slides.highlightSlide('enterprise');
       await run.at(0.78);
-      await slides.caption("Standard: the shared sign-in. Enterprise: the company's own.");
+      await slides.caption('Standard: the shared realm. Enterprise: its own realm and identity providers.');
     },
   );
 
@@ -133,14 +142,14 @@ test('03a Creating an enterprise organization', async ({ browser }) => {
     {
       on: adaBrowser,
       narration:
-        "Ada runs IT at Acme. Her link opens on Acme's own address, and she registers in Acme's realm, not in the shared one. " +
+        "Ada runs IT at Acme. Her link opens on Acme's address, and she registers in Acme's realm, not in the shared one. " +
         "Acme's realm sends her its own verification email. Now she is Acme's admin, and GroundUp closes registration in the realm: " +
         "from here on, Acme's people come from Acme's own sign-in system. That is part two.",
     },
     async (run) => {
       const page = adaBrowser.page;
       await page.goto(firstAdminLink);
-      await adaBrowser.caption(`Acme's own address: ${SLUG}.localhost:5173`);
+      await adaBrowser.caption(`Acme's address: ${SLUG}.localhost:5173`);
       const join = page.getByText(/Join/).first();
       await expect(join).toBeVisible();
       await adaBrowser.highlight(join);
@@ -210,15 +219,16 @@ test('03a Creating an enterprise organization', async ({ browser }) => {
   await slides.show(
     listSlide('Where it fits', [
       'Any product you sell to **companies**',
-      'Small teams on **standard** organizations',
-      'Companies with an IT department on **enterprise** ones',
+      'Small teams on the **shared sign-in**',
+      'Companies with an IT department on **their own**, with their identity provider',
       '**In one deployment**',
     ]),
   );
   await d.scene(
     {
       on: slides,
-      narration: 'Use it in any product you sell to businesses: small teams on the shared address, companies with an IT department on their own, in one deployment.',
+      narration:
+        'Use it in any product you sell to businesses: small teams on the shared sign-in, companies with an IT department on their own, with their own identity provider, in one deployment.',
     },
     async (run) => {
       await slides.caption('Standard and enterprise, side by side.');

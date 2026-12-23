@@ -33,8 +33,8 @@ export function installOverlay(): void {
   }
   const style = `
     #demo-layer { position: fixed; inset: 0; pointer-events: none; z-index: 2147483647; font-family: 'Segoe UI', Roboto, sans-serif; }
-    #demo-caption { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); max-width: 1500px;
-      padding: 14px 28px; border-radius: 12px; background: rgba(15, 23, 42, 0.88); color: #fff; font-size: 30px;
+    #demo-caption { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); width: max-content; max-width: 1500px;
+      padding: 14px 28px; border-radius: 12px; background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(255, 255, 255, 0.22); color: #fff; font-size: 30px;
       line-height: 1.3; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,.35); opacity: 0; transition: opacity .35s; }
     #demo-caption.on { opacity: 1; }
     .demo-box { position: absolute; border: 4px solid #ffb300; border-radius: 10px;
