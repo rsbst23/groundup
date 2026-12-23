@@ -90,6 +90,18 @@ public interface IPolicyRepository : IBaseRepository<PolicyDto>
     Task<bool> IsUsedBelowSystemAsync(Guid policyId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The policies owned at <paramref name="ownerScopeIds"/> that allow and that deny <paramref name="permissionKey"/>
+    /// (GU-40: what an object-level grant's policy is matched against). SYSTEM BYPASS: the scopes are explicit.
+    /// </summary>
+    /// <param name="permissionKey">The permission key.</param>
+    /// <param name="ownerScopeIds">The scopes whose policies count (a scope's chain).</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<OperationResult<PermissionPolicyIdsDto>> GetPolicyIdsForPermissionAsync(
+        string permissionKey,
+        IReadOnlyCollection<Guid> ownerScopeIds,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Makes the policy hold exactly <paramref name="permissions"/> with their effects: removes the
     /// other links, adds the missing ones and updates the effect of links whose effect differs, in
     /// one save (GU-96, GU-103).

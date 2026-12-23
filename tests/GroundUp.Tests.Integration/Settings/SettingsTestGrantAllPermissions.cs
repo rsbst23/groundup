@@ -31,6 +31,8 @@ internal sealed class SettingsTestGrantAllPermissions : IPermissionService
 
     public Task<bool> IsSystemAdminAsync(Guid userId, CancellationToken cancellationToken = default)
         => Task.FromResult(true);
+    public Task<IReadOnlyList<Guid>> GetRoleIdsAtScopeAsync(Guid userId, GroundUp.Core.Scopes.ScopeRef scope, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<Guid>>([]);
 
     public Task<bool> HasSystemRoleAsync(Guid userId, string roleName, CancellationToken cancellationToken = default)
         => Task.FromResult(true);

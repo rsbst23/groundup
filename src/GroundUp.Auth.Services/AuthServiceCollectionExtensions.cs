@@ -22,6 +22,7 @@ using GroundUp.Auth.Services.Authorization;
 using GroundUp.Auth.Services.Settings;
 using GroundUp.Auth.Services.Token;
 using GroundUp.Core.Abstractions;
+using GroundUp.Core.Security;
 using GroundUp.Events;
 using GroundUp.Services.Scopes;
 using Microsoft.Extensions.Configuration;
@@ -173,6 +174,10 @@ public static class AuthServiceCollectionExtensions
         services.Replace(ServiceDescriptor.Scoped<ISettingsAuthorizer, SettingsAuthorizer>());
         // GU-125: events.read and events.retry decide which stored events the caller sees
         services.Replace(ServiceDescriptor.Scoped<IScopeWideAuthorizer, ScopeWideAuthorizer>());
+        // GU-40: who may see and act on secured records. Replaces the security module's default (security Off)
+        // whatever the call order; the access scope (system or as-user blocks) is shared with it.
+        services.TryAddSingleton<IRecordAccessScope, RecordAccessScope>();
+        services.Replace(ServiceDescriptor.Scoped<IRecordAccessResolver, RecordAccessResolver>());
         // The settings tree's children a caller is a member of (GU-91), from the scope directory
         services.Replace(ServiceDescriptor.Scoped<ISettingsScopeBrowser, MemberSettingsScopeBrowser>());
 

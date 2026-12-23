@@ -186,6 +186,18 @@ public sealed class PermissionService : IPermissionService
             ? Task.FromResult(false)
             : _userRoleRepository.IsSystemAdminAsync(userId, cancellationToken);
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> GetRoleIdsAtScopeAsync(Guid userId, ScopeRef scope, CancellationToken cancellationToken = default)
+    {
+        if (userId == Guid.Empty)
+        {
+            return [];
+        }
+
+        var permissions = await GetCachedAsync(userId, scope, cancellationToken);
+        return permissions.Grants.Select(g => g.RoleId).Distinct().ToList();
+    }
+
     /// <summary>
     /// The user's effective permissions at the current scope; nothing when there is no current scope
     /// (the levels are not synced yet).
