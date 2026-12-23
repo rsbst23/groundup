@@ -209,8 +209,8 @@ Rob's answers (2026-12-22):
 | J3 | **The assignee list is Project Tracker's** `GET /api/projects/{projectId}/assignees?areaId=&searchTerm=`: one page of the project's members, without those who could not see the issue there (a page may hold fewer than asked). | The framework's people list knows no areas. |
 | J4 | **Areas are addressed by project id** (`/api/projects/{projectId}/areas`), as the issue routes are. | Consistency with the existing API. |
 | J5 | **A delete is refused while areas are inside too.** A soft-deleted issue loses its area when the area is deleted (`SET NULL`). | No orphans; deleted issues do not block. |
-| J6 | **The grant entries in the Audit log hold ids** (role, policy, area) and a plain sentence; the events carry no names. | Names would need the events to carry them (a small framework change, proposed). |
+| J6 | **The grant entries in the Audit log hold ids** (role, policy, area) and a plain sentence; the events carry no names. | Rob (2026-12-23): ids are enough; the events stay as they are. |
 | J7 | **The assignment notice needs no change:** it reads no records (it uses the event's copy) and the outbox already runs it as the event's user. | Q2. |
 | J8 | **An update without `areaId` takes the issue out of its area**, as one without `assigneeId` unassigns it (PUT sends the whole issue). | The existing rule of the issue form. |
 
-Found: deleting a project removes its areas through the database cascade, which the save interceptor does not see, so their grants and effective rows stay behind (inert: no record points at them). Proposed as a follow-up: remove a scope's grants when the scope is deleted.
+Found: deleting a project removes its areas through the database cascade, which the save interceptor does not see, so their grants and effective rows stay behind (inert: no record points at them). Follow-up: GU-158 (remove a scope's grants when the scope is deleted). Role assignments are not audited (no auth events), so the story's step 4 Audit log line waits for GU-157.

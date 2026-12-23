@@ -8,6 +8,7 @@ export const ISSUE_FIELDS = [
   'status',
   'priority',
   'assigneeId',
+  'areaId',
   'estimateHours',
   'storyPoints',
   'dueDate',
@@ -24,6 +25,8 @@ export interface IssueForm {
   status: IssueStatus;
   priority: IssuePriority;
   assignee: ScopePersonDto | null;
+  /** The area's id, or null for none (GU-40). */
+  areaId: string | null;
   estimateHours: string;
   storyPoints: string;
   /** `YYYY-MM-DD`, or empty. */
@@ -40,6 +43,7 @@ export function formOf(issue: IssueDto): IssueForm {
     status: issue.status,
     priority: issue.priority,
     assignee: issue.assigneeId ? { userId: issue.assigneeId, displayName: issue.assigneeName ?? '' } : null,
+    areaId: issue.areaId,
     estimateHours: issue.estimateHours === null ? '' : String(issue.estimateHours),
     storyPoints: issue.storyPoints === null ? '' : String(issue.storyPoints),
     dueDate: issue.dueDate ?? '',
@@ -62,6 +66,7 @@ export function changesOf(form: IssueForm): IssueChanges {
     status: form.status,
     priority: form.priority,
     assigneeId: form.assignee?.userId ?? null,
+    areaId: form.areaId,
     estimateHours: numberOrNull(form.estimateHours),
     storyPoints: numberOrNull(form.storyPoints),
     dueDate: form.dueDate.trim() || null,

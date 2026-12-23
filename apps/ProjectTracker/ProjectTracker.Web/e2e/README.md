@@ -14,6 +14,7 @@ A real browser (Chromium) clicks through the sample web app against the running 
 | `addresses.spec.ts` | Part 11: Addresses and the shell (GU-117), with the organization `E2E Host` on `e2e-host.localhost:5173` |
 | `enterprise.spec.ts` | Part 16: Enterprise organizations (GU-69 part 1): create one with its realm, the first admin's invitation on its host, Resend, Revoke and Invite, a taken slug |
 | `sign-in-keys.spec.ts` | Part 17: Sign-in keys (GU-143): Rotate now, with and without removing the old key at once, a key in the wrong format, importing a key, back to a generated key, a new provisioning key through the repair; a fresh sign-in after each. The specs after it sign in with the rotated keys |
+| `object-security.spec.ts` | Part 20: Object-level security (GU-40): areas, grants inherited down the tree, an admin without a grant, a viewer before and after a grant, the assignee picker, the Area filter |
 
 ## Running them
 

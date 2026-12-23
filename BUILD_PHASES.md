@@ -979,6 +979,8 @@ git push
 ### Goal
 Role-based access control on the data, not only on the features (GU-40). Today a permission held in a scope covers every record in it; this adds a check on the record. It must perform at Discover's size (tens of millions of documents in a case), and work unchanged with a database per case (GU-101).
 
+**GU-40 (done 2026-12-23, PRs #163 to #167; spec `.kiro/specs/phase-12-object-security/`; guide `docs/object-level-security.md`):** the performance test first (10 million records, results P1 to P8 in the design), then the module (`GroundUp.Security`, `.Core`, `.Repositories`, `.Data.Postgres`, `.Api`), the hidden entries of the Audit log and the Events page, and Project Tracker's areas (API and Project settings › Areas). Follow-ups: the capped count (GU-156), audited role assignments (GU-157, step 4's Audit log line), a deleted scope's grants (GU-158).
+
 ### Decisions (backlog review with Rob, 2026-12-22)
 - **Narrow only:** a grant can remove access the scope gives, never add it. Widening only if a real app needs it.
 - **The existing roles and policies, no groups.** A grant is a role, a container and a policy ("Reviewer has *Document reviewer* on level A"); the policy's Allow/Deny per permission covers CRUD and an app's own actions.
@@ -1006,13 +1008,13 @@ WEB has areas Frontend, Backend › Payments, Security › Vulnerabilities and P
 5. Moving an issue to Security hides it from Dana on her next page; granting Contractor on Backend shows Carl Backend and Payments.
 
 ### Success Criteria
-- [ ] Allow, inheritance and deny work in lists, counts and single fetches
-- [ ] Actions need the feature permission and the container's Allow, with no Deny
-- [ ] Off, Implied and Explicit modes, per secured type and per scope
-- [ ] Grants, revocations and policy edits take effect without rewriting records
-- [ ] Single-record grants work through the same access key
-- [ ] Integration tests prove the boundaries; the performance test results are recorded
-- [ ] The sample above runs in TESTING.md and e2e
+- [x] Allow, inheritance and deny work in lists, counts and single fetches
+- [x] Actions need the feature permission and the container's Allow, with no Deny
+- [x] Off, Implied and Explicit modes, per secured type and per scope
+- [x] Grants, revocations and policy edits take effect without rewriting records
+- [x] Single-record grants work through the same access key
+- [x] Integration tests prove the boundaries; the performance test results are recorded
+- [x] The sample above runs in TESTING.md (Part 20) and e2e (`object-security.spec.ts`); the full story of Dana, Sam, Carl and Ann in `ObjectSecurityApiTests`
 
 ### Commit
 ```powershell

@@ -20,6 +20,8 @@ import { useListView, usePageBack } from '../list/useListView';
 import { handlePlainClick } from '../scopes/scopeHref';
 import { useSession } from '../session/sessionQuery';
 import { useProjectCan } from '../shell/useProjectCan';
+import { areaRows } from '../areas/areaTree';
+import { areasQueryOptions } from '../areas/areasQuery';
 import { CreateIssueDialog } from './CreateIssueDialog';
 import { issueColumns } from './issueColumns';
 import { IssueDetail } from './IssueDetail';
@@ -39,11 +41,12 @@ interface IssuesPageProps {
   go: (search: IssueListSearch, replace: boolean) => void;
 }
 
-/** The project's list: the shared columns with Assignee and without Project (one project). */
+/** The project's list: the shared columns with Assignee and without Project (one project); Area when it has areas. */
 const columns: ListColumn<IssueDto>[] = [
   issueColumns.key,
   issueColumns.type,
   issueColumns.title,
+  issueColumns.area,
   issueColumns.status,
   issueColumns.priority,
   issueColumns.assignee,
@@ -66,6 +69,14 @@ export function IssuesPage({ project, organization, search, go }: IssuesPageProp
   const { me } = useSession();
   const issues = useQuery(issuesQueryOptions(projectId, view.state, me?.userId));
   const people = useMemo(() => ({ assignee: projectPeopleSource(projectId) }), [projectId]);
+  // GU-40: the Area column and its filter's items, when the project has areas
+  const areas = useQuery(areasQueryOptions(projectId));
+  const hasAreas = (areas.data?.length ?? 0) > 0;
+  const choices = useMemo(
+    () => ({ area: areas.data ? areaRows(areas.data).map((row) => ({ value: row.area.id, label: row.area.name, depth: row.depth })) : undefined }),
+    [areas.data],
+  );
+  const shown = hasAreas ? columns : columns.filter((column) => column !== issueColumns.area);
   usePageBack(issues.data, issues.isPlaceholderData, view);
   const selected = search.selectedIssue;
   const open = selected !== undefined;
@@ -109,7 +120,7 @@ export function IssuesPage({ project, organization, search, go }: IssuesPageProp
           <ErrorPanel error={issues.error} title="Could not load the issues" />
         ) : (
           <ListTable
-            columns={columns}
+            columns={shown}
             rows={issues.data?.items}
             rowKey={(issue) => issue.key}
             totalRecords={issues.data?.totalRecords ?? 0}
@@ -118,6 +129,7 @@ export function IssuesPage({ project, organization, search, go }: IssuesPageProp
             searchLabel="Search title or key"
             columnFilters={issueFilters}
             people={people}
+            choices={choices}
             pageSize={issues.data?.pageSize}
             emptyText="No issues yet."
             onRowClick={(issue) => issue.key !== selected && select(issue.key)}

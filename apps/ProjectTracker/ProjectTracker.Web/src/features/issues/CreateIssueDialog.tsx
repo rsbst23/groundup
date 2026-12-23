@@ -19,13 +19,14 @@ import { useSession } from '../session/sessionQuery';
 import { projectsPageQueryOptions } from '../shell/projectsQuery';
 import { useRecentProjects } from '../shell/recentProjects';
 import { useCanInProject } from '../shell/useProjectCan';
+import { AreaPicker } from '../areas/AreaPicker';
 import { AssigneePicker } from './AssigneePicker';
 import { defaultProjectId, DESCRIPTION_MAX, TITLE_MAX } from './issueForm';
 import { issueInListHref } from './issueKeys';
 import { issuePriorityOptions, issueTypeOptions } from './issueLabels';
 import { issuesKey } from './issuesQuery';
 
-const FIELDS = ['title', 'type', 'priority', 'assigneeId', 'description'] as const;
+const FIELDS = ['title', 'type', 'priority', 'areaId', 'assigneeId', 'description'] as const;
 
 /** The dialog lists this many of the person's projects, by name. */
 const PROJECTS_SHOWN = 100;
@@ -39,7 +40,7 @@ interface CreateIssueDialogProps {
 
 /**
  * Creates an issue (GU-92, D13, R6.5), as Jira's dialog: the project (among those the person may open; Create is
- * disabled, with the reason, in one where they may not create issues), title, type, priority, assignee and
+ * disabled, with the reason, in one where they may not create issues), title, type, priority, area (GU-40), assignee and
  * description; the rest is set later. After creating, the project's list opens with the new issue beside it.
  * Mounted only while open, so each opening starts empty.
  */
@@ -54,6 +55,7 @@ export function CreateIssueDialog({ organization, projectId: preset, onClose }: 
   const [title, setTitle] = useState('');
   const [type, setType] = useState<number>(IssueType.Task);
   const [priority, setPriority] = useState<number>(IssuePriority.Medium);
+  const [areaId, setAreaId] = useState<string | null>(null);
   const [assignee, setAssignee] = useState<ScopePersonDto | null>(null);
   const [description, setDescription] = useState('');
   const list = projects.data?.items ?? [];
@@ -66,6 +68,7 @@ export function CreateIssueDialog({ organization, projectId: preset, onClose }: 
         title: title.trim(),
         type: type as IssueType,
         priority: priority as IssuePriority,
+        areaId,
         assigneeId: assignee?.userId ?? null,
         description: description.trim() || null,
       }),
@@ -105,7 +108,8 @@ export function CreateIssueDialog({ organization, projectId: preset, onClose }: 
               onChange={(event) => {
                 edit();
                 setChosen(event.target.value);
-                // The people of another project are others
+                // The areas and people of another project are others
+                setAreaId(null);
                 setAssignee(null);
               }}
               error={allowed === false}
@@ -171,9 +175,22 @@ export function CreateIssueDialog({ organization, projectId: preset, onClose }: 
               </TextField>
             </Stack>
             {projectId && (
+              <AreaPicker
+                key={`area-${projectId}`}
+                projectId={projectId}
+                value={areaId}
+                onChange={(next) => {
+                  edit();
+                  setAreaId(next);
+                }}
+                error={byField.areaId}
+              />
+            )}
+            {projectId && (
               <AssigneePicker
                 key={projectId}
                 projectId={projectId}
+                areaId={areaId}
                 value={assignee}
                 onChange={(person) => {
                   edit();

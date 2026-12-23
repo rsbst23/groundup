@@ -226,9 +226,9 @@ test.describe.serial('Part 14: issues', () => {
     await expect(erinPage.getByRole('region', { name: 'Issues' }).getByRole('row', { name: new RegExp(`^${key}-1 `) })).toContainText('Lowest');
     await expect(erinPage.getByRole('button', { name: 'Delete issue…' })).toBeDisabled();
     // Only the project's members can be assigned: Erin opens it through its access level, she is not one
-    const searched = erinPage.waitForResponse((r) => r.url().includes('/people') && r.url().includes('searchTerm=Eri'));
+    const searched = erinPage.waitForResponse((r) => r.url().includes('/assignees') && r.url().includes('searchTerm=Eri'));
     await issue.getByLabel('Assignee').fill('Eri');
-    const people = ((await (await searched).json()) as { data: { items: { displayName: string }[] } }).data.items;
+    const people = ((await (await searched).json()) as { data: { displayName: string }[] }).data;
     expect(people).toEqual([]);
     await expect(erinPage.getByRole('option', { name: /^Erin/ })).toHaveCount(0);
   });

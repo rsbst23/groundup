@@ -20,6 +20,7 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import { formatDateTime } from '../common/dates';
 import { IssueHistory } from './IssueHistory';
 import { useProjectCan } from '../shell/useProjectCan';
+import { AreaPicker } from '../areas/AreaPicker';
 import { AssigneePicker } from './AssigneePicker';
 import { changesOf, DESCRIPTION_MAX, formOf, isChanged, ISSUE_FIELDS, TITLE_MAX, type IssueForm } from './issueForm';
 import { issuePriorityOptions, issueStatusOptions, issueTypeOptions, type IssueOption } from './issueLabels';
@@ -165,8 +166,16 @@ function IssueEditor({ issue, project, organization, actions, onDeleted }: Issue
           {select('Priority', 'priority', issuePriorityOptions)}
           {select('Type', 'type', issueTypeOptions)}
         </Stack>
+        <AreaPicker
+          projectId={issue.projectId}
+          value={form.areaId}
+          disabled={disabled}
+          onChange={(areaId) => edit({ areaId })}
+          error={byField.areaId}
+        />
         <AssigneePicker
           projectId={issue.projectId}
+          areaId={form.areaId}
           value={form.assignee}
           disabled={disabled}
           onChange={(assignee) => edit({ assignee })}

@@ -50,12 +50,12 @@ Requirements and design approved (2026-12-22); the gap analysis and Rob's answer
 
 ## PR 5 (40B-2): the web app
 
-- [ ] 7. Areas in the web app
-  - [ ] 7.1 `src/api/areas.ts` and `src/api/accessGrants.ts`; the Area picker on the issue form, the Area column and filter in the lists
-  - [ ] 7.2 Project settings › Areas: the tree, the selected area's grants (inherited from where), Grant and Revoke, the mode and recompute, pending changes and Apply
-  - [ ] 7.3 Vitest; `e2e/object-security.spec.ts`; TESTING.md Part 20 "Object-level security" (placeholders to 21 and 22)
-  - [ ] 7.4 The guidance of P3 and P4 (capped counts and indexes for large secured lists) in the module's documentation
-  - [ ] 7.5 BUILD_PHASES.md: GU-40 and Phase 12 done; tick this list
-  - [ ] 7.6 All suites green; push
+- [x] 7. Areas in the web app
+  - [x] 7.1 `src/api/areas.ts` and `src/api/accessGrants.ts`; the Area picker on the issue form (the areas the person may add issues to, plus the issue's own), the assignee picker on `/assignees` with the area, the Area column and filter in a project's list (a new `choice` filter kind; For you has no area column)
+  - [x] 7.2 Project settings › Areas: the tree, add, add inside, rename or move, delete; the selected area's grants (inherited from where), Grant and Revoke; the mode and recompute (links to their settings), pending changes and Apply
+  - [x] 7.3 Vitest; `e2e/object-security.spec.ts` (and `issues.spec.ts` on `/assignees`); TESTING.md Part 20 "Object-Level Security" (placeholders to 21 and 22)
+  - [x] 7.4 The guidance of P3 and P4 in `docs/object-level-security.md`, the module's guide
+  - [x] 7.5 BUILD_PHASES.md: GU-40 and Phase 12 done; tick this list
+  - [x] 7.6 All suites green; push
   - **Stop: Rob reviews PR 5. Open the PR.**
 - [ ] 8. After the merge: switch to main and pull; GU-40 and GU-11 to Done with comments; the next story

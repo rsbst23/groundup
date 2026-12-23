@@ -20,6 +20,10 @@ export interface IssueDto {
   id: string;
   projectId: string;
   number: number;
+  /** The project's area the issue is in, or null (GU-40). */
+  areaId: string | null;
+  /** The area's name. */
+  areaName: string | null;
   /** `WEB-12`, with the project's current key. */
   key: string;
   /** The project's name (GU-92D). */
@@ -51,6 +55,8 @@ export interface IssueChanges {
   status?: IssueStatus;
   priority?: IssuePriority;
   assigneeId?: string | null;
+  /** Left out (or null) the issue is in no area: a save sends the area it should stay in. */
+  areaId?: string | null;
   estimateHours?: number | null;
   storyPoints?: number | null;
   dueDate?: string | null;
@@ -145,4 +151,25 @@ export async function listScopePeopleByIds(
     'multiValueFilters[userId]': ids,
   });
   return (await apiFetch<PaginatedData<ScopePersonDto>>(path, { signal })).data.items;
+}
+
+/**
+ * GET /api/projects/{projectId}/assignees (GU-40): the project's members an issue in `areaId` (or without an area) can
+ * be assigned to, searched by name: those who could not see it there are left out. One page; it may hold fewer than
+ * `pageSize`.
+ */
+export async function listAssignees(
+  projectId: string,
+  areaId: string | null,
+  search: string,
+  pageSize = 20,
+  signal?: AbortSignal,
+): Promise<ScopePersonDto[]> {
+  const path = withQuery(`/api/projects/${segment(projectId)}/assignees`, {
+    areaId: areaId ?? undefined,
+    pageNumber: 1,
+    pageSize,
+    searchTerm: search.trim() || undefined,
+  });
+  return (await apiFetch<ScopePersonDto[]>(path, { signal })).data;
 }

@@ -19,6 +19,7 @@ import {
   chipText,
   isActive,
   ME,
+  NONE,
   UNASSIGNED,
   type FilterValue,
   type FilterValues,
@@ -47,6 +48,13 @@ export interface PeopleSource {
   names: (ids: string[]) => PeopleQuery;
 }
 
+/** An item a choice filter offers (an area): the API's id, the name shown and how far in it is indented. */
+export interface FilterChoice {
+  value: string;
+  label: string;
+  depth?: number;
+}
+
 /** A change of one filter; undefined clears it. `replace` while typing, so each key press is not a history entry. */
 export type FilterChange = (param: string, value: FilterValue | undefined, options?: { replace?: boolean }) => void;
 
@@ -55,13 +63,15 @@ interface ColumnFilterButtonProps {
   value: FilterValue | undefined;
   onChange: FilterChange;
   people?: PeopleSource;
+  /** A choice filter's items; the page knows them. */
+  choices?: readonly FilterChoice[];
 }
 
 /**
  * The funnel in a column's header (GU-92B, R4): grey, or the primary colour while the column is filtered. It opens
  * the filter's panel under the header; Escape or a click outside closes it, and the focus goes back to the button.
  */
-export function ColumnFilterButton({ filter, value, onChange, people }: ColumnFilterButtonProps) {
+export function ColumnFilterButton({ filter, value, onChange, people, choices }: ColumnFilterButtonProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const active = isActive(value);
   return (
@@ -88,7 +98,7 @@ export function ColumnFilterButton({ filter, value, onChange, people }: ColumnFi
           <Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>
             {filter.label}
           </Typography>
-          <FilterPanel filter={filter} value={value} onChange={onChange} people={people} />
+          <FilterPanel filter={filter} value={value} onChange={onChange} people={people} choices={choices} />
           <Button size="small" sx={{ mt: 1 }} disabled={!active} onClick={() => onChange(filter.param, undefined)}>
             Clear
           </Button>
@@ -98,7 +108,7 @@ export function ColumnFilterButton({ filter, value, onChange, people }: ColumnFi
   );
 }
 
-function FilterPanel({ filter, value, onChange, people }: ColumnFilterButtonProps) {
+function FilterPanel({ filter, value, onChange, people, choices }: ColumnFilterButtonProps) {
   switch (filter.kind) {
     case 'values': {
       const ticked = new Set(Array.isArray(value) ? value : []);
@@ -159,6 +169,24 @@ function FilterPanel({ filter, value, onChange, people }: ColumnFilterButtonProp
       );
     case 'member':
       return <MemberPanel filter={filter} value={Array.isArray(value) ? value : []} onChange={onChange} people={people} />;
+    case 'choice': {
+      const ticked = new Set(Array.isArray(value) ? value : []);
+      const order = [NONE, ...(choices ?? []).map((choice) => choice.value.toLowerCase())];
+      const set = (item: string, on: boolean) => onChange(filter.param, toggle(order, ticked, item, on));
+      return (
+        <FormGroup>
+          <FormControlLabel label={filter.none} control={<Checkbox size="small" checked={ticked.has(NONE)} onChange={(e) => set(NONE, e.target.checked)} />} />
+          {(choices ?? []).map((choice) => (
+            <FormControlLabel
+              key={choice.value}
+              label={choice.label}
+              sx={{ pl: (choice.depth ?? 0) * 2 }}
+              control={<Checkbox size="small" checked={ticked.has(choice.value.toLowerCase())} onChange={(e) => set(choice.value.toLowerCase(), e.target.checked)} />}
+            />
+          ))}
+        </FormGroup>
+      );
+    }
   }
 }
 
@@ -246,13 +274,15 @@ interface FilterChipsProps {
   onChange: FilterChange;
   onClearAll: () => void;
   people?: Record<string, PeopleSource>;
+  /** A choice filter's items by its `param`; undefined while they load. */
+  choices?: Record<string, readonly FilterChoice[] | undefined>;
 }
 
 /**
  * The active filters as chips above the table (GU-92B, R5), in the columns' order: the × clears one, Clear filters
  * all of them (not the search or the sort). Nothing is shown when nothing is filtered.
  */
-export function FilterChips({ filters, values, onChange, onClearAll, people }: FilterChipsProps) {
+export function FilterChips({ filters, values, onChange, onClearAll, people, choices }: FilterChipsProps) {
   const active = filters.filter((filter) => isActive(values?.[filter.param]));
   if (active.length === 0) {
     return null;
@@ -260,7 +290,14 @@ export function FilterChips({ filters, values, onChange, onClearAll, people }: F
   return (
     <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center', mb: 1 }} aria-label="Active filters">
       {active.map((filter) => (
-        <FilterChip key={filter.param} filter={filter} value={values![filter.param]!} onDelete={() => onChange(filter.param, undefined)} people={people?.[filter.param]} />
+        <FilterChip
+          key={filter.param}
+          filter={filter}
+          value={values![filter.param]!}
+          onDelete={() => onChange(filter.param, undefined)}
+          people={people?.[filter.param]}
+          choices={choices?.[filter.param]}
+        />
       ))}
       <Button size="small" onClick={onClearAll}>
         Clear filters
@@ -269,11 +306,26 @@ export function FilterChips({ filters, values, onChange, onClearAll, people }: F
   );
 }
 
-function FilterChip({ filter, value, onDelete, people }: { filter: ListFilter; value: FilterValue; onDelete: () => void; people?: PeopleSource }) {
+interface FilterChipProps {
+  filter: ListFilter;
+  value: FilterValue;
+  onDelete: () => void;
+  people?: PeopleSource;
+  choices?: readonly FilterChoice[];
+}
+
+function FilterChip({ filter, value, onDelete, people, choices }: FilterChipProps) {
   const ids = filter.kind === 'member' && Array.isArray(value) ? value.filter((item) => item !== UNASSIGNED && item !== ME) : [];
   const named = useQuery({ ...(people?.names(ids) ?? disabledQuery), enabled: people !== undefined && ids.length > 0 });
   const names = new Map((named.data ?? []).map((person) => [person.userId.toLowerCase(), person.displayName]));
-  // Until the names arrive, a person's chip waits instead of saying they were removed
-  const label = ids.length > 0 && named.isPending && people !== undefined ? `${filter.label}: …` : chipText(filter, value, names);
+  // Until the names (or a choice filter's items) arrive, the chip waits instead of saying they were removed
+  const label =
+    filter.kind === 'choice'
+      ? choices === undefined
+        ? `${filter.label}: …`
+        : chipText(filter, value, new Map(choices.map((choice) => [choice.value.toLowerCase(), choice.label])))
+      : ids.length > 0 && named.isPending && people !== undefined
+        ? `${filter.label}: …`
+        : chipText(filter, value, names);
   return <Chip size="small" color="primary" variant="outlined" label={label} onDelete={onDelete} />;
 }

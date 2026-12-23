@@ -63,7 +63,7 @@ export function scopePath(page: Page): Locator {
 }
 
 /** The pages of a project's Project settings menu; the others are only in the gear. */
-const projectPages = new Set(['Details', 'Members', 'Access', 'Roles', 'Policies', 'Settings']);
+const projectPages = new Set(['Details', 'Areas', 'Members', 'Access', 'Roles', 'Policies', 'Settings']);
 
 /**
  * Opens an administration page (GU-117): in a project, from its Project settings menu; otherwise from

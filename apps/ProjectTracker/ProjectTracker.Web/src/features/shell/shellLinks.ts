@@ -44,7 +44,16 @@ const organizationPages: readonly PageDef[] = [
 const signIn: PageDef = { label: 'Sign-in', page: 'admin/sign-in', anyOf: [PermissionKeys.SignInRead] };
 
 /** A project's Project settings (D6); Access only where the parent can give its members a role (GU-116). */
-const projectPages: readonly PageDef[] = [{ label: 'Details', page: 'admin/project' }, members, { label: 'Access', page: 'admin/access' }, roles, policies, settings];
+const projectPages: readonly PageDef[] = [
+  { label: 'Details', page: 'admin/project' },
+  // GU-40: the project's areas and who can see their issues
+  { label: 'Areas', page: 'admin/areas' },
+  members,
+  { label: 'Access', page: 'admin/access' },
+  roles,
+  policies,
+  settings,
+];
 
 /** The gear's System section, for System Admins (who hold every permission there). */
 const systemPages: readonly PageDef[] = [

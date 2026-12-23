@@ -27,6 +27,7 @@ export const issueColumns = {
   project: { label: 'Project', sortField: 'projectName', filter: 'project', render: (issue) => issue.projectName },
   type: { label: 'Type', filter: 'type', render: (issue) => issueTypeLabel(issue.type) },
   title: { label: 'Title', sortField: 'title', filter: 'title', render: (issue) => issue.title },
+  area: { label: 'Area', sortField: 'areaName', filter: 'area', render: (issue) => issue.areaName },
   status: { label: 'Status', sortField: 'status', filter: 'status', render: (issue) => issueStatusLabel(issue.status) },
   priority: { label: 'Priority', sortField: 'priority', filter: 'priority', render: (issue) => issuePriorityLabel(issue.priority) },
   assignee: {

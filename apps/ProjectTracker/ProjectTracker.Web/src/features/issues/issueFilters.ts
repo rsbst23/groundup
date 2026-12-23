@@ -16,4 +16,6 @@ export const issueFilters = [
   { kind: 'range', param: 'due', field: 'dueDate', label: 'Due', type: 'date' },
   { kind: 'flag', param: 'flagged', field: 'isFlagged', label: 'Flagged', yes: 'Flagged', no: 'Not flagged' },
   { kind: 'range', param: 'updated', field: 'updatedAt', label: 'Updated', type: 'timestamp' },
+  // GU-40: the project's areas, supplied by the page (last, so For you's picks keep their places)
+  { kind: 'choice', param: 'area', field: 'areaId', label: 'Area', none: 'No area' },
 ] as const satisfies readonly ListFilter[];

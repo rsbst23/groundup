@@ -20,6 +20,8 @@ const issue: IssueDto = {
   id: 'i1',
   projectId: 'p1',
   number: 12,
+  areaId: 'a1',
+  areaName: 'Payments',
   key: 'WEB-12',
   projectName: 'Web',
   title: 'Fix the login',
@@ -126,6 +128,7 @@ describe('the issue form', () => {
       status: IssueStatus.InProgress,
       priority: IssuePriority.High,
       assigneeId: 'u1',
+      areaId: 'a1',
       estimateHours: 2.5,
       storyPoints: null,
       dueDate: '2027-01-31',
@@ -137,6 +140,7 @@ describe('the issue form', () => {
     const form = formOf(issue);
     expect(isChanged({ ...form, status: IssueStatus.Done }, issue)).toBe(true);
     expect(isChanged({ ...form, assignee: null }, issue)).toBe(true);
+    expect(isChanged({ ...form, areaId: null }, issue)).toBe(true);
     expect(isChanged({ ...form, storyPoints: '3' }, issue)).toBe(true);
     expect(isChanged({ ...form, title: '  Fix the login ', description: '  ' }, issue)).toBe(false);
     expect(isChanged({ ...form, estimateHours: '2.50' }, issue)).toBe(false);
