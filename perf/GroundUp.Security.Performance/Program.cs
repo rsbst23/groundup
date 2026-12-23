@@ -29,8 +29,7 @@ PostgreSqlContainer? container = null;
 if (connection is null)
 {
     Log("Starting Postgres (postgres:16-alpine)");
-    container = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
+    container = new PostgreSqlBuilder("postgres:16-alpine")
         .WithCommand("-c", "shared_buffers=1GB", "-c", "work_mem=64MB", "-c", "max_wal_size=8GB", "-c", "effective_cache_size=3GB")
         .WithCreateParameterModifier(p => p.HostConfig.ShmSize = 1L << 30)
         .Build();

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Testcontainers.PostgreSql;
@@ -41,8 +42,7 @@ public abstract class GroundUpWebApplicationFactory<TEntryPoint, TContext>
     where TEntryPoint : class
     where TContext : GroundUpDbContext
 {
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:16-alpine")
         .Build();
 
     /// <summary>
@@ -90,6 +90,9 @@ public abstract class GroundUpWebApplicationFactory<TEntryPoint, TContext>
         {
             // 1. Remove only the DbContextOptions<TContext> registration
             services.RemoveAll<DbContextOptions<TContext>>();
+            // EF Core 9 and later keep every AddDbContext configuration and apply them all (GU-159): remove the app's too, or
+            // its interceptors run twice
+            services.RemoveAll<IDbContextOptionsConfiguration<TContext>>();
 
             // 2. Re-register TContext with the Testcontainers connection string,
             //    reusing the already-registered interceptors from the service provider
@@ -99,6 +102,8 @@ public abstract class GroundUpWebApplicationFactory<TEntryPoint, TContext>
                 options.AddInterceptors(
                     sp.GetRequiredService<AuditableInterceptor>(),
                     sp.GetRequiredService<SoftDeleteInterceptor>());
+                // A module's interceptors for the app's context (GU-40), as AddGroundUpPostgres adds them
+                options.AddInterceptors(sp.GetServices<ContextInterceptor<TContext>>().Select(i => i.Interceptor));
             });
 
             // 3. Register TestAuthHandler as an authentication scheme (not enforced as default)

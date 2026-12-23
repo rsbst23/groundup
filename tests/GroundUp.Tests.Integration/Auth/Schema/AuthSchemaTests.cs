@@ -32,8 +32,7 @@ public sealed class AuthSchemaTests : IClassFixture<AuthSchemaTests.ContainerFix
     /// <summary>One Postgres container shared by the tests in this class.</summary>
     public sealed class ContainerFixture : IAsyncLifetime
     {
-        private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-            .WithImage("postgres:16-alpine")
+        private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16-alpine")
             .Build();
 
         public string ConnectionString { get; private set; } = null!;

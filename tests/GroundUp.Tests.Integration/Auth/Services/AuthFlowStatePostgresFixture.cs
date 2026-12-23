@@ -11,8 +11,7 @@ namespace GroundUp.Tests.Integration.Auth.Services;
 /// </summary>
 public sealed class AuthFlowStatePostgresFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16-alpine")
         .Build();
 
     public string ConnectionString { get; private set; } = null!;

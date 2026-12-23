@@ -1,6 +1,6 @@
 # GroundUp Framework — Project Rules
 
-This is a modular, enterprise-grade foundational framework for .NET 8+ distributed as NuGet packages. It is NOT an application — it is building blocks that applications consume. Full architecture details are in #[[file:CLAUDE.md]].
+This is a modular, enterprise-grade foundational framework for .NET 10+ distributed as NuGet packages. It is NOT an application — it is building blocks that applications consume. Full architecture details are in #[[file:CLAUDE.md]].
 
 ## Architecture Principles
 
@@ -84,7 +84,7 @@ Events → Core only
 
 ## Coding Conventions
 
-- Target net8.0, nullable reference types enabled everywhere
+- Target net10.0, nullable reference types enabled everywhere
 - Async all the way down — no .Result, .Wait(), or Task.Run() wrapping async code
 - Use sealed on classes not designed for inheritance
 - Use records for DTOs, value objects, and events

@@ -24,8 +24,7 @@ public sealed class BootstrapConcurrencyTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _postgres = new PostgreSqlBuilder()
-            .WithImage("postgres:16-alpine")
+        _postgres = new PostgreSqlBuilder("postgres:16-alpine")
             .Build();
         await _postgres.StartAsync();
         _connectionString = _postgres.GetConnectionString();

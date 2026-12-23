@@ -51,7 +51,7 @@ public sealed class PostgresAuditRepository : IAuditRepository
     public async Task<bool> AddAsync(AuditEntryDto entry, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        var id = entry.Id == Guid.Empty ? UUIDNext.Uuid.NewDatabaseFriendly(UUIDNext.Database.PostgreSql) : entry.Id;
+        var id = entry.Id == Guid.Empty ? Guid.CreateVersion7() : entry.Id;
         var description = entry.Description is { Length: > AuditEntryConfiguration.MaxDescriptionLength } text
             ? text[..AuditEntryConfiguration.MaxDescriptionLength]
             : entry.Description;

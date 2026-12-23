@@ -60,7 +60,7 @@ docker compose ps
 **0.6 — Verify Visual Studio 2022**
 - Open Visual Studio 2022
 - Confirm you have the "ASP.NET and web development" workload installed
-- Install the latest .NET 8 SDK if not already installed: https://dotnet.microsoft.com/download/dotnet/8.0
+- Install the latest .NET 10 SDK if not already installed: https://dotnet.microsoft.com/download/dotnet/10.0 (GU-159 moved everything from .NET 8)
 - Verify from terminal:
 ```powershell
 dotnet --version
