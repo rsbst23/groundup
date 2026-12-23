@@ -1,4 +1,6 @@
 using GroundUp.Data.Postgres;
+using GroundUp.Security.Data.Postgres;
+using GroundUp.Tests.Host.Documents;
 using GroundUp.Tests.Host.Teams;
 using GroundUp.Tests.Host.TestItems;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +18,10 @@ public sealed class HostDbContext : GroundUpDbContext
     public DbSet<TestItem> TestItems => Set<TestItem>();
 
     public DbSet<Team> Teams => Set<Team>();
+
+    public DbSet<Folder> Folders => Set<Folder>();
+
+    public DbSet<Document> Documents => Set<Document>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -39,5 +45,23 @@ public sealed class HostDbContext : GroundUpDbContext
             entity.HasIndex(e => e.TenantId);
             entity.HasIndex(e => new { e.TenantId, e.Key }).IsUnique().HasFilter("\"Key\" IS NOT NULL");
         });
+
+        // GU-40: folders contain documents; grants are stored beside them (HostAccessGrants, HostEffectiveGrants)
+        modelBuilder.Entity<Folder>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
+            entity.HasIndex(e => new { e.TeamId, e.ParentId });
+        });
+
+        modelBuilder.Entity<Document>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(200);
+            entity.HasIndex(e => new { e.TenantId, e.TeamId });
+            entity.HasIndex(e => e.FolderId);
+        });
+
+        SecurityModel.Apply(modelBuilder, OutboxModule);
     }
 }

@@ -39,6 +39,10 @@
     <ProjectReference Include="..\..\src\GroundUp.Auth.Services\GroundUp.Auth.Services.csproj" />
     <ProjectReference Include="..\..\src\GroundUp.Audit\GroundUp.Audit.csproj" />
     <ProjectReference Include="..\..\src\GroundUp.Audit.Api\GroundUp.Audit.Api.csproj" />
+    <ProjectReference Include="..\..\src\GroundUp.Security.Core\GroundUp.Security.Core.csproj" />
+    <ProjectReference Include="..\..\src\GroundUp.Security.Repositories\GroundUp.Security.Repositories.csproj" />
+    <ProjectReference Include="..\..\src\GroundUp.Security.Data.Postgres\GroundUp.Security.Data.Postgres.csproj" />
+    <ProjectReference Include="..\..\src\GroundUp.Security\GroundUp.Security.csproj" />
     <ProjectReference Include="..\..\src\GroundUp.Audit.Core\GroundUp.Audit.Core.csproj" />
     <ProjectReference Include="..\..\src\GroundUp.Audit.Data.Postgres\GroundUp.Audit.Data.Postgres.csproj" />
     <ProjectReference Include="..\..\src\GroundUp.Core\GroundUp.Core.csproj" />

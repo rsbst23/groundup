@@ -8,10 +8,13 @@ using GroundUp.Core.Scopes;
 using GroundUp.Data.Abstractions;
 using GroundUp.Data.Postgres;
 using GroundUp.Events;
+using GroundUp.Security;
+using GroundUp.Security.Data.Postgres;
 using GroundUp.Services;
 using GroundUp.Services.Scopes;
 using GroundUp.Services.Settings;
 using GroundUp.Tests.Host.Data;
+using GroundUp.Tests.Host.Documents;
 using GroundUp.Tests.Host.Permissions;
 using GroundUp.Tests.Host.Teams;
 using GroundUp.Tests.Host.TestItems;
@@ -57,6 +60,21 @@ builder.Services.AddPermissionDefinitions<TestHostPermissions>();
         builder.Services.AddScoped<TestItemService>();
         builder.Services.AddScoped<IBaseRepository<TeamDto>, TeamRepository>();
         builder.Services.AddScoped<TeamService>();
+        // GU-40: documents in nested folders of a team, secured by object-level grants
+        builder.Services.AddGroundUpSecurity(security => security
+            .Container<Folder>(c => c
+                .Parent(f => f.ParentId)
+                .Scope(f => f.TeamId, TeamScopeHierarchy.Key)
+                .Named(() => "folder", () => "folders"))
+            .Secure<Document>(s => s
+                .Scope(d => d.TeamId, TeamScopeHierarchy.Key)
+                .AccessKey(d => d.FolderId)
+                .InContainer<Folder>()
+                .Permissions(TestHostPermissions.DocumentsRead, TestHostPermissions.DocumentsCreate,
+                    TestHostPermissions.DocumentsUpdate, TestHostPermissions.DocumentsDelete)));
+        builder.Services.AddGroundUpSecurityPostgres<HostDbContext>();
+        builder.Services.AddScoped<DocumentRepository>();
+        builder.Services.AddScoped<DocumentService>();
 
         builder.Services.AddControllers();
         builder.Services.AddHealthChecks().AddNpgSql(connectionString, name: "postgres");
