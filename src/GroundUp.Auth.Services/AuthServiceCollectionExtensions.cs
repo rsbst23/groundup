@@ -118,6 +118,7 @@ public static class AuthServiceCollectionExtensions
         services.AddPermissionDefinitions<SettingsPermissionDefinitions>();
         services.AddPermissionDefinitions<EventsPermissionDefinitions>();
         services.AddPermissionDefinitions<AuditPermissionDefinitions>();
+        services.AddPermissionDefinitions<SecurityPermissionDefinitions>();
         services.AddHostedService<PermissionCatalogStartupValidator>();
         // Roles an application defines in code (GU-113): none unless it registers a provider
         services.AddBuiltInRoleCatalog();
@@ -178,6 +179,7 @@ public static class AuthServiceCollectionExtensions
         // whatever the call order; the access scope (system or as-user blocks) is shared with it.
         services.TryAddSingleton<IRecordAccessScope, RecordAccessScope>();
         services.Replace(ServiceDescriptor.Scoped<IRecordAccessResolver, RecordAccessResolver>());
+        services.Replace(ServiceDescriptor.Scoped<IAccessGrantTargets, AccessGrantTargets>());
         // The settings tree's children a caller is a member of (GU-91), from the scope directory
         services.Replace(ServiceDescriptor.Scoped<ISettingsScopeBrowser, MemberSettingsScopeBrowser>());
 

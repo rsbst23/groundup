@@ -4,11 +4,12 @@ using GroundUp.Core.Scopes;
 using GroundUp.Core.Security;
 using GroundUp.Security;
 using GroundUp.Security.Core.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 
 namespace GroundUp.Tests.Unit.Security;
 
-/// <summary><see cref="SecurityBuilder"/>'s checks (GU-40, E1) and <see cref="DefaultAccessModeProvider"/>.</summary>
+/// <summary><see cref="SecurityBuilder"/>'s checks (GU-40, E1) and <see cref="SettingsAccessModeProvider"/>'s defaults.</summary>
 public sealed class SecurityBuilderTests
 {
     [Fact]
@@ -73,15 +74,18 @@ public sealed class SecurityBuilderTests
     }
 
     [Fact]
-    public async Task DefaultModes_TheTypesMode_OrOffWithoutARealResolver()
+    public async Task Modes_WithoutSettings_TheSetupsDefaults_OrOffWithoutARealResolver()
     {
         var type = new SecurityBuilder()
             .Secure<Doc>(s => s.Scope(d => d.TeamId, "team").AccessKey(d => d.FolderId).RecordGrants().Permissions("r", "c", "u", "d").Mode(AccessMode.Implied))
             .Build().Secured<Doc>();
         var scope = new ScopeRef(Guid.NewGuid(), Guid.NewGuid());
 
-        (await new DefaultAccessModeProvider(Substitute.For<IRecordAccessResolver>()).GetModeAsync(type, scope)).Should().Be(AccessMode.Implied);
-        (await new DefaultAccessModeProvider(new SecurityOffRecordAccessResolver()).GetModeAsync(type, scope)).Should().Be(AccessMode.Off);
+        var noSettings = new ServiceCollection().BuildServiceProvider();
+        var provider = new SettingsAccessModeProvider(Substitute.For<IRecordAccessResolver>(), noSettings);
+        (await provider.GetModeAsync(type, scope)).Should().Be(AccessMode.Implied);
+        (await provider.GetRecomputeAsync(type, scope)).Should().Be(RecomputeMode.Immediate);
+        (await new SettingsAccessModeProvider(new SecurityOffRecordAccessResolver(), noSettings).GetModeAsync(type, scope)).Should().Be(AccessMode.Off);
     }
 
     public sealed class Folder : BaseEntity

@@ -27,11 +27,11 @@ public sealed class FrameworkPermissionDefinitionsTests
 
     [Fact]
     public void Scan_FindsTheFrameworksProvidersWithoutAnyoneListingThem()
-        => Scan.Value.Providers.Select(p => p.GetType()).Should().BeEquivalentTo([typeof(AuthPermissionDefinitions), typeof(SettingsPermissionDefinitions), typeof(EventsPermissionDefinitions), typeof(AuditPermissionDefinitions)]);
+        => Scan.Value.Providers.Select(p => p.GetType()).Should().BeEquivalentTo([typeof(AuthPermissionDefinitions), typeof(SettingsPermissionDefinitions), typeof(EventsPermissionDefinitions), typeof(AuditPermissionDefinitions), typeof(SecurityPermissionDefinitions)]);
 
     [Fact]
-    public void Catalogue_HasThirtyFiveKeys()
-        => All.Should().HaveCount(35);
+    public void Catalogue_HasThirtyNineKeys()
+        => All.Should().HaveCount(39);
 
     /// <summary>The reviewed table: every key and its access level (requirements, "The mapping").</summary>
     public static TheoryData<string, PermissionAccessLevel> KeysAndLevels => new()
@@ -70,7 +70,11 @@ public sealed class FrameworkPermissionDefinitionsTests
         { "settings.below.delete", PermissionAccessLevel.Write },
         { "events.read", PermissionAccessLevel.Read },
         { "events.retry", PermissionAccessLevel.Write },
-        { "audit.read", PermissionAccessLevel.Read }
+        { "audit.read", PermissionAccessLevel.Read },
+        { "security.grants.read", PermissionAccessLevel.Read },
+        { "security.grants.create", PermissionAccessLevel.PermissionsManagement },
+        { "security.grants.delete", PermissionAccessLevel.PermissionsManagement },
+        { "security.grants.apply", PermissionAccessLevel.PermissionsManagement }
     };
 
     [Theory]

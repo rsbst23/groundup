@@ -150,4 +150,16 @@ public static class PermissionKeysAuth
     /// <summary>See the audit log (GU-39, <c>audit.read</c>): at an organization its entries, at the system all of them.</summary>
     public const string AuditRead = AuditPermissionKeys.Read;
 
+    /// <summary>See an item's object-level grants (GU-40, <c>security.grants.read</c>).</summary>
+    public const string SecurityGrantsRead = SecurityPermissionKeys.GrantsRead;
+
+    /// <summary>Grant a role a policy on an item (GU-40, <c>security.grants.create</c>).</summary>
+    public const string SecurityGrantsCreate = SecurityPermissionKeys.GrantsCreate;
+
+    /// <summary>Revoke an object-level grant (GU-40, <c>security.grants.delete</c>).</summary>
+    public const string SecurityGrantsDelete = SecurityPermissionKeys.GrantsDelete;
+
+    /// <summary>Apply waiting grant changes (GU-40, <c>security.grants.apply</c>).</summary>
+    public const string SecurityGrantsApply = SecurityPermissionKeys.GrantsApply;
+
 }

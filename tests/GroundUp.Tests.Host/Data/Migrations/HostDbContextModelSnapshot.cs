@@ -627,6 +627,46 @@ namespace GroundUp.Tests.Host.Data.Migrations
                     b.ToTable("HostAccessGrants", (string)null);
                 });
 
+            modelBuilder.Entity("GroundUp.Security.Core.Entities.AccessRecompute", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("AppliedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ItemType")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RequestedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("RootItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ScopeId", "Status");
+
+                    b.ToTable("HostAccessRecomputes", (string)null);
+                });
+
             modelBuilder.Entity("GroundUp.Security.Core.Entities.EffectiveGrant", b =>
                 {
                     b.Property<Guid>("ItemId")

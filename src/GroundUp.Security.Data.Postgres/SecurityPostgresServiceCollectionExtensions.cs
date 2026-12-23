@@ -1,4 +1,6 @@
+using GroundUp.Core.Abstractions;
 using GroundUp.Data.Postgres;
+using GroundUp.Security.Repositories;
 using GroundUp.Security.Core;
 using GroundUp.Security.Core.Configuration;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +25,13 @@ public static class SecurityPostgresServiceCollectionExtensions
         services.AddSingleton(sp => new ContextInterceptor<TContext>(sp.GetRequiredService<AccessChangeInterceptor>()));
         services.TryAddScoped<IAccessRecompute>(sp =>
             new PostgresAccessRecompute(sp.GetRequiredService<TContext>(), sp.GetRequiredService<SecurityOptions>()));
+        services.TryAddScoped<IAccessGrantRepository>(sp => new AccessGrantRepository(
+            sp.GetRequiredService<TContext>(),
+            sp.GetRequiredService<ITenantContext>(),
+            sp.GetRequiredService<SecurityOptions>(),
+            sp.GetService<TimeProvider>() ?? TimeProvider.System,
+            sp.GetRequiredService<ICurrentUser>()));
+        services.TryAddScoped<IAccessGrantUnitOfWork, SecurityUnitOfWork<TContext>>();
         return services;
     }
 }

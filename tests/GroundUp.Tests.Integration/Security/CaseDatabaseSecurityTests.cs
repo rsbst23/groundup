@@ -186,6 +186,9 @@ public sealed class CaseDatabaseSecurityTests
 
         public Task<AccessMode> GetModeAsync(SecuredType type, ScopeRef scope, CancellationToken cancellationToken = default)
             => Task.FromResult(_modes.GetValueOrDefault(scope.ScopeId, AccessMode.Explicit));
+
+        public Task<RecomputeMode> GetRecomputeAsync(SecuredType type, ScopeRef scope, CancellationToken cancellationToken = default)
+            => Task.FromResult(RecomputeMode.Immediate);
     }
 
     private sealed class DocumentRepository(CaseDbContext db, RecordSecurity security)

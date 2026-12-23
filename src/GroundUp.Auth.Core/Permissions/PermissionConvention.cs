@@ -38,7 +38,8 @@ public static class PermissionConvention
         ["assign"] = "Gives a role to a member or takes it away. It changes no role and no member, only who holds what.",
         ["delegate"] = "Lets a management right held at a scope count in the scopes below it. It acts on no data.",
         ["revoke"] = "Withdraws an invitation or a join link while keeping its record, so it is not a delete.",
-        ["retry"] = "Sends a failed event delivery again, or gives up on it (GU-125). It changes no record of the app, only whether a listener is called again."
+        ["retry"] = "Sends a failed event delivery again, or gives up on it (GU-125). It changes no record of the app, only whether a listener is called again.",
+        ["apply"] = "Makes saved object-level grant changes count, all together (GU-40, Deferred). It creates, changes and deletes no grant."
     };
 
     /// <summary>
@@ -46,7 +47,7 @@ public static class PermissionConvention
     /// Permissions management.
     /// </summary>
     public static readonly IReadOnlySet<string> PermissionsManagementResources =
-        new HashSet<string>(StringComparer.Ordinal) { "policies", "role-policies" };
+        new HashSet<string>(StringComparer.Ordinal) { "policies", "role-policies", "grants" };
 
     private static readonly Regex KeyShape = new(
         @"^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*(-[a-z0-9]+)*)?\.[a-z]+$",

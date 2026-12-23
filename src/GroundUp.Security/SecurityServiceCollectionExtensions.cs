@@ -1,4 +1,10 @@
+using FluentValidation;
 using GroundUp.Core.Security;
+using GroundUp.Data.Abstractions;
+using GroundUp.Events;
+using GroundUp.Security.Core.Dtos;
+using GroundUp.Security.Core.Validators;
+using GroundUp.Security.Events;
 using GroundUp.Security.Core;
 using GroundUp.Security.Core.Configuration;
 using GroundUp.Security.Repositories;
@@ -25,8 +31,13 @@ public static class SecurityServiceCollectionExtensions
         services.AddSingleton(builder.Build());
         services.TryAddSingleton<IRecordAccessScope, RecordAccessScope>();
         services.TryAddScoped<IRecordAccessResolver, SecurityOffRecordAccessResolver>();
-        services.TryAddScoped<IAccessModeProvider, DefaultAccessModeProvider>();
+        services.TryAddScoped<IAccessGrantTargets, NoAccessGrantTargets>();
+        services.TryAddScoped<IAccessModeProvider, SettingsAccessModeProvider>();
         services.TryAddScoped<RecordSecurity>();
+        services.TryAddScoped<IAccessGrantService, AccessGrantService>();
+        services.TryAddScoped<IValidator<GrantAccessRequest>, GrantAccessRequestValidator>();
+        services.AddScoped<IDurableEventHandler<AccessApplyRequestedEvent>, AccessApplyListener>();
+        services.AddScoped<IDataSeeder, SecuritySettingsSeeder>();
         return services;
     }
 }
