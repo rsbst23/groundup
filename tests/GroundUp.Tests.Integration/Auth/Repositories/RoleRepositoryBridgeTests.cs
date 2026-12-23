@@ -36,7 +36,7 @@ public sealed class RoleRepositoryBridgeTests : IClassFixture<RoleRepositoryBrid
     /// <summary>Migrated Postgres with the SuperAdmin, TenantAdmin and a Team Admin.</summary>
     public sealed class Database : IAsyncLifetime
     {
-        private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder().WithImage("postgres:16-alpine").Build();
+        private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16-alpine").Build();
 
         public Guid TenantAdminId { get; private set; }
 

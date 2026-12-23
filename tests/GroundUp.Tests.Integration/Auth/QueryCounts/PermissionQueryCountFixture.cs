@@ -23,8 +23,7 @@ public sealed class PermissionQueryCountFixture : IAsyncLifetime
 {
     public const int SiblingCount = 995;
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16-alpine")
         .Build();
 
     public string ConnectionString { get; private set; } = null!;

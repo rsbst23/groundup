@@ -55,8 +55,7 @@ public abstract class GroundUpAuthWebApplicationFactory<TEntryPoint, TContext> :
     /// <summary>The setup wizard's admin client in tests (the application names it, GU-115).</summary>
     public const string TestAdminClientId = "test-admin";
 
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:16-alpine")
         .Build();
 
     /// <summary>The clock the application uses, for time-sensitive tests (token refresh, session length).</summary>

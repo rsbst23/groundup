@@ -25,7 +25,7 @@ public sealed class ScopedRepositoriesFixture : IAsyncLifetime
     public static readonly ScopeLevelDto Team = new(
         new Guid("0195b000-0000-7000-8000-00000000a003"), "team", "Team", null, TestLevels.TenantId, false, false, 2);
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder().WithImage("postgres:16-alpine").Build();
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16-alpine").Build();
 
     /// <summary>The level ids, from a registry with System, Tenant and Team.</summary>
     public AuthScopeLevels Levels { get; } = new(CreateRegistry());

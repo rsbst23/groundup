@@ -332,7 +332,7 @@ public sealed class PostgresOutboxStore<TContext> : IOutboxStore where TContext 
                 VALUES (@id, @event, @listener, 0, 0, @now)
                 """, async command =>
             {
-                Add(command, "id", UUIDNext.Uuid.NewDatabaseFriendly(UUIDNext.Database.PostgreSql));
+                Add(command, "id", Guid.CreateVersion7());
                 Add(command, "event", e.EventId);
                 Add(command, "listener", listener);
                 Add(command, "now", now);

@@ -35,7 +35,7 @@ public sealed class GroundUpDbContextTests
 
         // Act
         var entityType = context.Model.FindEntityType(typeof(SoftDeletableAuditableTestEntity));
-        var queryFilter = entityType!.GetQueryFilter();
+        var queryFilter = entityType!.GetDeclaredQueryFilters().SingleOrDefault();
 
         // Assert
         Assert.NotNull(queryFilter);
@@ -49,7 +49,7 @@ public sealed class GroundUpDbContextTests
 
         // Act
         var entityType = context.Model.FindEntityType(typeof(NonAuditableTestEntity));
-        var queryFilter = entityType!.GetQueryFilter();
+        var queryFilter = entityType!.GetDeclaredQueryFilters().SingleOrDefault();
 
         // Assert
         Assert.Null(queryFilter);

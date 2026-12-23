@@ -30,7 +30,7 @@ public sealed class ScopeHierarchyFixture : IAsyncLifetime
     public const int SiblingCount = 995;
     public const int TeamCount = 10_000;
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder().WithImage("postgres:16-alpine").Build();
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16-alpine").Build();
 
     public string ConnectionString { get; private set; } = null!;
 
