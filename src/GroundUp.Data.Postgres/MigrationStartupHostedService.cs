@@ -4,14 +4,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace GroundUp.Services.Bootstrap;
+namespace GroundUp.Data.Postgres;
 
 /// <summary>
-/// Runs database migrations during host startup BEFORE the application accepts traffic.
-/// Registered as IHostedService; StartAsync awaits <see cref="IDatabaseMigrator.MigrateAsync"/> to completion.
-/// The database provider (for example <c>AddGroundUpPostgres</c>) registers the app's migrator; a module with a context
-/// of its own registers another (GU-39: the audit module). All run, in registration order (the app's first when it is
-/// registered first); none is an error, as before.
+/// Runs database migrations during host startup BEFORE the application accepts traffic, and before the data seeders:
+/// <c>AddGroundUpPostgres</c> registers it ahead of <see cref="DataSeederRunner"/>, and hosted services start in
+/// registration order. StartAsync awaits every <see cref="IDatabaseMigrator"/> to completion, in registration order:
+/// the app's (from <c>AddGroundUpPostgres</c>) and each module's with a context of its own (the auth module, GU-104;
+/// the audit module, GU-39). Each is logged; a failure stops the startup with the migrator's name.
 /// </summary>
 public sealed class MigrationStartupHostedService : IHostedService
 {
@@ -36,7 +36,18 @@ public sealed class MigrationStartupHostedService : IHostedService
             if (migrators.Count == 0)
                 throw new InvalidOperationException("No database migrator is registered: register the app's database with AddGroundUpPostgres<TContext>().");
             foreach (var migrator in migrators)
-                await migrator.MigrateAsync(cancellationToken);
+            {
+                var name = migrator.GetType().Name;
+                _logger.LogInformation("Applying the migrations of {Migrator}", name);
+                try
+                {
+                    await migrator.MigrateAsync(cancellationToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    throw new InvalidOperationException($"The database migrations of {name} failed: {ex.Message}", ex);
+                }
+            }
         }
         catch (Exception ex)
         {

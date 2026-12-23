@@ -1,6 +1,7 @@
 # Resets the local development environment (GU-105): deletes the Postgres and Keycloak data, starts
-# fresh containers and applies the migrations. Afterwards, start the app (its seeders create the scope
-# levels, permissions and built-in roles) and run scripts/dev-setup.ps1 (the setup wizard).
+# fresh containers. Afterwards, start the app: it applies the migrations (the app's, auth's and audit's, GU-104),
+# then its seeders create the scope levels, permissions and built-in roles. Then run scripts/dev-setup.ps1 (the setup
+# wizard).
 #
 # Keycloak is reset too, and imports everything it needs from apps/ProjectTracker/keycloak/realm.json: the clients
 # and their redirect URIs, sessions and email (Mailpit, or what
@@ -46,17 +47,9 @@ try {
     } until ($ready -or (Get-Date) -gt $deadline)
     if (-not $ready) { throw 'Postgres did not become ready within 90 seconds.' }
 
-    Write-Host '=== Applying migrations ===' -ForegroundColor Cyan
-    dotnet ef database update --project apps/ProjectTracker/ProjectTracker.Api --startup-project apps/ProjectTracker/ProjectTracker.Api --context ProjectTrackerDbContext
-    if ($LASTEXITCODE -ne 0) { throw 'The ProjectTrackerDbContext migrations failed.' }
-    # Until GU-104 migrates the auth context at startup. Its design-time factory reads this variable.
-    $env:GROUNDUP_DESIGN_CONNECTION = 'Host=localhost;Port=5432;Database=project_tracker;Username=project_tracker;Password=project_tracker_dev'
-    dotnet ef database update --project src/GroundUp.Auth.Data.Postgres --startup-project apps/ProjectTracker/ProjectTracker.Api --context AuthDbContext
-    if ($LASTEXITCODE -ne 0) { throw 'The AuthDbContext migrations failed.' }
-
     Write-Host ''
     Write-Host 'Done. Next:' -ForegroundColor Green
-    Write-Host '  1. Start the app (F5). The seeders run on startup.'
+    Write-Host '  1. Start the app (F5). It applies the migrations, then the seeders run.'
     Write-Host '  2. Run .\scripts\dev-setup.ps1 (the setup wizard), then restart the app.'
     Write-Host 'Keycloak (http://localhost:8080, admin / admin) imports the realm, clients and email settings'
     Write-Host 'from apps/ProjectTracker/keycloak/realm.json; Mailpit shows its emails at http://localhost:8025.'
