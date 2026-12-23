@@ -41,11 +41,17 @@ public sealed class ProjectAccess
             return false;
         if (await _permissions.HasPermissionAtScopeAsync(_currentUser.UserId, key, scope.Value, ct))
             return true;
+        return await MayDelegateAsync(_currentUser.UserId, ct);
+    }
+
+    /// <summary>Whether <paramref name="userId"/> holds <c>auth.scopes.delegate</c> in the current organization.</summary>
+    public async Task<bool> MayDelegateAsync(Guid userId, CancellationToken ct = default)
+    {
         var tenant = _tenantContext.TenantId != Guid.Empty && await _levels.GetAsync(ScopeLevelKeys.Tenant, ct) is { } tenantLevel
             ? new ScopeRef(tenantLevel.Id, _tenantContext.TenantId)
             : (ScopeRef?)null;
         return tenant is not null
-            && await _permissions.HasPermissionAtScopeAsync(_currentUser.UserId, PermissionKeysAuth.ScopesDelegate, tenant.Value, ct);
+            && await _permissions.HasPermissionAtScopeAsync(userId, PermissionKeysAuth.ScopesDelegate, tenant.Value, ct);
     }
 
     /// <summary>

@@ -12,6 +12,12 @@ using GroundUp.Data.Abstractions;
 using GroundUp.Data.Postgres;
 using GroundUp.Events;
 using GroundUp.Events.Outbox;
+using GroundUp.Core.Security;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using GroundUp.Security;
+using GroundUp.Security.Data.Postgres;
+using GroundUp.Security.Events;
+using ProjectTracker.Api.Entities;
 using ProjectTracker.Api.Data;
 using ProjectTracker.Api.Dev;
 using ProjectTracker.Api.Dtos;
@@ -37,7 +43,12 @@ builder.Services.AddGroundUpPostgres<ProjectTrackerDbContext>(connectionString);
 // GU-125: events through the outbox, every event stored (for the Events page), delivered by the worker in the app
 builder.Services.AddGroundUpEvents(events => events.UseOutbox(outbox => outbox.Store = OutboxStoring.All));
 // GU-39: the audit log of issues and projects, from their events, on the app's database (its table is migrated at startup)
-builder.Services.AddGroundUpAudit(audit => audit.Record<IssueDto>().Record<ProjectDto>());
+// GU-40: the grants on areas are audited too (who gave or took a role's policy on an area)
+builder.Services.AddGroundUpAudit(audit => audit
+    .Record<IssueDto>()
+    .Record<ProjectDto>()
+    .Event<AccessGrantedEvent>(e => AccessGrantAudit.Granted(e))
+    .Event<AccessRevokedEvent>(e => AccessGrantAudit.Revoked(e)));
 builder.Services.AddGroundUpAuditPostgres(connectionString);
 builder.Services.AddGroundUpServices(typeof(Program).Assembly);
 builder.Services.AddGroundUpApi();
@@ -86,6 +97,29 @@ builder.Services.AddScoped<IssueRepository>();
 builder.Services.AddScoped<IIssueRepository>(sp => sp.GetRequiredService<IssueRepository>());
 builder.Services.AddScoped<IProjectTrackerUnitOfWork, ProjectTrackerUnitOfWork>();
 builder.Services.AddScoped<IssueService>();
+// GU-40: areas nest inside a project; an issue's area decides who may see and change it (Explicit: an Allow on the area
+// is needed, records without an area stay visible). Grants are stored beside the issues; the API is /api/access-grants
+builder.Services.AddGroundUpSecurity(security => security
+    .Container<Area>(c => c
+        .Parent(a => a.ParentId)
+        .Scope(a => a.ProjectId, ProjectScopeHierarchy.Key)
+        .Named(() => "area", () => "areas"))
+    .Secure<Issue>(s => s
+        .Scope(i => i.ProjectId, ProjectScopeHierarchy.Key)
+        .AccessKey(i => i.AreaId)
+        .InContainer<Area>()
+        .Permissions(ProjectPermissionKeys.IssuesRead, ProjectPermissionKeys.IssuesCreate,
+            ProjectPermissionKeys.IssuesUpdate, ProjectPermissionKeys.IssuesDelete)
+        .Mode(AccessMode.Explicit)
+        .Recompute(RecomputeMode.Immediate)));
+builder.Services.AddGroundUpSecurityPostgres<ProjectTrackerDbContext>();
+// The project rule (ProjectAccess) for the records too: delegating in the organization counts as holding a project's
+// permissions, never as a grant on an area
+builder.Services.AddScoped<RecordAccessResolver>();
+builder.Services.Replace(ServiceDescriptor.Scoped<IRecordAccessResolver>(sp =>
+    ActivatorUtilities.CreateInstance<ProjectRecordAccessResolver>(sp, sp.GetRequiredService<RecordAccessResolver>())));
+builder.Services.AddScoped<IAreaRepository, AreaRepository>();
+builder.Services.AddScoped<AreaService>();
 
 // ASP.NET Core services
 builder.Services.AddControllers();

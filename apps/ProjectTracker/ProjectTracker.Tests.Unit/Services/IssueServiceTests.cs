@@ -42,6 +42,7 @@ public sealed class IssueServiceTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IProjectTrackerUnitOfWork _unitOfWork = Substitute.For<IProjectTrackerUnitOfWork>();
     private readonly GroundUp.Audit.Core.IAuditService _audit = Substitute.For<GroundUp.Audit.Core.IAuditService>();
+    private readonly IAreaRepository _areas = Substitute.For<IAreaRepository>();
 
     public IssueServiceTests()
     {
@@ -58,6 +59,9 @@ public sealed class IssueServiceTests
         _repository.UpdateAsync(Arg.Any<Guid>(), Arg.Any<IssueDto>(), Arg.Any<CancellationToken>())
             .Returns(call => OperationResult<IssueDto>.Ok(call.Arg<IssueDto>()));
         _repository.DeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult.Ok());
+        // GU-40: everyone may see issues without an area (the area rules are the integration tests')
+        _repository.PeopleWhoMayReadAsync(_projectId, Arg.Any<Guid?>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(call => OperationResult<IReadOnlyList<Guid>>.Ok(call.Arg<IReadOnlyCollection<Guid>>().ToList()));
         _people.FindAsync(Arg.Any<ScopeRef>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OperationResult<ScopePersonDto?>.Ok(null));
         _people.FindAsync(Arg.Any<ScopeRef>(), _assigneeId, Arg.Any<CancellationToken>())
             .Returns(OperationResult<ScopePersonDto?>.Ok(new ScopePersonDto(_assigneeId, "Ada Assignee")));
@@ -74,7 +78,7 @@ public sealed class IssueServiceTests
         services.AddSingleton<IValidator<IssueDto>, IssueDtoValidator>();
         return new IssueService(
             _repository, _projects, _events, services.BuildServiceProvider(),
-            new ProjectAccess(_permissions, _currentUser, tenantContext, levels), _people, _currentUser, _unitOfWork, _audit);
+            new ProjectAccess(_permissions, _currentUser, tenantContext, levels), _people, _currentUser, _unitOfWork, _audit, _areas);
     }
 
     /// <summary>The caller holds these keys at the project.</summary>

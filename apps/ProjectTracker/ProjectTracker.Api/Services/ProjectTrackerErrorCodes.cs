@@ -12,4 +12,10 @@ public static class ProjectTrackerErrorCodes
     /// <summary>A list across projects names no assignee, only Unassigned, or more than 20 (400, GU-92D).</summary>
     public const string AssigneeRequired = "ASSIGNEE_REQUIRED";
 
+    /// <summary>Another area with the same parent has this name (409, GU-40).</summary>
+    public const string AreaNameTaken = "AREA_NAME_TAKEN";
+
+    /// <summary>The area still holds issues or areas, so it cannot be deleted (409, GU-40).</summary>
+    public const string AreaNotEmpty = "AREA_NOT_EMPTY";
+
 }

@@ -200,3 +200,17 @@ Rob's answers (2026-12-22):
 | H2 | **The Events list and the Audit log filter by lists** (`IRecordVisibility`: per secured type and scope, the items the reader may see and those they are denied), with `RecordVisibilityFilter` over their own columns. | Works in any database; the lists are the Two-step lists of P2. |
 | H3 | **A secured type is matched by name**: an event's record type (`IssueDto` gives `Issue`) is the secured type's stored name. | No new setup; the convention events already follow. |
 | H4 | **Rows written before this change stay visible** (no tag). | Nothing to backfill; the sample's data is recreated. |
+
+## Decisions made while building task 6 (2026-12-23)
+| # | Decision | Why |
+|---|---|---|
+| J1 | **Project Tracker's project rule reaches the records:** `ProjectRecordAccessResolver` wraps the auth resolver and gives the feature (never pair keys) to someone who holds `auth.scopes.delegate` in the organization, as `ProjectAccess` does. Core's `ScopeAccess` gains `Unreadable`, so a scope failed closed is never reopened by such a rule. | Otherwise the service lets a delegating admin list a project's issues and the filter then hides even those without an area. |
+| J2 | **`BaseSecuredRepository` gains `AccessKeysAllowedAsync`** (the containers the person may put records in: the Area picker's `mayAddIssues`) **and `PeopleAllowedAsync`** (who may read a record at a place, existing or not: Q3). `CheckContainerAsync` is protected for a derived class's own insert (the numbered issue insert). | Same rules as the filter, one place. |
+| J3 | **The assignee list is Project Tracker's** `GET /api/projects/{projectId}/assignees?areaId=&searchTerm=`: one page of the project's members, without those who could not see the issue there (a page may hold fewer than asked). | The framework's people list knows no areas. |
+| J4 | **Areas are addressed by project id** (`/api/projects/{projectId}/areas`), as the issue routes are. | Consistency with the existing API. |
+| J5 | **A delete is refused while areas are inside too.** A soft-deleted issue loses its area when the area is deleted (`SET NULL`). | No orphans; deleted issues do not block. |
+| J6 | **The grant entries in the Audit log hold ids** (role, policy, area) and a plain sentence; the events carry no names. | Names would need the events to carry them (a small framework change, proposed). |
+| J7 | **The assignment notice needs no change:** it reads no records (it uses the event's copy) and the outbox already runs it as the event's user. | Q2. |
+| J8 | **An update without `areaId` takes the issue out of its area**, as one without `assigneeId` unassigns it (PUT sends the whole issue). | The existing rule of the issue form. |
+
+Found: deleting a project removes its areas through the database cascade, which the save interceptor does not see, so their grants and effective rows stay behind (inert: no record points at them). Proposed as a follow-up: remove a scope's grants when the scope is deleted.

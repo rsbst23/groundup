@@ -14,6 +14,12 @@ public class IssueDto
     public string? ProjectName { get; set; }
     public int Number { get; set; }
 
+    /// <summary>The project's area the issue is in, or none (GU-40). Moving it needs the update permission in the new area.</summary>
+    public Guid? AreaId { get; set; }
+
+    /// <summary>The area's name; set on reads only.</summary>
+    public string? AreaName { get; set; }
+
     /// <summary><c>WEB-12</c>, with the project's current key.</summary>
     public string? Key { get; set; }
 

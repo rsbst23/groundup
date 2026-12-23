@@ -1,5 +1,6 @@
 using GroundUp.Api.Controllers;
 using GroundUp.Audit.Core;
+using GroundUp.Auth.Core.Dtos;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
 using Microsoft.AspNetCore.Mvc;
@@ -10,7 +11,7 @@ namespace ProjectTracker.Api.Controllers;
 
 /// <summary>
 /// Issues over HTTP (GU-92, R3): a project's list and create under the project, one issue by its key
-/// (<c>WEB-12</c>). The assignee choices are the framework's <c>GET /api/scopes/project/{projectId}/people</c>.
+/// (<c>WEB-12</c>). The assignee choices are <c>GET /api/projects/{projectId}/assignees?areaId=</c> (GU-40).
 /// </summary>
 [Route("api")]
 public sealed class IssuesController : BaseController
@@ -41,6 +42,15 @@ public sealed class IssuesController : BaseController
             return CreatedAtAction(nameof(Get), new { key = result.Data!.Key }, result);
         return ToActionResult(result);
     }
+
+    /// <summary>
+    /// The people an issue of the project in <c>areaId</c> (or without an area) can be assigned to (GU-40): its members
+    /// matching <c>searchTerm</c>, one page, without those who could not see the issue there.
+    /// </summary>
+    [HttpGet("projects/{projectId:guid}/assignees")]
+    public async Task<ActionResult<OperationResult<IReadOnlyList<ScopePersonDto>>>> Assignees(
+        Guid projectId, [FromQuery] Guid? areaId, [FromQuery] FilterParams filterParams, CancellationToken ct = default)
+        => ToActionResult(await _service.AssignableAsync(projectId, areaId, filterParams, ct));
 
     /// <summary>The organization's issues assigned to the people in <c>assigneeId</c>, from the projects the caller may read (GU-92D).</summary>
     [HttpGet("issues")]

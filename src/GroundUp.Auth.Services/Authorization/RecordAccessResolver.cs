@@ -81,7 +81,7 @@ public sealed class RecordAccessResolver : IRecordAccessResolver
             if (policies is null)
             {
                 // Without the Denies nothing may be shown: fail closed
-                answers.Add(ScopeAccess.None(scope));
+                answers.Add(ScopeAccess.Failed(scope));
                 continue;
             }
 
