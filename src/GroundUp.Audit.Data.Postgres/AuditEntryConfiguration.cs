@@ -28,5 +28,7 @@ public sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEntr
         builder.HasIndex(e => new { e.RecordType, e.RecordId, e.OccurredAt });
         builder.HasIndex(e => e.CorrelationId);
         builder.HasIndex(e => e.UserId);
+        // GU-40: the tagged scopes the Audit log asks the reader's visibility for
+        builder.HasIndex(e => new { e.TenantId, e.RecordType, e.AccessScopeId });
     }
 }

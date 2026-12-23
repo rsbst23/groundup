@@ -1,4 +1,5 @@
 using GroundUp.Core.Abstractions;
+using GroundUp.Core.Security;
 using GroundUp.Data.Postgres;
 using GroundUp.Security.Repositories;
 using GroundUp.Security.Core;
@@ -32,6 +33,9 @@ public static class SecurityPostgresServiceCollectionExtensions
             sp.GetService<TimeProvider>() ?? TimeProvider.System,
             sp.GetRequiredService<ICurrentUser>()));
         services.TryAddScoped<IAccessGrantUnitOfWork, SecurityUnitOfWork<TContext>>();
+        // GU-40, gap Q1: events and audit entries of secured records are tagged and filtered with these
+        services.TryAddScoped<IRecordAccessTagger>(sp => new RecordAccessTagger(sp.GetRequiredService<TContext>(), sp.GetRequiredService<RecordSecurity>()));
+        services.TryAddScoped<IRecordVisibility>(sp => new RecordVisibilityService(sp.GetRequiredService<TContext>(), sp.GetRequiredService<RecordSecurity>()));
         return services;
     }
 }

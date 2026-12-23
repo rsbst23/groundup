@@ -1,6 +1,7 @@
 using System.Text.Json;
 using GroundUp.Audit.Core;
 using GroundUp.Core.Models;
+using GroundUp.Core.Security;
 using GroundUp.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -69,13 +70,16 @@ public sealed class PostgresAuditRepository : IAuditRepository
             new NpgsqlParameter("action", entry.Action),
             Typed("description", description, NpgsqlDbType.Text),
             Typed("values", entry.Values?.GetRawText(), NpgsqlDbType.Jsonb),
+            Typed("accessScopeId", entry.AccessScopeId, NpgsqlDbType.Uuid),
+            Typed("accessKey", entry.AccessKey, NpgsqlDbType.Uuid),
         };
         var inserted = await _context.Database.ExecuteSqlRawAsync(
             """
             INSERT INTO "AuditEntries" ("Id", "EventId", "TenantId", "UserId", "UserName", "OccurredAt", "CorrelationId",
-                                        "RecordType", "RecordId", "RecordLabel", "Action", "Description", "Values")
+                                        "RecordType", "RecordId", "RecordLabel", "Action", "Description", "Values",
+                                        "AccessScopeId", "AccessKey")
             VALUES (@id, @eventId, @tenantId, @userId, @userName, @occurredAt, @correlationId,
-                    @recordType, @recordId, @recordLabel, @action, @description, @values)
+                    @recordType, @recordId, @recordLabel, @action, @description, @values, @accessScopeId, @accessKey)
             ON CONFLICT ("EventId") DO NOTHING
             """,
             parameters,
@@ -93,12 +97,30 @@ public sealed class PostgresAuditRepository : IAuditRepository
     }
 
     /// <inheritdoc />
-    public Task<PaginatedData<AuditEntryDto>> ListAsync(FilterParams filter, Guid? tenantId, CancellationToken cancellationToken = default)
+    public Task<PaginatedData<AuditEntryDto>> ListAsync(
+        FilterParams filter, Guid? tenantId, RecordVisibilityQuery? visibility = null, CancellationToken cancellationToken = default)
     {
         var query = _context.Entries.AsNoTracking();
         if (tenantId is { } tenant)
             query = query.Where(e => e.TenantId == tenant);
+        if (visibility is not null)
+            query = query.Where(RecordVisibilityFilter.For<AuditEntry>(
+                visibility.SecuredRecordTypes, visibility.Visibilities, e => e.RecordType, e => e.AccessScopeId, e => e.AccessKey));
         return PageAsync(query, filter, ListOptions, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<(string RecordType, Guid ScopeId)>> TaggedScopesAsync(
+        Guid? tenantId, IReadOnlyCollection<string> recordTypes, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(recordTypes);
+        var types = recordTypes.ToArray();
+        var query = _context.Entries.AsNoTracking()
+            .Where(e => e.AccessScopeId != null && e.RecordType != null && types.Contains(e.RecordType));
+        if (tenantId is { } tenant)
+            query = query.Where(e => e.TenantId == tenant);
+        var rows = await query.Select(e => new { e.RecordType, e.AccessScopeId }).Distinct().ToListAsync(cancellationToken);
+        return rows.Select(r => (r.RecordType!, r.AccessScopeId!.Value)).ToList();
     }
 
     /// <inheritdoc />
@@ -137,7 +159,7 @@ public sealed class PostgresAuditRepository : IAuditRepository
             values = document.RootElement.Clone();
         }
         return new AuditEntryDto(e.Id, e.EventId, e.TenantId, e.UserId, e.UserName, DateTime.SpecifyKind(e.OccurredAt, DateTimeKind.Utc),
-            e.CorrelationId, e.RecordType, e.RecordId, e.RecordLabel, e.Action, e.Description, values);
+            e.CorrelationId, e.RecordType, e.RecordId, e.RecordLabel, e.Action, e.Description, values, e.AccessScopeId, e.AccessKey);
     }
 
     private static NpgsqlParameter Typed(string name, object? value, NpgsqlDbType type)

@@ -37,6 +37,17 @@ public sealed class RecordSecurity
     /// <summary>The current system or as-user block.</summary>
     public IRecordAccessScope AccessScope { get; }
 
+    private readonly Dictionary<(string ItemType, Guid Id), RecordAccessTag> _deleted = [];
+
+    /// <summary>
+    /// Keeps where a deleted record sat, for the rest of the request (GU-40): the event about its deletion is published
+    /// after the record is gone, and is tagged from here.
+    /// </summary>
+    public void RememberDeleted(string itemType, Guid id, RecordAccessTag tag) => _deleted[(itemType, id)] = tag;
+
+    /// <summary>Where a record deleted in this request sat, or null.</summary>
+    public RecordAccessTag? DeletedPlace(string itemType, Guid id) => _deleted.GetValueOrDefault((itemType, id));
+
     /// <summary>
     /// The plan for <paramref name="permissionKey"/> on <paramref name="type"/>'s records of <paramref name="scopeIds"/>,
     /// for the current person (or <paramref name="userId"/>), without the Two-step lists. System access gives

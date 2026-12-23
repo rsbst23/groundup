@@ -41,6 +41,12 @@ public sealed class OutboxEvent
     /// <summary>The record's label (<c>WEB-12</c>), or null.</summary>
     public string? RecordLabel { get; set; }
 
+    /// <summary>The record's scope when it is of a secured type (GU-40), or null.</summary>
+    public Guid? AccessScopeId { get; set; }
+
+    /// <summary>The record's access key at the time (GU-40), or null.</summary>
+    public Guid? AccessKey { get; set; }
+
     /// <summary>The event as JSON (jsonb).</summary>
     public string Content { get; set; } = "{}";
 

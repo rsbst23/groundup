@@ -13,6 +13,8 @@ namespace GroundUp.Events.Outbox;
 /// <param name="Content">The event as JSON.</param>
 /// <param name="UserName">The event's user by name, or null (GU-39).</param>
 /// <param name="OccurredAt">When the event happened (UTC), or null.</param>
+/// <param name="AccessScopeId">The scope of the event's record when it is of a secured type (GU-40), or null.</param>
+/// <param name="AccessKey">That record's access key at the time, or null.</param>
 public sealed record OutboxClaim(
     Guid DeliveryId,
     Guid EventId,
@@ -25,4 +27,6 @@ public sealed record OutboxClaim(
     string? TraceParent,
     string Content,
     string? UserName = null,
-    DateTime? OccurredAt = null);
+    DateTime? OccurredAt = null,
+    Guid? AccessScopeId = null,
+    Guid? AccessKey = null);

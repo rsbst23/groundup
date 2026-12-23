@@ -4,6 +4,7 @@ using GroundUp.Core.Abstractions;
 using GroundUp.Core.Constants;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Core.Security;
 using GroundUp.Events;
 using GroundUp.Events.Outbox;
 
@@ -15,13 +16,15 @@ public sealed class AuditService : IAuditService
     private readonly IAuditRepository _repository;
     private readonly IEventBus _events;
     private readonly IScopeWideAuthorizer _authorizer;
+    private readonly IRecordVisibility? _visibility;
 
     /// <summary>Creates the service.</summary>
-    public AuditService(IAuditRepository repository, IEventBus events, IScopeWideAuthorizer authorizer)
+    public AuditService(IAuditRepository repository, IEventBus events, IScopeWideAuthorizer authorizer, IRecordVisibility? visibility = null)
     {
         _repository = repository;
         _events = events;
         _authorizer = authorizer;
+        _visibility = visibility;
     }
 
     /// <inheritdoc />
@@ -60,6 +63,15 @@ public sealed class AuditService : IAuditService
                 TotalRecords = 0,
             });
         }
-        return OperationResult<PaginatedData<AuditEntryDto>>.Ok(await _repository.ListAsync(filter, access.All ? null : access.TenantId, cancellationToken));
+        // GU-40: entries of records the reader may not read are left out
+        var tenant = access.All ? null : access.TenantId;
+        RecordVisibilityQuery? visibility = null;
+        if (_visibility is not null)
+        {
+            var tagged = await _repository.TaggedScopesAsync(tenant, _visibility.SecuredRecordTypes, cancellationToken);
+            visibility = await RecordVisibilityQuery.ForAsync(_visibility, tagged, cancellationToken);
+        }
+
+        return OperationResult<PaginatedData<AuditEntryDto>>.Ok(await _repository.ListAsync(filter, tenant, visibility, cancellationToken));
     }
 }

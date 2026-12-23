@@ -62,7 +62,8 @@ public sealed class OutboxEventBus : IEventBus
             return;
         }
 
-        var record = RecordOf(@event);
+        var tag = await EventRecordTags.OfAsync(@event, _serviceProvider, cancellationToken);
+        var record = RecordOf(@event, tag);
         var listeners = _registry.ListenersOf(typeof(T)).Select(EventTypeNames.Of).ToList();
         var now = _time.GetUtcNow().UtcDateTime;
         var scope = OutboxScope.Current;
@@ -106,7 +107,7 @@ public sealed class OutboxEventBus : IEventBus
            ?? throw new InvalidOperationException(
                "The outbox has no default store: register the app's database with AddGroundUpPostgres<TContext>().");
 
-    private OutboxEventRecord RecordOf<T>(T @event) where T : IEvent
+    private OutboxEventRecord RecordOf<T>(T @event, GroundUp.Core.Security.RecordAccessTag? tag) where T : IEvent
     {
         var who = EventPublisherIdentity.Of(@event, _serviceProvider);
         var entity = @event as IEntityEvent;
@@ -122,6 +123,8 @@ public sealed class OutboxEventBus : IEventBus
             entity?.RecordId,
             entity?.RecordLabel,
             JsonSerializer.Serialize(@event, typeof(T), EventJson.Options),
-            who.UserName);
+            who.UserName,
+            tag?.ScopeId,
+            tag?.AccessKey);
     }
 }

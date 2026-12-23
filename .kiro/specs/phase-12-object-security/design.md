@@ -192,3 +192,11 @@ Rob's answers (2026-12-22):
 | B4 | **`apply` is a new verb** of the permission convention, and `grants` a resource that changes who may do what (Permissions management for create, delete and apply). | Applying makes saved changes count; it creates, changes and deletes no grant. |
 | B5 | **`ExplainAsync` (who sees an item and why) is left out** until a page needs it; the grants list shows own and inherited grants. | YAGNI. |
 | B6 | **The capped count leaves this story** (proposed as its own): it changes `PaginatedData`, both list pipelines and the paging headers for every list, and Project Tracker does not need it. | Not object-level security. |
+
+## Decisions made while building task 5 (2026-12-23)
+| # | Decision | Why |
+|---|---|---|
+| H1 | **Rows are tagged when the event is published**, not looked up when listed: the event buses ask `IRecordAccessTagger` (Core), the outbox stores the tag, the delivery context gives it to the audit listener. A record deleted in the request is tagged from where it sat (`BaseSecuredRepository` remembers it). | The audit entries may be in another database, and a deleted record can no longer be read. |
+| H2 | **The Events list and the Audit log filter by lists** (`IRecordVisibility`: per secured type and scope, the items the reader may see and those they are denied), with `RecordVisibilityFilter` over their own columns. | Works in any database; the lists are the Two-step lists of P2. |
+| H3 | **A secured type is matched by name**: an event's record type (`IssueDto` gives `Issue`) is the secured type's stored name. | No new setup; the convention events already follow. |
+| H4 | **Rows written before this change stay visible** (no tag). | Nothing to backfill; the sample's data is recreated. |

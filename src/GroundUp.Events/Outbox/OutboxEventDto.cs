@@ -16,6 +16,8 @@ namespace GroundUp.Events.Outbox;
 /// <param name="Listeners">How many durable listeners it has.</param>
 /// <param name="Attempts">The delivery attempts so far, over all its listeners.</param>
 /// <param name="UserName">Who caused it, by name at the time (GU-39), or null.</param>
+/// <param name="AccessScopeId">The scope of the event's record when it is of a secured type (GU-40), or null.</param>
+/// <param name="AccessKey">That record's access key at the time, or null.</param>
 public sealed record OutboxEventDto(
     Guid Id,
     string Module,
@@ -31,4 +33,6 @@ public sealed record OutboxEventDto(
     DateTime? CompletedAt,
     int Listeners,
     int Attempts,
-    string? UserName = null);
+    string? UserName = null,
+    Guid? AccessScopeId = null,
+    Guid? AccessKey = null);

@@ -3,6 +3,7 @@ using GroundUp.Core.Abstractions;
 using GroundUp.Core.Constants;
 using GroundUp.Core.Models;
 using GroundUp.Core.Results;
+using GroundUp.Core.Security;
 using GroundUp.Events.Outbox;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -41,9 +42,11 @@ public sealed class EventsService : IEventsService
 
         var rows = new List<OutboxEventDto>();
         var total = 0;
+        var tenant = access.All ? null : access.TenantId;
         foreach (var store in _stores)
         {
-            var (found, count) = await store.ListAsync(filter, access.All ? null : access.TenantId, page * size, cancellationToken);
+            var visibility = await VisibilityAsync(store, tenant, cancellationToken);
+            var (found, count) = await store.ListAsync(filter, tenant, page * size, visibility, cancellationToken);
             rows.AddRange(found);
             total += count;
         }
@@ -96,12 +99,34 @@ public sealed class EventsService : IEventsService
         {
             var detail = await store.GetAsync(eventId, cancellationToken);
             if (detail is not null)
-                return access.Allows(detail.Event.TenantId) ? (store, detail) : (null, null);
+                return access.Allows(detail.Event.TenantId) && await MayReadRecordAsync(detail.Event, cancellationToken) ? (store, detail) : (null, null);
         }
         return (null, null);
     }
 
     /// <summary>The stores' order again over their merged rows: the sort's known fields, else newest first.</summary>
+    /// <summary>
+    /// GU-40: the reader's visibility of the secured records the store's events are about, so the list leaves out those
+    /// of records they may not read; null without the security module.
+    /// </summary>
+    private async Task<RecordVisibilityQuery?> VisibilityAsync(IOutboxStore store, Guid? tenantId, CancellationToken cancellationToken)
+    {
+        if (_services.GetService<IRecordVisibility>() is not { } visibility)
+            return null;
+        var tagged = await store.TaggedScopesAsync(tenantId, visibility.SecuredRecordTypes, cancellationToken);
+        return await RecordVisibilityQuery.ForAsync(visibility, tagged, cancellationToken);
+    }
+
+    /// <summary>GU-40: an event of a record the reader may not read is not found.</summary>
+    private async Task<bool> MayReadRecordAsync(OutboxEventDto @event, CancellationToken cancellationToken)
+    {
+        if (@event.AccessScopeId is not Guid scope || @event.RecordType is null || _services.GetService<IRecordVisibility>() is not { } visibility
+            || !visibility.SecuredRecordTypes.Contains(@event.RecordType))
+            return true;
+        var query = await RecordVisibilityQuery.ForAsync(visibility, [(@event.RecordType, scope)], cancellationToken);
+        return query!.Allows(@event.RecordType, scope, @event.AccessKey);
+    }
+
     private static IEnumerable<OutboxEventDto> Order(List<OutboxEventDto> rows, string? sortBy)
     {
         var columns = (sortBy ?? string.Empty)

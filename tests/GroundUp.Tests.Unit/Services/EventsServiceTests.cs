@@ -57,7 +57,7 @@ public sealed class EventsServiceTests
 
         second.Data!.Items.Select(e => e.RecordLabel).Should().Equal("App-3", "Auth-2");
         second.Data.TotalRecords.Should().Be(5);
-        await _app.Received(1).ListAsync(Arg.Any<FilterParams>(), null, 4, Arg.Any<CancellationToken>());
+        await _app.Received(1).ListAsync(Arg.Any<FilterParams>(), null, 4, Arg.Any<GroundUp.Core.Security.RecordVisibilityQuery?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -80,8 +80,8 @@ public sealed class EventsServiceTests
 
         await Create().ListAsync(new FilterParams());
 
-        await _app.Received(1).ListAsync(Arg.Any<FilterParams>(), _tenant, Arg.Any<int>(), Arg.Any<CancellationToken>());
-        await _auth.Received(1).ListAsync(Arg.Any<FilterParams>(), _tenant, Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await _app.Received(1).ListAsync(Arg.Any<FilterParams>(), _tenant, Arg.Any<int>(), Arg.Any<GroundUp.Core.Security.RecordVisibilityQuery?>(), Arg.Any<CancellationToken>());
+        await _auth.Received(1).ListAsync(Arg.Any<FilterParams>(), _tenant, Arg.Any<int>(), Arg.Any<GroundUp.Core.Security.RecordVisibilityQuery?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

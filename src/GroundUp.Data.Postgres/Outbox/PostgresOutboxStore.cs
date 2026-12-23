@@ -2,6 +2,7 @@ using System.Data;
 using System.Data.Common;
 using System.Text.Json;
 using GroundUp.Core.Models;
+using GroundUp.Core.Security;
 using GroundUp.Repositories;
 using GroundUp.Events.Outbox;
 using Microsoft.EntityFrameworkCore;
@@ -78,7 +79,8 @@ public sealed class PostgresOutboxStore<TContext> : IOutboxStore where TContext 
             FROM due, {t.Events} e
             WHERE d."Id" = due."Id" AND e."Id" = d."EventId"
             RETURNING d."Id", d."EventId", d."Listener", d."Attempts", e."Type", e."TenantId", e."UserId",
-                      e."CorrelationId", e."TraceParent", e."Content"::text, e."UserName", e."OccurredAt"
+                      e."CorrelationId", e."TraceParent", e."Content"::text, e."UserName", e."OccurredAt",
+                      e."AccessScopeId", e."AccessKey"
             """;
         var claims = new List<OutboxClaim>();
         await WithCommandAsync(_context, sql, async command =>
@@ -101,7 +103,9 @@ public sealed class PostgresOutboxStore<TContext> : IOutboxStore where TContext 
                     reader.IsDBNull(8) ? null : reader.GetString(8),
                     reader.GetString(9),
                     reader.IsDBNull(10) ? null : reader.GetString(10),
-                    DateTime.SpecifyKind(reader.GetDateTime(11), DateTimeKind.Utc)));
+                    DateTime.SpecifyKind(reader.GetDateTime(11), DateTimeKind.Utc),
+                    reader.IsDBNull(12) ? null : reader.GetGuid(12),
+                    reader.IsDBNull(13) ? null : reader.GetGuid(13)));
             }
         }, cancellationToken);
         return claims;
@@ -168,12 +172,15 @@ public sealed class PostgresOutboxStore<TContext> : IOutboxStore where TContext 
 
     /// <inheritdoc />
     public async Task<(IReadOnlyList<OutboxEventDto> Rows, int Total)> ListAsync(
-        FilterParams filter, Guid? tenantId, int take, CancellationToken cancellationToken = default)
+        FilterParams filter, Guid? tenantId, int take, RecordVisibilityQuery? visibility = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(filter);
         var query = _context.Set<OutboxEvent>().AsNoTracking();
         if (tenantId is { } tenant)
             query = query.Where(e => e.TenantId == tenant);
+        if (visibility is not null)
+            query = query.Where(RecordVisibilityFilter.For<OutboxEvent>(
+                visibility.SecuredRecordTypes, visibility.Visibilities, e => e.RecordType, e => e.AccessScopeId, e => e.AccessKey));
         query = query.ApplyListFilters(filter, ListOptions);
         var total = await query.CountAsync(cancellationToken);
         var module = Module;
@@ -181,9 +188,24 @@ public sealed class PostgresOutboxStore<TContext> : IOutboxStore where TContext 
             .Take(Math.Max(0, take))
             .Select(e => new OutboxEventDto(
                 e.Id, module, e.Type, e.TenantId, e.UserId, e.CorrelationId, e.OccurredAt, e.RecordType, e.RecordId,
-                e.RecordLabel, e.Status, e.CompletedAt, e.Deliveries.Count, e.Deliveries.Sum(d => d.Attempts), e.UserName))
+                e.RecordLabel, e.Status, e.CompletedAt, e.Deliveries.Count, e.Deliveries.Sum(d => d.Attempts), e.UserName,
+                e.AccessScopeId, e.AccessKey))
             .ToListAsync(cancellationToken);
         return (rows, total);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<(string RecordType, Guid ScopeId)>> TaggedScopesAsync(
+        Guid? tenantId, IReadOnlyCollection<string> recordTypes, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(recordTypes);
+        var types = recordTypes.ToArray();
+        var query = _context.Set<OutboxEvent>().AsNoTracking()
+            .Where(e => e.AccessScopeId != null && e.RecordType != null && types.Contains(e.RecordType));
+        if (tenantId is { } tenant)
+            query = query.Where(e => e.TenantId == tenant);
+        var rows = await query.Select(e => new { e.RecordType, e.AccessScopeId }).Distinct().ToListAsync(cancellationToken);
+        return rows.Select(r => (r.RecordType!, r.AccessScopeId!.Value)).ToList();
     }
 
     /// <inheritdoc />
@@ -198,7 +220,7 @@ public sealed class PostgresOutboxStore<TContext> : IOutboxStore where TContext 
         return new OutboxEventDetailDto(
             new OutboxEventDto(found.Id, Module, found.Type, found.TenantId, found.UserId, found.CorrelationId, found.OccurredAt,
                 found.RecordType, found.RecordId, found.RecordLabel, found.Status, found.CompletedAt,
-                found.Deliveries.Count, found.Deliveries.Sum(d => d.Attempts), found.UserName),
+                found.Deliveries.Count, found.Deliveries.Sum(d => d.Attempts), found.UserName, found.AccessScopeId, found.AccessKey),
             content.RootElement.Clone(),
             found.Deliveries
                 .OrderBy(d => d.Listener, StringComparer.Ordinal)
@@ -278,9 +300,10 @@ public sealed class PostgresOutboxStore<TContext> : IOutboxStore where TContext 
         var delivered = listeners.Count == 0;
         await WithCommandAsync(context, $"""
             INSERT INTO {t.Events} ("Id", "Type", "TenantId", "UserId", "UserName", "CorrelationId", "TraceParent", "OccurredAt",
-                                    "RecordType", "RecordId", "RecordLabel", "Content", "Status", "CompletedAt")
+                                    "RecordType", "RecordId", "RecordLabel", "Content", "Status", "CompletedAt",
+                                    "AccessScopeId", "AccessKey")
             VALUES (@id, @type, @tenant, @user, @userName, @correlation, @trace, @occurred, @recordType, @recordId, @recordLabel,
-                    @content, @status, @completed)
+                    @content, @status, @completed, @accessScope, @accessKey)
             """, async command =>
         {
             Add(command, "id", e.EventId);
@@ -297,6 +320,8 @@ public sealed class PostgresOutboxStore<TContext> : IOutboxStore where TContext 
             command.Parameters.Add(new NpgsqlParameter("content", NpgsqlDbType.Jsonb) { Value = e.Content });
             Add(command, "status", delivered ? (int)OutboxEventStatus.Delivered : (int)OutboxEventStatus.Waiting);
             Add(command, "completed", delivered ? now : null, NpgsqlDbType.TimestampTz);
+            Add(command, "accessScope", e.AccessScopeId, NpgsqlDbType.Uuid);
+            Add(command, "accessKey", e.AccessKey, NpgsqlDbType.Uuid);
             await command.ExecuteNonQueryAsync(cancellationToken);
         }, cancellationToken);
 
