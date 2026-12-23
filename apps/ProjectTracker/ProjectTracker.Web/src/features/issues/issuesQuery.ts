@@ -1,7 +1,7 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { issueHistory } from '../../api/audit';
 import { ApiError } from '../../api/errors';
-import { getIssue, listIssues, listIssuesAcross, listScopePeople, listScopePeopleByIds } from '../../api/issues';
+import { getIssue, listAssignees, listIssues, listIssuesAcross, listScopePeople, listScopePeopleByIds } from '../../api/issues';
 import type { PeopleSource } from '../list/ColumnFilter';
 import { issueFilters } from './issueFilters';
 import { myIssueFilters } from './myIssueFilters';
@@ -56,11 +56,14 @@ export function issueQueryOptions(key: string) {
   });
 }
 
-/** The people a project's issues can be assigned to, searched by name (D8). */
-export function projectPeopleQueryOptions(projectId: string, search: string) {
+/**
+ * The people an issue of the project in `areaId` (or without an area) can be assigned to, searched by name (D8, GU-40):
+ * the project's members who could see it there.
+ */
+export function assigneesQueryOptions(projectId: string, areaId: string | null, search: string) {
   return queryOptions({
-    queryKey: ['scope-people', PROJECT_LEVEL, projectId, search.trim()] as const,
-    queryFn: ({ signal }) => listScopePeople({ levelKey: PROJECT_LEVEL, scopeId: projectId }, search, 20, signal),
+    queryKey: ['assignees', projectId, areaId, search.trim()] as const,
+    queryFn: ({ signal }) => listAssignees(projectId, areaId, search, 20, signal),
     placeholderData: keepPreviousData,
   });
 }

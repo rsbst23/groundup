@@ -1153,13 +1153,59 @@ An entry keeps the person's name and the old and new values as they were at the 
 
 ---
 
+## Part 20: Object-Level Security (GU-40)
+
+A permission held in a project covers every issue in it; **areas** narrow that. An area is a part of a project (Frontend, Backend › Payments). An issue sits in one area or none. A role given a policy on an area (a **grant**) decides what the role's members may do to that area's issues and the areas inside it, never more than their roles allow. A Deny in the policy wins over every Allow, across roles and further down. The project is in **Explicit** mode: an area's issues are seen only through a grant; issues without an area are seen by everyone who may read the project's issues. An admin sees an area's issues only through a grant too. An issue someone may not see does not exist for them. **Scripted:** `e2e/object-security.spec.ts` runs the setup and 20.1 to 20.6 (without 20.1 step 3); 20.7 is by hand.
+
+**Prerequisites**
+- **Setup:** S0; S1 as Ann with an organization. Ann creates the role `Member` for people in the organization (Part 7.2) and two policies on **Policies** (Part 12): `Issue worker` (`projects.issues.read`, `create`, `update`) and `Issue reader` (`projects.issues.read`).
+- Dana and Carl join the organization with `Member` (Part 7.3). Ann creates the project `Shop` (S3), and on its **Members** page adds Dana with **Project Member** and Carl with **Project Viewer**.
+
+### 20.1 Areas (Ann)
+1. **Project settings** › **Areas**. **Expected:** "Who can see issues" says Explicit and that grant changes count at once; no areas yet.
+2. **Add area** `Frontend`, then `Backend`. Select **Backend**, **Add inside** `Payments`. **Expected:** the tree shows Frontend, Backend and Payments under it; Payments' path is "Backend › Payments".
+3. Try **Add area** `frontend`. **Expected:** "Another area here has this name."
+
+### 20.2 Grants (Ann)
+1. Select **Frontend**, **Grant…**: Role **Project Member**, Policy **Issue worker**, **Grant**. **Expected:** the row "Project Member, Issue worker, This area" with **Revoke**.
+2. The same on **Backend**. Select **Payments**. **Expected:** the grant is listed "from Backend", without Revoke (it is changed where it was made).
+
+### 20.3 Issues in the areas (Ann, Dana)
+1. Ann: **Create issue** `Readme`. **Expected:** the dialog's **Area** offers only No area (she has no grant on an area).
+2. Dana: **Create issue** `Login button` in **Frontend**, and `Refund` in **Payments**. **Expected:** both are created; the list has an **Area** column.
+3. Ann's list. **Expected:** only `Readme`: as the project's admin she still needs a grant.
+
+### 20.4 Carl (Project Viewer)
+1. Carl opens the project's issues. **Expected:** only `Readme`.
+2. Carl opens the address of `Refund` (`…/issues?selectedIssue={KEY}-3`). **Expected:** "{KEY}-3 does not exist, or you cannot open it."
+3. Ann: **Areas** › **Backend** › **Grant…** Project Viewer, **Issue reader**. Carl reloads. **Expected:** `Readme` and `Refund` (Backend's grant covers Payments).
+
+### 20.5 The assignee (Dana)
+1. Dana opens `Refund` and types `Ann` in **Assignee**. **Expected:** no one: Ann could not see the issue.
+2. She picks **Carl** and saves. **Expected:** saved. Moving it to an area Carl cannot see is refused: "Carl cannot see issues in {area}."
+
+### 20.6 The Area filter (Dana)
+1. The **Area** column's funnel: tick **Payments**. **Expected:** the chip "Area: Payments"; only `Refund`.
+
+### 20.7 Moves, Denies and the Audit log (Ann, by hand)
+1. Ann creates a policy `No update` that denies `projects.issues.update`, grants Project Member **No update** on **Payments**. Dana opens `Refund`. **Expected:** she can read it; **Save** says she may not change this record.
+2. Dana moves `Login button` to **Backend**. **Expected:** saved; it shows Backend in the Area column. Carl now sees it.
+3. **Administration** › **Audit log**, filter **Action** by `access`. **Expected:** an entry for each grant and revoke ("gave a role a policy on this area").
+4. Optional: the project's **Settings**, `security.issue.recompute` to `Deferred`. A new grant then waits: **Areas** shows "1 change waiting." and **Apply**; after Apply the grant counts.
+
+The integration tests cover the rest of the story (Dana, Sam, Carl and Ann over the API, For you, History, the Audit log and the Events page leaving out what the reader may not see, the assignee rule), the framework's modes, single-record grants and a database per case (`ObjectSecurityApiTests`, `AreaApiTests`, `SecuredDocumentsApiTests`, `AccessGrantsApiTests`, `CaseDatabaseSecurityTests`, `HiddenEntriesTests`).
+
+**Record the result** in `.kiro/specs/phase-12-object-security/tasks.md`, task 7.
+
+---
+
 ## Parts to Come
 
 | Part | Story | Page |
 |---|---|---|
 | 4 | GU-88 | Setup wizard (placeholder above) |
-| 20 | (none yet) | Sample data: demo projects and issues for the walkthrough (GU-92 retired the old Customers, Orders and to-do items) |
-| 21 | GU-93 | Diagnostics (health and the event log; the page exists with the checks of Part 1) |
+| 21 | (none yet) | Sample data: demo projects and issues for the walkthrough (GU-92 retired the old Customers, Orders and to-do items) |
+| 22 | GU-93 | Diagnostics (health and the event log; the page exists with the checks of Part 1) |
 
 ---
 

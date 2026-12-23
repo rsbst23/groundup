@@ -52,7 +52,16 @@ export interface MemberFilter extends FilterBase {
   kind: 'member';
 }
 
-export type ListFilter = ValuesFilter | ContainsFilter | RangeFilter | FlagFilter | MemberFilter;
+/**
+ * Items of a list the page supplies (a project's areas, GU-40), plus none (`none`, with the column's word for it,
+ * "No area"). Values are the items' ids.
+ */
+export interface ChoiceFilter extends FilterBase {
+  kind: 'choice';
+  none: string;
+}
+
+export type ListFilter = ValuesFilter | ContainsFilter | RangeFilter | FlagFilter | MemberFilter | ChoiceFilter;
 
 /** A day range; either end may be missing. Days are `yyyy-mm-dd`. */
 export interface RangeValue {
@@ -68,6 +77,8 @@ export type FilterValues = Record<string, FilterValue>;
 
 /** The member filter's word for "no one". */
 export const UNASSIGNED = 'none';
+/** The choice filter's word for "none of them". */
+export const NONE = 'none';
 /** The member filter's word for the viewer. */
 export const ME = 'me';
 
@@ -129,6 +140,11 @@ export function parseFilter(filter: ListFilter, raw: unknown): FilterValue | und
       const valid = people.every((value) => value === UNASSIGNED || value === ME || GUID.test(value));
       return valid && people.length > 0 && people.length <= MAX_PEOPLE ? people : undefined;
     }
+    case 'choice': {
+      const chosen = [...new Set(items(raw).map((value) => value.toLowerCase()))];
+      const valid = chosen.every((value) => value === NONE || GUID.test(value));
+      return valid && chosen.length > 0 && chosen.length <= MAX_PEOPLE ? chosen : undefined;
+    }
   }
 }
 
@@ -142,7 +158,8 @@ export function formatFilter(filter: ListFilter, value: FilterValue | undefined)
   }
   switch (filter.kind) {
     case 'values':
-    case 'member': {
+    case 'member':
+    case 'choice': {
       const values = Array.isArray(value) ? value : [];
       if (values.length === 0) {
         return undefined;
@@ -221,7 +238,8 @@ export interface FilterContext {
 /**
  * The active filters as the API's `FilterParams` query, one `[key, value]` pair each (repeated keys for several
  * values): several values and people as `multiValueFilters` (`none` as an empty value, `me` as the viewer, or
- * dropped without one), contains as `containsFilters`, a range as `minFilters`/`maxFilters`, on/off as `filters`.
+ * dropped without one), choices like people (`none` as an empty value), contains as `containsFilters`, a range as
+ * `minFilters`/`maxFilters`, on/off as `filters`.
  */
 export function filterQuery(filters: readonly ListFilter[], values: FilterValues | undefined, context: FilterContext = {}): [string, string][] {
   const pairs: [string, string][] = [];
@@ -245,6 +263,11 @@ export function filterQuery(filters: readonly ListFilter[], values: FilterValues
         }
         break;
       }
+      case 'choice':
+        for (const item of value as string[]) {
+          pairs.push([`multiValueFilters[${filter.field}]`, item === NONE ? '' : item]);
+        }
+        break;
       case 'contains':
         pairs.push([`containsFilters[${filter.field}]`, (value as string).trim()]);
         break;
@@ -285,6 +308,10 @@ export function chipText(filter: ListFilter, value: FilterValue, names: Readonly
         item === UNASSIGNED ? 'Unassigned' : item === ME ? 'Me' : (names.get(item) ?? 'Someone removed'),
       );
       return `${filter.label}: ${people.join(', ')}`;
+    }
+    case 'choice': {
+      const chosen = (value as string[]).map((item) => (item === NONE ? filter.none : (names.get(item) ?? 'Removed')));
+      return `${filter.label}: ${chosen.join(', ')}`;
     }
     case 'contains':
       return `${filter.label}: "${value as string}"`;

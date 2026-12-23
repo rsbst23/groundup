@@ -14,7 +14,7 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import SearchIcon from '@mui/icons-material/Search';
 import Tooltip from '@mui/material/Tooltip';
 import { useState, type ReactNode } from 'react';
-import { ColumnFilterButton, FilterChips, type FilterChange, type PeopleSource } from './ColumnFilter';
+import { ColumnFilterButton, FilterChips, type FilterChange, type FilterChoice, type PeopleSource } from './ColumnFilter';
 import { SEARCH_DEBOUNCE_MS, useDebouncedCallback } from './debounce';
 import { capMessage, isActive, type ListFilter } from './listFilters';
 import { DEFAULT_PAGE_SIZE, nextSort, parseSort, type ListState } from './listSearch';
@@ -56,6 +56,8 @@ export interface ListTableProps<T> {
   columnFilters?: readonly ListFilter[];
   /** The people of each member filter, by its `param`: the page knows the scope. */
   people?: Record<string, PeopleSource>;
+  /** The items of each choice filter, by its `param` (a project's areas); undefined while they load. */
+  choices?: Record<string, readonly FilterChoice[] | undefined>;
   /** The page size the API used (the response's `pageSize`); it may be smaller than the address asked for. */
   pageSize?: number;
 }
@@ -79,6 +81,7 @@ export function ListTable<T>({
   selectedKey,
   columnFilters = [],
   people,
+  choices,
   pageSize,
 }: ListTableProps<T>) {
   const filterByParam = new Map(columnFilters.map((filter) => [filter.param, filter]));
@@ -148,6 +151,7 @@ export function ListTable<T>({
         onChange={changeFilter}
         onClearAll={() => onChange({ ...state, filters: {}, page: 1 })}
         people={people}
+        choices={choices}
       />
       {cap && (
         <Alert severity="info" sx={{ mb: 1 }}>
@@ -185,6 +189,7 @@ export function ListTable<T>({
                         value={state.filters?.[column.filter]}
                         onChange={changeFilter}
                         people={people?.[column.filter]}
+                        choices={choices?.[column.filter]}
                       />
                     )}
                     {column.help && (
