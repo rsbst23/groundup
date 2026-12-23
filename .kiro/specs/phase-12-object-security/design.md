@@ -115,8 +115,48 @@ public sealed record ScopeAccess(ScopeRef Scope, bool FeatureHeld, IReadOnlyList
 - **Architecture:** the new projects in `LayerRulesTests`.
 - **Performance** (`perf/GroundUp.Security.Performance`, by hand): Requirement 1.
 
-## Performance test results
-To be filled in by task 1: data sizes, timings against D20, query plans, and the decisions they settle (E2's pair key or per-scope match, E4's recompute in C#, where Apply runs, the count option).
+## Performance test results (task 1, 2026-12-23)
+Full results and query plans: `perf/results/2026-12-23-0157-10M.md` (run with `dotnet run -c Release --project perf/GroundUp.Security.Performance`). Postgres 16 in Docker on a 12-thread Windows laptop, `shared_buffers` 1 GB, warm cache; each figure is the median of 5 runs after a warm-up, on a fresh EF context.
+
+**Data:** a case of 10 million records in 5,000 containers six levels deep (12,305 effective rows); 200 small scopes of 5,000 records; a scope of 1 million records with 100,000 single-record grants; trees of 5,000 and 50,000 containers for the recompute. "Exists" checks each record's key against the effective grants in the same query; "Two-step" first fetches the containers the person may see (or is denied), then filters with `AccessKey = ANY(list)`.
+
+| Measurement (10 million records unless said) | No security | Exists | Two-step | Target |
+|---|---:|---:|---:|---:|
+| First page of 50, newest first, 1 role | 1.7 ms | 2.9 ms | 10.1 ms | 200 ms |
+| First page, 10 roles | | 4.9 ms | | 200 ms |
+| First page, Implied | | 1.7 ms | 2.5 ms | 200 ms |
+| First page, sorted by an unindexed column (title) | 811 ms | 3,181 ms | | 200 ms |
+| Exact count | 326 ms | 2,410 ms | 836 ms | 200 ms |
+| Exact count, Implied | | 1,878 ms | 503 ms | 200 ms |
+| Count capped at 10,000 | | 20 ms | 13 ms | 200 ms |
+| Fetch by id (seen, not seen) | | 1.7, 1.5 ms | | 20 ms |
+| Set-based check, update 100,000 records | 278 ms | 421 ms | 1,111 ms | 1 s |
+| Across 200 scopes (1 million): first page | 108 ms | 332 ms | 126 ms | 200 ms |
+| Across 200 scopes: exact count | 78 ms | 295 ms | 114 ms | 200 ms |
+| Across 200 scopes, mixed modes (Exists): page, count | | 435, 365 ms | | 200 ms |
+| Single-record grants (1 million): first page | 1.2 ms | 31.6 ms | 222.9 ms | 200 ms |
+| Single-record grants: exact count | 48.9 ms | 327.8 ms | 417.5 ms | 200 ms |
+
+| Recompute (lock, load, compute in C#, delete, write) | 5,000 containers | 50,000 containers |
+|---|---:|---:|
+| Whole tree, COPY | 299 ms (15,612 rows) | 2,659 ms (156,777 rows) |
+| Whole tree, EF inserts | 1,220 ms | 11,800 ms |
+| Grant on a top container (863 / 9,487 below) | 63 ms | 734 ms |
+| Deny deep down (12 / 23 below) | 12 ms | 84 ms |
+| Move a subtree (229 / 1,946 containers) | 23 ms | 201 ms |
+| Compute alone, whole tree | 8 ms | 101 ms |
+
+**What the numbers settle:**
+| # | Decision |
+|---|---|
+| P1 | **Pair key (E2) kept.** Same speed as matching scope and role (2.9 against 3.9 ms), one column, and it works across scopes. |
+| P2 | **Two query shapes, chosen by the kind of secured type.** Container-secured types use **Two-step** for lists and counts: about 3 times faster on counts (836 against 2,410 ms) and lists across scopes (126 against 332 ms); a page in one scope is 10 ms either way. Single-record types use **Exists** (32 against 223 ms), because their list of visible items is as long as their grants. **Set-based checks use Exists** for both (421 ms against 1,111 ms). Mixed modes across scopes use Two-step with one list per mode (built from the measured parts; not measured as a whole). |
+| P3 | **Exact counts do not scale to a case's size, with or without security** (326 ms at 10 million with no security). The capped count (E10) meets the target (13 ms). Exact stays the default; the documentation advises the capped count for secured types of more than about a million records per scope. |
+| P4 | **Sorting on an unindexed column is slow at this size anyway** (811 ms with no security, 3.2 s with Exists); large secured lists need an index on their sortable columns, or a search engine. Documented, not solved by this story. |
+| P5 | **COPY for the effective rows** (in `GroundUp.Security.Data.Postgres`): 4 to 5 times faster than EF inserts. |
+| P6 | **Recompute in C# (E4) kept:** computing 50,000 containers takes 101 ms; writing is the cost. |
+| P7 | **Apply runs on the outbox worker; Deferred is offered now.** The largest change measured (a whole tree of 50,000 containers) takes under 3 s, far inside the 5-minute lease. **Immediate** stays acceptable for an admin's change (a grant on a top container of 50,000: 734 ms). |
+| P8 | An index on (tenant, created) did not help lists across scopes with this data (Postgres kept the scope index); Two-step is the fix. |
 
 ## Gap analysis (2026-12-22)
 Fixed in this design:
