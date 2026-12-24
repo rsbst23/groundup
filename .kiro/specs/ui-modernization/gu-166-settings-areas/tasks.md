@@ -10,17 +10,17 @@ Branch: `ui/gu-166-settings-areas` (PR 1), then `ui/gu-166-system-personal` from
 
 ## PR 1: the settings layout, Organization settings, Project settings and GU-162
 
-- [ ] 1. The areas' contents
-  - [ ] 1.1 `settingsAreas.ts`: `AreaPage`, `AreaGroup`, `SettingsArea`; `organizationArea` and `projectArea` (design
+- [x] 1. The areas' contents
+  - [x] 1.1 `settingsAreas.ts`: `AreaPage`, `AreaGroup`, `SettingsArea`; `organizationArea` and `projectArea` (design
         §3: groups, icons, permissions, enterprise / standard / child rules, Join links left out in an enterprise
         organization), `firstPage`, `isOrganizationAdmin` (Q9)
-  - [ ] 1.2 `useSettingsArea` (design §2) and the route test: every `admin` route and `/session` maps to an area
-  - [ ] 1.3 The selection rule for entries (exact, or the entry's path and a `/`) as a pure function, with
+  - [x] 1.2 `useSettingsArea` (design §2) and the route test: every `admin` route and `/session` maps to an area
+  - [x] 1.3 The selection rule for entries (exact, or the entry's path and a `/`) as a pure function, with
         `canonicalPathname`
-  - [ ] 1.4 Vitest: an enterprise, a standard and a child organization; a person with only some permissions; Q9 (a
+  - [x] 1.4 Vitest: an enterprise, a standard and a child organization; a person with only some permissions; Q9 (a
         member with Projects and Settings only is not an admin); a project with and without Access; `firstPage`; the
         selection rule on the detail pages (G6) and `settings` vs `settings-definitions`
-  - [ ] 1.5 `tsc`, `eslint`, Vitest green (no UI change yet)
+  - [x] 1.5 `tsc`, `eslint`, Vitest green (no UI change yet)
 
 - [ ] 2. The menu and the layout
   - [ ] 2.1 `SidebarLink` gets `selectPrefix`; `SettingsMenu` (design §4): Back, title and name, groups with
