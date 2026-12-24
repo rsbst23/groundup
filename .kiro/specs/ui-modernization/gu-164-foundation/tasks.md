@@ -19,17 +19,17 @@ Rob's review. Branch: `ui/gu-163-mockups` (it already holds this spec and the mo
 
 ## PR 1: the theme, light and dark
 
-- [ ] 1. The theme
-  - [ ] 1.1 `src/theme/tokens.ts`: both palettes with the new keys (`background.subtle`, `background.sidebar`,
+- [x] 1. The theme
+  - [x] 1.1 `src/theme/tokens.ts`: both palettes with the new keys (`background.subtle`, `background.sidebar`,
         `primary.soft`, `primary.onSoft`, `border.control`), the type scale, `fontFamilyMono`, radius, shadows,
         `iconSize` (design §2)
-  - [ ] 1.2 `src/theme/theme.ts`: `createTheme` with `cssVariables: { colorSchemeSelector: 'data' }` and both color
+  - [x] 1.2 `src/theme/theme.ts`: `createTheme` with `cssVariables: { colorSchemeSelector: 'data' }` and both color
         schemes; the type augmentations; `src/theme.ts` removed and `main.tsx` importing the new one
-  - [ ] 1.3 `src/theme/components.ts`: the component styles of design §3, dark differences through
+  - [x] 1.3 `src/theme/components.ts`: the component styles of design §3, dark differences through
         `theme.applyStyles('dark', …)`
-  - [ ] 1.4 Inter: `@fontsource-variable/inter` added and imported in `main.tsx`; `@fontsource/roboto` removed
-  - [ ] 1.5 `src/theme/contrast.ts` and `src/theme/theme.test.ts`: every pair of design §2 in both schemes
-  - [ ] 1.6 `tsc`, `eslint`, Vitest green; the app looked at in light (the dark scheme is reachable in task 2)
+  - [x] 1.4 Inter: `@fontsource-variable/inter` added and imported in `main.tsx`; `@fontsource/roboto` removed
+  - [x] 1.5 `src/theme/contrast.ts` and `src/theme/theme.test.ts`: every pair of design §2 in both schemes
+  - [x] 1.6 `tsc`, `eslint`, Vitest green; the app looked at in light (the dark scheme is reachable in task 2)
   - **Stop: Rob reviews task 1.**
 - [ ] 2. Light, dark and system
   - [ ] 2.1 `src/theme/colorSchemeConfig.ts` (attribute, storage keys, default mode) used by the theme provider and

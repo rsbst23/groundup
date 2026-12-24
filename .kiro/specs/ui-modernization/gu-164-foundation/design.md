@@ -38,8 +38,8 @@ Contrast is against the color the text sits on; the test (§8) checks every pair
 | `text.disabled` | `#a1a1aa` | `#5c5c64` | disabled controls (no contrast rule) |
 | `divider` | `#e7e7ea` | `#2a2a2f` | borders between things (decorative, no contrast rule) |
 | `border.control` (new) | `#8a8a93` (3.4:1) | `#6b6b74` (3.4:1) | the edge of an input or select (WCAG 1.4.11, 3:1) |
-| `primary.main` | `#5e6ad2` (4.7:1) | `#8b93ec` (6.4:1) | the accent: main buttons, links, focus, selection |
-| `primary.contrastText` | `#ffffff` (4.7:1) | `#0f1024` (6.7:1) | text on the accent |
+| `primary.main` | `#5a66cf` (5.0:1; 4.6:1 on the sidebar) | `#8b93ec` (6.4:1) | the accent: main buttons, links, focus, selection |
+| `primary.contrastText` | `#ffffff` (5.0:1) | `#0f1024` (6.7:1) | text on the accent |
 | `primary.soft` (new) | `#eef0fb` | `#22243a` | the accent's tint: set filters, selected rows |
 | `primary.onSoft` (new) | `#4b55c4` (5.5:1 on soft) | `#8b93ec` (5.4:1 on soft) | text on the tint (the accent itself is 4.1:1 on it in light) |
 | `error.main` | `#d92d20` (4.8:1) | `#f97066` (6.5:1) | errors |
@@ -50,7 +50,7 @@ Contrast is against the color the text sits on; the test (§8) checks every pair
 | `action.selected` | `rgba(24,24,27,.07)` | `rgba(237,237,240,.10)` | selected items |
 
 Option A's `#71717a` grey is darkened to `#63636b` so secondary text passes with a margin on every light background
-(page, subtle, sidebar). The dark accent is lighter than the light one so that it reads as text on a dark
+(page, subtle, sidebar). Option A's `#5e6ad2` is darkened a little to `#5a66cf` so links pass on the sidebar's grey (4.4:1 before). The dark accent is lighter than the light one so that it reads as text on a dark
 surface; text on it is dark.
 
 **Type** (Inter Variable; `system-ui, 'Segoe UI', sans-serif` until it loads):
@@ -93,7 +93,7 @@ All in `theme.components`, with `theme.vars` (CSS variables) so one style serves
 | `MuiButton` | `disableElevation`; no uppercase; 32px high (small 28, large 40); radius 6. *contained*: the accent. *outlined*: a neutral border (`divider`) and `text.primary`, hover `action.hover` (the mockups' secondary buttons; outlined error buttons stay red). *text*: the accent's color |
 | `MuiIconButton` | radius 6; hover `action.hover` |
 | `MuiOutlinedInput` | radius 6; border `border.control`, hover `text.secondary`, focus 2px accent; `background.paper` |
-| `MuiTextField`, `MuiSelect`, `MuiAutocomplete` | `size: 'small'` by default |
+| `MuiTextField`, `MuiSelect`, `MuiAutocomplete`, `MuiFormControl` | `size: 'small'` by default (MUI's small input is 40px high, as Jira's; shorter would put the floating label off center) |
 | `MuiTableCell` | head: `background.subtle`, `text.secondary`, 13px, 500; body: 14px, padding 8px 12px; borders `divider` |
 | `MuiTableRow` | `hover` tint `action.hover`; selected `primary.soft` |
 | `MuiChip` | radius 6, 24px (small 22), 500; `outlined` with `divider`; `color="primary"` uses `primary.soft` with `primary.onSoft` text |

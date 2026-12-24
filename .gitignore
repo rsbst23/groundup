@@ -56,6 +56,9 @@ apps/ProjectTracker/ProjectTracker.Web/demo/.results/
 apps/ProjectTracker/ProjectTracker.Web/demo/.recordings/
 apps/ProjectTracker/ProjectTracker.Web/demo/.narration/
 apps/ProjectTracker/ProjectTracker.Web/demo/videos/
+
+# Review screenshots of a UI story (shown to Rob, not kept)
+.kiro/specs/ui-modernization/**/shots/
 .env
 *.local
 

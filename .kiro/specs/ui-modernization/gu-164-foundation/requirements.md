@@ -45,7 +45,7 @@ The theme styles MUI's components once, for every page:
 
 1. **Buttons:** sentence case (not uppercase), 32px high by default, the accent for the main action, an outlined
    neutral style for others, a quiet text style; no ripple glow beyond a subtle press.
-2. **Inputs and selects:** outlined, small by default, 32 to 36px high, a visible accent focus ring, field errors
+2. **Inputs and selects:** outlined, small by default (40px high, as Jira's), a visible accent focus ring, field errors
    unchanged.
 3. **Tables:** a subtle header row with 12 to 13px muted labels, thin row dividers, a hover tint, compact rows.
 4. **Chips:** rounded, small; filter chips with a soft accent tint when set.
