@@ -1,4 +1,4 @@
-import FlagIcon from '@mui/icons-material/Flag';
+import { Flag } from 'lucide-react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -25,6 +25,7 @@ import { AssigneePicker } from './AssigneePicker';
 import { changesOf, DESCRIPTION_MAX, formOf, isChanged, ISSUE_FIELDS, TITLE_MAX, type IssueForm } from './issueForm';
 import { issuePriorityOptions, issueStatusOptions, issueTypeOptions, type IssueOption } from './issueLabels';
 import { issueQueryOptions, issuesKey } from './issuesQuery';
+import { iconSize } from '../../theme/tokens';
 
 interface IssueDetailProps {
   /** The issue's key, as in the address. */
@@ -145,7 +146,7 @@ function IssueEditor({ issue, project, organization, actions, onDeleted }: Issue
           <Typography variant="body2" color="text.secondary" aria-label="Issue key">
             {issue.key}
           </Typography>
-          {issue.isFlagged && <FlagIcon fontSize="small" color="error" aria-label="Flagged" />}
+          {issue.isFlagged && <Box component="span" role="img" aria-label="Flagged" sx={{ display: 'inline-flex', color: 'error.main' }}><Flag size={iconSize.inline} /></Box>}
           <Box sx={{ flexGrow: 1 }} />
           {actions}
         </Stack>

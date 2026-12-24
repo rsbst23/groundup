@@ -1,4 +1,4 @@
-import AddIcon from '@mui/icons-material/Add';
+import { Plus } from 'lucide-react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
@@ -20,6 +20,7 @@ import { settingGroupsQueryOptions } from '../settingsQuery';
 import { DATA_TYPES } from './definitionForm';
 import { DefinitionDialog } from './DefinitionDialog';
 import { definitionsPageQueryOptions, useSettingsAdminActions } from './settingsAdminQuery';
+import { iconSize } from '../../../theme/tokens';
 
 interface DefinitionsTabProps {
   view: DefinitionsListView;
@@ -98,7 +99,7 @@ export function DefinitionsTab({ view, change }: DefinitionsTabProps) {
   return (
     <Box>
       <Stack direction="row" sx={{ my: 2 }}>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => open('new')}>
+        <Button variant="contained" startIcon={<Plus size={iconSize.inline} />} onClick={() => open('new')}>
           New setting
         </Button>
       </Stack>

@@ -1,4 +1,5 @@
-import FilterListIcon from '@mui/icons-material/FilterList';
+// Lucide's ListFilter, renamed: this file's ListFilter is the filter type
+import { ListFilter as FilterIcon } from 'lucide-react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
@@ -85,7 +86,7 @@ export function ColumnFilterButton({ filter, value, onChange, people, choices }:
         onClick={(event) => setAnchor(event.currentTarget)}
         sx={{ ml: 0.25, p: 0.25, color: active ? undefined : 'text.disabled' }}
       >
-        <FilterListIcon fontSize="inherit" />
+        <FilterIcon size="1em" />
       </IconButton>
       <Popover
         open={anchor !== null}

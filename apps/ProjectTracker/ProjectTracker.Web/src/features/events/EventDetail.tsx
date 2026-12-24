@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
 import IconButton from '@mui/material/IconButton';
@@ -9,7 +10,6 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import CloseIcon from '@mui/icons-material/Close';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DeliveryStatus, dismissDelivery, retryDelivery, type DeliveryDto } from '../../api/events';
 import { ErrorPanel } from '../../components/ErrorPanel';
@@ -18,6 +18,7 @@ import { PermissionKeys } from '../access/permissions';
 import { formatDateTime } from '../common/dates';
 import { deliveryStatusLabel, eventStatusLabel, eventTypeLabel, listenerLabel } from './eventLabels';
 import { eventQueryOptions, eventsKey } from './eventsQuery';
+import { iconSize } from '../../theme/tokens';
 
 interface EventDetailProps {
   eventId: string;
@@ -61,7 +62,7 @@ export function EventDetail({ eventId, who, onClose }: EventDetailProps) {
         </Box>
         <Tooltip title="Close">
           <IconButton aria-label="Close the event" onClick={onClose}>
-            <CloseIcon />
+            <X size={iconSize.toolbar} />
           </IconButton>
         </Tooltip>
       </Stack>
@@ -130,7 +131,7 @@ export function EventDetail({ eventId, who, onClose }: EventDetailProps) {
         <Box
           component="pre"
           aria-label="Event content"
-          sx={{ m: 0, p: 1.5, bgcolor: 'action.hover', borderRadius: 1, fontSize: 12, overflowX: 'auto', maxHeight: 360 }}
+          sx={{ m: 0, p: 1.5, bgcolor: 'background.subtle', borderRadius: 1, typography: 'caption', fontFamily: 'fontFamilyMono', overflowX: 'auto', maxHeight: 360 }}
         >
           {JSON.stringify(content, null, 2)}
         </Box>

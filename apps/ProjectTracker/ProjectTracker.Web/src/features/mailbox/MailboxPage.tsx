@@ -1,4 +1,4 @@
-import RefreshIcon from '@mui/icons-material/Refresh';
+import { RefreshCw } from 'lucide-react';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
@@ -18,6 +18,7 @@ import { ErrorPanel } from '../../components/ErrorPanel';
 import { formatDateTime } from '../common/dates';
 import { SignedOutPanel } from '../session/components/SignedOutPanel';
 import { useSession } from '../session/sessionQuery';
+import { iconSize } from '../../theme/tokens';
 
 /**
  * The invitation emails the sample API kept instead of sending them (Development only, GU-90).
@@ -46,7 +47,7 @@ export function MailboxPage() {
     <Paper sx={{ p: 3 }}>
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
         <Typography variant="h5">Mailbox</Typography>
-        <Button startIcon={<RefreshIcon />} loading={emails.isFetching} onClick={() => {
+        <Button startIcon={<RefreshCw size={iconSize.inline} />} loading={emails.isFetching} onClick={() => {
             void emails.refetch();
             void notices.refetch();
           }}>

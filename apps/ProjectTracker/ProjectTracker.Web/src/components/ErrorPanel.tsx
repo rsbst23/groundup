@@ -1,4 +1,4 @@
-import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import { Copy } from 'lucide-react';
 import Alert from '@mui/material/Alert';
 import AlertTitle from '@mui/material/AlertTitle';
 import Box from '@mui/material/Box';
@@ -70,7 +70,7 @@ export function ErrorPanel({ error, title, placedFields = [] }: ErrorPanelProps)
       )}
       {apiError?.correlationId && (
         <Box sx={{ display: 'flex', alignItems: 'center', mt: 1 }}>
-          <Typography variant="caption" sx={{ fontFamily: 'monospace' }}>
+          <Typography variant="caption" sx={{ fontFamily: 'fontFamilyMono' }}>
             Correlation ID: {apiError.correlationId}
           </Typography>
           <Tooltip title="Copy">
@@ -79,7 +79,7 @@ export function ErrorPanel({ error, title, placedFields = [] }: ErrorPanelProps)
               aria-label="Copy correlation ID"
               onClick={() => void navigator.clipboard.writeText(apiError.correlationId ?? '')}
             >
-              <ContentCopyIcon fontSize="inherit" />
+              <Copy size="1em" />
             </IconButton>
           </Tooltip>
         </Box>

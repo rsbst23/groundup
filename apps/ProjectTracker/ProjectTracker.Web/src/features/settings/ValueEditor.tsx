@@ -11,6 +11,7 @@ import { SettingDataType, type SettingDefinitionDto } from '../../api/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { editorProblem, fromEditorValue, toEditorValue, type EditorValue } from './editorValue';
 import { typeText } from './settingDisplay';
+import { fontFamilyMono } from '../../theme/tokens';
 
 interface ValueEditorProps {
   definition: SettingDefinitionDto;
@@ -173,7 +174,7 @@ function Field({ definition, value, onChange }: { definition: SettingDefinitionD
           label={label}
           value={text}
           onChange={(event) => onChange(event.target.value)}
-          slotProps={{ htmlInput: { style: { fontFamily: 'monospace' } } }}
+          slotProps={{ htmlInput: { style: { fontFamily: fontFamilyMono } } }}
           sx={{ minWidth: 360 }}
         />
       );

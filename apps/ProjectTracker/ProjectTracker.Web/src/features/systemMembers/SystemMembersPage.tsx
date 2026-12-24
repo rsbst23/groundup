@@ -1,4 +1,4 @@
-import AddIcon from '@mui/icons-material/Add';
+import { Plus } from 'lucide-react';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
@@ -21,6 +21,7 @@ import { ListTable, type ListColumn } from '../list/ListTable';
 import { useListView, usePageBack } from '../list/useListView';
 import { memberName, roleChipLabel } from '../members/membersQuery';
 import { useSession } from '../session/sessionQuery';
+import { iconSize } from '../../theme/tokens';
 import {
   systemGrantableRolesQueryOptions,
   systemMembersQueryOptions,
@@ -240,7 +241,7 @@ function AddSystemRoleMenu({ member, roles, atSystem, busy, onAdd }: AddSystemRo
   const held = new Set(member.roles.map((r) => r.roleId));
   const choices = (roles ?? []).filter((r) => !held.has(r.id));
   const button = (
-    <Button size="small" startIcon={<AddIcon />} disabled={busy || !atSystem} onClick={(event) => setAnchor(event.currentTarget)}>
+    <Button size="small" startIcon={<Plus size={iconSize.inline} />} disabled={busy || !atSystem} onClick={(event) => setAnchor(event.currentTarget)}>
       Role
     </Button>
   );

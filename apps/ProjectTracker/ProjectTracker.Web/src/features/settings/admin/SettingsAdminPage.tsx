@@ -107,7 +107,7 @@ function LevelsTable() {
             .map((level) => (
               <TableRow key={level.id}>
                 <TableCell>{level.name}</TableCell>
-                <TableCell sx={{ fontFamily: 'monospace' }}>{level.key}</TableCell>
+                <TableCell sx={{ fontFamily: 'fontFamilyMono' }}>{level.key}</TableCell>
                 <TableCell>{name(level.parentLevelId)}</TableCell>
                 <TableCell>{level.allowsNesting ? 'yes' : 'no'}</TableCell>
                 <TableCell>{level.inheritsRoles ? 'yes' : 'no'}</TableCell>

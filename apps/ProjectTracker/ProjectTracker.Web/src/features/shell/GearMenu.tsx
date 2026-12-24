@@ -1,4 +1,4 @@
-import SettingsIcon from '@mui/icons-material/Settings';
+import { Settings } from 'lucide-react';
 import Divider from '@mui/material/Divider';
 import IconButton from '@mui/material/IconButton';
 import ListSubheader from '@mui/material/ListSubheader';
@@ -10,6 +10,7 @@ import { sessionQueryOptions, useSession } from '../session/sessionQuery';
 import { ShellMenuItem } from './ShellMenuItem';
 import { developerItems, organizationItems, systemItems, type ShellItem } from './shellLinks';
 import { useShellScopes } from './useShellScopes';
+import { iconSize } from '../../theme/tokens';
 
 /**
  * The gear (GU-117, D6): administration. Organization (the current organization's pages, enabled by
@@ -42,7 +43,7 @@ export function GearMenu() {
   return (
     <>
       <IconButton color="inherit" aria-label="Administration" onClick={(event) => setAnchor(event.currentTarget)}>
-        <SettingsIcon />
+        <Settings size={iconSize.toolbar} />
       </IconButton>
       <Menu anchorEl={anchor} open={anchor !== null} onClose={close} slotProps={{ list: { 'aria-label': 'Administration', dense: true } }}>
         {sections.flatMap((section, index) => [

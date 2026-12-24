@@ -1,4 +1,4 @@
-import CloseIcon from '@mui/icons-material/Close';
+import { X } from 'lucide-react';
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
 import Divider from '@mui/material/Divider';
@@ -14,6 +14,7 @@ import { PermissionButton } from '../access/PermissionButton';
 import { missingPermissionText, PermissionKeys } from '../access/permissions';
 import { AddRoleMenu } from './AddRoleMenu';
 import { memberName, roleChipLabel } from './membersQuery';
+import { iconSize } from '../../theme/tokens';
 
 /** The panel's width; the page leaves room for it. */
 export const MEMBER_PANEL_WIDTH = 380;
@@ -62,7 +63,7 @@ export function MemberPanel(props: MemberPanelProps) {
               </Typography>
             </Box>
             <IconButton aria-label="Close the details" onClick={props.onClose}>
-              <CloseIcon />
+              <X size={iconSize.toolbar} />
             </IconButton>
           </Stack>
           <Stack direction="row" spacing={1} sx={{ mt: 2, alignItems: 'center' }}>

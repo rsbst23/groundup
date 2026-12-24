@@ -49,12 +49,12 @@ Rob's review. Branch: `ui/gu-163-mockups` (it already holds this spec and the mo
 
 ## PR 2: icons, literals and the rules
 
-- [ ] 3. Icons and literals
-  - [ ] 3.1 `lucide-react` added; the 16 icons in 21 files replaced as in design §5, at `iconSize` sizes;
+- [x] 3. Icons and literals
+  - [x] 3.1 `lucide-react` added; the 16 icons in 21 files (and the Theme check mark) replaced as in design §5, at `iconSize` sizes;
         `@mui/icons-material` removed
-  - [ ] 3.2 `eslint.config.js`: `no-restricted-imports` for `@mui/icons-material`
-  - [ ] 3.3 The literals of design §6: the three code blocks, `SettingPage`'s title, the five `monospace` fonts
-  - [ ] 3.4 `tsc`, `eslint`, Vitest, e2e green
+  - [x] 3.2 `eslint.config.js`: `no-restricted-imports` for `@mui/icons-material`
+  - [x] 3.3 The literals of design §6: the three code blocks, `SettingPage`'s title, the five `monospace` fonts
+  - [x] 3.4 `tsc`, `eslint`, Vitest, e2e green
   - **Stop: Rob reviews task 3.**
 - [ ] 4. The rules
   - [ ] 4.1 `.kiro/steering/ui-design.md` (design §7), always included

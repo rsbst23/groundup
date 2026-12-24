@@ -1,9 +1,10 @@
-import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import { Copy } from 'lucide-react';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import { useRef, useState } from 'react';
 import { copyOrSelect, copyOutcomeText, type CopyOutcome } from './copyLink';
+import { iconSize } from '../theme/tokens';
 
 interface CopyLinkFieldProps {
   /** The link, shown read-only. */
@@ -32,7 +33,7 @@ export function CopyLinkField({ url, label }: CopyLinkFieldProps) {
         slotProps={{ htmlInput: { readOnly: true, onFocus: (event: React.FocusEvent<HTMLInputElement>) => event.target.select() } }}
       />
       <Button
-        startIcon={<ContentCopyIcon />}
+        startIcon={<Copy size={iconSize.inline} />}
         sx={{ flexShrink: 0, mt: 0.25 }}
         onClick={async () => setOutcome(await copyOrSelect(url, () => field.current?.select()))}
       >

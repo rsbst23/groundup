@@ -181,7 +181,8 @@ The four style literals become theme values:
   `fontFamily: 'fontFamilyMono'`, `typography: 'caption'` instead of `grey.100` (light grey in both schemes, so
   unreadable in dark) and `fontSize: 12`.
 - `SettingPage`'s title: `variant="h6"` without `fontSize: 16` (h6 is 16px now).
-- The five `fontFamily: 'monospace'` become `'fontFamilyMono'`.
+- The nine `fontFamily: 'monospace'` become `'fontFamilyMono'` in `sx` (resolved from `theme.typography`); the two in a
+  plain `style` (`ImportClientKeyDialog`, `ValueEditor`) use the `fontFamilyMono` constant from `tokens.ts`.
 
 ## 7. The design rules (.kiro/steering/ui-design.md)
 

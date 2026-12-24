@@ -1,5 +1,4 @@
-import AddIcon from '@mui/icons-material/Add';
-import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined';
+import { Plus, Trash2 } from 'lucide-react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -18,6 +17,7 @@ import Typography from '@mui/material/Typography';
 import { useState, type ReactNode } from 'react';
 import type { ScopeLevelDto, SettingDefinitionDto, SettingDefinitionRequest, SettingGroupDto } from '../../../api/types';
 import { ErrorPanel } from '../../../components/ErrorPanel';
+import { iconSize } from '../../../theme/tokens';
 import {
   DATA_TYPES,
   DEPENDENCY_OPERATORS,
@@ -147,14 +147,14 @@ export function DefinitionDialog({ definition, groups, levels, busy, error, onSu
                   sx={{ width: 100 }}
                 />
                 <IconButton aria-label={`Remove option ${index + 1}`} onClick={() => set('options', form.options.filter((_, i) => i !== index))}>
-                  <DeleteOutlinedIcon fontSize="small" />
+                  <Trash2 size={iconSize.inline} />
                 </IconButton>
               </Stack>
             ))}
             <Box>
               <Button
                 size="small"
-                startIcon={<AddIcon />}
+                startIcon={<Plus size={iconSize.inline} />}
                 onClick={() => set('options', [...form.options, { value: '', label: '', displayOrder: String(form.options.length) }])}
               >
                 Add option

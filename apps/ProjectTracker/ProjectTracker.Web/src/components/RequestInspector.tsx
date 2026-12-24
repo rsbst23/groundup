@@ -16,7 +16,7 @@ function Json({ value }: { value: unknown }) {
   return (
     <Box
       component="pre"
-      sx={{ m: 0, p: 1, bgcolor: 'grey.100', borderRadius: 1, fontSize: 12, overflow: 'auto', maxHeight: 240 }}
+      sx={{ m: 0, p: 1, bgcolor: 'background.subtle', borderRadius: 1, typography: 'caption', fontFamily: 'fontFamilyMono', overflow: 'auto', maxHeight: 240 }}
     >
       {text ?? 'null'}
     </Box>
@@ -78,7 +78,7 @@ export function RequestInspector({ open, onClose }: RequestInspectorProps) {
                   sx={{ cursor: 'pointer' }}
                 >
                   <TableCell>{entry.method}</TableCell>
-                  <TableCell sx={{ fontFamily: 'monospace', wordBreak: 'break-all' }}>{entry.url}</TableCell>
+                  <TableCell sx={{ fontFamily: 'fontFamilyMono', wordBreak: 'break-all' }}>{entry.url}</TableCell>
                   <TableCell sx={{ color: entry.cancelled ? 'text.secondary' : statusColor(entry.status) }}>
                     {entry.cancelled ? 'cancelled' : (entry.status ?? '…')}
                   </TableCell>

@@ -1,3 +1,4 @@
+import { Info, Search } from 'lucide-react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import InputAdornment from '@mui/material/InputAdornment';
@@ -10,14 +11,13 @@ import TablePagination from '@mui/material/TablePagination';
 import TableRow from '@mui/material/TableRow';
 import TableSortLabel from '@mui/material/TableSortLabel';
 import TextField from '@mui/material/TextField';
-import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
-import SearchIcon from '@mui/icons-material/Search';
 import Tooltip from '@mui/material/Tooltip';
 import { useState, type ReactNode } from 'react';
 import { ColumnFilterButton, FilterChips, type FilterChange, type FilterChoice, type PeopleSource } from './ColumnFilter';
 import { SEARCH_DEBOUNCE_MS, useDebouncedCallback } from './debounce';
 import { capMessage, isActive, type ListFilter } from './listFilters';
 import { DEFAULT_PAGE_SIZE, nextSort, parseSort, type ListState } from './listSearch';
+import { iconSize } from '../../theme/tokens';
 
 /** The page sizes a list offers (GU-92B); the API returns at most 100. */
 const PAGE_SIZE_OPTIONS = [25, 50, 100];
@@ -133,7 +133,7 @@ export function ListTable<T>({
                 input: {
                   startAdornment: (
                     <InputAdornment position="start">
-                      <SearchIcon fontSize="small" />
+                      <Search size={iconSize.inline} />
                     </InputAdornment>
                   ),
                 },
@@ -194,11 +194,14 @@ export function ListTable<T>({
                     )}
                     {column.help && (
                       <Tooltip title={column.help}>
-                        <InfoOutlinedIcon
-                          fontSize="inherit"
+                        <Box
+                          component="span"
+                          role="img"
                           aria-label={`About ${column.label}`}
-                          sx={{ ml: 0.5, verticalAlign: 'middle', color: 'text.secondary' }}
-                        />
+                          sx={{ ml: 0.5, display: 'inline-flex', verticalAlign: 'middle', color: 'text.secondary' }}
+                        >
+                          <Info size="1em" />
+                        </Box>
                       </Tooltip>
                     )}
                   </Box>

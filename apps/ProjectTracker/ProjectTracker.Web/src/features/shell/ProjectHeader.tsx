@@ -1,4 +1,4 @@
-import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
+import { Ellipsis } from 'lucide-react';
 import Button from '@mui/material/Button';
 import Divider from '@mui/material/Divider';
 import Menu from '@mui/material/Menu';
@@ -16,6 +16,7 @@ import { DeleteProjectDialog } from './DeleteProjectDialog';
 import { ShellMenuItem } from './ShellMenuItem';
 import { useProjectCan } from './useProjectCan';
 import { projectItems } from './shellLinks';
+import { iconSize } from '../../theme/tokens';
 
 interface ProjectHeaderProps {
   project: ResolvedScopeDto;
@@ -51,7 +52,7 @@ export function ProjectHeader({ project, organization }: ProjectHeaderProps) {
       <Typography variant="body2" color="text.secondary" aria-label="Project key">
         {project.scope.key}
       </Typography>
-      <Button size="small" startIcon={<MoreHorizIcon />} onClick={(event) => setAnchor(event.currentTarget)}>
+      <Button size="small" startIcon={<Ellipsis size={iconSize.inline} />} onClick={(event) => setAnchor(event.currentTarget)}>
         Project settings
       </Button>
       <Menu anchorEl={anchor} open={anchor !== null} onClose={close} slotProps={{ list: { 'aria-label': 'Project settings', dense: true } }}>

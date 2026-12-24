@@ -103,7 +103,7 @@ function MemberPermissions() {
       render: (row) => (
         <>
           <Typography variant="body2">{row.name}</Typography>
-          <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace' }}>
+          <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'fontFamilyMono' }}>
             {row.key}
           </Typography>
         </>
