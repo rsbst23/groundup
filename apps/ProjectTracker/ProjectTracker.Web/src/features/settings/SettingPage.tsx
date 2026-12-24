@@ -1,6 +1,4 @@
-import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import OpenInNewIcon from '@mui/icons-material/OpenInNew';
+import { ChevronDown, ChevronRight, ExternalLink } from 'lucide-react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -28,6 +26,7 @@ import { typeText } from './settingDisplay';
 import { CHILDREN_PAGE_SIZE, settingChainQueryOptions, settingChildrenQueryOptions, useSaveSetting } from './settingsQuery';
 import type { SettingSearch } from './settingsSearch';
 import { ValueEditor } from './ValueEditor';
+import { iconSize } from '../../theme/tokens';
 
 
 /** Names of the scopes shown so far, by id, to say where an inherited value comes from. */
@@ -101,7 +100,7 @@ export function SettingPage({ settingKey }: { settingKey: string }) {
               {/* The same setting at that scope (GU-117): the scopes above it, nearest first, give its address */}
               <HrefButton
                 size="small"
-                endIcon={<OpenInNewIcon fontSize="small" />}
+                endIcon={<ExternalLink size={iconSize.inline} />}
                 href={scopeHref(node, above.slice(0, index).reverse(), `admin/settings/${settingKey}`) ?? '/'}
               >
                 Open {node.name}
@@ -144,7 +143,7 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
   return (
     <Box sx={{ mt: 3 }}>
       <Stack direction="row" sx={{ alignItems: 'center', mb: 1 }}>
-        <Typography variant="h6" sx={{ fontSize: 16, flexGrow: 1 }}>
+        <Typography variant="h6" sx={{ flexGrow: 1 }}>
           {title}
         </Typography>
         {action}
@@ -416,7 +415,7 @@ function ChildRow({ definition, settingKey, node, names, overridesOnly, depth }:
   const below: Names = new Map([...names, [node.scopeId, node.name]]);
   const toggle = node.canHaveChildren ? (
     <IconButton size="small" aria-label={open ? `Hide scopes under ${node.name}` : `Show scopes under ${node.name}`} onClick={() => setOpen(!open)}>
-      {open ? <ExpandMoreIcon fontSize="small" /> : <ChevronRightIcon fontSize="small" />}
+      {open ? <ChevronDown size={iconSize.inline} /> : <ChevronRight size={iconSize.inline} />}
     </IconButton>
   ) : null;
   return (

@@ -271,7 +271,7 @@ function RoleContent({ role, tenantId, back, listSearch }: RoleContentProps) {
                     <TableRow key={permission.key}>
                       <TableCell>
                         <Typography variant="body2">{permission.name}</Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace' }}>
+                        <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'fontFamilyMono' }}>
                           {permission.key}
                         </Typography>
                       </TableCell>

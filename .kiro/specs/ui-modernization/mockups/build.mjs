@@ -484,23 +484,12 @@ function projectMoreMenu(o) {
 function gearMenu(o) {
   const item = (label, ic, hl = false, small = '') => `<div class="mi ${hl ? 'hl' : ''}"><span class="ic">${icon(ic)}</span>${label}${small ? `<small>${small}</small>` : ''}</div>`;
   return `<div class="menu" style="width:300px">
-    <div class="mh">Personal settings</div>
-    ${item('Profile and sessions', 'user')}
+    ${item('Personal settings', 'user', false, 'Profile and sessions')}
+    ${item('Organization settings', 'building', true, 'Acme')}
     <hr>
-    <div class="mh">Organization settings: Acme</div>
-    ${item('General', 'building')}
-    ${item('Members', 'users', true)}
-    ${item('Invitations', 'mail')}
-    ${item('Sign-in', 'login', false, 'Enterprise')}
-    ${item('Roles and policies', 'shield')}
-    ${item('Settings', 'sliders')}
-    ${item('Audit log and events', 'file')}
-    <hr>
-    <div class="mh" style="opacity:.75">System (System Admins only)</div>
-    ${item('System administration', 'key', false, 'hidden for Ada')}
+    ${item('System administration', 'key', false, 'System Admins only')}
   </div>`;
 }
-
 function accountMenu(o) {
   return `<div class="menu" style="width:290px">
     <div class="who"><span class="who">${avatar(people.ada, 'lg')}<span><b>Ada Admin</b><br><span class="muted" style="font-size:12px">ada@acme.com</span></span></span></div>

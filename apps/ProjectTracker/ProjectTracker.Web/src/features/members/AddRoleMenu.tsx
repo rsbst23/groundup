@@ -1,4 +1,4 @@
-import AddIcon from '@mui/icons-material/Add';
+import { Plus } from 'lucide-react';
 import ListItemText from '@mui/material/ListItemText';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
@@ -7,6 +7,7 @@ import type { TenantMemberDto, TenantRoleDto } from '../../api/types';
 import { PermissionButton } from '../access/PermissionButton';
 import { PermissionKeys } from '../access/permissions';
 import { rolesToAdd } from './membersQuery';
+import { iconSize } from '../../theme/tokens';
 
 interface AddRoleMenuProps {
   member: TenantMemberDto;
@@ -31,7 +32,7 @@ export function AddRoleMenu({ member, roles, rolesUnavailable, busy, levelKey, o
         permission={PermissionKeys.RolesAssign}
         size="small"
         variant="outlined"
-        startIcon={<AddIcon />}
+        startIcon={<Plus size={iconSize.inline} />}
         disabled={busy}
         onClick={(event) => setAnchor(event.currentTarget)}
       >

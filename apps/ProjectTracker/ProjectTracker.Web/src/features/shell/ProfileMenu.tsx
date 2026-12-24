@@ -1,5 +1,4 @@
-import AccountCircle from '@mui/icons-material/AccountCircle';
-import Check from '@mui/icons-material/Check';
+import { Check, CircleUserRound } from 'lucide-react';
 import Button from '@mui/material/Button';
 import Divider from '@mui/material/Divider';
 import IconButton from '@mui/material/IconButton';
@@ -19,6 +18,7 @@ import { useSessionActions } from '../session/useSessionActions';
 import { useStartSignIn } from '../session/useStartSignIn';
 import { organizationLink } from './shellLinks';
 import { useShellScopes } from './useShellScopes';
+import { iconSize } from '../../theme/tokens';
 
 /**
  * The profile menu (GU-117, D6): who is signed in, Switch organization (a community organization on
@@ -48,7 +48,7 @@ export function ProfileMenu() {
   return (
     <>
       <IconButton color="inherit" aria-label="Profile" onClick={(event) => setAnchor(event.currentTarget)}>
-        <AccountCircle />
+        <CircleUserRound size={iconSize.toolbar} />
       </IconButton>
       <Menu anchorEl={anchor} open={anchor !== null} onClose={close} slotProps={{ list: { 'aria-label': 'Profile', dense: true } }}>
         <MenuItem disabled dense sx={{ '&.Mui-disabled': { opacity: 1 } }}>
@@ -126,7 +126,7 @@ function ThemeChoice({ onChosen }: { onChosen: () => void }) {
             onChosen();
           }}
         >
-          <ListItemIcon>{current === choice.mode && <Check fontSize="small" />}</ListItemIcon>
+          <ListItemIcon>{current === choice.mode && <Check size={iconSize.inline} />}</ListItemIcon>
           <ListItemText primary={choice.label} />
         </MenuItem>
       ))}

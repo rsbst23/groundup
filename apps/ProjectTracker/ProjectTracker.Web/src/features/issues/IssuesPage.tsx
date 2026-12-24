@@ -1,5 +1,4 @@
-import CloseIcon from '@mui/icons-material/Close';
-import OpenInFullIcon from '@mui/icons-material/OpenInFull';
+import { Maximize2, X } from 'lucide-react';
 import Button from '@mui/material/Button';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
@@ -29,6 +28,7 @@ import { issuePageHref } from './issueKeys';
 import { issueFilters } from './issueFilters';
 import { withListView, withSelectedIssue, type IssueListSearch } from './issueSearch';
 import { issuesQueryOptions, projectPeopleSource } from './issuesQuery';
+import { iconSize } from '../../theme/tokens';
 
 /** The section's share of the page beside the list (D11); under `lg` it takes the whole width, as the table needs the room. */
 const SECTION_WIDTH = '40%';
@@ -167,13 +167,13 @@ export function IssuesPage({ project, organization, search, go }: IssuesPageProp
                         href={router.buildLocation({ to: fullPage }).publicHref}
                         onClick={(event) => handlePlainClick(event, () => void router.navigate({ href: fullPage }))}
                       >
-                        <OpenInFullIcon />
+                        <Maximize2 size={iconSize.toolbar} />
                       </IconButton>
                     </Tooltip>
                   )}
                   <Tooltip title="Close">
                     <IconButton aria-label="Close the issue" onClick={() => select(undefined)}>
-                      <CloseIcon />
+                      <X size={iconSize.toolbar} />
                     </IconButton>
                   </Tooltip>
                 </>

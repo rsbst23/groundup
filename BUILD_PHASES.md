@@ -1086,6 +1086,27 @@ Set up automated build, test, pack, and publish via GitHub Actions.
 
 ---
 
+## UI modernization (GU-163)
+### Goal
+Give Project Tracker a modern look and Jira's organization of things, and make that design the standard for every UI built on GroundUp. Spec: `.kiro/specs/ui-modernization/` (the decisions, the target navigation and the mockups); the rules: `.kiro/steering/ui-design.md`.
+### Decided (Rob, 2026-12-23 and 24)
+- Option A, Clean, in light and dark with a Light / Dark / System switch; Jira's organization when in doubt; MUI with a new theme; Inter; Lucide icons; 14px body text.
+- The settings gear has three entries (Personal settings, Organization settings, System administration), each opening a settings area with its own grouped menu.
+- Signed out, people go straight to the identity provider's sign-in (Keycloak, in our theme); organizations are created after sign-up.
+### Stories
+| Story | What | State |
+|---|---|---|
+| GU-164 | Foundation: the theme (light and dark, no flash on load), Inter, Lucide, the design rules | PR 1 merged (#171); PR 2 icons and rules |
+| GU-165 | App shell: top bar, sidebar, the gear and the account menu, the project header and tabs, the developer panel | |
+| GU-166 | Settings areas: Organization, Project, System administration, Personal (with GU-162) | |
+| GU-167 | Signed out and first run: Keycloak's sign-in in our theme, a small `/sign-in`, Create your organization, Profile and sessions | |
+| GU-168 | Pages: lists, the issue page, For you, Recent, Starred, dialogs and forms | |
+| GU-169 | Quick search: issues, projects and pages from the top bar (`/` and Ctrl K) | |
+### Success Criteria
+- [ ] Every page in the new design, in light and dark, with WCAG AA contrast
+- [ ] Navigation as in `.kiro/specs/ui-modernization/README.md`; addresses unchanged
+- [ ] All suites and e2e green after each story
+---
 ## Future Phases (Planned — Build When Needed)
 
 ### Phase 15: Caching Module

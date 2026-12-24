@@ -1,8 +1,10 @@
-import FlagIcon from '@mui/icons-material/Flag';
+import Box from '@mui/material/Box';
+import { Flag } from 'lucide-react';
 import Typography from '@mui/material/Typography';
 import type { IssueDto } from '../../api/issues';
 import type { ListColumn } from '../list/ListTable';
 import { issuePriorityLabel, issueStatusLabel, issueTypeLabel } from './issueLabels';
+import { iconSize } from '../../theme/tokens';
 
 /** A due date (`yyyy-mm-dd`, a day with no time) as a short local date, read as that day wherever the person is. */
 function dueText(day: string): string {
@@ -45,7 +47,7 @@ export const issueColumns = {
   flagged: {
     label: 'Flagged',
     filter: 'flagged',
-    render: (issue) => (issue.isFlagged ? <FlagIcon fontSize="small" color="error" aria-label="Flagged" /> : null),
+    render: (issue) => (issue.isFlagged ? <Box component="span" role="img" aria-label="Flagged" sx={{ display: 'inline-flex', color: 'error.main' }}><Flag size={iconSize.inline} /></Box> : null),
   },
   updated: {
     label: 'Updated',

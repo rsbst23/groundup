@@ -1,5 +1,5 @@
+import { X } from 'lucide-react';
 import Box from '@mui/material/Box';
-import CloseIcon from '@mui/icons-material/Close';
 import IconButton from '@mui/material/IconButton';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
@@ -19,6 +19,7 @@ import { useListView, usePageBack } from '../list/useListView';
 import { useSession } from '../session/sessionQuery';
 import { auditFilters } from './auditFilters';
 import { auditActionLabel, auditSummary, auditWho } from './auditLabels';
+import { iconSize } from '../../theme/tokens';
 
 /** How often the open log reloads: entries arrive as events are delivered. */
 const AUDIT_REFRESH_MS = 2000;
@@ -102,7 +103,7 @@ function AuditList() {
               </Box>
               <Tooltip title="Close">
                 <IconButton aria-label="Close the entry" onClick={() => setSelected(null)}>
-                  <CloseIcon />
+                  <X size={iconSize.toolbar} />
                 </IconButton>
               </Tooltip>
             </Stack>
@@ -111,7 +112,7 @@ function AuditList() {
               <Box
                 component="pre"
                 aria-label="Values"
-                sx={{ m: 0, p: 1.5, bgcolor: 'action.hover', borderRadius: 1, fontSize: 12, overflowX: 'auto', maxHeight: 420 }}
+                sx={{ m: 0, p: 1.5, bgcolor: 'background.subtle', borderRadius: 1, typography: 'caption', fontFamily: 'fontFamilyMono', overflowX: 'auto', maxHeight: 420 }}
               >
                 {JSON.stringify(selected.values, null, 2)}
               </Box>

@@ -136,7 +136,7 @@ export function ClientKeysPage() {
             )}
             {inUseFirst(data.keys).map((key) => (
               <TableRow key={key.kid} data-kid={key.kid}>
-                <TableCell sx={{ fontFamily: 'monospace' }}>{key.kid}</TableCell>
+                <TableCell sx={{ fontFamily: 'fontFamilyMono' }}>{key.kid}</TableCell>
                 <TableCell>{clientKeyPurposeLabel(key.purpose)}</TableCell>
                 <TableCell>{key.algorithm}</TableCell>
                 <TableCell>

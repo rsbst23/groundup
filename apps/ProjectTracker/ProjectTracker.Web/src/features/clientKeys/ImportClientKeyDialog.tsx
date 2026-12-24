@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { importClientKey } from '../../api/clientKeys';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { CLIENT_KEYS_QUERY_KEY, looksLikePem, newTestKeyPem } from './clientKeys';
+import { fontFamilyMono } from '../../theme/tokens';
 
 interface ImportClientKeyDialogProps {
   /** How many days before its date GroundUp starts warning about an imported key. */
@@ -72,7 +73,7 @@ export function ImportClientKeyDialog({ warningDays, onClose, onDone }: ImportCl
                 setPem(event.target.value);
               }}
               helperText="PKCS#8, unencrypted: a P-256 key (ES256) or an RSA key of at least 3072 bits (PS256). It is stored encrypted and never shown again."
-              slotProps={{ htmlInput: { spellCheck: false, autoComplete: 'off', style: { fontFamily: 'monospace' } } }}
+              slotProps={{ htmlInput: { spellCheck: false, autoComplete: 'off', style: { fontFamily: fontFamilyMono } } }}
             />
             {import.meta.env.DEV && (
               <Button

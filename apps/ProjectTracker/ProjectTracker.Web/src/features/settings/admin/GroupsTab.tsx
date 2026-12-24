@@ -1,4 +1,4 @@
-import AddIcon from '@mui/icons-material/Add';
+import { Plus } from 'lucide-react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
@@ -13,6 +13,7 @@ import { ListTable, type ListColumn } from '../../list/ListTable';
 import { usePageBack } from '../../list/useListView';
 import { GroupDialog } from './GroupDialog';
 import { groupsPageQueryOptions, useSettingsAdminActions } from './settingsAdminQuery';
+import { iconSize } from '../../../theme/tokens';
 
 interface GroupsTabProps {
   view: ListState;
@@ -72,7 +73,7 @@ export function GroupsTab({ view, change }: GroupsTabProps) {
   return (
     <Box>
       <Stack direction="row" sx={{ my: 2 }}>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => open('new')}>
+        <Button variant="contained" startIcon={<Plus size={iconSize.inline} />} onClick={() => open('new')}>
           New group
         </Button>
       </Stack>

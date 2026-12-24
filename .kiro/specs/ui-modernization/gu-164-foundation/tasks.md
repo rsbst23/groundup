@@ -49,18 +49,18 @@ Rob's review. Branch: `ui/gu-163-mockups` (it already holds this spec and the mo
 
 ## PR 2: icons, literals and the rules
 
-- [ ] 3. Icons and literals
-  - [ ] 3.1 `lucide-react` added; the 16 icons in 21 files replaced as in design §5, at `iconSize` sizes;
+- [x] 3. Icons and literals
+  - [x] 3.1 `lucide-react` added; the 16 icons in 21 files (and the Theme check mark) replaced as in design §5, at `iconSize` sizes;
         `@mui/icons-material` removed
-  - [ ] 3.2 `eslint.config.js`: `no-restricted-imports` for `@mui/icons-material`
-  - [ ] 3.3 The literals of design §6: the three code blocks, `SettingPage`'s title, the five `monospace` fonts
-  - [ ] 3.4 `tsc`, `eslint`, Vitest, e2e green
+  - [x] 3.2 `eslint.config.js`: `no-restricted-imports` for `@mui/icons-material`
+  - [x] 3.3 The literals of design §6: the three code blocks, `SettingPage`'s title, the five `monospace` fonts
+  - [x] 3.4 `tsc`, `eslint`, Vitest, e2e green
   - **Stop: Rob reviews task 3.**
-- [ ] 4. The rules
-  - [ ] 4.1 `.kiro/steering/ui-design.md` (design §7), always included
-  - [ ] 4.2 `CLAUDE.md`: a line pointing to it; `BUILD_PHASES.md`: the UI modernization section (GU-163, its six
+- [x] 4. The rules
+  - [x] 4.1 `.kiro/steering/ui-design.md` (design §7), always included
+  - [x] 4.2 `CLAUDE.md`: a line pointing to it; `BUILD_PHASES.md`: the UI modernization section (GU-163, its six
         stories)
-  - [ ] 4.3 Screenshots of For you, a project's issues, an issue, Members, Settings and the Session page in both
+  - [x] 4.3 Screenshots of For you, a project's issues, an issue, Members, Settings and the Session page in both
         schemes, for the PR (not committed)
-  - [ ] 4.4 All suites green
+  - [x] 4.4 All suites green
   - **Stop: Rob reviews task 4. Open PR 2.**

@@ -1,4 +1,4 @@
-import AddIcon from '@mui/icons-material/Add';
+import { Plus } from 'lucide-react';
 import AppBar from '@mui/material/AppBar';
 import Badge from '@mui/material/Badge';
 import Box from '@mui/material/Box';
@@ -21,6 +21,7 @@ import { ProfileMenu } from './ProfileMenu';
 import { ProjectHeader } from './ProjectHeader';
 import { Sidebar } from './Sidebar';
 import { useShellScopes } from './useShellScopes';
+import { iconSize } from '../../theme/tokens';
 
 const drawerWidth = 240;
 
@@ -55,13 +56,13 @@ export function ShellLayout({ children }: { children: ReactNode }) {
             Project Tracker
           </Link>
           {organization ? (
-            <Button color="inherit" variant="outlined" size="small" startIcon={<AddIcon />} onClick={() => setCreating(true)}>
+            <Button color="inherit" variant="outlined" size="small" startIcon={<Plus size={iconSize.inline} />} onClick={() => setCreating(true)}>
               Create
             </Button>
           ) : (
             <Tooltip title="Issues are created in an organization's projects: open an organization first">
               <span>
-                <Button color="inherit" variant="outlined" size="small" startIcon={<AddIcon />} disabled sx={{ '&.Mui-disabled': { color: 'inherit', opacity: 0.6 } }}>
+                <Button color="inherit" variant="outlined" size="small" startIcon={<Plus size={iconSize.inline} />} disabled sx={{ '&.Mui-disabled': { color: 'inherit', opacity: 0.6 } }}>
                   Create
                 </Button>
               </span>

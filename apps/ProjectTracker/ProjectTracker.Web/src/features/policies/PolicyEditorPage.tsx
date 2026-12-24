@@ -259,7 +259,7 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
       label: 'Key',
       sortField: 'key',
       render: (p) => (
-        <Typography variant="body2" sx={{ fontFamily: 'monospace' }}>
+        <Typography variant="body2" sx={{ fontFamily: 'fontFamilyMono' }}>
           {p.key}
         </Typography>
       ),
@@ -583,7 +583,7 @@ function PolicyContent({ policy, back, listSearch }: PolicyContentProps) {
                         ) : null;
                       })()}
                     </TableCell>
-                    <TableCell sx={{ fontFamily: 'monospace', ...(removed ? { textDecoration: 'line-through', color: 'text.disabled' } : {}) }}>
+                    <TableCell sx={{ fontFamily: 'fontFamilyMono', ...(removed ? { textDecoration: 'line-through', color: 'text.disabled' } : {}) }}>
                       {row.key}
                     </TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>

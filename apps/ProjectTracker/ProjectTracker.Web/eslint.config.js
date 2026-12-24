@@ -22,6 +22,11 @@ export default tseslint.config(
       ...reactHooks.configs.recommended.rules,
       // Route files export a Route object alongside the component, which is how TanStack Router works.
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
+      // GU-164: Lucide is the icon set (.kiro/steering/ui-design.md)
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['@mui/icons-material', '@mui/icons-material/*'], message: 'Use lucide-react icons (iconSize from src/theme/tokens).' }] },
+      ],
     },
   },
   {
