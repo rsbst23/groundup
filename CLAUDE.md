@@ -733,6 +733,7 @@ Each module's extension method registers ONLY its own services. No module regist
 - One class/interface per file (exceptions: small related types like enums with their entity)
 - PascalCase for namespaces (e.g., `GroundUp.Api.Core`, not `GroundUp.api.core`)
 - All user-facing strings use resource strings for future localization support
+- UI: every web UI follows `.kiro/steering/ui-design.md` (Jira's organization when in doubt; option A's look from `src/theme/`, light and dark; Lucide icons; WCAG AA). The design and target navigation: `.kiro/specs/ui-modernization/README.md` (GU-163)
 
 ### Naming
 
