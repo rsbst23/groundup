@@ -402,7 +402,7 @@ test.describe.serial('Part 16B: a company on corp-idp', () => {
 
   test('16B.5 The first admin signs in through the company: one account, the same user', async () => {
     await ensureKeycloakUser(firstAdmin, CORP_IDP);
-    await admin.getByRole('banner').getByRole('button', { name: 'Profile' }).click();
+    await admin.getByRole('banner').getByRole('button', { name: 'Account' }).click();
     await admin.getByRole('menuitem', { name: 'Sign out' }).click();
     await admin.goto(`${host}/session`);
     await admin.getByRole('main').getByRole('button', { name: 'Sign in', exact: true }).click();

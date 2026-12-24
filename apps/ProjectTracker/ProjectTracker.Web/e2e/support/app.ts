@@ -40,7 +40,7 @@ export async function signIn(person: Person): Promise<void> {
   await page.getByRole('button', { name: 'Sign in and ask for my password' }).click();
   await signInOnKeycloak(page, person.user);
   await landed(page);
-  await expect(page.getByRole('banner').getByRole('button', { name: 'Profile' })).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Account' })).toBeVisible();
 }
 
 /**
@@ -72,8 +72,8 @@ const projectPages = new Set(['Details', 'Areas', 'Members', 'Access', 'Roles', 
 export async function openArea(page: Page, label: string): Promise<void> {
   await expect(page.getByRole('banner')).toBeVisible();
   if (label === 'Session') {
-    await page.getByRole('button', { name: 'Profile' }).click();
-    await page.getByRole('menu', { name: 'Profile' }).getByRole('menuitem', { name: 'Session', exact: true }).click();
+    await page.getByRole('banner').getByRole('button', { name: 'Account' }).click();
+    await page.getByRole('menu', { name: 'Account' }).getByRole('menuitem', { name: 'Profile and sessions', exact: true }).click();
     await expect(page).toHaveURL(/\/session$/);
     return;
   }
@@ -96,7 +96,7 @@ export async function openArea(page: Page, label: string): Promise<void> {
 
 /**
  * Goes to a scope by name (GU-117): a project from the sidebar's Projects, an organization from the
- * profile menu's Switch organization; then waits for the top bar to show it.
+ * top bar's organization switcher (GU-165); then waits for the top bar to show it.
  */
 export async function enterScope(page: Page, name: string): Promise<void> {
   const project = page.getByRole('navigation', { name: 'Work' }).getByRole('link', { name: new RegExp(`^${escape(name)}`) });
@@ -109,8 +109,8 @@ export async function enterScope(page: Page, name: string): Promise<void> {
   if (isProject) {
     await project.first().click();
   } else {
-    await page.getByRole('button', { name: 'Profile' }).click();
-    await page.getByRole('menu', { name: 'Profile' }).getByRole('menuitem', { name: new RegExp(`^${escape(name)}`) }).click();
+    await page.getByRole('banner').getByRole('button', { name: /^Organization: / }).click();
+    await page.getByRole('menu', { name: 'Organizations' }).getByRole('menuitemradio', { name: new RegExp(`^${escape(name)}`) }).click();
   }
   await expect(scopePath(page)).toContainText(name);
 }

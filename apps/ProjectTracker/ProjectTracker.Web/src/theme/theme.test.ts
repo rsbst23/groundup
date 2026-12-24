@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contrast } from './contrast';
-import { darkPalette, lightPalette, tooltip, type SchemePalette } from './tokens';
+import { darkPalette, identityColors, identityText, lightPalette, systemIdentityColor, tooltip, type SchemePalette } from './tokens';
 
 /** WCAG 2.2 AA: text 4.5:1; a control's edge and a focus ring 3:1. */
 const TEXT = 4.5;
@@ -41,6 +41,12 @@ describe('tooltips', () => {
     ['dark', tooltip.dark],
   ] as const)('the %s tooltip text meets AA', (_scheme, colors) => {
     expect(contrast(colors.text, colors.background)).toBeGreaterThanOrEqual(TEXT);
+  });
+});
+
+describe('avatars', () => {
+  it.each([...identityColors, systemIdentityColor])('the avatar text on %s meets AA', (background) => {
+    expect(contrast(identityText, background)).toBeGreaterThanOrEqual(TEXT);
   });
 });
 

@@ -18,15 +18,15 @@ change it, as Jira). One numbered task at a time, then stop for Rob's review. Br
 
 ## PR 1: the top bar
 
-- [ ] 1. The top bar
-  - [ ] 1.1 `tokens.identityColors` and `ScopeAvatar` (initial, stable color by id, square or circle); contrast pairs in
+- [x] 1. The top bar
+  - [x] 1.1 `tokens.identityColors` and `ScopeAvatar` (initial, stable color by id, square or circle); contrast pairs in
         `theme.test.ts`
-  - [ ] 1.2 `TopBar` (toggle placeholder until task 3, product, switcher, Create, gear, account) used by `ShellLayout`;
+  - [x] 1.2 `TopBar` (toggle placeholder until task 3, product, switcher, Create, gear, account) used by `ShellLayout`;
         the location text kept for now
-  - [ ] 1.3 `OrganizationSwitcher` (design §4); the profile menu's Switch organization removed
-  - [ ] 1.4 `AccountMenu` replacing `ProfileMenu`, `ThemeChoice` in its own file (design §5)
-  - [ ] 1.5 Vitest: initials, the color choice; e2e helpers and `theme.spec.ts` for `Account` and the switcher
-  - [ ] 1.6 `tsc`, `eslint`, Vitest, e2e green; screenshots light and dark
+  - [x] 1.3 `OrganizationSwitcher` (design §4); the profile menu's Switch organization removed
+  - [x] 1.4 `AccountMenu` replacing `ProfileMenu`, `ThemeChoice` in its own file (design §5)
+  - [x] 1.5 Vitest: initials, the color choice; e2e helpers and `theme.spec.ts` for `Account` and the switcher
+  - [x] 1.6 `tsc`, `eslint`, Vitest, e2e green; screenshots light and dark
   - **Stop: Rob reviews task 1.**
 - [ ] 2. The developer panel
   - [ ] 2.1 `RequestLog` out of `RequestInspector` (its bottom drawer removed)

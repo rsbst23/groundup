@@ -3,7 +3,7 @@ import { openBrowser, signIn } from './support/app';
 import { sam } from './support/users';
 
 /**
- * The theme (GU-164): Light, Dark or System from the profile menu, kept in this browser, applied before the app
+ * The theme (GU-164): Light, Dark or System from the account menu, kept in this browser, applied before the app
  * loads (the start-up script in index.html), and System following the operating system. Each test has its own
  * browser context, so its local storage starts empty (System).
  */
@@ -13,8 +13,8 @@ const LIGHT_PAGE = 'rgb(255, 255, 255)';
 const DARK_PAGE = 'rgb(16, 16, 18)';
 
 async function chooseTheme(page: Page, label: 'Light' | 'Dark' | 'System'): Promise<void> {
-  await page.getByRole('banner').getByRole('button', { name: 'Profile' }).click();
-  const menu = page.getByRole('menu', { name: 'Profile' });
+  await page.getByRole('banner').getByRole('button', { name: 'Account' }).click();
+  const menu = page.getByRole('menu', { name: 'Account' });
   await menu.getByRole('menuitemradio', { name: label }).click();
   await expect(menu).toBeHidden();
 }
@@ -33,7 +33,7 @@ test.describe('Theme', () => {
     await signIn(person);
     await chooseTheme(page, 'Dark');
     await expectScheme(page, 'dark');
-    const profile = page.getByRole('banner').getByRole('button', { name: 'Profile' });
+    const profile = page.getByRole('banner').getByRole('button', { name: 'Account' });
     await profile.click();
     await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');
     await page.keyboard.press('Escape');
