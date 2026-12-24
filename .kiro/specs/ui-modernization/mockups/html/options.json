@@ -1,0 +1,18 @@
+{
+  "a": {
+    "name": "Option A: Clean",
+    "note": "Light, calm and dense, in the style of Linear and Height. Grey sidebar, one indigo accent, thin borders."
+  },
+  "b": {
+    "name": "Option B: Midnight",
+    "note": "Dark first, high contrast, in the style of Vercel and Linear's dark theme. A violet accent; a light theme comes with it."
+  },
+  "c": {
+    "name": "Option C: Friendly",
+    "note": "Warm and roomy, in the style of Notion and Asana. Larger text, rounder corners, colored project icons, a teal accent."
+  },
+  "d": {
+    "name": "Option D: Enterprise",
+    "note": "Familiar to enterprise buyers, in the style of Atlassian and Microsoft Fluent. Navy sidebar, a blue accent, a project header with tabs."
+  }
+}

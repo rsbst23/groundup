@@ -1,7 +1,4 @@
-import '@fontsource/roboto/300.css';
-import '@fontsource/roboto/400.css';
-import '@fontsource/roboto/500.css';
-import '@fontsource/roboto/700.css';
+import '@fontsource-variable/inter';
 
 import CssBaseline from '@mui/material/CssBaseline';
 import { ThemeProvider } from '@mui/material/styles';
@@ -11,7 +8,8 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { queryClient } from './queryClient';
 import { router } from './router';
-import { theme } from './theme';
+import { colorSchemeConfig } from './theme/colorSchemeConfig';
+import { theme } from './theme/theme';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -20,8 +18,14 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
+    <ThemeProvider
+      theme={theme}
+      defaultMode={colorSchemeConfig.defaultMode}
+      modeStorageKey={colorSchemeConfig.modeStorageKey}
+      colorSchemeStorageKey={colorSchemeConfig.colorSchemeStorageKey}
+      disableTransitionOnChange
+    >
+      <CssBaseline enableColorScheme />
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
       </QueryClientProvider>

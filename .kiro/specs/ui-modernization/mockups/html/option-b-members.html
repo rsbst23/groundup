@@ -1,0 +1,131 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Option B: Midnight: Organization settings › Members</title><style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; font-size: 13px; color: #eceef3; background: #0b0c0f; -webkit-font-smoothing: antialiased; }
+  .i { flex: none; }
+  .app { display: grid; grid-template-columns: 248px 1fr; height: 100vh; }
+  /* sidebar */
+  .side { background: #0b0c0f; color: #d4d6dd; border-right: 1px solid #23262e; display: flex; flex-direction: column; padding: 10px 10px 12px; gap: 2px; }
+  .ws { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 8px; margin-bottom: 6px; }
+  .ws:hover { background: #16181d; }
+  .ws-logo { width: 26px; height: 26px; border-radius: 7px; background: #7c5cff; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+  .ws-name { font-weight: 600; flex: 1; }
+  .ws-sub { font-size: 11px; color: #7c8394; display: block; font-weight: 400; }
+  .search { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 8px; color: #7c8394; border: 1px solid #23262e; background: #111318; margin: 0 0 10px; }
+  .kbd { margin-left: auto; font-size: 11px; border: 1px solid #23262e; border-radius: 4px; padding: 0 5px; color: #7c8394; }
+  .nav { display: flex; align-items: center; gap: 10px; padding: 0 9px; height: 31px; border-radius: 8px; color: #d4d6dd; text-decoration: none; }
+  .nav:hover { background: #16181d; }
+  .nav.on { background: #1b1e25; font-weight: 600;  }
+  .nav .count { margin-left: auto; font-size: 11px; color: #7c8394; }
+  .nav .ic { color: #7c8394; display: flex; }
+  .nav.on .ic { color: #7c5cff; }
+  .sec { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #7c8394; padding: 14px 9px 6px; }
+  .proj-dot { width: 18px; height: 18px; border-radius: 4px; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #fff; }
+  .sub { padding-left: 37px; }
+  .side .grow { flex: 1; }
+  .me { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 8px; border-top: 1px solid #23262e; margin-top: 6px; padding-top: 12px; }
+  .me small { display: block; color: #7c8394; font-size: 11px; }
+  /* main */
+  .main { display: flex; flex-direction: column; min-width: 0; background: #0b0c0f; }
+  .top { height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 24px; background: #0b0c0f; border-bottom: 1px solid #23262e; }
+  .crumbs { display: flex; align-items: center; gap: 6px; color: #8a91a3; }
+  .crumbs b { color: #eceef3; font-weight: 600; }
+  .top .spacer { flex: 1; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #23262e; background: #111318; color: #eceef3; font: inherit; font-weight: 500; }
+  .btn.primary { background: #7c5cff; border-color: #7c5cff; color: #ffffff; }
+  .btn.ghost { border-color: transparent; background: transparent; color: #8a91a3; padding: 0 8px; }
+  .avatar { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 10px; font-weight: 700; color: #fff; flex: none; }
+  .avatar.lg { width: 32px; height: 32px; font-size: 12px; }
+  .content { padding: 24px 28px; overflow: hidden; }
+  .phead { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 18px; }
+  .phead h1 { font-size: 20px; margin: 0; font-weight: 600; letter-spacing: -.01em; }
+  .phead p { margin: 4px 0 0; color: #8a91a3; }
+  .phead .spacer { flex: 1; }
+  /* project header with tabs (option D) */
+  .projhead { background: #111318; border-bottom: 1px solid #23262e; padding: 18px 28px 0; }
+  .projhead .title { display: flex; align-items: center; gap: 12px; }
+  .projhead h1 { font-size: 20px; margin: 0; font-weight: 600; }
+  .tabs { display: flex; gap: 22px; margin-top: 14px; }
+  .tab { padding: 10px 2px; color: #8a91a3; border-bottom: 2px solid transparent; font-weight: 500; }
+  .tab.on { color: #7c5cff; border-color: #7c5cff; }
+  /* toolbar */
+  .toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .field { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #23262e; background: #111318; color: #8a91a3; width: 260px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px dashed #23262e; color: #8a91a3; background: #111318; }
+  .chip.set { border-style: solid; color: #eceef3; background: #211b3d; border-color: transparent; }
+  .chip.set b { color: #7c5cff; font-weight: 600; }
+  .toolbar .spacer { flex: 1; }
+  .seg { display: inline-flex; border: 1px solid #23262e; border-radius: 8px; overflow: hidden; }
+  .seg span { padding: 0 10px; height: 30px; display: inline-flex; align-items: center; gap: 6px; color: #8a91a3; background: #111318; }
+  .seg span.on { background: #211b3d; color: #7c5cff; font-weight: 600; }
+  /* table */
+  .card { background: #111318; border: 1px solid #23262e; border-radius: 10px; box-shadow: none; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 500; color: #8a91a3; font-size: 12px; height: 36px; padding: 0 12px; border-bottom: 1px solid #23262e; background: #14161c; white-space: nowrap; }
+  td { height: 38px; padding: 0 12px; border-bottom: 1px solid #23262e; white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  tr.sel td { background: #211b3d; }
+  .key { color: #8a91a3; font-variant-numeric: tabular-nums; font-size: 12px; }
+  .title-cell { display: flex; align-items: center; gap: 10px; max-width: 520px; }
+  .title-cell span { overflow: hidden; text-overflow: ellipsis; color: #eceef3; font-weight: 500; }
+  .muted { color: #8a91a3; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .pri { display: inline-flex; align-items: center; gap: 6px; }
+  .who { display: inline-flex; align-items: center; gap: 8px; }
+  .footer { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; color: #8a91a3; border-top: 1px solid #23262e; background: #14161c; }
+  .role { display: inline-flex; height: 22px; align-items: center; padding: 0 8px; border-radius: 6px; font-size: 12px; background: #14161c; border: 1px solid #23262e; margin-right: 4px; }
+  /* settings layout */
+  .settings { display: grid; grid-template-columns: 248px 1fr; height: 100vh; }
+  .snav { background: #0b0c0f; color: #d4d6dd; border-right: 1px solid #23262e; padding: 14px 10px; display: flex; flex-direction: column; gap: 1px; }
+  .back { display: flex; align-items: center; gap: 8px; color: #7c8394; padding: 6px 9px 14px; }
+  .snav .sec { padding-top: 12px; }
+  .scontent { overflow: hidden; background: #0b0c0f; }
+  .scontent .inner { max-width: 1040px; padding: 36px 40px; }
+  .tag { font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 1px 6px; border-radius: 4px; background: #211b3d; color: #7c5cff; margin-left: auto; }
+  .tabs2 { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid #23262e; }
+  .tabs2 span { padding: 8px 12px; color: #8a91a3; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tabs2 span.on { color: #eceef3; border-color: #7c5cff; font-weight: 600; }
+  .label { position: fixed; right: 16px; bottom: 14px; font: 600 12px 'Segoe UI', sans-serif; background: rgba(0,0,0,.72); color: #fff; padding: 6px 10px; border-radius: 6px; }
+  </style></head>
+  <body style="color-scheme: dark"><div class="settings"><aside class="snav">
+    <div class="back"><svg class="i" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Back to Acme</div>
+    <div class="ws" style="margin-bottom:0"><span class="ws-logo">A</span><span class="ws-name">Organization settings<span class="ws-sub">Acme</span></span></div>
+    <div class="sec"><span>Organization</span></div><a class="nav "><span class="ic"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/></svg></span>General</a><a class="nav "><span class="ic"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg></span>Sign-in<span class="tag">ENTERPRISE</span></a><a class="nav "><span class="ic"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2z"/></svg></span>Projects</a>
+    <div class="sec"><span>People</span></div><a class="nav on"><span class="ic"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg></span>Members</a><a class="nav "><span class="ic"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg></span>Invitations</a>
+    <div class="sec"><span>Access control</span></div><a class="nav "><span class="ic"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>Roles</a><a class="nav "><span class="ic"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M15 8l2 2"/></svg></span>Policies</a>
+    <div class="sec"><span>Configuration</span></div><a class="nav "><span class="ic"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span>Settings</a>
+    <div class="sec"><span>Activity</span></div><a class="nav "><span class="ic"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></span>Audit log</a><a class="nav "><span class="ic"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span>Events</a>
+    <div class="grow" style="flex:1"></div>
+    <div class="sec"><span>Your account</span></div><a class="nav "><span class="ic"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg></span>Profile and sessions</a>
+    <div style="color:#7c8394;font-size:11px;padding:10px 9px 0">System administration is a separate area, for System Admins only.</div>
+  </aside>
+    <main class="scontent"><div class="inner">
+      <div class="phead"><div><h1>Members</h1><p>People in Acme and their roles. New people join through Acme's own sign-in, or by invitation.</p></div><span class="spacer"></span><span class="btn primary"><svg class="i" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>Invite people</span></div>
+      <div class="toolbar"><div class="field"><svg class="i" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search name or email</div><span class="chip"><svg class="i" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>Role</span><span class="spacer"></span><span class="btn ghost"><svg class="i" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h13M3 12h9M3 18h5M17 10l3-3 3 3M20 7v12"/></svg>Name</span></div>
+      <div class="card"><table>
+        <thead><tr><th>Name</th><th>Roles</th><th>Status</th><th>Joined</th><th style="width:36px"></th></tr></thead>
+        <tbody><tr>
+            <td><span class="who"><span class="avatar lg" style="background:#6366f1">AA</span><span><span style="font-weight:600">Ada Admin</span><br><span class="muted" style="font-size:12px">ada@acme.com</span></span></span></td>
+            <td><span class="role">Tenant Admin</span></td>
+            <td><span class="pill" style="background:#132a1f;color:#6fd39b;"><span class="dot" style="background:#3fbf7f"></span>Active</span></td>
+            <td class="muted">Dec 23, 2026</td><td class="muted"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></td></tr><tr>
+            <td><span class="who"><span class="avatar lg" style="background:#0ea5e9">AR</span><span><span style="font-weight:600">Ana Ruiz</span><br><span class="muted" style="font-size:12px">ana.ruiz@acme.com</span></span></span></td>
+            <td><span class="role">Developer</span></td>
+            <td><span class="pill" style="background:#132a1f;color:#6fd39b;"><span class="dot" style="background:#3fbf7f"></span>Active</span></td>
+            <td class="muted">Dec 23, 2026</td><td class="muted"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></td></tr><tr>
+            <td><span class="who"><span class="avatar lg" style="background:#f59e0b">LP</span><span><span style="font-weight:600">Leo Park</span><br><span class="muted" style="font-size:12px">leo.park@acme.com</span></span></span></td>
+            <td><span class="role">Developer</span><span class="role">Project Lead</span></td>
+            <td><span class="pill" style="background:#132a1f;color:#6fd39b;"><span class="dot" style="background:#3fbf7f"></span>Active</span></td>
+            <td class="muted">Dec 23, 2026</td><td class="muted"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></td></tr><tr>
+            <td><span class="who"><span class="avatar lg" style="background:#10b981">MC</span><span><span style="font-weight:600">Mia Chen</span><br><span class="muted" style="font-size:12px">mia.chen@acme.com</span></span></span></td>
+            <td><span class="role">Developer</span></td>
+            <td><span class="pill" style="background:#132a1f;color:#6fd39b;"><span class="dot" style="background:#3fbf7f"></span>Active</span></td>
+            <td class="muted">Dec 22, 2026</td><td class="muted"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></td></tr><tr>
+            <td><span class="who"><span class="avatar lg" style="background:#ec4899">OH</span><span><span style="font-weight:600">Omar Haddad</span><br><span class="muted" style="font-size:12px">omar.haddad@acme.com</span></span></span></td>
+            <td><span class="role">Viewer</span></td>
+            <td><span class="pill" style="background:#132a1f;color:#6fd39b;"><span class="dot" style="background:#3fbf7f"></span>Active</span></td>
+            <td class="muted">Dec 22, 2026</td><td class="muted"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></td></tr></tbody></table>
+        <div class="footer"><span>5 people · 1 invitation pending</span></div>
+      </div>
+    </div></main></div><div class="label">Option B: Midnight · Organization settings › Members</div></body></html>

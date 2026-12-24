@@ -1,0 +1,223 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Option B: Midnight: Project issues</title><style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; font-size: 13px; color: #eceef3; background: #0b0c0f; -webkit-font-smoothing: antialiased; }
+  .i { flex: none; }
+  .app { display: grid; grid-template-columns: 248px 1fr; height: 100vh; }
+  /* sidebar */
+  .side { background: #0b0c0f; color: #d4d6dd; border-right: 1px solid #23262e; display: flex; flex-direction: column; padding: 10px 10px 12px; gap: 2px; }
+  .ws { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 8px; margin-bottom: 6px; }
+  .ws:hover { background: #16181d; }
+  .ws-logo { width: 26px; height: 26px; border-radius: 7px; background: #7c5cff; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+  .ws-name { font-weight: 600; flex: 1; }
+  .ws-sub { font-size: 11px; color: #7c8394; display: block; font-weight: 400; }
+  .search { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 8px; color: #7c8394; border: 1px solid #23262e; background: #111318; margin: 0 0 10px; }
+  .kbd { margin-left: auto; font-size: 11px; border: 1px solid #23262e; border-radius: 4px; padding: 0 5px; color: #7c8394; }
+  .nav { display: flex; align-items: center; gap: 10px; padding: 0 9px; height: 31px; border-radius: 8px; color: #d4d6dd; text-decoration: none; }
+  .nav:hover { background: #16181d; }
+  .nav.on { background: #1b1e25; font-weight: 600;  }
+  .nav .count { margin-left: auto; font-size: 11px; color: #7c8394; }
+  .nav .ic { color: #7c8394; display: flex; }
+  .nav.on .ic { color: #7c5cff; }
+  .sec { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #7c8394; padding: 14px 9px 6px; }
+  .proj-dot { width: 18px; height: 18px; border-radius: 4px; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #fff; }
+  .sub { padding-left: 37px; }
+  .side .grow { flex: 1; }
+  .me { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 8px; border-top: 1px solid #23262e; margin-top: 6px; padding-top: 12px; }
+  .me small { display: block; color: #7c8394; font-size: 11px; }
+  /* main */
+  .main { display: flex; flex-direction: column; min-width: 0; background: #0b0c0f; }
+  .top { height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 24px; background: #0b0c0f; border-bottom: 1px solid #23262e; }
+  .crumbs { display: flex; align-items: center; gap: 6px; color: #8a91a3; }
+  .crumbs b { color: #eceef3; font-weight: 600; }
+  .top .spacer { flex: 1; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #23262e; background: #111318; color: #eceef3; font: inherit; font-weight: 500; }
+  .btn.primary { background: #7c5cff; border-color: #7c5cff; color: #ffffff; }
+  .btn.ghost { border-color: transparent; background: transparent; color: #8a91a3; padding: 0 8px; }
+  .avatar { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 10px; font-weight: 700; color: #fff; flex: none; }
+  .avatar.lg { width: 32px; height: 32px; font-size: 12px; }
+  .content { padding: 24px 28px; overflow: hidden; }
+  .phead { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 18px; }
+  .phead h1 { font-size: 20px; margin: 0; font-weight: 600; letter-spacing: -.01em; }
+  .phead p { margin: 4px 0 0; color: #8a91a3; }
+  .phead .spacer { flex: 1; }
+  /* project header with tabs (option D) */
+  .projhead { background: #111318; border-bottom: 1px solid #23262e; padding: 18px 28px 0; }
+  .projhead .title { display: flex; align-items: center; gap: 12px; }
+  .projhead h1 { font-size: 20px; margin: 0; font-weight: 600; }
+  .tabs { display: flex; gap: 22px; margin-top: 14px; }
+  .tab { padding: 10px 2px; color: #8a91a3; border-bottom: 2px solid transparent; font-weight: 500; }
+  .tab.on { color: #7c5cff; border-color: #7c5cff; }
+  /* toolbar */
+  .toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .field { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #23262e; background: #111318; color: #8a91a3; width: 260px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px dashed #23262e; color: #8a91a3; background: #111318; }
+  .chip.set { border-style: solid; color: #eceef3; background: #211b3d; border-color: transparent; }
+  .chip.set b { color: #7c5cff; font-weight: 600; }
+  .toolbar .spacer { flex: 1; }
+  .seg { display: inline-flex; border: 1px solid #23262e; border-radius: 8px; overflow: hidden; }
+  .seg span { padding: 0 10px; height: 30px; display: inline-flex; align-items: center; gap: 6px; color: #8a91a3; background: #111318; }
+  .seg span.on { background: #211b3d; color: #7c5cff; font-weight: 600; }
+  /* table */
+  .card { background: #111318; border: 1px solid #23262e; border-radius: 10px; box-shadow: none; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 500; color: #8a91a3; font-size: 12px; height: 36px; padding: 0 12px; border-bottom: 1px solid #23262e; background: #14161c; white-space: nowrap; }
+  td { height: 38px; padding: 0 12px; border-bottom: 1px solid #23262e; white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  tr.sel td { background: #211b3d; }
+  .key { color: #8a91a3; font-variant-numeric: tabular-nums; font-size: 12px; }
+  .title-cell { display: flex; align-items: center; gap: 10px; max-width: 520px; }
+  .title-cell span { overflow: hidden; text-overflow: ellipsis; color: #eceef3; font-weight: 500; }
+  .muted { color: #8a91a3; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .pri { display: inline-flex; align-items: center; gap: 6px; }
+  .who { display: inline-flex; align-items: center; gap: 8px; }
+  .footer { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; color: #8a91a3; border-top: 1px solid #23262e; background: #14161c; }
+  .role { display: inline-flex; height: 22px; align-items: center; padding: 0 8px; border-radius: 6px; font-size: 12px; background: #14161c; border: 1px solid #23262e; margin-right: 4px; }
+  /* settings layout */
+  .settings { display: grid; grid-template-columns: 248px 1fr; height: 100vh; }
+  .snav { background: #0b0c0f; color: #d4d6dd; border-right: 1px solid #23262e; padding: 14px 10px; display: flex; flex-direction: column; gap: 1px; }
+  .back { display: flex; align-items: center; gap: 8px; color: #7c8394; padding: 6px 9px 14px; }
+  .snav .sec { padding-top: 12px; }
+  .scontent { overflow: hidden; background: #0b0c0f; }
+  .scontent .inner { max-width: 1040px; padding: 36px 40px; }
+  .tag { font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 1px 6px; border-radius: 4px; background: #211b3d; color: #7c5cff; margin-left: auto; }
+  .tabs2 { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid #23262e; }
+  .tabs2 span { padding: 8px 12px; color: #8a91a3; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tabs2 span.on { color: #eceef3; border-color: #7c5cff; font-weight: 600; }
+  .label { position: fixed; right: 16px; bottom: 14px; font: 600 12px 'Segoe UI', sans-serif; background: rgba(0,0,0,.72); color: #fff; padding: 6px 10px; border-radius: 6px; }
+  </style></head>
+  <body style="color-scheme: dark"><div class="app"><aside class="side">
+    <div class="ws"><span class="ws-logo">A</span><span class="ws-name">Acme<span class="ws-sub">Enterprise organization</span></span><span style="color:#7c8394"><svg class="i" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></div>
+    <div class="search"><svg class="i" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search or jump to…</span><span class="kbd">Ctrl K</span></div>
+    <a class="nav "><span class="ic"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span>For you<span class="count">4</span></a>
+    <a class="nav"><span class="ic"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Recent</a>
+    <a class="nav"><span class="ic"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg></span>Starred</a>
+    <div class="sec"><span>Projects</span><span style="display:flex"><svg class="i" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span></div>
+    <a class="nav "><span class="proj-dot" style="background:#6366f1">W</span>Website<span class="count"><svg class="i" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></a><a class="nav sub on"><span class="ic"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span>Issues</a>
+         <a class="nav sub"><span class="ic"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg></span>Areas</a>
+         <a class="nav sub"><span class="ic"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></span>Project settings</a><a class="nav "><span class="proj-dot" style="background:#f59e0b">M</span>Mobile app<span class="count">MOB</span></a><a class="nav "><span class="proj-dot" style="background:#10b981">B</span>Billing<span class="count">BIL</span></a><a class="nav "><span class="proj-dot" style="background:#ec4899">D</span>Data platform<span class="count">DAT</span></a>
+    <a class="nav"><span class="ic"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span>All projects</a>
+    <div class="grow"></div>
+    <a class="nav"><span class="ic"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></span>Organization settings</a>
+    <div class="me"><span class="avatar " style="background:#6366f1">AA</span><span>Ada Admin<small>Tenant Admin</small></span><span style="margin-left:auto;color:#7c8394"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span></div>
+  </aside>
+    <main class="main">
+      <div class="top"><div class="crumbs">Acme <svg class="i" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg> Projects <svg class="i" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg> <b>Website</b> <svg class="i" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg> <b>Issues</b></div><span class="spacer"></span><span class="avatar " style="background:#6366f1">AA</span></div>
+      <div class="content"><div class="phead"><div><h1>Issues</h1><p>48 issues · 31 open</p></div><span class="spacer"></span><span class="btn"><svg class="i" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>Star</span><span class="btn primary"><svg class="i" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>New issue</span></div><div class="toolbar">
+      <div class="field"><svg class="i" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search title or key</div>
+      <span class="chip set">Status: <b>To Do, In Progress</b></span>
+      <span class="chip"><svg class="i" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>Assignee</span>
+      <span class="chip"><svg class="i" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>Priority</span>
+      <span class="chip"><svg class="i" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>Type</span>
+      <span class="chip"><svg class="i" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>Area</span>
+      <span class="spacer"></span>
+      <span class="btn ghost"><svg class="i" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h13M3 12h9M3 18h5M17 10l3-3 3 3M20 7v12"/></svg>Updated</span>
+      <span class="btn ghost"><svg class="i" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Columns</span>
+    </div><div class="card"><table>
+    <thead><tr><th style="width:84px">Key</th><th>Title</th><th>Area</th><th>Status</th><th>Priority</th><th>Assignee</th><th>Due</th><th>Updated</th><th style="width:36px"></th></tr></thead>
+    <tbody><tr class="">
+          <td class="key">WEB-48</td>
+          <td><div class="title-cell"><svg width="16" height="16" viewBox="0 0 16 16" aria-label="Story"><rect width="16" height="16" rx="3" fill="#30a46c"/><path d="M5 4h6v8l-3-2-3 2z" fill="#fff"/></svg><span>Checkout: save the card for the next purchase</span></div></td>
+          <td class="muted">Payments</td>
+          <td><span class="pill" style="background:#1a2440;color:#8fb0ff;"><span class="dot" style="background:#5b8cff"></span>In Progress</span></td>
+          <td><span class="pri"><svg width="14" height="14" viewBox="0 0 14 14"><rect x="0" y="10" width="2.4" height="4" rx="1" fill="#f76b15"/><rect x="3.5" y="7" width="2.4" height="7" rx="1" fill="#f76b15"/><rect x="7" y="4" width="2.4" height="10" rx="1" fill="#f76b15"/><rect x="10.5" y="1" width="2.4" height="13" rx="1" fill="#2a2e38"/></svg><span class="muted">High</span></span></td>
+          <td><span class="who"><span class="avatar " style="background:#6366f1">AA</span>Ada Admin</span></td>
+          <td class="muted" style="">Jan 9</td>
+          <td class="muted">2h ago</td>
+          <td class="muted"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></td>
+        </tr><tr class="sel">
+          <td class="key">WEB-47</td>
+          <td><div class="title-cell"><svg width="16" height="16" viewBox="0 0 16 16" aria-label="Bug"><rect width="16" height="16" rx="3" fill="#e5484d"/><circle cx="8" cy="8" r="3" fill="#fff"/></svg><span>Search results flicker on slow networks</span><span style="color:#e5484d;display:flex"><svg class="i" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7"/></svg></span></div></td>
+          <td class="muted">Frontend</td>
+          <td><span class="pill" style="background:#1d2029;color:#a3aabb;"><span class="dot" style="background:#7c8394"></span>To Do</span></td>
+          <td><span class="pri"><svg width="14" height="14" viewBox="0 0 14 14"><rect x="0" y="10" width="2.4" height="4" rx="1" fill="#e5484d"/><rect x="3.5" y="7" width="2.4" height="7" rx="1" fill="#e5484d"/><rect x="7" y="4" width="2.4" height="10" rx="1" fill="#e5484d"/><rect x="10.5" y="1" width="2.4" height="13" rx="1" fill="#e5484d"/></svg><span class="muted">Highest</span></span></td>
+          <td><span class="who"><span class="avatar " style="background:#f59e0b">LP</span>Leo Park</span></td>
+          <td class="" style="color:#e5484d;font-weight:600">Dec 28</td>
+          <td class="muted">3h ago</td>
+          <td class="muted"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></td>
+        </tr><tr class="">
+          <td class="key">WEB-46</td>
+          <td><div class="title-cell"><svg width="16" height="16" viewBox="0 0 16 16" aria-label="Task"><rect width="16" height="16" rx="3" fill="#3e63dd"/><path d="m5 8 2 2 4-4" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg><span>Upgrade the image CDN configuration</span></div></td>
+          <td class="muted">Infrastructure</td>
+          <td><span class="pill" style="background:#132a1f;color:#6fd39b;"><span class="dot" style="background:#3fbf7f"></span>Done</span></td>
+          <td><span class="pri"><svg width="14" height="14" viewBox="0 0 14 14"><rect x="0" y="10" width="2.4" height="4" rx="1" fill="#8a91a3"/><rect x="3.5" y="7" width="2.4" height="7" rx="1" fill="#8a91a3"/><rect x="7" y="4" width="2.4" height="10" rx="1" fill="#2a2e38"/><rect x="10.5" y="1" width="2.4" height="13" rx="1" fill="#2a2e38"/></svg><span class="muted">Medium</span></span></td>
+          <td><span class="who"><span class="avatar " style="background:#0ea5e9">AR</span>Ana Ruiz</span></td>
+          <td class="muted" style="">—</td>
+          <td class="muted">Yesterday</td>
+          <td class="muted"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></td>
+        </tr><tr class="">
+          <td class="key">WEB-45</td>
+          <td><div class="title-cell"><svg width="16" height="16" viewBox="0 0 16 16" aria-label="Story"><rect width="16" height="16" rx="3" fill="#30a46c"/><path d="M5 4h6v8l-3-2-3 2z" fill="#fff"/></svg><span>Share a wishlist by link</span></div></td>
+          <td class="muted">Frontend</td>
+          <td><span class="pill" style="background:#1d2029;color:#a3aabb;"><span class="dot" style="background:#7c8394"></span>To Do</span></td>
+          <td><span class="pri"><svg width="14" height="14" viewBox="0 0 14 14"><rect x="0" y="10" width="2.4" height="4" rx="1" fill="#8a91a3"/><rect x="3.5" y="7" width="2.4" height="7" rx="1" fill="#8a91a3"/><rect x="7" y="4" width="2.4" height="10" rx="1" fill="#2a2e38"/><rect x="10.5" y="1" width="2.4" height="13" rx="1" fill="#2a2e38"/></svg><span class="muted">Medium</span></span></td>
+          <td><span class="muted">Unassigned</span></td>
+          <td class="muted" style="">—</td>
+          <td class="muted">Yesterday</td>
+          <td class="muted"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></td>
+        </tr><tr class="">
+          <td class="key">WEB-44</td>
+          <td><div class="title-cell"><svg width="16" height="16" viewBox="0 0 16 16" aria-label="Bug"><rect width="16" height="16" rx="3" fill="#e5484d"/><circle cx="8" cy="8" r="3" fill="#fff"/></svg><span>Coupon total rounds the wrong way</span></div></td>
+          <td class="muted">Payments</td>
+          <td><span class="pill" style="background:#1a2440;color:#8fb0ff;"><span class="dot" style="background:#5b8cff"></span>In Progress</span></td>
+          <td><span class="pri"><svg width="14" height="14" viewBox="0 0 14 14"><rect x="0" y="10" width="2.4" height="4" rx="1" fill="#f76b15"/><rect x="3.5" y="7" width="2.4" height="7" rx="1" fill="#f76b15"/><rect x="7" y="4" width="2.4" height="10" rx="1" fill="#f76b15"/><rect x="10.5" y="1" width="2.4" height="13" rx="1" fill="#2a2e38"/></svg><span class="muted">High</span></span></td>
+          <td><span class="who"><span class="avatar " style="background:#6366f1">AA</span>Ada Admin</span></td>
+          <td class="muted" style="">Dec 30</td>
+          <td class="muted">Dec 21</td>
+          <td class="muted"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></td>
+        </tr><tr class="">
+          <td class="key">WEB-43</td>
+          <td><div class="title-cell"><svg width="16" height="16" viewBox="0 0 16 16" aria-label="Epic"><rect width="16" height="16" rx="3" fill="#8e4ec6"/><path d="M9 3 5 9h3l-1 4 4-6H8z" fill="#fff"/></svg><span>Accessibility audit fixes</span></div></td>
+          <td class="muted">—</td>
+          <td><span class="pill" style="background:#1a2440;color:#8fb0ff;"><span class="dot" style="background:#5b8cff"></span>In Progress</span></td>
+          <td><span class="pri"><svg width="14" height="14" viewBox="0 0 14 14"><rect x="0" y="10" width="2.4" height="4" rx="1" fill="#8a91a3"/><rect x="3.5" y="7" width="2.4" height="7" rx="1" fill="#8a91a3"/><rect x="7" y="4" width="2.4" height="10" rx="1" fill="#2a2e38"/><rect x="10.5" y="1" width="2.4" height="13" rx="1" fill="#2a2e38"/></svg><span class="muted">Medium</span></span></td>
+          <td><span class="who"><span class="avatar " style="background:#10b981">MC</span>Mia Chen</span></td>
+          <td class="muted" style="">Feb 1</td>
+          <td class="muted">Dec 20</td>
+          <td class="muted"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></td>
+        </tr><tr class="">
+          <td class="key">WEB-42</td>
+          <td><div class="title-cell"><svg width="16" height="16" viewBox="0 0 16 16" aria-label="Task"><rect width="16" height="16" rx="3" fill="#3e63dd"/><path d="m5 8 2 2 4-4" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg><span>Write the release notes for 2.4</span></div></td>
+          <td class="muted">Docs</td>
+          <td><span class="pill" style="background:#1d2029;color:#a3aabb;"><span class="dot" style="background:#7c8394"></span>To Do</span></td>
+          <td><span class="pri"><svg width="14" height="14" viewBox="0 0 14 14"><rect x="0" y="10" width="2.4" height="4" rx="1" fill="#3e63dd"/><rect x="3.5" y="7" width="2.4" height="7" rx="1" fill="#2a2e38"/><rect x="7" y="4" width="2.4" height="10" rx="1" fill="#2a2e38"/><rect x="10.5" y="1" width="2.4" height="13" rx="1" fill="#2a2e38"/></svg><span class="muted">Low</span></span></td>
+          <td><span class="who"><span class="avatar " style="background:#f59e0b">LP</span>Leo Park</span></td>
+          <td class="muted" style="">Jan 15</td>
+          <td class="muted">Dec 19</td>
+          <td class="muted"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></td>
+        </tr><tr class="">
+          <td class="key">WEB-41</td>
+          <td><div class="title-cell"><svg width="16" height="16" viewBox="0 0 16 16" aria-label="Bug"><rect width="16" height="16" rx="3" fill="#e5484d"/><circle cx="8" cy="8" r="3" fill="#fff"/></svg><span>Safari: the date picker opens off screen</span></div></td>
+          <td class="muted">Frontend</td>
+          <td><span class="pill" style="background:#132a1f;color:#6fd39b;"><span class="dot" style="background:#3fbf7f"></span>Done</span></td>
+          <td><span class="pri"><svg width="14" height="14" viewBox="0 0 14 14"><rect x="0" y="10" width="2.4" height="4" rx="1" fill="#8a91a3"/><rect x="3.5" y="7" width="2.4" height="7" rx="1" fill="#8a91a3"/><rect x="7" y="4" width="2.4" height="10" rx="1" fill="#2a2e38"/><rect x="10.5" y="1" width="2.4" height="13" rx="1" fill="#2a2e38"/></svg><span class="muted">Medium</span></span></td>
+          <td><span class="who"><span class="avatar " style="background:#0ea5e9">AR</span>Ana Ruiz</span></td>
+          <td class="muted" style="">—</td>
+          <td class="muted">Dec 18</td>
+          <td class="muted"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></td>
+        </tr><tr class="">
+          <td class="key">WEB-40</td>
+          <td><div class="title-cell"><svg width="16" height="16" viewBox="0 0 16 16" aria-label="Story"><rect width="16" height="16" rx="3" fill="#30a46c"/><path d="M5 4h6v8l-3-2-3 2z" fill="#fff"/></svg><span>Filters on the order history</span></div></td>
+          <td class="muted">Frontend</td>
+          <td><span class="pill" style="background:#1d2029;color:#a3aabb;"><span class="dot" style="background:#7c8394"></span>To Do</span></td>
+          <td><span class="pri"><svg width="14" height="14" viewBox="0 0 14 14"><rect x="0" y="10" width="2.4" height="4" rx="1" fill="#8a91a3"/><rect x="3.5" y="7" width="2.4" height="7" rx="1" fill="#8a91a3"/><rect x="7" y="4" width="2.4" height="10" rx="1" fill="#2a2e38"/><rect x="10.5" y="1" width="2.4" height="13" rx="1" fill="#2a2e38"/></svg><span class="muted">Medium</span></span></td>
+          <td><span class="who"><span class="avatar " style="background:#10b981">MC</span>Mia Chen</span></td>
+          <td class="muted" style="">—</td>
+          <td class="muted">Dec 17</td>
+          <td class="muted"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></td>
+        </tr><tr class="">
+          <td class="key">WEB-39</td>
+          <td><div class="title-cell"><svg width="16" height="16" viewBox="0 0 16 16" aria-label="Task"><rect width="16" height="16" rx="3" fill="#3e63dd"/><path d="m5 8 2 2 4-4" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg><span>Rotate the API signing keys</span></div></td>
+          <td class="muted">Infrastructure</td>
+          <td><span class="pill" style="background:#132a1f;color:#6fd39b;"><span class="dot" style="background:#3fbf7f"></span>Done</span></td>
+          <td><span class="pri"><svg width="14" height="14" viewBox="0 0 14 14"><rect x="0" y="10" width="2.4" height="4" rx="1" fill="#f76b15"/><rect x="3.5" y="7" width="2.4" height="7" rx="1" fill="#f76b15"/><rect x="7" y="4" width="2.4" height="10" rx="1" fill="#f76b15"/><rect x="10.5" y="1" width="2.4" height="13" rx="1" fill="#2a2e38"/></svg><span class="muted">High</span></span></td>
+          <td><span class="who"><span class="avatar " style="background:#6366f1">AA</span>Ada Admin</span></td>
+          <td class="muted" style="">—</td>
+          <td class="muted">Dec 15</td>
+          <td class="muted"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></td>
+        </tr></tbody></table>
+    <div class="footer"><span>1–10 of 48 issues</span><span style="display:flex;gap:6px"><span class="btn">Previous</span><span class="btn">Next</span></span></div>
+  </div></div>
+    </main></div><div class="label">Option B: Midnight · Project issues</div></body></html>
