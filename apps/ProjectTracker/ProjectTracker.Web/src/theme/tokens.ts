@@ -84,5 +84,17 @@ export const shadow = {
   menu: '0 12px 32px rgba(16, 16, 20, 0.14)',
 } as const;
 
+/**
+ * Avatars' colors (GU-165): an organization's or project's initial in a square, a person's initials in a circle. White
+ * text on each passes 4.5:1, so the same colors serve both schemes. A scope's color is chosen by its id (stable).
+ */
+export const identityColors = ['#4f46e5', '#1d4ed8', '#0369a1', '#0f766e', '#15803d', '#b45309', '#be123c', '#7c3aed'] as const;
+
+/** System's avatar: neutral, so it never looks like an organization. */
+export const systemIdentityColor = '#52525b';
+
+/** The text on an avatar. */
+export const identityText = '#ffffff';
+
 /** Icon sizes (Lucide, 2px stroke): in text, buttons and menus; in the top bar's icon buttons. */
 export const iconSize = { inline: 16, toolbar: 18 } as const;

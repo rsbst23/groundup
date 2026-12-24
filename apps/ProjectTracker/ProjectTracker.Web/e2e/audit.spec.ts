@@ -61,7 +61,10 @@ test.describe.serial('Part 19: audit', () => {
 
     await page.goto(`${projectPath}/issues?selectedIssue=${key}-1`);
     await pickOption(page, section(page), 'Status', 'In Progress');
+    // Leaving the page cancels a save still on its way: wait for its answer (the field shows the choice before it)
+    const saved = page.waitForResponse((response) => response.request().method() === 'PUT' && new URL(response.url()).pathname === `/api/issues/${key}-1`);
     await section(page).getByRole('button', { name: 'Save', exact: true }).click();
+    expect((await saved).ok()).toBe(true);
     await expect(section(page).getByLabel('Status')).toHaveText('In Progress');
     // Saved, but its event waits: the History has no line for it
     await page.goto(`${orgPath}/admin/events`);
@@ -72,8 +75,15 @@ test.describe.serial('Part 19: audit', () => {
 
     await page.goto(`${orgPath}/admin/events`);
     await page.getByRole('region', { name: 'Dev tools' }).getByRole('button', { name: 'Resume delivery' }).click();
+    await expect(page.getByRole('region', { name: 'Dev tools' }).getByText('Delivery is paused')).toBeHidden();
+    // The issue's History loads once, so open it after the event is delivered (the list shows it on a reload)
+    const event = page.getByRole('region', { name: 'Events' }).getByRole('row', { name: new RegExp(`Issue updated ${key}-1 `) }).first();
+    await expect(async () => {
+      await page.reload();
+      await expect(event).toContainText('Delivered', { timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
     await page.goto(`${projectPath}/issues?selectedIssue=${key}-1`);
-    await expect(history(page)).toContainText('changed Status from To Do to In Progress', { timeout: 15_000 });
+    await expect(history(page)).toContainText('changed Status from To Do to In Progress');
   });
 
   test('19.3 The Audit log: a project key change, with its sentence', async () => {

@@ -153,7 +153,7 @@ test('03a-v2 Creating an enterprise organization', async ({ browser }) => {
       await run.at(0.85);
       await oliveBrowser.click(op.locator('#kc-login'));
       await op.waitForURL(/localhost:5173\/session$/);
-      await expect(op.getByRole('banner').getByRole('button', { name: 'Profile' })).toBeVisible();
+      await expect(op.getByRole('banner').getByRole('button', { name: 'Account', exact: true })).toBeVisible();
     },
   );
 
