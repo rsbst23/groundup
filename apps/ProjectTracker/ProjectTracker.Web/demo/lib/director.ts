@@ -66,6 +66,8 @@ export class Actor {
 
   /** Draws boxes around the elements (none: clears them). */
   async highlight(...targets: Locator[]): Promise<void> {
+    // The first one in view (a section further down the page); the boxes are in the viewport's coordinates
+    await targets[0]?.scrollIntoViewIfNeeded();
     const boxes: Box[] = [];
     for (const target of targets) {
       const box = await target.boundingBox();

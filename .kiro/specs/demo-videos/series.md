@@ -1,7 +1,8 @@
 # Demo videos (GU-160)
 
-Short videos (1 to 3 minutes) for developers who would build on GroundUp. Project Tracker is the example; every
-video says what any application gets. Later instructional videos, and maybe a YouTube channel.
+Videos of 2 to 5 minutes (about 5 for the more complex topics) for developers who would build on GroundUp. Project
+Tracker is the example; every video says what any application gets. Later instructional videos, and maybe a YouTube
+channel.
 
 ## How they are made
 - Scripted Playwright recordings in `apps/ProjectTracker/ProjectTracker.Web/demo/`, separate from the e2e tests. One
@@ -15,20 +16,33 @@ video says what any application gets. Later instructional videos, and maybe a Yo
 - Videos go to `demo/videos/` (git-ignored).
 
 ## Every video's shape
-1. **The problem**, in general terms (any application).
-2. **Project Tracker shows it.**
-3. **What a developer writes** to get it, on a code slide.
-4. **Where else it fits.**
-5. End card: GroundUp, and the next video.
+1. **Title.**
+2. **The idea**, in general terms (any application).
+3. **Into the demo**, always said: "We'll use Project Tracker, a sample application we built on top of GroundUp."
+   One sentence, not a tour of Project Tracker (a Project Tracker introduction video comes later). Then who is in the
+   story and what each does.
+4. **Project Tracker shows it**, from its home page: how each page is reached, not a jump to it. A story with people,
+   and a spoken transition each time the screen moves to another person or app ("Now, Ada…", "Let's look at
+   Keycloak"). Say why each step matters, not only what happens.
+5. **Other tools** (Keycloak, Aspire, Mailpit): say what the tool is for in the story and that the series does not
+   teach it.
+6. **Under the hood**, always with the same segue card and line: "That's the demo. Now let's look under the hood:
+   what a developer writes to get all of this, and what GroundUp does for them." Then one idea per slide, read
+   slowly, each line highlighted as it is explained: the registration, the settings, what the service does, the call
+   from your own code, the extension points.
+7. **Where else it fits.**
+8. End card: GroundUp, and the next video.
 
 ## Narration style
 Plain, spoken English for developers: short sentences, no marketing words, real names of types and methods. About
 140 words a minute.
 
 ## The series
+0. Project Tracker, the sample application (later, once it is further along)
 1. What GroundUp is (framework, modular packages, API or SDK)
 2. Multitenancy
-3. Standard and enterprise organizations, in two parts (the pilot, GU-161): 3a creating one, 3b the company's own sign-in
+3. Standard and enterprise organizations, in two parts (the pilot, GU-161): 3a creating one (version 2:
+   `03a-v2-creating-an-enterprise-organization.md`), 3b the company's own sign-in
 4. Auth flows (sign-up, invitations and join links, enterprise sign-in, several organizations)
 5. Roles, policies and permissions, and where they are enforced
 6. Requests, responses and errors (OperationResult, error codes, field errors, correlation IDs)

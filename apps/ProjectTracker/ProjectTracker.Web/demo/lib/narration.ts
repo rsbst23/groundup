@@ -40,7 +40,8 @@ export function durationOf(file: string): number {
 
 /**
  * Speaks `text` with the free Edge neural voice (the Read Aloud service), cached by voice and text so a re-recording
- * downloads only the lines that changed. The service sometimes closes the stream early: it is asked again.
+ * downloads only the lines that changed. The service sometimes closes the stream early, at times for a minute or so:
+ * it is asked again, waiting longer each time.
  */
 export async function speak(text: string, voice: string, cacheDir: string): Promise<Spoken> {
   const key = createHash('sha1').update(`${voice}\n${text}`).digest('hex').slice(0, 16);
@@ -49,7 +50,7 @@ export async function speak(text: string, voice: string, cacheDir: string): Prom
     const work = join(cacheDir, `${key}.tmp`);
     mkdirSync(work, { recursive: true });
     let lastError: unknown;
-    for (let attempt = 1; attempt <= 5 && !existsSync(file); attempt++) {
+    for (let attempt = 1; attempt <= 8 && !existsSync(file); attempt++) {
       const tts = new MsEdgeTTS();
       try {
         await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
@@ -57,7 +58,7 @@ export async function speak(text: string, voice: string, cacheDir: string): Prom
         renameSync(audioFilePath, file);
       } catch (error) {
         lastError = error;
-        await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+        await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
       } finally {
         tts.close();
       }

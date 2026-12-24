@@ -69,13 +69,15 @@ export function listSlide(heading: string, items: string[]): string {
 
 /** Code with a file name above it, highlighted, each line `data-line` from 1. */
 export function codeSlide(heading: string, file: string, code: string, language: 'csharp' | 'plaintext' = 'csharp'): string {
-  const lines = code
-    .replace(/\s+$/, '')
-    .split('\n')
+  const source = code.replace(/\s+$/, '').split('\n');
+  const lines = source
     .map((line, i) => `<span class="line" data-line="${i + 1}">${hljs.highlight(line || ' ', { language }).value}</span>`)
     .join('');
+  // The longest line fits the box: about 1560px for code, a monospace character about 0.6em wide
+  const longest = Math.max(...source.map((line) => line.length));
+  const fontSize = Math.min(34, Math.floor(1560 / (longest * 0.6)));
   return page(
-    `<div class="wrap"><h2>${rich(heading)}</h2><div class="code"><div class="file">${escapeHtml(file)}</div><pre>${lines}</pre></div></div>`,
+    `<div class="wrap"><h2>${rich(heading)}</h2><div class="code"><div class="file">${escapeHtml(file)}</div><pre style="font-size: ${fontSize}px">${lines}</pre></div></div>`,
     codeTheme(),
   );
 }
