@@ -13,7 +13,7 @@ public static class ProjectTrackerAddresses
     public static IReadOnlyList<string> PageWords { get; } =
     [
         // An organization's pages
-        "for-you", "recent", "starred", "projects", "admin", "browse",
+        "for-you", "recent", "starred", "projects", "admin", "browse", "search",
         // Pages outside any organization
         "system", "session", "wizard", "invite", "join", "mailbox", "diagnostics"
     ];

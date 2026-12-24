@@ -74,11 +74,11 @@ Branches: `ui/gu-169-quick-search` (PR 1, the backend), then `ui/gu-169-search-p
   - [x] 5.3 Enter with no pick and the View all row open the fallback (Requirement 5.3), the Issues View all too; Vitest (in a project only for now: the Search results page they go to elsewhere is task 6's, so task 6.1 wires that part)
   - [x] 5.4 All suites green; screenshots with an issue group in both schemes
 
-- [ ] 6. The Search results page
-  - [ ] 6.1 `routes/$org/search.tsx` and `SearchResultsPage` (design section 8): issues columns plus project, paging,
+- [x] 6. The Search results page
+  - [x] 6.1 `routes/$org/search.tsx` and `SearchResultsPage` (design section 8): issues columns plus project, paging,
         sorting, empty, error and loading states; the route tree is regenerated
-  - [ ] 6.2 Vitest for the page (no `q`, results, error); the route test (`routes.test.ts`) still passes
-  - [ ] 6.3 All suites green; screenshots of the page in both schemes
+  - [x] 6.2 Vitest for the page (no `q`, results, error); the route test (`routes.test.ts`) still passes
+  - [x] 6.3 All suites green; screenshots of the page in both schemes
 
 - [ ] 7. e2e, docs and the end of the story
   - [ ] 7.1 `e2e/quick-search.spec.ts` (PR 3 part): an issue by key (any case) and by title; `12` alone; a member does not

@@ -154,7 +154,9 @@ export async function enterScope(page: Page, name: string): Promise<void> {
 export async function searchAndEnterScope(page: Page, name: string): Promise<void> {
   // The sidebar has no search (GU-165): the Projects page's does it, as Jira's
   await page.getByRole('navigation', { name: 'Work' }).getByRole('link', { name: /^View all/ }).click();
-  await page.getByRole('main').getByLabel('Search').fill(name);
+  // Wait for the Projects page: the page before it can still be showing its own search box
+  await expect(page.getByRole('heading', { name: /^Projects in / })).toBeVisible();
+  await page.getByRole('main').getByLabel('Search', { exact: true }).fill(name);
   await page.getByRole('main').getByRole('list', { name: 'Projects' }).getByRole('link', { name: new RegExp(`^${escape(name)}`) }).click();
   await expectWhere(page, { project: name });
 }

@@ -109,9 +109,8 @@ export function SearchPanel({ organization, project, onClose }: SearchPanelProps
   const issues = useQuery(issueSearchQueryOptions(organizationId, settled));
   const searching = trimmed !== '' && (trimmed !== settled || projects.isFetching || issues.isFetching);
 
-  // Enter with no row to open, and View all issues: the project's issues with the text (the Search results page comes
-  // with task 6, for the rest of the organization)
-  const fallback = project ? fallbackHref(trimmed, organization, project) : null;
+  // Enter with no row to open, and View all issues: the open project's issues with the text, or the Search results page
+  const fallback = fallbackHref(trimmed, organization, project);
 
   const groups = useMemo(
     () =>

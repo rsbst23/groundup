@@ -172,7 +172,7 @@ test.describe.serial('Quick search', () => {
     await member.page.keyboard.press('Escape');
   });
 
-  test('Enter with nothing to open: inside a project, its issues with the text; elsewhere, nothing yet', async () => {
+  test('Enter with nothing to open: inside a project, its issues with the text; elsewhere, the Search results page', async () => {
     const { page } = admin;
     await page.goto(`${projectPath}/issues`);
     let panel = await openSearch(page);
@@ -187,8 +187,10 @@ test.describe.serial('Quick search', () => {
     await panel.getByRole('combobox', { name: 'Search' }).fill('zzqx');
     await expect(panel.getByText('No results for "zzqx"')).toBeVisible();
     await page.keyboard.press('Enter');
-    await expect(panel).toBeVisible();
-    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(new RegExp(`${escape(orgPath)}/search\\?q=zzqx$`));
+    await expect(panel).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Search results' })).toBeVisible();
+    await expect(page.getByRole('main').getByLabel('Search title or key')).toHaveValue('zzqx');
   });
 
   test('The Projects page starts with the text of ?q=', async () => {

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { searchIssues } from '../../api/issues';
 import { jsonResponse, mockFetch } from '../../api/testing';
 import { QUICK_SEARCH_DEBOUNCE_MS, SEARCH_LIMIT } from './searchConstants';
-import { issueSearchQueryOptions, projectSearchQueryOptions, searchDelay } from './searchQueries';
+import { issueResultsQueryOptions, issueSearchQueryOptions, projectSearchQueryOptions, searchDelay } from './searchQueries';
 
 describe('how long quick search waits (Q4)', () => {
   it('is 250 ms for text', () => {
@@ -80,5 +80,29 @@ describe('the issues query (GU-169)', () => {
     const result = await searchIssues({ page: 2, sort: 'key', q: ' a&b c ' });
 
     expect(result.totalRecords).toBe(30);
+  });
+});
+
+describe('the Search results page query (GU-169)', () => {
+  it('has the organization and the whole view in its key, with the text trimmed', () => {
+    expect(issueResultsQueryOptions('org-1', { page: 2, sort: 'key', q: ' web ' }).queryKey).toEqual([
+      'issues',
+      'search-page',
+      'org-1',
+      { page: 2, sort: 'key', q: 'web' },
+    ]);
+  });
+
+  it('is another entry for another organization, page or sort', () => {
+    const base = issueResultsQueryOptions('org-1', { page: 1, q: 'web' }).queryKey;
+    expect(issueResultsQueryOptions('org-2', { page: 1, q: 'web' }).queryKey).not.toEqual(base);
+    expect(issueResultsQueryOptions('org-1', { page: 2, q: 'web' }).queryKey).not.toEqual(base);
+    expect(issueResultsQueryOptions('org-1', { page: 1, sort: 'key', q: 'web' }).queryKey).not.toEqual(base);
+  });
+
+  it('asks for nothing without a text (the API refuses a search with no assignee and no text)', () => {
+    expect(issueResultsQueryOptions('org-1', { page: 1 }).enabled).toBe(false);
+    expect(issueResultsQueryOptions('org-1', { page: 1, q: '   ' }).enabled).toBe(false);
+    expect(issueResultsQueryOptions('org-1', { page: 1, q: 'web' }).enabled).toBe(true);
   });
 });

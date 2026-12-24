@@ -4,6 +4,7 @@ import { searchIssues } from '../../api/issues';
 import { listProjects } from '../../api/projects';
 import { ISSUE_KEY_PATTERN } from '../issues/issueSearch';
 import { issuesKey } from '../issues/issuesQuery';
+import type { ListState } from '../list/listSearch';
 import { projectsKey } from '../shell/projectsQuery';
 import { QUICK_SEARCH_DEBOUNCE_MS, SEARCH_LIMIT, SEARCH_STALE_MS } from './searchConstants';
 
@@ -24,6 +25,21 @@ export function issueSearchQueryOptions(organizationId: string, text: string) {
     queryFn: ({ signal }) => searchIssues({ page: 1, pageSize: SEARCH_LIMIT, q: term }, signal),
     enabled: term !== '',
     staleTime: SEARCH_STALE_MS,
+    placeholderData: keepPreviousData,
+    retry: (count, error) => !(error instanceof ApiError && error.status >= 400 && error.status < 500) && count < 2,
+  });
+}
+
+/**
+ * One view of the Search results page (Requirement 7): the issues the text `state.q` finds, paged and sorted as the list
+ * table asks. Under the issues' key, with the organization in it.
+ */
+export function issueResultsQueryOptions(organizationId: string, state: ListState) {
+  const term = state.q?.trim() ?? '';
+  return queryOptions({
+    queryKey: [...issuesKey, 'search-page', organizationId, { ...state, q: term }] as const,
+    queryFn: ({ signal }) => searchIssues({ ...state, q: term }, signal),
+    enabled: term !== '',
     placeholderData: keepPreviousData,
     retry: (count, error) => !(error instanceof ApiError && error.status >= 400 && error.status < 500) && count < 2,
   });
