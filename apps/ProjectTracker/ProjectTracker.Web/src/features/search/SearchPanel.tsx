@@ -14,6 +14,8 @@ import { Search, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import type { ResolvedScopeDto } from '../../api/types';
 import { iconSize } from '../../theme/tokens';
+import type { IssueDto } from '../../api/issues';
+import { issuePageHref } from '../issues/issueKeys';
 import { implicitRoleParent } from '../scopeAccess/scopeAccessQuery';
 import { handlePlainClick } from '../scopes/scopeHref';
 import { scopeKey } from '../scopes/scopeTree';
@@ -29,11 +31,12 @@ import {
   moveHighlight,
   projectIssuesHref,
   type HighlightKey,
+  type IssueRowInput,
   type ProjectRowInput,
   type SearchRow as Row,
 } from './searchModel';
 import { commonPages, filterPages, searchPages } from './searchPages';
-import { projectSearchQueryOptions, searchDelay } from './searchQueries';
+import { issueSearchQueryOptions, projectSearchQueryOptions, searchDelay } from './searchQueries';
 import { useDebouncedValue } from './useDebouncedValue';
 import { scopeHref } from '../../routing/addresses';
 
@@ -41,12 +44,13 @@ import { scopeHref } from '../../routing/addresses';
 const TEXT = {
   title: 'Search',
   label: 'Search',
-  placeholder: 'Search projects and pages',
+  placeholder: 'Search issues, projects and pages',
   close: 'Close search',
   results: 'Search results',
   none: (text: string) => `No results for "${text}"`,
   count: (n: number) => (n === 1 ? '1 result' : `${n} results`),
   projectsError: 'Could not search projects.',
+  issuesError: 'Could not search issues.',
   tryAgain: 'Try again',
   seeIssues: (text: string) => `See issues matching "${text}"`,
 };
@@ -64,9 +68,15 @@ function projectInput(organization: ResolvedScopeDto, project: { id: string; key
   return href && project.key ? [{ id: project.id, key: project.key, name: project.name, href }] : [];
 }
 
+/** An issue of the results as a row needs it; one with no address is left out. */
+function issueInput(organization: ResolvedScopeDto, issue: IssueDto): IssueRowInput[] {
+  const href = issuePageHref([organization.scope, ...organization.chain], issue.key);
+  return href ? [{ key: issue.key, title: issue.title, projectName: issue.projectName ?? '', href }] : [];
+}
+
 /**
  * Quick search's panel (GU-169, design 7), as Jira's: a combobox over groups of results. Before typing it shows the
- * recent projects and common pages; typing finds projects (by name or key) and the pages the person may open. The
+ * recent projects and common pages; typing finds issues (by key or title), projects (by name or key) and the pages the person may open. The
  * arrow keys, Home and End move through every row, Enter opens the highlighted one, Escape closes.
  */
 export function SearchPanel({ organization, project, onClose }: SearchPanelProps) {
@@ -96,7 +106,12 @@ export function SearchPanel({ organization, project, onClose }: SearchPanelProps
 
   const recentProjects = useRecentProjects(me?.userId, organizationId);
   const projects = useQuery(projectSearchQueryOptions(organizationId, settled));
-  const searching = trimmed !== '' && (trimmed !== settled || projects.isFetching);
+  const issues = useQuery(issueSearchQueryOptions(organizationId, settled));
+  const searching = trimmed !== '' && (trimmed !== settled || projects.isFetching || issues.isFetching);
+
+  // Enter with no row to open, and View all issues: the project's issues with the text (the Search results page comes
+  // with task 6, for the rest of the organization)
+  const fallback = project ? fallbackHref(trimmed, organization, project) : null;
 
   const groups = useMemo(
     () =>
@@ -108,11 +123,14 @@ export function SearchPanel({ organization, project, onClose }: SearchPanelProps
           trimmed !== '' && projects.data
             ? { items: projects.data.items.flatMap((p) => projectInput(organization, p)), total: projects.data.totalRecords }
             : null,
-        issues: null,
-        allIssuesHref: null,
+        issues:
+          trimmed !== '' && issues.data
+            ? { items: issues.data.items.flatMap((i) => issueInput(organization, i)), total: issues.data.totalRecords }
+            : null,
+        allIssuesHref: fallback,
         allProjectsHref: allProjectsHref(trimmed, organization),
       }),
-    [trimmed, recentProjects, pages, projects.data, organization],
+    [trimmed, recentProjects, pages, projects.data, issues.data, organization, fallback],
   );
   const rows = flatRows(groups);
   const found = rows.findIndex((row) => row.id === active);
@@ -125,9 +143,6 @@ export function SearchPanel({ organization, project, onClose }: SearchPanelProps
       document.getElementById(highlighted.id)?.scrollIntoView({ block: 'nearest' });
     }
   }, [highlighted]);
-
-  // Enter with no row to open: the project's issues with the text (the Search results page comes with the issues)
-  const fallback = project ? fallbackHref(trimmed, organization, project) : null;
 
   const go = (href: string) => {
     onClose();
@@ -158,7 +173,8 @@ export function SearchPanel({ organization, project, onClose }: SearchPanelProps
   };
 
   const projectsFailed = trimmed !== '' && projects.isError;
-  const empty = trimmed !== '' && rows.length === 0 && !searching && !projectsFailed;
+  const issuesFailed = trimmed !== '' && issues.isError;
+  const empty = trimmed !== '' && rows.length === 0 && !searching && !projectsFailed && !issuesFailed;
 
   return (
     <Dialog
@@ -222,16 +238,8 @@ export function SearchPanel({ organization, project, onClose }: SearchPanelProps
             </Box>
           ))}
         </Box>
-        {projectsFailed && (
-          <Box role="alert" sx={{ px: 2, py: 1.5, display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Typography variant="body2" sx={{ flex: 1 }}>
-              {TEXT.projectsError}
-            </Typography>
-            <Button size="small" variant="outlined" onClick={() => void projects.refetch()}>
-              {TEXT.tryAgain}
-            </Button>
-          </Box>
-        )}
+        {issuesFailed && <GroupError message={TEXT.issuesError} onRetry={() => void issues.refetch()} />}
+        {projectsFailed && <GroupError message={TEXT.projectsError} onRetry={() => void projects.refetch()} />}
         {empty && (
           <Box sx={{ px: 2, py: 2 }}>
             <Typography variant="body2" color="text.secondary">
@@ -249,5 +257,19 @@ export function SearchPanel({ organization, project, onClose }: SearchPanelProps
         {trimmed !== '' && !searching ? TEXT.count(rows.length) : ''}
       </Box>
     </Dialog>
+  );
+}
+
+/** One group's failure, in its place: what happened and a way to try again; the other groups still show. */
+function GroupError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <Box role="alert" sx={{ px: 2, py: 1.5, display: 'flex', alignItems: 'center', gap: 1 }}>
+      <Typography variant="body2" sx={{ flex: 1 }}>
+        {message}
+      </Typography>
+      <Button size="small" variant="outlined" onClick={onRetry}>
+        {TEXT.tryAgain}
+      </Button>
+    </Box>
   );
 }

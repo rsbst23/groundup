@@ -95,6 +95,15 @@ export async function listIssuesAcross(
   return (await apiFetch<PaginatedData<IssueDto>>(path, { signal })).data;
 }
 
+/**
+ * GET /api/issues with no assignee (GU-169, quick search and the Search results page): a page of the issues of every
+ * project the person may read that the search text `q` finds, newest update first. `WEB-12` finds that issue by the
+ * project's current key, `12` issue 12 of any project, other text the title. The API answers 400 without a text.
+ */
+export async function searchIssues(state: ListState, signal?: AbortSignal, columns?: ListPathFilters): Promise<PaginatedData<IssueDto>> {
+  return (await apiFetch<PaginatedData<IssueDto>>(listPath('/api/issues', state, ISSUE_PAGE_SIZE, columns), { signal })).data;
+}
+
 /** GET /api/issues/{key}: one issue by its key, in any case or with an old project key; it carries the current key. */
 export async function getIssue(key: string, signal?: AbortSignal): Promise<IssueDto> {
   return (await apiFetch<IssueDto>(`/api/issues/${segment(key)}`, { signal })).data;

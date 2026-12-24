@@ -1,7 +1,9 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { ApiError } from '../../api/errors';
+import { searchIssues } from '../../api/issues';
 import { listProjects } from '../../api/projects';
 import { ISSUE_KEY_PATTERN } from '../issues/issueSearch';
+import { issuesKey } from '../issues/issuesQuery';
 import { projectsKey } from '../shell/projectsQuery';
 import { QUICK_SEARCH_DEBOUNCE_MS, SEARCH_LIMIT, SEARCH_STALE_MS } from './searchConstants';
 
@@ -11,6 +13,20 @@ import { QUICK_SEARCH_DEBOUNCE_MS, SEARCH_LIMIT, SEARCH_STALE_MS } from './searc
  */
 export function searchDelay(text: string): number {
   return ISSUE_KEY_PATTERN.test(text.trim()) ? 0 : QUICK_SEARCH_DEBOUNCE_MS;
+}
+
+/** The issues `text` finds in every project the person may read (Requirement 3.2): one small page, newest update first. */
+export function issueSearchQueryOptions(organizationId: string, text: string) {
+  const term = text.trim();
+  return queryOptions({
+    // Under the issues' key, so a create, change or delete of an issue refreshes it; the organization is in the key (Q9)
+    queryKey: [...issuesKey, 'search', organizationId, term] as const,
+    queryFn: ({ signal }) => searchIssues({ page: 1, pageSize: SEARCH_LIMIT, q: term }, signal),
+    enabled: term !== '',
+    staleTime: SEARCH_STALE_MS,
+    placeholderData: keepPreviousData,
+    retry: (count, error) => !(error instanceof ApiError && error.status >= 400 && error.status < 500) && count < 2,
+  });
 }
 
 /** The projects `text` finds in the organization, by name or key (Requirement 3.3): one small page. */

@@ -66,13 +66,13 @@ Branches: `ui/gu-169-quick-search` (PR 1, the backend), then `ui/gu-169-search-p
 
 ## PR 3: the issues group, Enter's fallback and the Search results page
 
-- [ ] 5. The issues call and the group
-  - [ ] 5.1 `api/issues.ts`: `searchIssues(state, signal)` (G3); `issueSearchQueryOptions` under `issuesKey`, with the
+- [x] 5. The issues call and the group
+  - [x] 5.1 `api/issues.ts`: `searchIssues(state, signal)` (G3); `issueSearchQueryOptions` under `issuesKey`, with the
         organization in the key; Vitest
-  - [ ] 5.2 The Issues group in the panel (key, title, project; View all after 5; the debounce of 0 for a key-shaped
+  - [x] 5.2 The Issues group in the panel (key, title, project; View all after 5; the debounce of 0 for a key-shaped
         text); the model's issue rows and View all; Vitest
-  - [ ] 5.3 Enter with no pick and the View all row open the fallback (Requirement 5.3), the Issues View all too; Vitest
-  - [ ] 5.4 All suites green; screenshots with an issue group in both schemes
+  - [x] 5.3 Enter with no pick and the View all row open the fallback (Requirement 5.3), the Issues View all too; Vitest (in a project only for now: the Search results page they go to elsewhere is task 6's, so task 6.1 wires that part)
+  - [x] 5.4 All suites green; screenshots with an issue group in both schemes
 
 - [ ] 6. The Search results page
   - [ ] 6.1 `routes/$org/search.tsx` and `SearchResultsPage` (design section 8): issues columns plus project, paging,
