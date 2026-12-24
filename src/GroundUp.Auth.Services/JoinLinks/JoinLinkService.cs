@@ -144,7 +144,7 @@ internal sealed class JoinLinkService : IJoinLinkService
         return revoked;
     }
 
-    /// <summary>The current tenant, refused for enterprise tenants until GU-69.</summary>
+    /// <summary>The current tenant; enterprise tenants are refused by design (they have no join links, GU-162).</summary>
     private async Task<OperationResult<TenantDto>> GetCurrentStandardTenantAsync(CancellationToken cancellationToken)
     {
         var tenantId = _tenantContext.TenantId;

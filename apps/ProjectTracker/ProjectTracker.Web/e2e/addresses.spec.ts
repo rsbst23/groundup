@@ -132,6 +132,8 @@ test.describe.serial('Part 11: addresses and the shell', () => {
       const tab = await host.context.newPage();
       await tab.goto(`${hostOrigin}/admin/roles`);
       await expect(tab.getByRole('heading', { name: `Roles at ${hostOrganization}` })).toBeVisible();
+      // Its settings menu marks the page there too (GU-166)
+      await expect(tab.getByRole('navigation', { name: 'Organization settings' }).getByRole('link', { name: 'Roles' })).toHaveAttribute('aria-current', 'page');
 
       // A child organization opens on its parent's host; another organization does not
       const child = `E2E Host Child ${runId}`;

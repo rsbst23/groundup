@@ -15,6 +15,9 @@ A real browser (Chromium) clicks through the sample web app against the running 
 | `enterprise.spec.ts` | Part 16: Enterprise organizations (GU-69 part 1): create one with its realm, the first admin's invitation on its host, Resend, Revoke and Invite, a taken slug |
 | `sign-in-keys.spec.ts` | Part 17: Sign-in keys (GU-143): Rotate now, with and without removing the old key at once, a key in the wrong format, importing a key, back to a generated key, a new provisioning key through the repair; a fresh sign-in after each. The specs after it sign in with the rotated keys |
 | `object-security.spec.ts` | Part 20: Object-level security (GU-40): areas, grants inherited down the tree, an admin without a grant, a viewer before and after a grant, the assignee picker, the Area filter |
+| `theme.spec.ts` | The theme (GU-164): Light, Dark and System, kept after a reload |
+| `shell.spec.ts` | The app shell (GU-165): the switcher, the account menu, the developer tools, the sidebar and the project header |
+| `settings-areas.spec.ts` | The settings areas (GU-166): Organization settings and Project settings, only the pages a person may open, collapsed and on a phone |
 
 ## Running them
 
@@ -44,6 +47,6 @@ The dev `.env` may point Keycloak at a real SMTP server (for example Gmail), and
 ## Writing a spec
 
 - One `test.describe.serial` per TESTING.md part: the steps share people and run in order.
-- `support/app.ts` has the helpers: a browser per person (`openBrowser`; a second tab is `person.context.newPage()`, signed in too), sign-up with an organization, sign-in, an organization's address (`organizationPath`), a scope from the sidebar, the organization switcher or the Projects page's search (`enterScope`, `searchAndEnterScope`), a project (`createProject`, returning its address), a role, an invitation accepted, a page from the gear or a project's Project actions (`openArea`), and where the tab is (`expectWhere`: the switcher and the project's breadcrumb).
+- `support/app.ts` has the helpers: a browser per person (`openBrowser`; a second tab is `person.context.newPage()`, signed in too), sign-up with an organization, sign-in, an organization's address (`organizationPath`), a scope from the sidebar, the organization switcher or the Projects page's search (`enterScope`, `searchAndEnterScope`), a project (`createProject`, returning its address), a role, an invitation accepted, a page through its settings area (`openArea`: the gear's Organization settings, or a project's Project actions › Project settings, then the page in the area's menu, GU-166), and where the tab is (`expectWhere`: the switcher, and the project's breadcrumb or, on its settings pages, the Project settings menu).
 - Find elements by role and accessible name (`getByRole`, `getByLabel`), as a person would; avoid CSS classes except for MUI parts with no role (a chip's delete icon).
 - Settings: `E2E_BASE_URL`, `E2E_KEYCLOAK_URL`, `E2E_KEYCLOAK_REALM`, `E2E_KEYCLOAK_ADMIN`, `E2E_KEYCLOAK_ADMIN_PASSWORD`, and for the cleanup `E2E_POSTGRES_CONTAINER`, `E2E_POSTGRES_USER`, `E2E_POSTGRES_DB`.

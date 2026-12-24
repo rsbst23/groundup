@@ -24,9 +24,18 @@ import { CreateJoinLinkDialog } from './CreateJoinLinkDialog';
 import { isActive, joinLinksQueryOptions, useJoinLinkActions } from './joinLinksQuery';
 import { joinUrl, usesText } from './joinUrl';
 import { ShowLinkDialog } from '../../components/ShowLinkDialog';
+import { hasTag, SCOPE_TAG } from '../shell/scopeTags';
+import { useShellScopes } from '../shell/useShellScopes';
 
-/** The current organization's join links: create, regenerate, revoke. */
+/**
+ * The current organization's join links: create, regenerate, revoke. An enterprise organization has none (the API
+ * refuses them by design, GU-162): the page says so and how people join instead, and asks the API nothing.
+ */
 export function JoinLinksPage() {
+  const { organization } = useShellScopes();
+  if (organization && hasTag(organization.scope.tags, SCOPE_TAG.enterprise)) {
+    return <NoJoinLinks organizationName={organization.scope.name} />;
+  }
   return (
     <RequireTenant purpose="manage its join links">
       <RequirePermission permission={PermissionKeys.JoinLinksRead}>
@@ -36,6 +45,19 @@ export function JoinLinksPage() {
   );
 }
 
+function NoJoinLinks({ organizationName }: { organizationName: string }) {
+  return (
+    <Paper sx={{ p: 3 }}>
+      <Typography variant="h5" gutterBottom>
+        Join links for {organizationName}
+      </Typography>
+      <Alert severity="info">
+        Join links are not available in an enterprise organization. People join through an invitation, or by signing in
+        with your company's account.
+      </Alert>
+    </Paper>
+  );
+}
 type Confirming = { kind: 'regenerate' | 'revoke'; link: JoinLinkDto } | null;
 
 

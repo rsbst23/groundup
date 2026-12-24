@@ -353,7 +353,14 @@ test.describe.serial('Part 16B: a company on corp-idp', () => {
     await admin.getByRole('banner').getByRole('button', { name: 'Administration' }).click();
     await admin.getByRole('menuitem', { name: 'Organization settings' }).click();
     await expect(admin).toHaveURL(`${host}/admin/sign-in`);
-    await expect(admin.getByRole('navigation', { name: 'Organization settings' }).getByRole('link', { name: 'Sign-in' })).toHaveAttribute('aria-current', 'page');
+    const settingsMenu = admin.getByRole('navigation', { name: 'Organization settings' });
+    await expect(settingsMenu.getByRole('link', { name: 'Sign-in' })).toHaveAttribute('aria-current', 'page');
+    // GU-162: an enterprise organization has no join links; by its address, the page says so and how people join
+    await expect(settingsMenu.getByRole('link', { name: 'Invitations' })).toBeVisible();
+    await expect(settingsMenu.getByRole('link', { name: 'Join links' })).toHaveCount(0);
+    await admin.goto(`${host}/admin/join-links`);
+    await expect(admin.getByText('Join links are not available in an enterprise organization.', { exact: false })).toBeVisible();
+    await admin.goto(`${host}/admin/sign-in`);
     await admin.getByRole('textbox', { name: 'Company sign-in' }).fill(CORP_ALIAS);
     await admin.getByRole('button', { name: 'Save' }).click();
     await expect(admin.getByText(/^Saved\./)).toBeVisible();

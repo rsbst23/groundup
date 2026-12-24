@@ -35,14 +35,14 @@ Branch: `ui/gu-166-settings-areas` (PR 1), then `ui/gu-166-system-personal` from
         a disabled item change to the menus (absent instead of disabled, Q2)
   - [x] 2.7 All suites green; a look in light and dark, wide, collapsed and phone
 
-- [ ] 3. GU-162, the new e2e and the docs
-  - [ ] 3.1 `JoinLinksPage` in an enterprise organization: the information panel, no join-link request (design §12)
-  - [ ] 3.2 `JoinLinkService.cs`: the stale comment (no behavior change; .NET build and the auth unit tests)
-  - [ ] 3.3 `e2e/settings-areas.spec.ts` (design §13, PR 1 part): Tenant Admin's groups in order and Back; a role's
+- [x] 3. GU-162, the new e2e and the docs
+  - [x] 3.1 `JoinLinksPage` in an enterprise organization: the information panel, no join-link request (design §12)
+  - [x] 3.2 `JoinLinkService.cs`: the stale comment (no behavior change; .NET build and the auth unit tests)
+  - [x] 3.3 `e2e/settings-areas.spec.ts` (design §13, PR 1 part): Tenant Admin's groups in order and Back; a role's
         page selects Roles; a member with only some permissions; Ada in Acme (no Join links, the page's message);
         Project settings from the header and the sidebar; collapsed and phone; an organization's own host
-  - [ ] 3.4 `TESTING.md` and `e2e/README.md` for the organization and project steps (G1)
-  - [ ] 3.5 All suites green; screenshots of Organization settings and Project settings in both schemes, wide,
+  - [x] 3.4 `TESTING.md` and `e2e/README.md` for the organization and project steps (G1)
+  - [x] 3.5 All suites green; screenshots of Organization settings and Project settings in both schemes, wide,
         collapsed and phone
   - **Stop: Rob reviews. Open PR 1.**
 
