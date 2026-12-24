@@ -187,6 +187,24 @@ export async function createProject(page: Page, organization: string, name: stri
 }
 
 /** An organization's address prefix (`/{slug}`), from the signed-in person's list of organizations. */
+/** The top bar's Search control (GU-169): the box, or below 1100px an icon, both named Search. */
+export function searchControl(page: Page): Locator {
+  return page.getByRole('banner').getByRole('button', { name: 'Search', exact: true });
+}
+
+/** Quick search's panel (GU-169). */
+export function searchPanel(page: Page): Locator {
+  return page.getByRole('dialog', { name: 'Search' });
+}
+
+/** Opens quick search from the top bar and returns its panel, with the cursor in its input. */
+export async function openSearch(page: Page): Promise<Locator> {
+  await searchControl(page).click();
+  const panel = searchPanel(page);
+  await expect(panel.getByRole('combobox', { name: 'Search' })).toBeFocused();
+  return panel;
+}
+
 export async function organizationPath(page: Page, name: string): Promise<string> {
   const tenants = (await (await page.request.get('/auth/me/tenants')).json()) as { name: string; slug: string }[];
   const tenant = tenants.find((t) => t.name === name);

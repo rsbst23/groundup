@@ -56,13 +56,13 @@ Branches: `ui/gu-169-quick-search` (PR 1, the backend), then `ui/gu-169-search-p
   - [x] 3.6 All suites green, including the full e2e (G5); screenshots in both schemes: wide with the panel open (before
         typing and with results), collapsed to the icon, and a phone (G12)
 
-- [ ] 4. e2e and docs for PR 2
-  - [ ] 4.1 `e2e/support/app.ts`: `openSearch(page)` and a helper to type and wait for the results
-  - [ ] 4.2 `e2e/quick-search.spec.ts` (PR 2 part): open by click, `/` and Ctrl K; `/` typed in a field is typed; Ctrl K
+- [x] 4. e2e and docs for PR 2
+  - [x] 4.1 `e2e/support/app.ts`: `openSearch(page)` and a helper to type and wait for the results
+  - [x] 4.2 `e2e/quick-search.spec.ts` (PR 2 part): open by click, `/` and Ctrl K; `/` typed in a field is typed; Ctrl K
         from a field; a project by name and by key; a page (and not one the person may not open); recent projects
         before typing; arrows, Enter and Escape; the focus goes back; no search on System pages; the phone width
-  - [ ] 4.3 `TESTING.md` and `e2e/README.md` (G9); `BUILD_PHASES.md` note
-  - [ ] 4.4 All suites green
+  - [x] 4.3 `TESTING.md` and `e2e/README.md` (G9); `BUILD_PHASES.md` note
+  - [x] 4.4 All suites green
 
 ## PR 3: the issues group, Enter's fallback and the Search results page
 
