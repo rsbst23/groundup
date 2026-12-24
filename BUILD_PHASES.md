@@ -1096,12 +1096,15 @@ Give Project Tracker a modern look and Jira's organization of things, and make t
 ### Stories
 | Story | What | State |
 |---|---|---|
-| GU-164 | Foundation: the theme (light and dark, no flash on load), Inter, Lucide, the design rules | PR 1 merged (#171); PR 2 icons and rules |
+| GU-164 | Foundation: the theme (light and dark, no flash on load), Inter, Lucide, the design rules | Done (#171, #172) |
 | GU-165 | App shell: top bar, sidebar, the gear and the account menu, the project header and tabs, the developer panel | |
 | GU-166 | Settings areas: Organization, Project, System administration, Personal (with GU-162) | |
 | GU-167 | Signed out and first run: Keycloak's sign-in in our theme, a small `/sign-in`, Create your organization, Profile and sessions | |
 | GU-168 | Pages: lists, the issue page, For you, Recent, Starred, dialogs and forms | |
 | GU-169 | Quick search: issues, projects and pages from the top bar (`/` and Ctrl K) | |
+| GU-122 | Recent and Starred: the sidebar's pages and the star buttons | |
+
+Order: GU-164, GU-165, GU-166, GU-169, GU-122, GU-167, GU-168.
 ### Success Criteria
 - [ ] Every page in the new design, in light and dark, with WCAG AA contrast
 - [ ] Navigation as in `.kiro/specs/ui-modernization/README.md`; addresses unchanged

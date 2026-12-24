@@ -120,3 +120,7 @@ Every page keeps its address, so links and bookmarks keep working: `/acme/projec
 4. **Signed out and first run (GU-167):** the sign-in page, Create your organization, the invitation and join pages.
 5. **Pages (GU-168):** lists, the issue page, For you, Recent and Starred, dialogs and forms.
 6. **Quick search (GU-169):** the top bar's search, with `/` and Ctrl K.
+7. **Recent and Starred (GU-122):** the sidebar's Recent and Starred pages and the star buttons (joined the epic,
+   2026-12-24).
+
+Order: GU-164 (done), GU-165, GU-166, GU-169, GU-122, GU-167, GU-168.
