@@ -10,6 +10,7 @@ import { lazy, Suspense } from 'react';
 import { scopeHref } from '../../routing/addresses';
 import { iconSize } from '../../theme/tokens';
 import { handlePlainClick } from '../scopes/scopeHref';
+import { QuickSearch } from '../search/QuickSearch';
 import { AccountMenu } from './AccountMenu';
 import { GearMenu } from './GearMenu';
 import { OrganizationSwitcher } from './OrganizationSwitcher';
@@ -50,6 +51,7 @@ export function TopBar({ onCreate, sidebar }: TopBarProps) {
         Project Tracker
       </Link>
       <OrganizationSwitcher />
+      <QuickSearch />
       {organization ? (
         <Button variant="contained" size="small" startIcon={<Plus size={iconSize.inline} />} onClick={onCreate} sx={{ ml: 1 }}>
           Create

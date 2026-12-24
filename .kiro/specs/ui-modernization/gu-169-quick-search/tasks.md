@@ -40,20 +40,20 @@ Branches: `ui/gu-169-quick-search` (PR 1, the backend), then `ui/gu-169-search-p
         and its Vitest (the organization is in every key); `useDebouncedValue`
   - [x] 2.5 `tsc`, `eslint`, Vitest green (no UI change yet)
 
-- [ ] 3. The control, the panel and the keys
-  - [ ] 3.1 `useQuickSearch(enabled)`: the window listener (capture phase), open and close, focus back
-  - [ ] 3.2 `SearchBox` in `TopBar` (box wide, icon below 1100px), shown only in an organization (Q7)
-  - [ ] 3.3 `SearchPanel` and `SearchRow` (design section 7): combobox and listbox roles, groups, highlight, the live
+- [x] 3. The control, the panel and the keys
+  - [x] 3.1 `useQuickSearch(enabled)`: the window listener (capture phase), open and close, focus back
+  - [x] 3.2 `SearchBox` in `TopBar` (box wide, icon below 1100px), shown only in an organization (Q7)
+  - [x] 3.3 `SearchPanel` and `SearchRow` (design section 7): combobox and listbox roles, groups, highlight, the live
         region, loading, per-group error, empty state, phone full screen with **Close search**; Recent and Pages before
         typing, Projects and Pages after (G7); Enter and the fallback with the **Search results** page not there yet:
         inside a project it opens the project's issues with `q`, elsewhere View all rows and the fallback are not shown
         until PR 3
-  - [ ] 3.4 The Projects page reads `q` from the address (`routes/$org/projects.index.tsx`, `ProjectsPage`), and View all
+  - [x] 3.4 The Projects page reads `q` from the address (`routes/$org/projects.index.tsx`, `ProjectsPage`), and View all
         projects uses it (G2)
-  - [ ] 3.5 Component behavior (roles and names, arrows, Enter, Escape, an error in one group, empty result): Vitest runs in
+  - [x] 3.5 Component behavior (roles and names, arrows, Enter, Escape, an error in one group, empty result): Vitest runs in
         `node` with no Testing Library or jsdom (G13), so it is covered by the e2e spec in task 4 and by the pure model tests; no
         package is added
-  - [ ] 3.6 All suites green, including the full e2e (G5); screenshots in both schemes: wide with the panel open (before
+  - [x] 3.6 All suites green, including the full e2e (G5); screenshots in both schemes: wide with the panel open (before
         typing and with results), collapsed to the icon, and a phone (G12)
 
 - [ ] 4. e2e and docs for PR 2

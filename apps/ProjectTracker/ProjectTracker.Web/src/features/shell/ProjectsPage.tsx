@@ -26,11 +26,11 @@ const PAGE_SIZE = 50;
  * name or key, with their access level, and Create project. The sidebar's View all and the gear's
  * Projects open it.
  */
-export function ProjectsPage({ organization }: { organization: ResolvedScopeDto }) {
+export function ProjectsPage({ organization, initialSearch = '' }: { organization: ResolvedScopeDto; initialSearch?: string }) {
   const router = useRouter();
   const chain = [organization.scope, ...organization.chain];
-  const [search, setSearch] = useState('');
-  const [term, setTerm] = useState('');
+  const [search, setSearch] = useState(initialSearch);
+  const [term, setTerm] = useState(initialSearch);
   const debounced = useDebouncedCallback((value: string) => setTerm(value), SEARCH_DEBOUNCE_MS);
   const projects = useInfiniteQuery({
     queryKey: [...projectsKey, organization.scope.scopeId, 'list', term] as const,
