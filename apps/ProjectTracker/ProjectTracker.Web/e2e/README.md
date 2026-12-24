@@ -17,7 +17,7 @@ A real browser (Chromium) clicks through the sample web app against the running 
 | `object-security.spec.ts` | Part 20: Object-level security (GU-40): areas, grants inherited down the tree, an admin without a grant, a viewer before and after a grant, the assignee picker, the Area filter |
 | `theme.spec.ts` | The theme (GU-164): Light, Dark and System, kept after a reload |
 | `shell.spec.ts` | The app shell (GU-165): the switcher, the account menu, the developer tools, the sidebar and the project header |
-| `settings-areas.spec.ts` | The settings areas (GU-166): Organization settings and Project settings, only the pages a person may open, collapsed and on a phone |
+| `settings-areas.spec.ts` | The settings areas (GU-166): Organization settings, Project settings, System administration and Personal settings; only the pages a person may open; collapsed and on a phone; the developer tools' Session tab |
 
 ## Running them
 

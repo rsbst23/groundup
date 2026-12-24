@@ -19,13 +19,13 @@ import { handlePlainClick } from '../scopes/scopeHref';
 import { scopeKey } from '../scopes/scopeTree';
 import { sessionQueryOptions, useSession } from '../session/sessionQuery';
 import { lastOrganization } from './lastOrganization';
-import { organizationArea, projectArea, systemArea, type SettingsArea } from './settingsAreas';
+import { organizationArea, personalArea, projectArea, systemArea, type SettingsArea } from './settingsAreas';
 import { SidebarLink } from './Sidebar';
 
 interface SettingsMenuProps {
-  /** The area: an organization's settings, a project's (with `project`), or System administration. */
-  kind: 'organization' | 'project' | 'system';
-  /** The organization of an organization's or a project's settings; null in System administration. */
+  /** The area: an organization's settings, a project's (with `project`), System administration or Personal settings. */
+  kind: 'organization' | 'project' | 'system' | 'personal';
+  /** The organization of an organization's or a project's settings; null in System administration and Personal settings. */
   organization: ResolvedScopeDto | null;
   project: ResolvedScopeDto | null;
   /** Icons only, with the labels in tooltips (the sidebar's collapsed state). */
@@ -51,6 +51,9 @@ function useArea(kind: SettingsMenuProps['kind'], organization: ResolvedScopeDto
     ...sessionQueryOptions(organization ? scopeKey(organization.scope) : null),
     enabled: kind === 'organization' && organization !== null && me !== null,
   });
+  if (kind === 'personal') {
+    return { title: 'Personal settings', subtitle: me?.displayName ?? me?.email ?? null, area: me ? personalArea() : null, back: { label: 'Back to your work', href: lastOrganization() } };
+  }
   if (kind === 'system' || !organization) {
     // System Admins hold every permission at System; Back to the organization the tab was last in (design §8)
     return { title: 'System administration', subtitle: null, area: me ? systemArea(me) : null, back: { label: 'Back to your work', href: lastOrganization() } };

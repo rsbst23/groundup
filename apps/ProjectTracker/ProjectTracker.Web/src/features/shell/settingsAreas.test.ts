@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MeDto } from '../../api/types';
 import { safeHref } from './lastOrganization';
-import { areaForRoute, firstPage, isOrganizationAdmin, organizationArea, projectArea, selects, systemArea, type SettingsArea } from './settingsAreas';
+import { areaForRoute, firstPage, isOrganizationAdmin, organizationArea, personalArea, projectArea, selects, systemArea, type SettingsArea } from './settingsAreas';
 
 const system = { levelKey: 'system', scopeId: 's', name: 'System', key: null };
 const acme = { levelKey: 'tenant', scopeId: 'a', name: 'Acme', key: 'acme' };
@@ -169,5 +169,13 @@ describe('Back to your work (GU-166)', () => {
     expect(safeHref('https://evil.example/for-you')).toBeNull();
     expect(safeHref('//evil.example/for-you')).toBeNull();
     expect(safeHref('acme/for-you')).toBeNull();
+  });
+});
+
+describe('Personal settings (GU-166)', () => {
+  it('one page, Profile, at the Session page', () => {
+    const area = personalArea();
+    expect(outline(area)).toEqual(['-: Profile']);
+    expect(firstPage(area)).toBe('/session');
   });
 });

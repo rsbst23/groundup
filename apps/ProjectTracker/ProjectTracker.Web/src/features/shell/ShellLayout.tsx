@@ -7,6 +7,7 @@ import { TenantPickerDialog } from '../../components/TenantPickerDialog';
 import { CreateIssueDialog } from '../issues/CreateIssueDialog';
 import { scopeHref } from '../../routing/addresses';
 import { rememberOrganization } from './lastOrganization';
+import { useSession } from '../session/sessionQuery';
 import { ProjectHeader } from './ProjectHeader';
 import { SettingsMenu } from './SettingsMenu';
 import { Sidebar } from './Sidebar';
@@ -25,10 +26,15 @@ export function ShellLayout({ children }: { children: ReactNode }) {
   const [creating, setCreating] = useState(false);
   const { organization, project } = useShellScopes();
   const area = useSettingsArea();
-  // The area's menu where there is one (an organization's or a project's needs its organization); Personal settings
-  // gets its menu in task 5
+  const { me } = useSession();
+  // The area's menu where there is one: an organization's or a project's needs its organization, Personal settings a
+  // signed-in person (signed out, the Session page is the sign-in)
   const settings =
-    area === 'system' ? 'system' : organization && (area === 'organization' || (area === 'project' && project)) ? area : null;
+    area === 'system' || (area === 'personal' && me)
+      ? area
+      : organization && (area === 'organization' || (area === 'project' && project))
+        ? area
+        : null;
   const hasSidebar = organization !== null || settings !== null;
   // Back to your work, from System administration (design §8): the organization this tab was last in
   const forYou = organization ? scopeHref(organization.scope, organization.chain, 'for-you') : null;

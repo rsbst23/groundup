@@ -14,6 +14,7 @@ import {
   ScrollText,
   SlidersHorizontal,
   UserCheck,
+  UserRound,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -144,6 +145,11 @@ const SYSTEM_SCOPE: ScopeItemDto = { levelKey: 'system', scopeId: '', name: 'Sys
 export function systemArea(me: MeDto | null): SettingsArea {
   const area = build('System administration', systemGroups, SYSTEM_SCOPE, [], me);
   return me?.isSystemAdmin ? { ...area, subtitle: null } : { ...area, subtitle: null, groups: [] };
+}
+
+/** Personal settings (Requirement 5): one page, Profile, at the Session page's address. */
+export function personalArea(): SettingsArea {
+  return { title: 'Personal settings', subtitle: null, groups: [{ title: null, entries: [{ label: 'Profile', href: '/session', icon: UserRound }] }] };
 }
 
 /** Organization settings, from the person's permissions in the organization. */

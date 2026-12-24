@@ -1097,8 +1097,8 @@ Give Project Tracker a modern look and Jira's organization of things, and make t
 | Story | What | State |
 |---|---|---|
 | GU-164 | Foundation: the theme (light and dark, no flash on load), Inter, Lucide, the design rules | Done (#171, #172) |
-| GU-165 | App shell: top bar, sidebar, the gear and the account menu, the project header and tabs, the developer panel | |
-| GU-166 | Settings areas: Organization, Project, System administration, Personal (with GU-162) | |
+| GU-165 | App shell: top bar, sidebar, the gear and the account menu, the project header and tabs, the developer panel | Done (#173, #174) |
+| GU-166 | Settings areas: Organization, Project, System administration, Personal (with GU-162); the gear has three entries. Renaming an organization (a General page) is GU-170, the demo scripts GU-171 | In review (2 PRs) |
 | GU-167 | Signed out and first run: Keycloak's sign-in in our theme, a small `/sign-in`, Create your organization, Profile and sessions | |
 | GU-168 | Pages: lists, the issue page, For you, Recent, Starred, dialogs and forms | |
 | GU-169 | Quick search: issues, projects and pages from the top bar (`/` and Ctrl K) | |

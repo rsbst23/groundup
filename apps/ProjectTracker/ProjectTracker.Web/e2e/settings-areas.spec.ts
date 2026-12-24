@@ -131,6 +131,29 @@ test.describe.serial('Settings areas', () => {
     await page.setViewportSize({ width: 1280, height: 720 });
   });
 
+  test('Personal settings: Profile, Back to your work, and the token details in the developer tools', async () => {
+    const { page } = admin;
+    await page.goto(`${orgPath}/for-you`);
+    await page.getByRole('banner').getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByRole('menu', { name: 'Settings', exact: true }).getByRole('menuitem', { name: 'Personal settings' }).click();
+    await expect(page).toHaveURL(/\/session$/);
+    const menu = page.getByRole('navigation', { name: 'Personal settings' });
+    await expect(menu.getByRole('link', { name: 'Profile' })).toHaveAttribute('aria-current', 'page');
+    const main = page.getByRole('main');
+    await expect(main.getByRole('heading', { name: 'Profile' })).toBeVisible();
+    await expect(main.getByRole('row', { name: /^Email/ })).toContainText(admin.user.email);
+    // The token's details are for developers: not on Profile, in the developer tools' Session tab
+    await expect(main.getByRole('row', { name: /^User id/ })).toHaveCount(0);
+    await page.getByRole('banner').getByRole('button', { name: 'Developer tools' }).click();
+    const tools = page.getByRole('dialog', { name: 'Developer tools' });
+    await tools.getByRole('tab', { name: 'Session' }).click();
+    await expect(tools.getByRole('row', { name: /^User id/ })).toBeVisible();
+    await expect(tools.getByRole('button', { name: 'Refresh token' })).toBeVisible();
+    await tools.getByRole('button', { name: 'Close developer tools' }).click();
+    // Back to the organization this tab was in
+    await menu.getByRole('link', { name: 'Back to your work' }).click();
+    await expect(page).toHaveURL(new RegExp(`${escape(orgPath)}/for-you$`));
+  });
   test('System administration: the band, its groups, and Back to your work only once the tab was in an organization', async ({ browser }) => {
     const sammy = await openBrowser(browser, sam);
     try {

@@ -78,7 +78,9 @@ Every part starts with a **Prerequisites** block: the least state it needs and t
 ### Words used
 
 - **Top bar:** the sidebar toggle (also Ctrl [), **Project Tracker** (to the organization's **For you** page), the **organization switcher** (`Organization: My Test Org`, or `System`: your organizations, **Create an organization**, and **System** for System Admins), **Create** (a new issue, GU-92; disabled outside an organization), then the **developer tools** button (development only), the gear and the **account menu**.
-- **Gear** (**Administration**): **Organization settings** (for people who may open one of its pages that needs a permission, GU-166), and the **System** pages for System Admins (**Members**, **Roles**, **Policies**, **Settings**, **Settings definitions**, **Organizations**, **Sign-in keys**).
+- **Gear** (**Settings**, as Jira's): **Personal settings** (everyone signed in), **Organization settings** (in an organization, for people who may open one of its pages that needs a permission, GU-166), and **System administration** (System Admins).
+- **System administration:** System's settings area, marked by an amber band, with **Back to your work** (the organization this tab was last in, when there is one): **Organizations**; **People and access** (**Members**, **Roles**, **Policies**); **Configuration** (**Settings**, **Setting definitions**, **Sign-in keys**); **Activity** (**Audit log**, **Events**).
+- **Personal settings:** one page, **Profile** (the Session page, `/session`): your name and email, this tab's scope and your **Default scope** with **Make this my default**; below it your organizations, **Create an organization** and the sign-out buttons.
 - **Organization settings:** a settings area, as Jira's. Its menu takes the sidebar's place, with **Back to {organization}** at the top and the pages in groups: **Organization** (**Sign-in** in an enterprise organization, **Projects**), **People** (**Members**, **Invitations**, **Join links** in a standard organization, **Access** in a child organization), **Access control** (**Roles**, **Policies**), **Configuration** (**Settings**), **Activity** (**Audit log**, **Events**). Only the pages you may open are listed; a page opened by its address that you may not open says which permission it needs.
 - **Account menu** (your initials): who is signed in, **Profile and sessions** (the Session page), **Theme** (Light, Dark, System), **Sign out** (this app and Keycloak). Signed out, the top bar shows **Sign in** instead.
 - **Sidebar:** work in the organization: **For you**, **Recent** and **Starred** (placeholders), and **Projects**: the projects you opened last, **+** (create a project), **•••** (**View all projects**), and a **•••** on each project with **Project settings** for those who may change it.
@@ -143,7 +145,7 @@ docker compose -p groundup down -v
 1. Click **Sign in** in the top bar and sign in at Keycloak. Its address has only `client_id` and `request_uri`: the app sent the rest of the sign-in to Keycloak first (PAR, Part 17.2), including the address to come back to, the web app's host (`http://localhost:5173/auth/callback`).
 2. **Expected:** you are back in the app. If you belong to several organizations, the **Choose an organization** dialog is open; pick one.
 3. Without the app (Swagger on port 5173, `POST /auth/login` with no `returnUrl`, open `redirectUrl`), the sign-in ends on the callback's JSON instead, as for API clients.
-4. Account menu › **Profile and sessions**. **Expected:** your email, the current organization (or none if you have several and have not chosen one), your roles, and "Token expires in m:ss" counting down.
+4. Account menu › **Profile and sessions**. **Expected:** **Profile** with your email. Developer tools › **Session**: the current organization (or none if you have several and have not chosen one), your roles, and "Token expires … (in m:ss)" counting down.
 
 ### 1.4 The developer tools' Requests
 1. Open the developer tools (the top bar's button with the request count), **Requests**. **Expected:** `GET /auth/me` and `GET /auth/me/tenants` with status 200 and durations. Select one to see its headers and bodies.
@@ -215,9 +217,9 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 - **Starting mid-part:** 3.1 to 3.9 build on each other; run them in order. 3.10 alone needs only S1 (any founder, signed in with a password).
 
 **Where things are:**
-- **Session page:** sign-in and sign-up when signed out; session details, **Refresh token**, your organizations (**Switch**, **Leave**), **Create an organization**, and the two sign-out buttons when signed in.
+- **Session page:** sign-in and sign-up when signed out; **Profile**, your organizations (**Switch**, **Leave**), **Create an organization**, and the two sign-out buttons when signed in.
 - **Top bar:** **Sign in** when signed out; the account menu's **Sign out** (everywhere: the app and Keycloak) and **Session** when signed in.
-- **Session details** (on the Session page): who you are, the current organization, roles, the token countdown. The top bar shows the organization the tab is in; the organization switcher lists the others.
+- **Session details** (developer tools › **Session**, GU-166): your user id, the current organization, roles, the token's times and countdown, and **Refresh token**. The top bar shows the organization the tab is in; the organization switcher lists the others.
 - **Organization picker:** a dialog that opens on its own after a sign-in that needs a choice.
 
 | Part | What it tests | You end as |
@@ -281,7 +283,7 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 2. Click **Switch to it**. **Expected:** current tenant **Tenantless Org**, role **TenantAdmin**; **Diagnostics** › **Call a tenant endpoint** succeeds.
 
 ### 3.10 Forced sign-in and the session times (Alice)
-1. Account menu › **Sign out**, **Sign in** as Alice with the password, and choose **My Test Org** if asked. On **Session**, note **Signed in at** and **Token expires**.
+1. Account menu › **Sign out**, **Sign in** as Alice with the password, and choose **My Test Org** if asked. In Session details, note **Signed in at** and **Token expires**.
 2. Wait 2 minutes. On **Session**, click **Sign out of this app** (Keycloak keeps its session), then **Sign in**. **Expected:** no Keycloak form (single sign-on), and **Signed in at** is the **same** time as in step 1; **Token issued** is later.
 3. **Refresh token**. **Expected:** **Token issued** and **Token expires** move forward; **Signed in at** does not.
 4. **Sign out of this app**, then **Sign in and ask for my password**. **Expected:** Keycloak shows the form; afterwards **Signed in at** is now.
@@ -520,7 +522,7 @@ Click Bob's row. **Expected:** a panel on the right: status, **Roles here** with
    ```powershell
    .\scripts\dev-add-child-org.ps1 -Parent 'My Test Org' -Name 'My Test Org West'
    ```
-   It prints the child's slug with a random suffix (`my-test-org-west-2cf0c6`) on a line `Slug: …`. If PowerShell shows only a psql NOTICE as an error, the child was still added: read the slug from Sam's gear › System › **Organizations**.
+   It prints the child's slug with a random suffix (`my-test-org-west-2cf0c6`) on a line `Slug: …`. If PowerShell shows only a psql NOTICE as an error, the child was still added: read the slug from Sam's gear › **System administration** › **Organizations**.
 2. As Alice, open `/{the child's slug}/for-you`. **Expected:** the switcher `My Test Org West`. A child organization has its own address; Alice is not a member, so she opens it by its address.
 3. Gear › **Roles**: Member, Defined in **My Test Org** (a child organization inherits roles, so Alice, Tenant Admin above, may manage it). Gear › **Members**: the page opens (nobody is a member yet). Organization settings also has **Access** here, under **People** (Part 10).
 
@@ -528,7 +530,7 @@ Click Bob's row. **Expected:** a panel on the right: status, **Roles here** with
 In My Test Org, type `Case` in the sidebar's **Find a project**. **Expected:** after a moment only `Case A`; clicking it opens its Issues page. Its key (`CA`) finds it too.
 
 ### 7.11 System members (Sam)
-1. Sign in as Sam and open http://localhost:5173/. **Expected:** `/system/admin/members`, the switcher `System`, and the gear's **System** section.
+1. Sign in as Sam and open http://localhost:5173/. **Expected:** `/system/admin/members`, the switcher `System`, and the gear's **System administration**.
 2. **System members** lists Sam with **System Admin**. **Remove** on Sam and confirm. **Expected:** **409 LAST_SUPERADMIN** (the last System Admin stays).
 3. Add `robertsbeck1979+bob@gmail.com` (Bob) by email. **Expected:** Bob listed with no System roles; **+ Role** offers the System roles (from the System scope). **Remove** Bob. **Expected:** gone; his organization memberships stay.
 
@@ -601,17 +603,17 @@ Every page that works in a scope has the scope in its address (Words used, **Add
 4. **Setting and clearing are separate rights (GU-118).** As Alice, add `settings.below.update` to the Settings reader policy and **Save**. As Bob, reload Count at My Test Org. **Expected:** Case A and Case B show **Set** or **Change**, and no **Clear**. Add `settings.below.delete` too. **Expected:** **Clear** appears on Case A (it has a value). Neither key lets Bob read more than before: `update` and `delete` do not imply `read`.
 
 ### 9.5 A value at System (Sam)
-1. As Sam, gear › System › **Settings** › **Text** (`/system/admin/settings/demo.text`). Enter `Hello from System`, **Save**. **Expected:** **Clear** appears; every tenant below inherits it.
+1. As Sam, gear › **System administration** › **Settings** › **Text** (`/system/admin/settings/demo.text`). Enter `Hello from System`, **Save**. **Expected:** **Clear** appears; every tenant below inherits it.
 2. As Alice, in My Test Org, gear › **Settings** › **Text**. **Expected:** "Inherits Hello from System from System".
 3. As Sam, enter `Hello 2`, **Save**. **Expected:** 400 "Letters and spaces only." (the setting's pattern, checked by the server). **Clear**. **Expected:** "Inherits hello from the default".
 4. **Secret** (`demo.api-key`): the stored value is never sent to the browser; the field is "New API key" and starts empty. **Locked** (`demo.locked`) is read-only: no field anywhere.
 
-### 9.6 Settings definitions (Sam and Alice)
-1. As Sam, gear › System › **Settings definitions** (`/system/admin/settings-definitions`). **Expected:** tabs **Definitions** (every setting, hidden ones too, with type, group, levels and flags), **Groups** and **Levels** (System, Tenant, Project; read-only, the application registers them in code).
+### 9.6 Setting definitions (Sam and Alice)
+1. As Sam, gear › **System administration** › **Setting definitions** (`/system/admin/settings-definitions`). **Expected:** tabs **Definitions** (every setting, hidden ones too, with type, group, levels and flags), **Groups** and **Levels** (System, Tenant, Project; read-only, the application registers them in code).
 2. **Groups** › **New group**: key `colors`, name `Colors`, **Create**. **Expected:** the group in the list.
 3. **Definitions** › **New setting**: key `demo.favorite`, name `Favorite`, group Colors; **Add option** twice: `red`, `blue`; keep the three levels; **Create**. **Expected:** the setting in the list with group Colors and its three levels. **Create** stays disabled while the key or the name is missing or a field is invalid (an option value twice, a minimum length above the maximum, a bad pattern).
 4. **New setting** with the key `demo.favorite` again. **Expected:** "Could not save the setting", HTTP 400 "A setting definition with key 'demo.favorite' already exists"; **Cancel**.
-5. As Alice, gear › **Settings**: search `favorite`. **Expected:** Favorite in group Colors, with no value. Her gear has no System section; opening `/system/admin/settings-definitions` offers **Sign in as a System Admin** (she is not one, so that sign-in would end in `SYSTEM_ADMIN_REQUIRED`).
+5. As Alice, gear › **Settings**: search `favorite`. **Expected:** Favorite in group Colors, with no value. Her gear has no System administration; opening `/system/admin/settings-definitions` offers **Sign in as a System Admin** (she is not one, so that sign-in would end in `SYSTEM_ADMIN_REQUIRED`).
 6. As Sam, **Delete** Favorite (the dialog says its values at every scope go too), then **Groups** › **Delete** Colors (its settings would stay, in no group). **Expected:** both gone.
 
 ---
@@ -958,7 +960,7 @@ An enterprise organization is for a company that manages its own accounts in its
 - **Setup:** S0, and:
   - **`corp-idp`:** http://localhost:8080/realms/corp-idp answers with a small JSON document. If it says "Realm does not exist": ⏸ ask the person to run, from `apps/ProjectTracker`, `docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d keycloak`, wait a minute, and check again.
   - **Olive:** on http://localhost:5173/session, **Sign in and ask for my password** as Olive. If Keycloak says "Invalid username or password": ⏸ ask the person to run `.\scripts\dev-setup.ps1` (it creates Olive with a verified email), then try again. Stay signed in as Olive.
-  - **Self-service:** signed in as Olive, the Session page has a panel **Create an enterprise organization**. If it does not, the deployment lets only System Admins create them: sign in as Sam, gear › System **Settings**, search `enterprise`, set **Who May Create Enterprise Organizations** at System to `verified-users`, sign out, and sign in as Olive again.
+  - **Self-service:** signed in as Olive, the Session page has a panel **Create an enterprise organization**. If it does not, the deployment lets only System Admins create them: sign in as Sam, gear › **System administration** › **Settings**, search `enterprise`, set **Who May Create Enterprise Organizations** at System to `verified-users`, sign out, and sign in as Olive again.
 - **Data:** none. **A new name each run:** the organization is `Acme ` followed by the current local date and time as `MMddHHmm` (on December 20 at 15:30, `Acme 12201530`); its suggested slug is `acme-12201530` and its address `http://acme-12201530.localhost:5173`. Below, `{Acme}`, `{slug}` and `{host}` stand for these. If **Create** says "An organization already uses this slug.", wait a minute and use the new time.
 - **Starting mid-part:** the steps are one story; each needs the ones before it. When a run stops halfway, start again at 16.1 with a new name: the half-finished organization stays (see What it leaves behind).
 
@@ -977,7 +979,7 @@ An enterprise organization is for a company that manages its own accounts in its
 3. **Password** and **Confirm password** `Corp123!Corp`, **Email** `robertsbeck1979+acme-admin@gmail.com` (Keycloak fills only the username), **First name** `Ada`, **Last name** `Admin`, **Register**.
 4. **Expected:** Keycloak wants to check the email: either "We are sorry… Failed to send email, please try again later." (the dev Keycloak sends real email, and the organization's realm cannot: see Troubleshooting) or **Email verification** (it sent one to Mailpit). Either way, verify it as the Keycloak admin instead, in a new tab: http://localhost:8080/admin/master/console (`admin` / `admin`), the realm list (top left) › `{Acme}` › **Users** › `robertsbeck1979+acme-admin@gmail.com` › **Details**: turn **Email verified** on, clear **Required user actions** (the × in the field), **Save**. **Expected:** "The user has been saved".
 5. Back in the first tab, reload the Keycloak page. **Expected:** the app on `{host}`: "You joined {Acme}." with **Session** and **Members**.
-6. **Session**. **Expected:** Ada (Ada Admin, `robertsbeck1979+acme-admin@gmail.com`), **Current tenant** `{Acme}`, **Roles** Tenant Admin, and **Signed in at** a moment ago. Copy her **User id** (for 16.8).
+6. **Session** and the developer tools' **Session** tab. **Expected:** Ada (Ada Admin, `robertsbeck1979+acme-admin@gmail.com`), **Current tenant** `{Acme}`, **Roles** Tenant Admin, and **Signed in at** a moment ago. Copy her **User id** (for 16.8).
 7. Reopen the copied link. **Expected:** "This invitation was already used."
 8. On the shared address (http://localhost:5173/session), as Olive, reload. **Expected:** `{Acme}`: "Its first admin, robertsbeck1979+acme-admin@gmail.com, has joined. Its admins invite everyone else." and no **First admin** button: from here the organization's own admins take over. In the Keycloak console (admin tab), `{Acme}` › **Realm settings** › **Login**: **User registration** is off (it closed as Ada joined; within a few minutes if Keycloak was slow).
 
@@ -1018,7 +1020,7 @@ An enterprise organization is for a company that manages its own accounts in its
 1. **Sign in** (Corp) as `acme-admin` / `Corp123!Corp`. **Expected:** Keycloak's **Account already exists**: "User with email robertsbeck1979+acme-admin@gmail.com already exists. How do you want to continue?" with **Review profile** and **Add to existing account**.
 2. **Add to existing account**. **Expected:** Keycloak tries to confirm by email: "We are sorry… Failed to send email" (real email in dev, see 16.2 step 4) or an email-sent page. Either way: **Try Another Way** › **Select login method**: **Username and password** ("Link your account by logging in.").
 3. Password `Corp123!Corp` (Ada's password account), **Sign In**. **Expected:** back on `{host}`, signed in.
-4. **Session**. **Expected:** the **User id** copied in 16.2 step 6, and Tenant Admin: her Corp account was linked to her password account, so she is the same person, not a second user. Account menu › **Sign out**.
+4. Developer tools › **Session**. **Expected:** the **User id** copied in 16.2 step 6, and Tenant Admin: her Corp account was linked to her password account, so she is the same person, not a second user. Account menu › **Sign out**.
 
 ### 16.9 Leo leaves the company
 1. In the Keycloak console as the admin (http://localhost:8080/admin/master/console), the realm list › **Corp (dev identity provider)** › **Users** › `leo`: switch **Enabled** off. **Expected:** "Disable user?": **Disable**.
@@ -1026,7 +1028,7 @@ An enterprise organization is for a company that manages its own accounts in its
 3. Put Leo back for the next run: in the console, `leo` › switch **Enabled** on.
 
 ### 16.10 Sam's way, and refusals
-1. As Sam (sign Olive out on http://localhost:5173 first), gear › System **Organizations** › **New enterprise organization**: a name `{Acme} Sam`, its suggested slug, **First admin's email** `robertsbeck1979+second-admin@gmail.com`, **Create**. **Expected:** as in 16.1 step 3. **Done**. **Expected:** the organization in the list with an **Enterprise** chip and **First admin**.
+1. As Sam (sign Olive out on http://localhost:5173 first), gear › **System administration** › **Organizations** › **New enterprise organization**: a name `{Acme} Sam`, its suggested slug, **First admin's email** `robertsbeck1979+second-admin@gmail.com`, **Create**. **Expected:** as in 16.1 step 3. **Done**. **Expected:** the organization in the list with an **Enterprise** chip and **First admin**.
 2. **First admin** › **Resend**. **Expected:** "The invitation was sent again with a new link." and **First admin's link** with the new link. **Revoke**. **Expected:** "The invitation was revoked; its link no longer works.", **Revoked**. **First admin's email** `robertsbeck1979+third-admin@gmail.com`, **Invite**. **Expected:** "An invitation was sent to robertsbeck1979+third-admin@gmail.com." and its link. **Close**.
 3. **New enterprise organization** with the slug `{slug}` again. **Expected:** "An organization already uses this slug." **Cancel**.
 
@@ -1044,7 +1046,7 @@ The API proves to Keycloak that it is the API by signing a short message with a 
 **You end:** Sam, at System.
 
 ### 17.1 The keys and the clients
-1. Sign in as Sam. Gear › System **Sign-in keys**. **Expected:** a table with an **Active** key for **Keycloak clients** (ES256, Generated, "Rotates automatically on" a date 90 days after it was created) and one for **Provisioning client** ("Replaced with Repair with Keycloak admin; due" a date). Above it, either "Every client carried the current keys at the last check" or "The clients have not been checked yet".
+1. Sign in as Sam. Gear › **System administration** › **Sign-in keys**. **Expected:** a table with an **Active** key for **Keycloak clients** (ES256, Generated, "Rotates automatically on" a date 90 days after it was created) and one for **Provisioning client** ("Replaced with Repair with Keycloak admin; due" a date). Above it, either "Every client carried the current keys at the last check" or "The clients have not been checked yet".
 2. In the Keycloak console, realm `project-tracker` › **Clients** › `project-tracker-app` › **Credentials**. **Expected:** **Client Authenticator** is **Signed Jwt**, and no client secret is shown (Keycloak keeps an unused one internally and refuses it for a Signed Jwt client). **Keys**: **Use JWKS URL** off, the key's id as in the table. **Advanced** › **Pushed authorization request required**: On. `project-tracker-admin` is the same, without PAR; in realm `master`, `project-tracker-provisioning` carries the provisioning key's id.
 3. http://localhost:5000/health. **Expected:** `Healthy`.
 
@@ -1054,7 +1056,7 @@ The API proves to Keycloak that it is the API by signing a short message with a 
 3. Account menu › **Sign out**. On **Session**, type `Key Test Org` in **Organization name**, **Sign up and create it**. **Expected:** Keycloak opens its **registration** form (the one case where the address also says `prompt=create`, because Keycloak ignores it when pushed). Do not register: open http://localhost:5173/session and sign in as Sam again.
 
 ### 17.3 Rotate now
-1. As Sam, gear › System **Sign-in keys**, **Rotate now**. **Expected:** a dialog explaining that the old key stays published for a few minutes. **Rotate now**. **Expected:** "Key {new id} is Active."; the old key **Retiring**, "No longer signs; still published for sign-ins in flight, then removed."
+1. As Sam, gear › **System administration** › **Sign-in keys**, **Rotate now**. **Expected:** a dialog explaining that the old key stays published for a few minutes. **Rotate now**. **Expected:** "Key {new id} is Active."; the old key **Retiring**, "No longer signs; still published for sign-ins in flight, then removed."
 2. In Keycloak, `project-tracker-app` › **Keys**. **Expected:** both ids.
 3. Sign out and sign in again. **Expected:** it works (the code exchange signs with the new key).
 4. Optional (it takes about 15 minutes, the grace period and the next background run; check it at the end of the part): reload the page. **Expected:** the old key **Retired**, "Removed from every client."; Keycloak's client carries only the new id.
@@ -1077,7 +1079,7 @@ The API proves to Keycloak that it is the API by signing a short message with a 
 ### 17.6 When the clients and the keys get out of step
 After a database restored from an older backup, or a client changed by hand, the API cannot sign in to put its keys back itself. A Keycloak master admin can, from this page. **Do steps 1 to 3 together:** step 1 breaks new sign-ins until step 3 repairs them. Stay signed in as Sam throughout: his session keeps working, and the repair needs it.
 1. In Keycloak, `project-tracker-app` › **Credentials**, set **Client Authenticator** to **Client Id and Secret**, **Save**. In the app's Swagger (http://localhost:5173/swagger), run `POST /auth/login` with no parameters. **Expected:** `502` with `"errorCode": "IDP_ERROR"`: a new sign-in cannot start.
-2. Gear › System **Sign-in keys**, **Repair with Keycloak admin**, username `admin`, password `wrong`, **Repair**. **Expected:** "Keycloak master admin credentials were rejected by Keycloak." Nothing changed.
+2. Gear › **System administration** › **Sign-in keys**, **Repair with Keycloak admin**, username `admin`, password `wrong`, **Repair**. **Expected:** "Keycloak master admin credentials were rejected by Keycloak." Nothing changed.
 3. Password `admin`, **Repair**. **Expected:** "The Keycloak clients carry the current keys again." In Keycloak the client is **Signed Jwt** again, with the current id and PAR required. In Swagger, `POST /auth/login` again. **Expected:** `200` with a `redirectUrl`. Sign out and sign in again: it works.
    If the repair cannot be done, set **Client Authenticator** back to **Signed Jwt** in Keycloak and **Save** (the keys are still on the client); if sign-in still fails, ⏸ **ask the person**.
 
@@ -1100,7 +1102,7 @@ When something changes, the app records an **event** ("Issue updated, WEB-12") i
 
 ### 18.1 An event, and what responds to it (Dana)
 1. In the project, **Create issue**: title `First`, **Assignee** Dana, **Create**.
-2. **Administration** › **Events**. **Expected:** within a second or two a row **Issue created**, the issue's key, Dana, **Delivered**, attempts 0. (There is also a row for each change the organization made before, for example its roles.)
+2. Organization settings › **Events**. **Expected:** within a second or two a row **Issue created**, the issue's key, Dana, **Delivered**, attempts 0. (There is also a row for each change the organization made before, for example its roles.)
 3. Click the row. **Expected:** beside the list, the listener **IssueAssignedNotice** **Delivered**, and the content: the issue as created, with `"title": "First"`.
 4. Change the issue's priority and open its newest event, **Issue updated**. **Expected:** the content's `changes` lists `priority` with its old and new value.
 5. Open **Mailbox** (developer tools › **Mailbox**). **Expected:** under **Notices**: "{KEY}-1 was assigned to you: First".
@@ -1134,13 +1136,13 @@ The audit log answers "who changed what, and when". It responds to the same even
 2. Set **Priority** to High and **Save**. **Expected:** a new line at the top: "Dana changed Priority from Medium to High", with the time.
 
 ### 19.2 Paused delivery (Dana)
-1. **Administration** › **Events** › **Dev tools** › **Pause delivery**.
+1. Organization settings › **Events** › **Dev tools** › **Pause delivery**.
 2. Open the issue, set **Status** to In Progress and **Save**. **Expected:** the change is saved; its event is **Waiting** on the Events page; the History has no line for it yet.
 3. **Resume delivery** and open the issue again. **Expected:** within a second or two the History shows "Dana changed Status from To Do to In Progress".
 
 ### 19.3 The Audit log (Dana)
 1. The project's **Settings** › **Details**: change **Key** to a new key and **Save details**. **Expected:** the address uses the new key.
-2. **Administration** › **Audit log**. **Expected:** a list of entries: when, who, what, which record, and a sentence; the creations and changes of 19.1 and 19.2 are there.
+2. Organization settings › **Audit log**. **Expected:** a list of entries: when, who, what, which record, and a sentence; the creations and changes of 19.1 and 19.2 are there.
 3. Filter **Action** by `key-changed`. **Expected:** one row: "Dana changed the project key from {OLD} to {NEW}".
 4. Click the row. **Expected:** beside the list, the entry's details, with `"newKey": "{NEW}"` in its values and the correlation id of the request that made it.
 
@@ -1187,7 +1189,7 @@ A permission held in a project covers every issue in it; **areas** narrow that. 
 ### 20.7 Moves, Denies and the Audit log (Ann, by hand)
 1. Ann creates a policy `No update` that denies `projects.issues.update`, grants Project Member **No update** on **Payments**. Dana opens `Refund`. **Expected:** she can read it; **Save** says she may not change this record.
 2. Dana moves `Login button` to **Backend**. **Expected:** saved; it shows Backend in the Area column. Carl now sees it.
-3. **Administration** › **Audit log**, filter **Action** by `access`. **Expected:** an entry for each grant and revoke ("gave a role a policy on this area").
+3. Organization settings › **Audit log**, filter **Action** by `access`. **Expected:** an entry for each grant and revoke ("gave a role a policy on this area").
 4. Optional: the project's **Settings**, `security.issue.recompute` to `Deferred`. A new grant then waits: **Areas** shows "1 change waiting." and **Apply**; after Apply the grant counts.
 
 The integration tests cover the rest of the story (Dana, Sam, Carl and Ann over the API, For you, History, the Audit log and the Events page leaving out what the reader may not see, the assignee rule), the framework's modes, single-record grants and a database per case (`ObjectSecurityApiTests`, `AreaApiTests`, `SecuredDocumentsApiTests`, `AccessGrantsApiTests`, `CaseDatabaseSecurityTests`, `HiddenEntriesTests`).

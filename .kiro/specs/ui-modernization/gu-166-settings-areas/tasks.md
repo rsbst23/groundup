@@ -59,13 +59,13 @@ Branch: `ui/gu-166-settings-areas` (PR 1), then `ui/gu-166-system-personal` from
         name the gear `Administration`; System administration in `settings-areas.spec.ts` (band, groups, Back)
   - [x] 4.7 All suites green
 
-- [ ] 5. Personal settings and the Session tab
-  - [ ] 5.1 `personalArea`; `/session` in the settings layout as Personal settings › Profile
-  - [ ] 5.2 `SessionDetails` split into `ProfileDetails` (Name, Email, Default scope, Make this my default) and the
+- [x] 5. Personal settings and the Session tab
+  - [x] 5.1 `personalArea`; `/session` in the settings layout as Personal settings › Profile
+  - [x] 5.2 `SessionDetails` split into `ProfileDetails` (Name, Email, Default scope, Make this my default) and the
         developer panel's **Session** tab (design §10); `DeveloperPanel`'s tabs with state
-  - [ ] 5.3 e2e: `scope-per-tab.spec.ts` reads the tab's scope from the Session tab; Personal settings and the
+  - [x] 5.3 e2e: `scope-per-tab.spec.ts` reads the tab's scope from the Session tab; Personal settings and the
         Session tab in `settings-areas.spec.ts`
-  - [ ] 5.4 `TESTING.md` and `e2e/README.md` for System and Personal (G1); `BUILD_PHASES.md` (G8)
-  - [ ] 5.5 All suites green; screenshots of System administration and Personal settings in both schemes, wide,
+  - [x] 5.4 `TESTING.md` and `e2e/README.md` for System and Personal (G1); `BUILD_PHASES.md` (G8)
+  - [x] 5.5 All suites green; screenshots of System administration and Personal settings in both schemes, wide,
         collapsed and phone
   - **Stop: Rob reviews. Open PR 2.**

@@ -157,7 +157,8 @@ session's default scope. A stored address on another host cannot happen (session
 `SessionDetails` mixes things for people and for developers. It is split:
 - **`ProfileDetails`** (Personal settings › Profile, everyone): Name, Email, and **Default scope** with **Make this my
   default**. Make this my default is a feature people use (which organization or project opens first), so it stays
-  here rather than moving to the developer panel.
+  here rather than moving to the developer panel. **This tab's scope** stays beside it too (task 5): the button acts on
+  that scope, so without it nobody can tell what "this" is. It is also in the Session tab.
 - **The developer panel's Session tab** (dev server only): User id, Current tenant, This tab's scope, Roles, Token
   issued, Token expires, Signed in at, and Refresh token.
 - The rest of `/session` (the sign-in landing, the organizations, Create an organization, the enterprise panel, Sign
