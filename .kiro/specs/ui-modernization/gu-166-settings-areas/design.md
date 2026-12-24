@@ -204,3 +204,16 @@ The label "Settings definitions" becomes **Setting definitions** in the menu and
   ones are listed above and change in the same PR.
 - **A page outside every area:** the route test in §2.
 - **Flashing menus while permissions load:** §4's loading rule.
+
+## 15. Gap analysis (before the tasks)
+
+| # | Gap | Resolution |
+|---|---|---|
+| G1 | `TESTING.md` (the manual test guide) mentions the gear 36 times; `e2e/README.md` describes `openArea`. | Updated in the PR that changes them: the organization and project steps in PR 1, System and Personal in PR 2. |
+| G2 | A signed-in person with no organization on Personal settings: Back to your work would go to `/`, which comes back to `/session`. | Back is hidden when no last organization is kept and the person has no current organization and is not a System Admin. |
+| G3 | On a phone, following an entry or Back must close the drawer, as the sidebar's links do. | `SettingsMenu` takes `onNavigate`, passed to every link, Back included. |
+| G4 | The gear's Organization settings entry depends on the organization's permissions, which load after the gear. | The entry shows once they are known (no entry that appears and vanishes, or the reverse). |
+| G5 | A page opened by its address that the person may not open. | The menu shows the pages they may open, none selected; the page shows its refusal as today. |
+| G6 | Detail pages that must select their entry. | `members/{id}/permissions`, `roles/{id}`, `policies/{id}`, `settings/{key}` at every level; covered by Vitest on the selection rule and one e2e. |
+| G7 | User-facing strings. | The areas' titles, groups and labels live in `settingsAreas.ts` (one place), as the app's other strings do today. |
+| G8 | `BUILD_PHASES.md` lists GU-166. | Its line is updated when the story is done. |
