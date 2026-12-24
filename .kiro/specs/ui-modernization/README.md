@@ -10,8 +10,10 @@
 - **Inter** (`@fontsource-variable/inter`, self-hosted) replaces Roboto. **Lucide** icons (`lucide-react`) replace
   `@mui/icons-material`.
 - **Desktop first:** below about 1100px the sidebar collapses to icons; on a phone it is a drawer.
-- **A sign-in page** at `/sign-in` with the Session page's sign-in buttons and labels; `/session` becomes Profile and
-  sessions; its debug details move to the developer panel.
+- **Signed out, straight to Keycloak's sign-in** (in our theme), as Jira; a small `/sign-in` page for what Keycloak
+  cannot show; `/session` becomes Profile and sessions; its debug details move to the developer panel.
+- **The gear has three entries** (Personal settings, Organization settings, System administration); each area's pages
+  are in its own menu.
 - **Quick search** (the top bar's search, `/` and Ctrl K) is part of this epic.
 - **The rule going forward:** `.kiro/steering/ui-design.md`, with the theme file as the single source of the values.
 
@@ -22,7 +24,7 @@ Mockups: `mockups/png/` (made by `mockups/build.mjs`). `chosen-*` is the design:
 |---|---|
 | `chosen-1-issues-light` | A project's issues: the top bar, the sidebar, the project header with its tabs |
 | `chosen-2-issues-dark` | The same page in the dark theme |
-| `chosen-3-settings-menu` | The settings gear: personal settings, the organization's settings, System for System Admins |
+| `chosen-3-settings-menu` | The settings gear: Personal settings, Organization settings, System administration |
 | `chosen-4-account-menu` | The account menu: profile, the theme switch, switching organization, sign out |
 | `chosen-5-project-menu` | A project's ••• menu in the sidebar: Star project, Project settings |
 | `chosen-6-organization-settings` | Organization settings › Members: the settings area and its grouped menu |
@@ -52,11 +54,11 @@ lives in settings areas of its own.
   Projects menu).
 - **Right:** the **settings gear** and the **account menu**.
 
-**Settings gear** (as Jira's ⚙): links into the settings areas, grouped.
-- *Personal settings:* Profile and sessions.
-- *Organization settings: Acme:* General, Members, Invitations, Sign-in (enterprise), Roles and policies, Settings,
-  Audit log and events.
-- *System* (System Admins only): System administration.
+**Settings gear** (as Jira's ⚙): a few entries, each opening a settings area; the pages are in the area's own menu,
+not in the gear (Rob, 2026-12-24).
+- **Personal settings** (Profile and sessions).
+- **Organization settings** (Acme), for people who may open any of its pages.
+- **System administration**, System Admins only.
 
 **Account menu** (the avatar): name and email, Profile and sessions, **Theme** (Light, Dark, System), **Switch
 organization** (your other organizations, Create an organization), Sign out.
@@ -88,9 +90,11 @@ settings: Organizations, Members, Roles, Policies, Settings, Setting definitions
 
 Personal settings: Profile and sessions (today's Session page, without its debug details).
 
-**Signed out:** a sign-in page (Sign in, Create an account). After a first sign-in with no organization: a short
-"Create your organization" step (standard, or enterprise when allowed). The invitation and join pages stay, in the
-new look.
+**Signed out** (as Jira, which sends people to Atlassian's login page; Rob, 2026-12-24): straight to the identity
+provider's sign-in page (Keycloak, in our theme), whose Register link is Create an account. A small `/sign-in` page
+only for what Keycloak cannot show: You are signed out, sign-in errors, Sign in with a different account. After a
+first sign-in with no organization: a short "Create your organization" step (standard, or enterprise when allowed, or
+wait for an invitation). The invitation and join pages stay, in the new look.
 
 **Developer tools** (dev server only): a small floating button that opens a panel with Requests, Setup, Diagnostics,
 Mailbox and the session's details.
