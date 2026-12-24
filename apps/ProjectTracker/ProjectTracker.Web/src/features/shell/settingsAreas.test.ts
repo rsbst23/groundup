@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MeDto } from '../../api/types';
-import { areaForRoute, firstPage, isOrganizationAdmin, organizationArea, projectArea, selects, type SettingsArea } from './settingsAreas';
+import { safeHref } from './lastOrganization';
+import { areaForRoute, firstPage, isOrganizationAdmin, organizationArea, projectArea, selects, systemArea, type SettingsArea } from './settingsAreas';
 
 const system = { levelKey: 'system', scopeId: 's', name: 'System', key: null };
 const acme = { levelKey: 'tenant', scopeId: 'a', name: 'Acme', key: 'acme' };
@@ -138,5 +139,35 @@ describe('the current entry (GU-166)', () => {
     expect(selects('/acme/admin/roles/r1', '/acme/admin/roles', false)).toBe(false);
     expect(selects('/system/admin/settings-definitions', '/system/admin/settings', true)).toBe(false);
     expect(selects('/acme/admin/projects', '/acme/projects', true)).toBe(false);
+  });
+});
+
+describe('System administration (GU-166)', () => {
+  it("a System Admin's groups, in order, opening on Organizations", () => {
+    const area = systemArea(me({ isSystemAdmin: true, allPermissions: true }));
+    expect(area.title).toBe('System administration');
+    expect(outline(area)).toEqual([
+      'Organizations: Organizations',
+      'People and access: Members, Roles, Policies',
+      'Configuration: Settings, Setting definitions, Sign-in keys',
+      'Activity: Audit log, Events',
+    ]);
+    expect(firstPage(area)).toBe('/system/admin/organizations');
+    expect(area.groups[2]?.entries[1]?.href).toBe('/system/admin/settings-definitions');
+  });
+
+  it('has nothing for anyone else', () => {
+    expect(systemArea(me({ allPermissions: true })).groups).toEqual([]);
+    expect(systemArea(null).groups).toEqual([]);
+  });
+});
+
+describe('Back to your work (GU-166)', () => {
+  it('keeps only an address in this app', () => {
+    expect(safeHref('/acme/for-you')).toBe('/acme/for-you');
+    expect(safeHref(null)).toBeNull();
+    expect(safeHref('https://evil.example/for-you')).toBeNull();
+    expect(safeHref('//evil.example/for-you')).toBeNull();
+    expect(safeHref('acme/for-you')).toBeNull();
   });
 });

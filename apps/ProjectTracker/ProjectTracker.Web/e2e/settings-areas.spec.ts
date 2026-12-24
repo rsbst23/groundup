@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createProject, createRole, escape, goHome, inviteAndAccept, openArea, openBrowser, organizationPath, signUpWithOrganization, type Person } from './support/app';
-import { newUser, runId } from './support/users';
+import { createProject, createRole, escape, goHome, inviteAndAccept, openArea, openBrowser, organizationPath, signIn, signUpWithOrganization, type Person } from './support/app';
+import { newUser, runId, sam } from './support/users';
 
 /**
  * The settings areas (GU-166, `.kiro/specs/ui-modernization/gu-166-settings-areas/`): Organization settings and Project
@@ -33,8 +33,8 @@ test.describe.serial('Settings areas', () => {
   test('Organization settings: its groups in order, Back, and a detail page selects its page', async () => {
     const { page } = admin;
     await goHome(page);
-    await page.getByRole('banner').getByRole('button', { name: 'Administration' }).click();
-    await page.getByRole('menu', { name: 'Administration' }).getByRole('menuitem', { name: 'Organization settings' }).click();
+    await page.getByRole('banner').getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByRole('menu', { name: 'Settings', exact: true }).getByRole('menuitem', { name: 'Organization settings' }).click();
     // A standard organization's settings open on their first page, Projects
     await expect(page).toHaveURL(new RegExp(`${escape(orgPath)}/admin/projects$`));
     const menu = organizationMenu(page);
@@ -74,10 +74,12 @@ test.describe.serial('Settings areas', () => {
     await createRole(admin.page, 'Member', `People in ${organization}`);
     await inviteAndAccept(admin, member, 'Member');
     const { page } = member;
-    // Projects and Settings open for every member, but do not make Organization settings appear (Q9); with nothing
-    // else in it, there is no gear
+    // Projects and Settings open for every member, but do not make Organization settings appear (Q9): the gear has
+    // Personal settings only
     await expect(page.getByRole('banner').getByRole('button', { name: `Organization: ${organization}` })).toBeVisible();
-    await expect(page.getByRole('banner').getByRole('button', { name: 'Administration' })).toHaveCount(0);
+    await page.getByRole('banner').getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(page.getByRole('menu', { name: 'Settings', exact: true }).getByRole('menuitem')).toHaveText(['Personal settings']);
+    await page.keyboard.press('Escape');
     // A settings page opened by its address shows the pages the member may open, and no others (Q2)
     await page.goto(`${orgPath}/admin/projects`);
     await expect(organizationMenu(page).getByRole('link')).toHaveText([`Back to ${organization}`, 'Projects', 'Settings']);
@@ -127,5 +129,47 @@ test.describe.serial('Settings areas', () => {
     await expect(page).toHaveURL(new RegExp(`${escape(orgPath)}/admin/members$`));
     await expect(menu).toHaveCount(0);
     await page.setViewportSize({ width: 1280, height: 720 });
+  });
+
+  test('System administration: the band, its groups, and Back to your work only once the tab was in an organization', async ({ browser }) => {
+    const sammy = await openBrowser(browser, sam);
+    try {
+      const { page } = sammy;
+      await signIn(sammy);
+      await page.getByRole('banner').getByRole('button', { name: 'Settings', exact: true }).click();
+      const gear = page.getByRole('menu', { name: 'Settings', exact: true });
+      await expect(gear.getByRole('menuitem', { name: 'Personal settings' })).toBeVisible();
+      await gear.getByRole('menuitem', { name: 'System administration' }).click();
+      await expect(page).toHaveURL(/\/system\/admin\/organizations$/);
+      const menu = page.getByRole('navigation', { name: 'System administration' });
+      await expect(menu.getByText('System administration', { exact: true })).toBeVisible();
+      await expect(menu.getByRole('link')).toHaveText([
+        'Organizations',
+        'Members',
+        'Roles',
+        'Policies',
+        'Settings',
+        'Setting definitions',
+        'Sign-in keys',
+        'Audit log',
+        'Events',
+      ]);
+      for (const group of ['Organizations', 'People and access', 'Configuration', 'Activity']) {
+        await expect(menu.getByRole('list', { name: group })).toBeVisible();
+      }
+      // This tab has not been in an organization: nowhere to go back to (G2)
+      await expect(menu.getByRole('link', { name: 'Back to your work' })).toHaveCount(0);
+
+      // After an organization, Back to your work goes to it (a System Admin opens any organization by its address)
+      await page.goto(`${orgPath}/for-you`);
+      await expect(page.getByRole('navigation', { name: 'Work' })).toBeVisible();
+      await page.goto('/system/admin/settings-definitions');
+      await expect(page.getByRole('heading', { name: 'Setting definitions' })).toBeVisible();
+      await expect(menu.getByRole('link', { name: 'Setting definitions' })).toHaveAttribute('aria-current', 'page');
+      await menu.getByRole('link', { name: 'Back to your work' }).click();
+      await expect(page).toHaveURL(new RegExp(`${escape(orgPath)}/for-you$`));
+    } finally {
+      await sammy.context.close().catch(() => undefined);
+    }
   });
 });

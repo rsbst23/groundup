@@ -48,16 +48,16 @@ Branch: `ui/gu-166-settings-areas` (PR 1), then `ui/gu-166-system-personal` from
 
 ## PR 2: System administration, Personal settings and the three-entry gear
 
-- [ ] 4. System administration and the gear
-  - [ ] 4.1 Tokens `system.soft` and `system.onSoft` in both schemes, with their pairs in `theme.test.ts` (4.5:1)
-  - [ ] 4.2 `systemArea` (design §9: groups, Setting definitions) and the band in `SettingsMenu`, collapsed too
-  - [ ] 4.3 `lastOrganization.ts` (design §8) and Back to your work, hidden when there is nowhere to go (G2)
-  - [ ] 4.4 "Settings definitions" becomes "Setting definitions" (design §11)
-  - [ ] 4.5 `GearMenu`: Personal settings, Organization settings, System administration; named **Settings** (design
+- [x] 4. System administration and the gear
+  - [x] 4.1 Tokens `system.soft` and `system.onSoft` in both schemes, with their pairs in `theme.test.ts` (4.5:1)
+  - [x] 4.2 `systemArea` (design §9: groups, Setting definitions) and the band in `SettingsMenu`, collapsed too
+  - [x] 4.3 `lastOrganization.ts` (design §8) and Back to your work, hidden when there is nowhere to go (G2)
+  - [x] 4.4 "Settings definitions" becomes "Setting definitions" (design §11)
+  - [x] 4.5 `GearMenu`: Personal settings, Organization settings, System administration; named **Settings** (design
         §6); remove `systemItems`
-  - [ ] 4.6 Vitest (the System area, the last organization) and e2e: `openArea`'s System branch and the specs that
+  - [x] 4.6 Vitest (the System area, the last organization) and e2e: `openArea`'s System branch and the specs that
         name the gear `Administration`; System administration in `settings-areas.spec.ts` (band, groups, Back)
-  - [ ] 4.7 All suites green
+  - [x] 4.7 All suites green
 
 - [ ] 5. Personal settings and the Session tab
   - [ ] 5.1 `personalArea`; `/session` in the settings layout as Personal settings › Profile

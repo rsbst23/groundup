@@ -203,12 +203,12 @@ test.describe.serial('Part 9: settings', () => {
       await alice.page.goto(`${orgPath}/admin/settings`);
       await alice.page.getByLabel('Search name or key').fill(key);
       await expect(alice.page.getByRole('link', { name, exact: true })).toBeVisible();
-      // The definitions are System's: Alice is offered a System Admin sign-in, and her gear has no System section
+      // The definitions are System's: Alice is offered a System Admin sign-in, and her gear has no System administration
       await alice.page.goto('/system/admin/settings-definitions');
       await expect(alice.page.getByRole('button', { name: 'Sign in as a System Admin' })).toBeVisible();
       await alice.page.goto(`${orgPath}/for-you`);
-      await alice.page.getByRole('button', { name: 'Administration' }).click();
-      await expect(alice.page.getByRole('menu', { name: 'Administration' }).getByText('Settings definitions')).toHaveCount(0);
+      await alice.page.getByRole('banner').getByRole('button', { name: 'Settings', exact: true }).click();
+      await expect(alice.page.getByRole('menu', { name: 'Settings', exact: true }).getByRole('menuitem', { name: 'System administration' })).toHaveCount(0);
       await alice.page.keyboard.press('Escape');
 
       // Sam deletes the setting, then the group

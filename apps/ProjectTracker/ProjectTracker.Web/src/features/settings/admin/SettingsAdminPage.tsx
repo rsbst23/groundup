@@ -36,7 +36,7 @@ export function SettingsAdminPage() {
     return (
       <Paper sx={{ p: 3 }}>
         <Typography variant="h5" gutterBottom>
-          Settings admin
+          Setting definitions
         </Typography>
         <Alert severity="info">
           System Admin required: only System Admins define settings. The values are on the{' '}
@@ -65,7 +65,7 @@ function AdminTabs() {
         ‹ Settings
       </AdminLink>
       <Typography variant="h5" sx={{ mt: 1 }}>
-        Settings admin
+        Setting definitions
       </Typography>
       <Typography color="text.secondary" gutterBottom>
         What can be set, and how it is checked. These apply to every organization; the values are set on the Settings page.

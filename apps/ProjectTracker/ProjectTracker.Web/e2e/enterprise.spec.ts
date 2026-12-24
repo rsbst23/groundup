@@ -350,7 +350,7 @@ test.describe.serial('Part 16B: a company on corp-idp', () => {
     await connectCorpIdp(realmName());
     // From the gear, as the walkthrough does: an enterprise organization's settings open on Sign-in (GU-166)
     await admin.goto(`${host}/`);
-    await admin.getByRole('banner').getByRole('button', { name: 'Administration' }).click();
+    await admin.getByRole('banner').getByRole('button', { name: 'Settings', exact: true }).click();
     await admin.getByRole('menuitem', { name: 'Organization settings' }).click();
     await expect(admin).toHaveURL(`${host}/admin/sign-in`);
     const settingsMenu = admin.getByRole('navigation', { name: 'Organization settings' });

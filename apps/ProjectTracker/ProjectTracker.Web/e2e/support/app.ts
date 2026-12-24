@@ -83,7 +83,7 @@ const projectPages = new Set(['Details', 'Areas', 'Members', 'Access', 'Roles', 
 
 /**
  * Opens an administration page (GU-117) through its settings area (GU-166): in a project, Project actions › Project
- * settings, then the page in its menu; otherwise the gear's Organization settings, then the page in its menu. `System members` and `Settings admin` are the gear's System pages.
+ * settings, then the page in its menu; otherwise the gear's Organization settings, then the page in its menu. `System members` and `Settings admin` (Setting definitions) are in System administration, from the gear.
  */
 export async function openArea(page: Page, label: string): Promise<void> {
   await expect(page.getByRole('banner')).toBeVisible();
@@ -95,8 +95,14 @@ export async function openArea(page: Page, label: string): Promise<void> {
   }
   const system: Record<string, string> = { 'System members': '/system/admin/members', 'Settings admin': '/system/admin/settings-definitions' };
   if (system[label]) {
-    await page.getByRole('button', { name: 'Administration' }).click();
-    await page.getByRole('menu', { name: 'Administration' }).locator(`a[href="${system[label]}"]`).click();
+    // System administration (GU-166): from the gear, then the page in its menu
+    const systemMenu = page.getByRole('navigation', { name: 'System administration' });
+    if ((await systemMenu.count()) === 0) {
+      await page.getByRole('banner').getByRole('button', { name: 'Settings', exact: true }).click();
+      await page.getByRole('menu', { name: 'Settings', exact: true }).getByRole('menuitem', { name: 'System administration' }).click();
+      await expect(systemMenu).toBeVisible();
+    }
+    await systemMenu.locator(`a[href="${system[label]}"]`).click();
     return;
   }
   // A project's pages (GU-166): from its Project settings menu, opened from Project actions on its other pages
@@ -116,8 +122,8 @@ export async function openArea(page: Page, label: string): Promise<void> {
   }
   // An organization's pages: from Organization settings, opened from the gear
   if ((await organizationMenu.count()) === 0) {
-    await page.getByRole('button', { name: 'Administration' }).click();
-    await page.getByRole('menu', { name: 'Administration' }).getByRole('menuitem', { name: 'Organization settings', exact: true }).click();
+    await page.getByRole('banner').getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByRole('menu', { name: 'Settings', exact: true }).getByRole('menuitem', { name: 'Organization settings', exact: true }).click();
     await expect(organizationMenu).toBeVisible();
   }
   await organizationMenu.getByRole('link', { name: label, exact: true }).click();

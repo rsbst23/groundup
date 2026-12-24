@@ -18,6 +18,7 @@ function pairs(p: SchemePalette): [string, string, string, number][] {
     ...onEverySurface('border.control', p.border.control, EDGE),
     ['primary.contrastText on primary.main', p.primary.contrastText, p.primary.main, TEXT],
     ['primary.onSoft on primary.soft', p.primary.onSoft, p.primary.soft, TEXT],
+    ['system.onSoft on system.soft (the System administration band)', p.system.onSoft, p.system.soft, TEXT],
     ['text.primary on primary.soft (a selected row)', p.text.primary, p.primary.soft, TEXT],
     ['error.main on paper', p.error.main, p.background.paper, TEXT],
     ['warning.main on paper', p.warning.main, p.background.paper, TEXT],
