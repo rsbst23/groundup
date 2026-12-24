@@ -29,16 +29,16 @@ Branches: `ui/gu-169-quick-search` (PR 1, the backend), then `ui/gu-169-search-p
 
 ## PR 2: the search panel, the keys, Recent, Projects and Pages
 
-- [ ] 2. The pure parts
-  - [ ] 2.1 `searchShortcuts.ts` (`isSearchShortcut`, `isSlashShortcut`, `anotherDialogOpen`) and its Vitest (design
+- [x] 2. The pure parts
+  - [x] 2.1 `searchShortcuts.ts` (`isSearchShortcut`, `isSlashShortcut`, `anotherDialogOpen`) and its Vitest (design
         section 6, G11)
-  - [ ] 2.2 `searchPages.ts` (`searchPages`, `filterPages`, `commonPages`) and its Vitest: an administrator, a member
+  - [x] 2.2 `searchPages.ts` (`searchPages`, `filterPages`, `commonPages`) and its Vitest: an administrator, a member
         with a few permissions, enterprise and standard organizations, a project open or not, System Admin or not
-  - [ ] 2.3 `searchModel.ts` (`buildGroups`, `flatRows`, `moveHighlight`, `matchParts`, `fallbackHref`) and its Vitest
+  - [x] 2.3 `searchModel.ts` (`buildGroups`, `flatRows`, `moveHighlight`, `matchParts`, `fallbackHref`) and its Vitest
         (order, limits, View all, wrap, Home and End, the fallback in and out of a project, G6)
-  - [ ] 2.4 `searchQueries.ts` for projects (`projectSearchQueryOptions`, constants, the key-shaped debounce of 0, G4)
+  - [x] 2.4 `searchQueries.ts` for projects (`projectSearchQueryOptions`, constants, the key-shaped debounce of 0, G4)
         and its Vitest (the organization is in every key); `useDebouncedValue`
-  - [ ] 2.5 `tsc`, `eslint`, Vitest green (no UI change yet)
+  - [x] 2.5 `tsc`, `eslint`, Vitest green (no UI change yet)
 
 - [ ] 3. The control, the panel and the keys
   - [ ] 3.1 `useQuickSearch(enabled)`: the window listener (capture phase), open and close, focus back
@@ -50,8 +50,9 @@ Branches: `ui/gu-169-quick-search` (PR 1, the backend), then `ui/gu-169-search-p
         until PR 3
   - [ ] 3.4 The Projects page reads `q` from the address (`routes/$org/projects.index.tsx`, `ProjectsPage`), and View all
         projects uses it (G2)
-  - [ ] 3.5 Vitest component tests for `SearchPanel` (roles and names, arrows, Enter, Escape, an error in one group,
-        empty result)
+  - [ ] 3.5 Component behavior (roles and names, arrows, Enter, Escape, an error in one group, empty result): Vitest runs in
+        `node` with no Testing Library or jsdom (G13), so it is covered by the e2e spec in task 4 and by the pure model tests; no
+        package is added
   - [ ] 3.6 All suites green, including the full e2e (G5); screenshots in both schemes: wide with the panel open (before
         typing and with results), collapsed to the icon, and a phone (G12)
 
