@@ -22,18 +22,18 @@ Branch: `ui/gu-166-settings-areas` (PR 1), then `ui/gu-166-system-personal` from
         selection rule on the detail pages (G6) and `settings` vs `settings-definitions`
   - [x] 1.5 `tsc`, `eslint`, Vitest green (no UI change yet)
 
-- [ ] 2. The menu and the layout
-  - [ ] 2.1 `SidebarLink` gets `selectPrefix`; `SettingsMenu` (design §4): Back, title and name, groups with
+- [x] 2. The menu and the layout
+  - [x] 2.1 `SidebarLink` gets `selectPrefix`; `SettingsMenu` (design §4): Back, title and name, groups with
         headings, collapsed mode with tooltips, the loading rule, `onNavigate` (G3)
-  - [ ] 2.2 `ShellLayout` (design §5): the area's menu in place of the sidebar, the shared collapse state and phone
+  - [x] 2.2 `ShellLayout` (design §5): the area's menu in place of the sidebar, the shared collapse state and phone
         drawer; no project header on a project's settings pages
-  - [ ] 2.3 `ProjectHeader`'s Project actions: Project settings (D11 rule) and Delete project (design §7)
-  - [ ] 2.4 `GearMenu`: the Organization section becomes the **Organization settings** entry, by Q9, once the
+  - [x] 2.3 `ProjectHeader`'s Project actions: Project settings (D11 rule) and Delete project (design §7)
+  - [x] 2.4 `GearMenu`: the Organization section becomes the **Organization settings** entry, by Q9, once the
         permissions are known (G4); System unchanged
-  - [ ] 2.5 `shellLinks.ts`: remove `organizationItems` and `projectItems` and their tests once unused
-  - [ ] 2.6 e2e: `openArea` through the areas (design §13); the specs that open the gear's Organization items or check
+  - [x] 2.5 `shellLinks.ts`: remove `organizationItems` and `projectItems` and their tests once unused
+  - [x] 2.6 e2e: `openArea` through the areas (design §13); the specs that open the gear's Organization items or check
         a disabled item change to the menus (absent instead of disabled, Q2)
-  - [ ] 2.7 All suites green; a look in light and dark, wide, collapsed and phone
+  - [x] 2.7 All suites green; a look in light and dark, wide, collapsed and phone
 
 - [ ] 3. GU-162, the new e2e and the docs
   - [ ] 3.1 `JoinLinksPage` in an enterprise organization: the information panel, no join-link request (design §12)

@@ -142,14 +142,17 @@ test.describe('Shell: the project header', () => {
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { level: 1, name: project })).toBeVisible();
     await expect(main.getByRole('tablist', { name: 'Project views' }).getByRole('tab', { name: 'Issues', selected: true })).toBeVisible();
-    // Project actions has the project's settings pages
+    // Project actions: Project settings (GU-166), which opens on Details, in the area's menu without the project header
     await main.getByRole('button', { name: 'Project actions' }).click();
-    await page.getByRole('menu', { name: 'Project actions' }).getByRole('menuitem', { name: 'Details', exact: true }).click();
+    await page.getByRole('menu', { name: 'Project actions' }).getByRole('menuitem', { name: 'Project settings', exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/project$/);
-    // A settings page is no view: no tab is selected; the Issues tab goes back
-    await expect(main.getByRole('tab', { name: 'Issues', selected: true })).toHaveCount(0);
-    await main.getByRole('tab', { name: 'Issues' }).click();
+    const settings = page.getByRole('navigation', { name: 'Project settings' });
+    await expect(settings.getByRole('link', { name: 'Details' })).toHaveAttribute('aria-current', 'page');
+    await expect(main.getByRole('tablist', { name: 'Project views' })).toHaveCount(0);
+    // Back to the project goes to its Issues
+    await settings.getByRole('link', { name: `Back to ${project}` }).click();
     await expect(page).toHaveURL(/\/issues$/);
+    await expect(main.getByRole('tab', { name: 'Issues', selected: true })).toBeVisible();
     // The breadcrumb's Projects is the organization's Projects page
     await main.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Projects' }).click();
     await expect(page.getByRole('heading', { name: `Projects in ${organization}` })).toBeVisible();

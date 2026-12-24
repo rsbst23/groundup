@@ -1,7 +1,6 @@
 import type { MeDto, MyTenantDto, ScopeItemDto } from '../../api/types';
 import { scopeHref } from '../../routing/addresses';
-import { can, missingPermissionText, PermissionKeys } from '../access/permissions';
-import { hasTag, SCOPE_TAG } from './scopeTags';
+import { can, missingPermissionText } from '../access/permissions';
 
 /** One entry of a shell menu (GU-117): where it goes, and why it is disabled when it is. */
 export interface ShellItem {
@@ -19,41 +18,6 @@ interface PageDef {
   page: string;
   anyOf?: readonly string[];
 }
-
-// Members also opens for someone who may only add people (the page's add-only view)
-const members: PageDef = { label: 'Members', page: 'admin/members', anyOf: [PermissionKeys.MembersRead, PermissionKeys.RolesAssign] };
-const roles: PageDef = { label: 'Roles', page: 'admin/roles', anyOf: [PermissionKeys.RolesRead] };
-const policies: PageDef = { label: 'Policies', page: 'admin/policies', anyOf: [PermissionKeys.PoliciesRead] };
-// The settings page says itself what can be read; it opens for everyone
-const settings: PageDef = { label: 'Settings', page: 'admin/settings' };
-
-/** The gear's Organization section (D6). */
-const organizationPages: readonly PageDef[] = [
-  members,
-  { label: 'Invitations', page: 'admin/invitations', anyOf: [PermissionKeys.InvitationsRead] },
-  { label: 'Join links', page: 'admin/join-links', anyOf: [PermissionKeys.JoinLinksRead] },
-  roles,
-  policies,
-  settings,
-  { label: 'Projects', page: 'admin/projects' },
-  { label: 'Events', page: 'admin/events', anyOf: [PermissionKeys.EventsRead] },
-  { label: 'Audit log', page: 'admin/audit', anyOf: [PermissionKeys.AuditRead] },
-];
-
-/** An enterprise organization's sign-in (GU-69 part 2): who may join, and the company's sign-in. */
-const signIn: PageDef = { label: 'Sign-in', page: 'admin/sign-in', anyOf: [PermissionKeys.SignInRead] };
-
-/** A project's Project settings (D6); Access only where the parent can give its members a role (GU-116). */
-const projectPages: readonly PageDef[] = [
-  { label: 'Details', page: 'admin/project' },
-  // GU-40: the project's areas and who can see their issues
-  { label: 'Areas', page: 'admin/areas' },
-  members,
-  { label: 'Access', page: 'admin/access' },
-  roles,
-  policies,
-  settings,
-];
 
 /** The gear's System section, for System Admins (who hold every permission there). */
 const systemPages: readonly PageDef[] = [
@@ -78,25 +42,6 @@ function itemsFor(defs: readonly PageDef[], scope: ScopeItemDto, chain: readonly
       reason: allowed ? undefined : missingPermissionText(def.anyOf![0]!),
     };
   });
-}
-
-/**
- * The gear's Organization items, from the session in the organization's scope. A child organization
- * also has Access: its parent's members can be given a role in it (GU-116). An enterprise organization also has
- * Sign-in, after Join links (GU-69 part 2).
- */
-export function organizationItems(organization: ScopeItemDto, chain: readonly ScopeItemDto[], me: MeDto | null): ShellItem[] {
-  const base = hasTag(organization.tags, SCOPE_TAG.enterprise)
-    ? [...organizationPages.slice(0, 3), signIn, ...organizationPages.slice(3)]
-    : organizationPages;
-  const defs = chain[0]?.levelKey === 'tenant' ? [...base.slice(0, 1), { label: 'Access', page: 'admin/access' }, ...base.slice(1)] : base;
-  return itemsFor(defs, organization, chain, me);
-}
-
-/** A project's Project settings items, from the session in the project's scope. */
-export function projectItems(project: ScopeItemDto, chain: readonly ScopeItemDto[], me: MeDto | null, hasAccessPage: boolean): ShellItem[] {
-  const defs = hasAccessPage ? projectPages : projectPages.filter((d) => d.page !== 'admin/access');
-  return itemsFor(defs, project, chain, me);
 }
 
 /** The gear's System items; empty for anyone but a System Admin. */

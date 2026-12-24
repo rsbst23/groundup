@@ -5,16 +5,18 @@ import ListSubheader from '@mui/material/ListSubheader';
 import Menu from '@mui/material/Menu';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import type { MeDto, ResolvedScopeDto } from '../../api/types';
 import { scopeKey } from '../scopes/scopeTree';
 import { sessionQueryOptions, useSession } from '../session/sessionQuery';
 import { ShellMenuItem } from './ShellMenuItem';
-import { organizationItems, systemItems, type ShellItem } from './shellLinks';
+import { firstPage, isOrganizationAdmin, organizationArea } from './settingsAreas';
+import { systemItems, type ShellItem } from './shellLinks';
 import { useShellScopes } from './useShellScopes';
 import { iconSize } from '../../theme/tokens';
 
 /**
- * The gear (GU-117, D6): administration. Organization (the current organization's pages, enabled by
- * the person's permissions there, whatever page is open) and System (System Admins); the development pages are in the
+ * The gear (GU-117, D6): administration. Organization (Organization settings, GU-166: for those who may open one of
+ * its pages that needs a permission, Q9, read in the organization whatever page is open) and System (System Admins); the development pages are in the
  * developer panel (GU-165). Each item shown only when its section applies.
  */
 export function GearMenu() {
@@ -30,7 +32,7 @@ export function GearMenu() {
   const sections: { title: string; items: ShellItem[] }[] = [
     {
       title: organization ? `Organization: ${organization.scope.name}` : 'Organization',
-      items: organization ? organizationItems(organization.scope, organization.chain, orgSession.data ?? null) : [],
+      items: organizationEntry(organization, orgSession.isSuccess ? orgSession.data : undefined),
     },
     { title: 'System', items: systemItems(me) },
   ].filter((s) => s.items.length > 0);
@@ -53,4 +55,16 @@ export function GearMenu() {
       </Menu>
     </>
   );
+}
+
+/**
+ * The gear's Organization settings entry (GU-166, design §6): the area's first page, by Q9. Nothing until the
+ * organization's permissions are known (undefined), so the entry never appears and then goes (G4).
+ */
+function organizationEntry(organization: ResolvedScopeDto | null, me: MeDto | null | undefined): ShellItem[] {
+  if (!organization || me === undefined || !isOrganizationAdmin(organization.scope, organization.chain, me)) {
+    return [];
+  }
+  const href = firstPage(organizationArea(organization.scope, organization.chain, me));
+  return href ? [{ label: 'Organization settings', href, enabled: true }] : [];
 }

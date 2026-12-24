@@ -17,15 +17,12 @@ import type { ResolvedScopeDto } from '../../api/types';
 import { canonicalPathname, PROJECT_LEVEL, scopeHref } from '../../routing/addresses';
 import { iconSize } from '../../theme/tokens';
 import { missingPermissionText, ProjectPermissionKeys } from '../access/permissions';
-import { implicitRoleParent } from '../scopeAccess/scopeAccessQuery';
 import { handlePlainClick } from '../scopes/scopeHref';
 import { useSession } from '../session/sessionQuery';
 import { DeleteProjectDialog } from './DeleteProjectDialog';
 import { scopeInitial } from './identity';
 import { recordRecentProject } from './recentProjects';
 import { ScopeAvatar } from './ScopeAvatar';
-import { ShellMenuItem } from './ShellMenuItem';
-import { projectItems } from './shellLinks';
 import { useProjectCan } from './useProjectCan';
 
 interface ProjectHeaderProps {
@@ -35,8 +32,8 @@ interface ProjectHeaderProps {
 
 /**
  * The top of every project page (GU-117, D6; GU-165 design §9), as Jira's: a breadcrumb (Projects › the project), the
- * project's avatar, name and key, its ••• (Project actions: its settings pages, enabled by the person's permissions in
- * the project, and Delete project), and tabs for its views (Issues). No star until GU-122.
+ * project's avatar, name and key, its ••• (Project actions: Project settings for those who may change the project, as
+ * the sidebar's ••• (D11), and Delete project; GU-166 design §7), and tabs for its views (Issues). No star until GU-122.
  */
 export function ProjectHeader({ project, organization }: ProjectHeaderProps) {
   const router = useRouter();
@@ -44,10 +41,8 @@ export function ProjectHeader({ project, organization }: ProjectHeaderProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [deleting, setDeleting] = useState(false);
   const canDelete = useProjectCan(project, organization, ProjectPermissionKeys.ProjectsDelete);
-  // The tab is in the project, so the session's permissions are the project's
+  const canChange = useProjectCan(project, organization, ProjectPermissionKeys.ProjectsUpdate);
   const { me } = useSession();
-  const inProject = me?.scope?.scopeId === project.scope.scopeId;
-  const items = projectItems(project.scope, project.chain, inProject ? me : null, inProject && implicitRoleParent(me?.scope) !== null);
   const close = () => setAnchor(null);
   // Opening a project puts it first in the person's recent projects (GU-113)
   const organizationId = project.chain.find((s) => s.levelKey === 'tenant')?.scopeId;
@@ -59,6 +54,8 @@ export function ProjectHeader({ project, organization }: ProjectHeaderProps) {
 
   const allProjects = scopeHref(organization.scope, organization.chain, 'projects');
   const issues = scopeHref({ levelKey: PROJECT_LEVEL, key: project.scope.key }, [organization.scope, ...organization.chain], 'issues');
+  // Project settings opens on Details, which everyone who may change the project may open (design §7)
+  const settings = scopeHref({ levelKey: PROJECT_LEVEL, key: project.scope.key }, [organization.scope, ...organization.chain], 'admin/project');
   const issuesPath = issues ? router.buildLocation({ to: issues }).pathname : null;
   // The Issues view is its list and an issue's own page (/{slug}/browse/WEB-12); the settings pages are no view
   const onIssues = (issuesPath !== null && pathname === issuesPath) || pathname.split('/').includes('browse');
@@ -93,10 +90,20 @@ export function ProjectHeader({ project, organization }: ProjectHeaderProps) {
         </Tooltip>
       </Stack>
       <Menu anchorEl={anchor} open={anchor !== null} onClose={close} slotProps={{ list: { 'aria-label': 'Project actions', dense: true } }}>
-        {items.map((item) => (
-          <ShellMenuItem key={item.label} item={item} onClose={close} />
-        ))}
-        <Divider />
+        {canChange && settings && (
+          <MenuItem
+            dense
+            component="a"
+            href={router.buildLocation({ to: settings }).publicHref}
+            onClick={(event: MouseEvent<HTMLElement>) => {
+              close();
+              go(settings)(event);
+            }}
+          >
+            Project settings
+          </MenuItem>
+        )}
+        {canChange && settings && <Divider />}
         {canDelete ? (
           <MenuItem
             dense

@@ -11,6 +11,7 @@ import type { ResolvedScopeDto } from '../../api/types';
 import { canonicalPathname, scopeHref } from '../../routing/addresses';
 import { iconSize } from '../../theme/tokens';
 import { handlePlainClick } from '../scopes/scopeHref';
+import { selects } from './settingsAreas';
 import { SidebarProjects } from './SidebarProjects';
 
 interface SidebarProps {
@@ -49,10 +50,12 @@ interface SidebarLinkProps {
   projectKey?: string;
   /** Shown at the end of the row on hover and focus (a project's •••), never when collapsed. */
   actions?: ReactNode;
+  /** Selected on the pages under it too (a settings page's detail pages, GU-166). */
+  selectPrefix?: boolean;
 }
 
 /** A sidebar link: an icon and a label; collapsed, the icon with the label as its tooltip and name. */
-export function SidebarLink({ href, label, icon, collapsed, onNavigate, wholeProject = false, projectKey, actions }: SidebarLinkProps) {
+export function SidebarLink({ href, label, icon, collapsed, onNavigate, wholeProject = false, projectKey, actions, selectPrefix = false }: SidebarLinkProps) {
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => canonicalPathname(s.location.pathname) });
   if (href === null) {
@@ -63,7 +66,7 @@ export function SidebarLink({ href, label, icon, collapsed, onNavigate, wholePro
   const [, organization, page, issueKey] = pathname.split('/');
   const onItsIssue =
     projectKey !== undefined && page === 'browse' && organization === location.pathname.split('/')[1] && Boolean(issueKey?.toUpperCase().startsWith(`${projectKey}-`));
-  const selected = pathname === location.pathname || onItsIssue || (wholeProject && pathname.startsWith(`${location.pathname.replace(/\/issues$/, '')}/`));
+  const selected = selects(pathname, location.pathname, selectPrefix) || onItsIssue || (wholeProject && pathname.startsWith(`${location.pathname.replace(/\/issues$/, '')}/`));
   const link = (
     <ListItemButton
       component="a"
