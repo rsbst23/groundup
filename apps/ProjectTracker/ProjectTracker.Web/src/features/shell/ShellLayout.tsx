@@ -3,9 +3,7 @@ import Box from '@mui/material/Box';
 import Drawer from '@mui/material/Drawer';
 import Toolbar from '@mui/material/Toolbar';
 import { useState, type ReactNode } from 'react';
-import { RequestInspector } from '../../components/RequestInspector';
 import { TenantPickerDialog } from '../../components/TenantPickerDialog';
-import { useInspectorEntries } from '../../components/useInspectorEntries';
 import { CreateIssueDialog } from '../issues/CreateIssueDialog';
 import { ProjectHeader } from './ProjectHeader';
 import { Sidebar } from './Sidebar';
@@ -19,15 +17,13 @@ const drawerWidth = 240;
  * project's header on its pages. Administration is only in the gear and Project settings.
  */
 export function ShellLayout({ children }: { children: ReactNode }) {
-  const [inspectorOpen, setInspectorOpen] = useState(false);
   const [creating, setCreating] = useState(false);
-  const requestCount = useInspectorEntries().length;
   const { organization, project } = useShellScopes();
 
   return (
     <Box sx={{ display: 'flex' }}>
       <AppBar position="fixed" sx={{ zIndex: (theme) => theme.zIndex.drawer + 1 }}>
-        <TopBar onCreate={() => setCreating(true)} requestCount={requestCount} onOpenRequests={() => setInspectorOpen(true)} />
+        <TopBar onCreate={() => setCreating(true)} />
       </AppBar>
       {organization && (
         <Drawer
@@ -43,7 +39,6 @@ export function ShellLayout({ children }: { children: ReactNode }) {
         {project && organization && <ProjectHeader project={project} organization={organization} />}
         {children}
       </Box>
-      <RequestInspector open={inspectorOpen} onClose={() => setInspectorOpen(false)} />
       <TenantPickerDialog />
       {creating && organization && (
         <CreateIssueDialog organization={organization} projectId={project?.scope.scopeId ?? null} onClose={() => setCreating(false)} />

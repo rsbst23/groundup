@@ -40,7 +40,7 @@ export async function signIn(person: Person): Promise<void> {
   await page.getByRole('button', { name: 'Sign in and ask for my password' }).click();
   await signInOnKeycloak(page, person.user);
   await landed(page);
-  await expect(page.getByRole('banner').getByRole('button', { name: 'Account' })).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Account', exact: true })).toBeVisible();
 }
 
 /**
@@ -72,8 +72,8 @@ const projectPages = new Set(['Details', 'Areas', 'Members', 'Access', 'Roles', 
 export async function openArea(page: Page, label: string): Promise<void> {
   await expect(page.getByRole('banner')).toBeVisible();
   if (label === 'Session') {
-    await page.getByRole('banner').getByRole('button', { name: 'Account' }).click();
-    await page.getByRole('menu', { name: 'Account' }).getByRole('menuitem', { name: 'Profile and sessions', exact: true }).click();
+    await page.getByRole('banner').getByRole('button', { name: 'Account', exact: true }).click();
+    await page.getByRole('menu', { name: 'Account', exact: true }).getByRole('menuitem', { name: 'Profile and sessions', exact: true }).click();
     await expect(page).toHaveURL(/\/session$/);
     return;
   }

@@ -28,13 +28,13 @@ change it, as Jira). One numbered task at a time, then stop for Rob's review. Br
   - [x] 1.5 Vitest: initials, the color choice; e2e helpers and `theme.spec.ts` for `Account` and the switcher
   - [x] 1.6 `tsc`, `eslint`, Vitest, e2e green; screenshots light and dark
   - **Stop: Rob reviews task 1.**
-- [ ] 2. The developer panel
-  - [ ] 2.1 `RequestLog` out of `RequestInspector` (its bottom drawer removed)
-  - [ ] 2.2 `DeveloperPanel` (dev only, lazy): the button with the request count, the right drawer with Requests,
+- [x] 2. The developer panel
+  - [x] 2.1 `RequestLog` out of `RequestInspector` (its bottom drawer removed)
+  - [x] 2.2 `DeveloperPanel` (dev only, lazy): the button with the request count, the right drawer with Requests,
         Setup, Diagnostics and Mailbox (design §7)
-  - [ ] 2.3 The gear's Developer section and the Requests button removed; `developerItems` moved
-  - [ ] 2.4 e2e: the panel opens with Requests and goes to Mailbox (`e2e/shell.spec.ts`, first part)
-  - [ ] 2.5 All suites green; a production build has no developer panel code (checked in the built files)
+  - [x] 2.3 The gear's Developer section and the Requests button removed; `developerItems` moved
+  - [x] 2.4 e2e: the panel opens with Requests and goes to Mailbox (`e2e/shell.spec.ts`, first part)
+  - [x] 2.5 All suites green; a production build has no developer panel code (checked in the built files)
   - **Stop: Rob reviews task 2. Open PR 1.**
 
 ## PR 2: the sidebar and the project header

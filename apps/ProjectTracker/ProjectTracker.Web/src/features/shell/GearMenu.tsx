@@ -8,14 +8,14 @@ import { useState } from 'react';
 import { scopeKey } from '../scopes/scopeTree';
 import { sessionQueryOptions, useSession } from '../session/sessionQuery';
 import { ShellMenuItem } from './ShellMenuItem';
-import { developerItems, organizationItems, systemItems, type ShellItem } from './shellLinks';
+import { organizationItems, systemItems, type ShellItem } from './shellLinks';
 import { useShellScopes } from './useShellScopes';
 import { iconSize } from '../../theme/tokens';
 
 /**
  * The gear (GU-117, D6): administration. Organization (the current organization's pages, enabled by
- * the person's permissions there, whatever page is open), System (System Admins), Developer
- * (development only). Each item shown only when its section applies.
+ * the person's permissions there, whatever page is open) and System (System Admins); the development pages are in the
+ * developer panel (GU-165). Each item shown only when its section applies.
  */
 export function GearMenu() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -33,7 +33,6 @@ export function GearMenu() {
       items: organization ? organizationItems(organization.scope, organization.chain, orgSession.data ?? null) : [],
     },
     { title: 'System', items: systemItems(me) },
-    { title: 'Developer', items: developerItems(import.meta.env.DEV) },
   ].filter((s) => s.items.length > 0);
 
   if (sections.length === 0) {

@@ -13,8 +13,8 @@ const LIGHT_PAGE = 'rgb(255, 255, 255)';
 const DARK_PAGE = 'rgb(16, 16, 18)';
 
 async function chooseTheme(page: Page, label: 'Light' | 'Dark' | 'System'): Promise<void> {
-  await page.getByRole('banner').getByRole('button', { name: 'Account' }).click();
-  const menu = page.getByRole('menu', { name: 'Account' });
+  await page.getByRole('banner').getByRole('button', { name: 'Account', exact: true }).click();
+  const menu = page.getByRole('menu', { name: 'Account', exact: true });
   await menu.getByRole('menuitemradio', { name: label }).click();
   await expect(menu).toBeHidden();
 }
@@ -33,7 +33,7 @@ test.describe('Theme', () => {
     await signIn(person);
     await chooseTheme(page, 'Dark');
     await expectScheme(page, 'dark');
-    const profile = page.getByRole('banner').getByRole('button', { name: 'Account' });
+    const profile = page.getByRole('banner').getByRole('button', { name: 'Account', exact: true });
     await profile.click();
     await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');
     await page.keyboard.press('Escape');
