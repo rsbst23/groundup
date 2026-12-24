@@ -12,7 +12,7 @@ import {
   openArea,
   openBrowser,
   organizationPath,
-  scopePath,
+  expectWhere,
   sendInvitations,
   signUpWithOrganization,
   type Person,
@@ -66,7 +66,7 @@ test.describe.serial('Part 11: addresses and the shell', () => {
     const tab = await ann.context.newPage();
     await tab.goto(new URL(page.url()).pathname);
     await expect(tab.getByRole('heading', { name: `Roles at ${project}` })).toBeVisible();
-    await expect(scopePath(tab)).toHaveText(`${organization} › ${project}`);
+    await expectWhere(tab, { organization, project });
     await tab.close();
   });
 
@@ -95,7 +95,7 @@ test.describe.serial('Part 11: addresses and the shell', () => {
     // Ann adds Ben to the project; Ben opens it, then Ann removes him
     await inviteToProject(ann.page, ben);
     await ben.page.goto(`${projectPath}/admin/settings`);
-    await expect(scopePath(ben.page)).toContainText(project);
+    await expectWhere(ben.page, { project });
     await ann.page.goto(`${projectPath}/admin/members`);
     await ann.page.getByRole('row', { name: /Ben E2E/ }).click();
     await ann.page.getByLabel('Details of Ben E2E').getByRole('button', { name: 'Remove' }).click();
@@ -119,8 +119,12 @@ test.describe.serial('Part 11: addresses and the shell', () => {
       await expect(page.getByRole('heading', { name: 'Sign in to open this page' })).toBeVisible();
       await page.getByRole('main').getByRole('button', { name: 'Sign in', exact: true }).click();
       // Keycloak still has the session from the shared host: back on the page without a form
-      await expect(scopePath(page)).toContainText(hostOrganization);
+      await expectWhere(page, { organization: hostOrganization });
       await expect(page).toHaveURL(new RegExp(`^${escape(hostOrigin)}/projects/[A-Z][A-Z0-9]+/issues$`));
+      // Where am I works there too: the Issues tab and the project's sidebar link are the current ones
+      const main = page.getByRole('main');
+      await expect(main.getByRole('tablist', { name: 'Project views' }).getByRole('tab', { name: 'Issues', selected: true })).toBeVisible();
+      await expect(page.getByRole('navigation', { name: 'Work' }).locator('a[aria-current="page"]')).toHaveAttribute('href', new URL(page.url()).pathname);
 
       // Links there drop the slug, and open in a new tab on the same host
       const forYou = page.getByRole('navigation', { name: 'Work' }).getByRole('link', { name: 'For you' });
@@ -139,7 +143,7 @@ test.describe.serial('Part 11: addresses and the shell', () => {
       const childSlug = /Slug: (\S+)/.exec(output)?.[1];
       expect(childSlug, "the child organization's slug").toBeDefined();
       await tab.goto(`${hostOrigin}/${childSlug}/for-you`);
-      await expect(scopePath(tab)).toHaveText(child);
+      await expectWhere(tab, { organization: child, project: null });
       await tab.goto(`${hostOrigin}${orgPath}/for-you`);
       await expect(tab.getByText('This page does not exist, or you cannot open it')).toBeVisible();
       await tab.close();
@@ -157,7 +161,7 @@ test.describe.serial('Part 11: addresses and the shell', () => {
       await signInOnKeycloak(page, sam);
       await expect(page).toHaveURL(new RegExp(`^${escape(hostOrigin)}/system/admin/members`));
       await expect(page.getByRole('heading', { name: 'System members' })).toBeVisible();
-      await expect(scopePath(page)).toHaveText('System');
+      await expectWhere(page, { organization: 'System', project: null });
     } finally {
       await admin.context.close().catch(() => undefined);
     }

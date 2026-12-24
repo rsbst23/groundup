@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { getHostSlug, HOST_ORGANIZATION, rewriteInput, rewriteOutput, scopeHref, setHostSlug } from './addresses';
+import { canonicalPathname, getHostSlug, HOST_ORGANIZATION, rewriteInput, rewriteOutput, scopeHref, setHostSlug } from './addresses';
 import { withSegment } from '../features/scopes/resolveAddress';
 
 const at = (path: string) => new URL(path, 'http://acme.localhost:5173');
@@ -37,6 +37,17 @@ describe('the router rewrite (GU-117)', () => {
     expect(getHostSlug()).toBe('acme');
     expect(rewriteOutput(at('/acme/projects/WEB'))?.pathname).toBe('/projects/WEB');
     expect(rewriteOutput(at('/acme-west/projects/WEB'))).toBeUndefined();
+  });
+
+  it("names the host's organization by its slug in a route path, once known", () => {
+    expect(canonicalPathname('/-/projects/WEB/issues')).toBe('/-/projects/WEB/issues');
+
+    setHostSlug('acme');
+
+    expect(canonicalPathname('/-/projects/WEB/issues')).toBe('/acme/projects/WEB/issues');
+    expect(canonicalPathname('/-')).toBe('/acme');
+    expect(canonicalPathname('/acme-west/projects/WEB')).toBe('/acme-west/projects/WEB');
+    expect(canonicalPathname('/system/admin/members')).toBe('/system/admin/members');
   });
 
   it('round-trips: what the address shows reads back as the same route', () => {

@@ -66,6 +66,17 @@ export function rewriteOutput(url: URL): URL | undefined {
   return rewritten;
 }
 
+/**
+ * A route path with the host's placeholder replaced by the host organization's slug
+ * (`/-/projects/WEB` on acme's host is `/acme/projects/WEB`), so the current route and a link's
+ * route compare equal however the address was written. Unchanged when the host's slug is unknown.
+ */
+export function canonicalPathname(pathname: string): string {
+  if (firstSegment(pathname) !== HOST_ORGANIZATION || hostSlug === null) {
+    return pathname;
+  }
+  return `/${hostSlug}${pathname.slice(HOST_ORGANIZATION.length + 1)}`;
+}
 /** What a link needs to know about a scope: its level and key. */
 export interface AddressableScope {
   levelKey: string;

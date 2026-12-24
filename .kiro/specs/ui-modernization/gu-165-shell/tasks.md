@@ -50,10 +50,12 @@ change it, as Jira). One numbered task at a time, then stop for Rob's review. Br
         settings for an admin, no ••• for a member
   - [x] 3.6 All suites green
   - **Stop: Rob reviews task 3.**
-- [ ] 4. The project header and where am I
-  - [ ] 4.1 `ProjectHeader`: breadcrumb, avatar, name, key, ••• Project actions, the Issues tab (design §9)
-  - [ ] 4.2 The top bar's location text removed; `expectWhere` replaces `scopePath` at its 31 call sites; `openArea`'s
+- [x] 4. The project header and where am I
+  - [x] 4.1 `ProjectHeader`: breadcrumb, avatar, name, key, ••• Project actions, the Issues tab (design §9)
+  - [x] 4.2 The top bar's location text removed; `expectWhere` replaces `scopePath` at its 31 call sites; `openArea`'s
         project branch and `scoped-access.spec.ts` for `Project actions`
-  - [ ] 4.3 e2e (`shell.spec.ts`): the breadcrumb and the Issues tab
-  - [ ] 4.4 All suites green; screenshots in both schemes, wide, collapsed and phone
+  - [x] 4.3 e2e (`shell.spec.ts`): the breadcrumb and the Issues tab; on an organization's own host (`addresses.spec.ts`
+        11.5) the Issues tab and the project's sidebar link are the current ones (route paths compared with
+        `canonicalPathname`; the sidebar's current link has `aria-current="page"`)
+  - [x] 4.4 All suites green; screenshots in both schemes, wide, collapsed and phone
   - **Stop: Rob reviews task 4. Open PR 2.**

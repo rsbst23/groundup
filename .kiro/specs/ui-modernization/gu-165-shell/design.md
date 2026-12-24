@@ -139,6 +139,10 @@ Unchanged but for the Developer section, which is removed (its three links move 
 - `Tabs` (`aria-label` `Project views`): **Issues**, a link tab to the project's `issues` page, selected there. The
   header has a bottom divider.
 - No star (D4).
+- Selected states (the Issues tab, the sidebar's current link) compare route paths. On an organization's own host the
+  current route has the host placeholder (`/-/projects/WEB/issues`) while a link's route has the slug
+  (`/acme/projects/WEB/issues`), so the current one goes through `canonicalPathname` first. The sidebar's current link
+  also has `aria-current="page"`.
 - It still records the project as recently opened, as today.
 
 ## 10. Where am I: the e2e helper

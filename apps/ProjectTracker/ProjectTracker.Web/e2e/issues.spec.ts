@@ -7,7 +7,7 @@ import {
   openBrowser,
   organizationPath,
   pickOption,
-  scopePath,
+  expectWhere,
   signUpWithOrganization,
   type Person,
 } from './support/app';
@@ -151,7 +151,7 @@ test.describe.serial('Part 14: issues', () => {
     const { page } = dana;
     await page.getByRole('link', { name: 'Open in full page' }).click();
     await expect(page).toHaveURL(new RegExp(`${orgPath}/browse/${key}-2$`));
-    await expect(scopePath(page)).toContainText(projectName);
+    await expectWhere(page, { project: projectName });
     await expect(title(page)).toHaveValue('Checkout button misaligned');
 
     await page.goto(`${orgPath}/browse/${key.toLowerCase()}-2`);

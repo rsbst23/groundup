@@ -6,7 +6,7 @@ import {
   openBrowser,
   organizationPath,
   pickOption,
-  scopePath,
+  expectWhere,
   signUpWithOrganization,
   type Person,
 } from './support/app';
@@ -63,7 +63,7 @@ test.describe.serial('Part 13: projects', () => {
     await dialog.getByRole('button', { name: 'Create', exact: true }).click();
 
     await expect(page).toHaveURL(/\/projects\/[A-Z][A-Z0-9]{1,9}\/issues$/);
-    await expect(scopePath(page)).toContainText(first);
+    await expectWhere(page, { project: first });
     await page.goto(`${orgPath}/for-you`);
     await expect(page.getByRole('heading', { name: 'Create your first project' })).toHaveCount(0);
   });
@@ -76,7 +76,7 @@ test.describe.serial('Part 13: projects', () => {
     await expect(dialog.getByLabel('Key', { exact: true })).not.toHaveValue('');
     await dialog.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page).toHaveURL(/\/projects\/[A-Z][A-Z0-9]{1,9}\/issues$/);
-    await expect(scopePath(page)).toContainText(second);
+    await expectWhere(page, { project: second });
 
     // The sidebar shows the projects opened last, newest first
     await expect.poll(() => sidebarProjects(dana)).toEqual([second, first]);
@@ -146,7 +146,7 @@ test.describe.serial('Part 13: projects', () => {
     await expect(link).toContainText('Limited');
     await expect(projects.getByRole('link', { name: new RegExp(`^${first}`) })).toHaveCount(0);
     await link.click();
-    await expect(scopePath(erin.page)).toContainText(limited);
+    await expectWhere(erin.page, { project: limited });
 
     // She may not change anything there
     await erin.page.goto(`${projectPath}/admin/roles`);
@@ -167,13 +167,13 @@ test.describe.serial('Part 13: projects', () => {
 
     // This tab goes to the address with the new key, and the header shows the new name
     await expect(page).toHaveURL(new RegExp(`/projects/${newKey}/admin/project$`));
-    await expect(scopePath(page)).toContainText(renamed);
+    await expectWhere(page, { project: renamed });
     limitedPath = new URL(page.url()).pathname.replace(/\/admin\/project$/, '');
 
     // A link with the old key opens the project, under the new key
     await page.goto(`${oldPath}/issues`);
     await expect(page).toHaveURL(new RegExp(`/projects/${newKey}/issues$`));
-    await expect(scopePath(page)).toContainText(renamed);
+    await expectWhere(page, { project: renamed });
   });
 
   test('13.6 Dana makes it Private, and Erin cannot open it; Open, and she can', async () => {
@@ -191,7 +191,7 @@ test.describe.serial('Part 13: projects', () => {
     await access.getByRole('button', { name: 'Save access' }).click();
     await expect(access.getByRole('button', { name: 'Save access' })).toBeDisabled();
     await erin.page.goto(`${limitedPath}/issues`);
-    await expect(scopePath(erin.page)).toContainText(renamed);
+    await expectWhere(erin.page, { project: renamed });
     // She opened it under its old key before: the sidebar still has one entry for it, with its name now
     const erinSidebar = sidebar(erin);
     await expect(erinSidebar.getByRole('link', { name: new RegExp(`^${renamed}`) })).toHaveCount(1);
@@ -240,7 +240,7 @@ test.describe.serial('Part 13: projects', () => {
     const newId = ((await (await created).json()) as { data: { id: string } }).data.id;
     const afterCreate = scopeHeaders.length;
     await expect(page).toHaveURL(new RegExp(`/projects/${newKey}/issues$`));
-    await expect(scopePath(page)).toContainText(`Again ${runId}`);
+    await expectWhere(page, { project: `Again ${runId}` });
     await expect(sidebar(dana).getByRole('link', { name: new RegExp(`^Again ${runId}`) })).toHaveCount(1);
     await expect(sidebar(dana).getByRole('link', { name: new RegExp(`^${renamed}`) })).toHaveCount(0);
     await page.waitForLoadState('networkidle');

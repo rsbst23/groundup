@@ -13,7 +13,7 @@ import {
   openBrowser,
   organizationPath,
   pickOption,
-  scopePath,
+  expectWhere,
   searchAndEnterScope,
   signIn,
   signUpWithOrganization,
@@ -54,7 +54,7 @@ test.describe.serial('Part 7: scoped access', () => {
     const { page } = alice;
     orgPath = await organizationPath(page, organization);
     await expect(page).toHaveURL(new RegExp(`${escape(orgPath)}/for-you$`));
-    await expect(scopePath(page)).toHaveText(organization);
+    await expectWhere(page, { organization, project: null });
     // The gear: her organization's administration, and no System section (she is not a System Admin)
     await page.getByRole('button', { name: 'Administration' }).click();
     const gear = page.getByRole('menu', { name: 'Administration' });
@@ -87,13 +87,13 @@ test.describe.serial('Part 7: scoped access', () => {
 
   test('7.3 Bob joins the organization by invitation', async () => {
     await inviteAndAccept(alice, bob, 'Member');
-    await expect(scopePath(bob.page)).toContainText(organization);
+    await expectWhere(bob.page, { organization });
   });
 
   test('7.4 Alice creates a project and becomes its Admin', async () => {
     const { page } = alice;
     const projectPath = await createProject(page, organization, project);
-    await expect(scopePath(page)).toHaveText(`${organization} › ${project}`);
+    await expectWhere(page, { organization, project });
     expect(projectPath).toMatch(new RegExp(`^${escape(orgPath)}/projects/[A-Z][A-Z0-9]+$`));
 
     await openArea(page, 'Members');
@@ -145,8 +145,8 @@ test.describe.serial('Part 7: scoped access', () => {
     await goHome(page);
     await enterScope(page, project);
     // Project settings shows Members disabled: he may not read the members here
-    await page.getByRole('button', { name: 'Project settings' }).click();
-    await expect(page.getByRole('menu', { name: 'Project settings' }).getByRole('menuitem', { name: 'Members', exact: true })).toHaveAttribute('aria-disabled', 'true');
+    await page.getByRole('main').getByRole('button', { name: 'Project actions' }).click();
+    await expect(page.getByRole('menu', { name: 'Project actions' }).getByRole('menuitem', { name: 'Members', exact: true })).toHaveAttribute('aria-disabled', 'true');
     await page.keyboard.press('Escape');
     // Its address says why
     await page.goto(new URL(page.url()).pathname.replace(/\/issues$/, '/admin/members'));
@@ -165,7 +165,7 @@ test.describe.serial('Part 7: scoped access', () => {
     const { page } = alice;
     // A child organization has its own slug; she is not a member there, so she opens it by its address
     await page.goto(`/${childSlug}/for-you`);
-    await expect(scopePath(page)).toHaveText(childOrganization);
+    await expectWhere(page, { organization: childOrganization, project: null });
 
     // Tenant inherits roles: Alice, Tenant Admin of the parent, may read here and sees its roles
     await openArea(page, 'Roles');

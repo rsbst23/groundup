@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createRole, goHome, inviteAndAccept, openArea, openBrowser, pickOption, signUpWithOrganization } from './support/app';
+import { createProject, createRole, expectWhere, goHome, inviteAndAccept, openArea, openBrowser, pickOption, signUpWithOrganization } from './support/app';
 import { newUser, runId } from './support/users';
 
 const sidebarOf = (page: Page) => page.getByRole('navigation', { name: 'Work' });
@@ -128,5 +128,32 @@ test.describe('Shell: the sidebar', () => {
     await expect(sidebarOf(ben.page).getByRole('button', { name: `Actions for ${project}` })).toHaveCount(0);
     await dana.context.close();
     await ben.context.close();
+  });
+});
+test.describe('Shell: the project header', () => {
+  test('A project page has the breadcrumb, its actions and the Issues tab', async ({ browser }) => {
+    const person = await openBrowser(browser, newUser('ShellHead'));
+    const { page } = person;
+    const organization = `Shell Head ${runId}`;
+    const project = `Shell Header ${runId}`;
+    await signUpWithOrganization(person, organization);
+    await createProject(page, organization, project);
+    await expectWhere(page, { organization, project });
+    const main = page.getByRole('main');
+    await expect(main.getByRole('heading', { level: 1, name: project })).toBeVisible();
+    await expect(main.getByRole('tablist', { name: 'Project views' }).getByRole('tab', { name: 'Issues', selected: true })).toBeVisible();
+    // Project actions has the project's settings pages
+    await main.getByRole('button', { name: 'Project actions' }).click();
+    await page.getByRole('menu', { name: 'Project actions' }).getByRole('menuitem', { name: 'Details', exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/project$/);
+    // A settings page is no view: no tab is selected; the Issues tab goes back
+    await expect(main.getByRole('tab', { name: 'Issues', selected: true })).toHaveCount(0);
+    await main.getByRole('tab', { name: 'Issues' }).click();
+    await expect(page).toHaveURL(/\/issues$/);
+    // The breadcrumb's Projects is the organization's Projects page
+    await main.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Projects' }).click();
+    await expect(page.getByRole('heading', { name: `Projects in ${organization}` })).toBeVisible();
+    await expectWhere(page, { organization, project: null });
+    await person.context.close();
   });
 });

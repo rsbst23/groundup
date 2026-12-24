@@ -3,7 +3,6 @@ import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
 import Toolbar from '@mui/material/Toolbar';
 import Tooltip from '@mui/material/Tooltip';
-import Typography from '@mui/material/Typography';
 import { useRouter } from '@tanstack/react-router';
 import IconButton from '@mui/material/IconButton';
 import { PanelLeft, Plus } from 'lucide-react';
@@ -29,13 +28,11 @@ interface TopBarProps {
 
 /**
  * The top bar (GU-165, design §3), as Jira's: the product and the organization switcher, + Create, then the developer
- * tools (dev server only), the settings gear and the account menu. The location text stays until the project header's breadcrumb replaces it (task 4).
+ * tools (dev server only), the settings gear and the account menu. Where the tab is: the switcher says which organization, a project's header which project.
  */
 export function TopBar({ onCreate, sidebar }: TopBarProps) {
   const router = useRouter();
-  const { organization, project, inSystem } = useShellScopes();
-  // Where the tab is (GU-117): the organization, and the project inside it
-  const where = inSystem ? ['System'] : [organization?.scope.name, project?.scope.name].filter((n): n is string => Boolean(n));
+  const { organization } = useShellScopes();
   const home = organization ? (scopeHref(organization.scope, organization.chain, 'for-you') ?? '/') : '/';
   const homeHref = router.buildLocation({ to: home }).publicHref;
 
@@ -65,11 +62,6 @@ export function TopBar({ onCreate, sidebar }: TopBarProps) {
             </Button>
           </span>
         </Tooltip>
-      )}
-      {where.length > 0 && (
-        <Typography variant="body2" color="text.secondary" aria-label="Current scope" sx={{ ml: 2 }} noWrap>
-          {where.join(' › ')}
-        </Typography>
       )}
       <Box sx={{ flexGrow: 1 }} />
       {DeveloperPanel && (

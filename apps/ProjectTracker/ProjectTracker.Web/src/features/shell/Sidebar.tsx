@@ -8,7 +8,7 @@ import { useRouter, useRouterState } from '@tanstack/react-router';
 import { Clock, Inbox, Star } from 'lucide-react';
 import type { MouseEvent, ReactNode } from 'react';
 import type { ResolvedScopeDto } from '../../api/types';
-import { scopeHref } from '../../routing/addresses';
+import { canonicalPathname, scopeHref } from '../../routing/addresses';
 import { iconSize } from '../../theme/tokens';
 import { handlePlainClick } from '../scopes/scopeHref';
 import { SidebarProjects } from './SidebarProjects';
@@ -54,7 +54,7 @@ interface SidebarLinkProps {
 /** A sidebar link: an icon and a label; collapsed, the icon with the label as its tooltip and name. */
 export function SidebarLink({ href, label, icon, collapsed, onNavigate, wholeProject = false, projectKey, actions }: SidebarLinkProps) {
   const router = useRouter();
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const pathname = useRouterState({ select: (s) => canonicalPathname(s.location.pathname) });
   if (href === null) {
     return null;
   }
@@ -69,6 +69,7 @@ export function SidebarLink({ href, label, icon, collapsed, onNavigate, wholePro
       component="a"
       href={location.publicHref}
       selected={selected}
+      aria-current={selected ? 'page' : undefined}
       aria-label={collapsed ? label : undefined}
       onClick={(event: MouseEvent<HTMLElement>) =>
         handlePlainClick(event, () => {
