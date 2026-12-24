@@ -52,7 +52,11 @@ public sealed class IssuesController : BaseController
         Guid projectId, [FromQuery] Guid? areaId, [FromQuery] FilterParams filterParams, CancellationToken ct = default)
         => ToActionResult(await _service.AssignableAsync(projectId, areaId, filterParams, ct));
 
-    /// <summary>The organization's issues assigned to the people in <c>assigneeId</c>, from the projects the caller may read (GU-92D).</summary>
+    /// <summary>
+    /// The organization's issues assigned to the people in <c>assigneeId</c>, from the projects the caller may read (GU-92D).
+    /// With no <c>assigneeId</c> at all and a <c>searchTerm</c> (<c>WEB-12</c>, <c>12</c> or title text) it searches every
+    /// project the caller may read (GU-169, quick search).
+    /// </summary>
     [HttpGet("issues")]
     public async Task<ActionResult<OperationResult<PaginatedData<IssueDto>>>> ListAcross(
         [FromQuery] FilterParams filterParams, CancellationToken ct = default)

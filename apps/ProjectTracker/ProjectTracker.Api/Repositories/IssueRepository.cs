@@ -120,18 +120,42 @@ public sealed class IssueRepository : BaseSecuredRepository<Issue, IssueDto>, II
         return OperationResult<IReadOnlyList<Guid>>.Ok(projects);
     }
 
+    /// <summary>
+    /// What a search across projects means (GU-92D, GU-169): a key names its project (<c>WEB-12</c> is WEB's issue 12, by the
+    /// current key) and a number alone (<c>12</c>) is issue 12 of any project; other text (no number) searches the title.
+    /// One reading for the list and for the projects that hold a match, so the two cannot disagree.
+    /// </summary>
+    private static (int? Number, string? ProjectKey) ReadAcrossSearch(string? term)
+    {
+        if (IssueKeys.TryParse(term?.Trim(), out var key, out var parsed))
+            return (parsed, key);
+        return (IssueKeys.SearchedNumber(term), null);
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<IReadOnlyList<Guid>>> ProjectsMatchingAsync(string searchTerm, CancellationToken cancellationToken = default)
+    {
+        if (!HasTenant)
+            return TenantRequired<IReadOnlyList<Guid>>();
+        var tenantId = TenantContext.TenantId;
+        var (number, projectKey) = ReadAcrossSearch(searchTerm);
+        var issues = DbSet.AsNoTracking().Where(i => i.TenantId == tenantId);
+        // The text is read as the list reads it: a number (and the project's key), else a title search (case-insensitive)
+        issues = number is null
+            ? issues.Where(ExpressionHelper.BuildContainsPredicate<Issue>((Expression<Func<Issue, string?>>)(i => i.Title), searchTerm))
+            : projectKey is null
+                ? issues.Where(i => i.Number == number)
+                : issues.Where(i => i.Number == number && i.Project!.Key == projectKey);
+        var projects = await issues.Select(i => i.ProjectId).Distinct().ToListAsync(cancellationToken);
+        return OperationResult<IReadOnlyList<Guid>>.Ok(projects);
+    }
+
     /// <inheritdoc />
     public async Task<OperationResult<PaginatedData<IssueDto>>> ListAcrossAsync(
         IReadOnlyCollection<Guid> projects, FilterParams filter, CancellationToken cancellationToken = default)
     {
         var ids = projects.ToList();
-        // Across projects a key names its project: WEB-12 is WEB's issue 12 (the current key); 12 alone is issue 12 of any
-        string? projectKey = null;
-        int? number = IssueKeys.TryParse(filter.SearchTerm?.Trim(), out var key, out var parsed) ? parsed : null;
-        if (number is not null)
-            projectKey = key;
-        else
-            number = IssueKeys.SearchedNumber(filter.SearchTerm);
+        var (number, projectKey) = ReadAcrossSearch(filter.SearchTerm);
         var filters = number is null ? filter : filter with { SearchTerm = null };
         return await GetAllInScopesAsync(
             filters,

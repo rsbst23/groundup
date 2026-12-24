@@ -77,21 +77,28 @@ public sealed class IssueService : BaseService
     /// unassigned issues of the projects that hold those people's issues, never the whole organization's.
     /// 400 <see cref="ProjectTrackerErrorCodes.AssigneeRequired"/> with no person, only Unassigned, more than
     /// <see cref="MaxAssignees"/> values, or a value that is not an id.
+    /// GU-169 (quick search): with <b>no assignee at all</b> and a search text, it searches the issues of every project
+    /// the caller may read instead (<c>WEB-12</c>, <c>12</c> or the title); the read check per project is the same. No
+    /// text, or any assignee value that is not valid, is still 400.
     /// </summary>
     public async Task<OperationResult<PaginatedData<IssueDto>>> ListAcrossAsync(FilterParams filter, CancellationToken ct = default)
     {
         var people = AssigneesOf(filter);
-        if (people is null)
+        var searchAll = people is null && !HasAssigneeValue(filter) && !string.IsNullOrWhiteSpace(filter.SearchTerm);
+        if (people is null && !searchAll)
             return OperationResult<PaginatedData<IssueDto>>.FieldFailure(
                 "assigneeId",
                 $"Name between 1 and {MaxAssignees} assignees by id; Unassigned may only go with them.",
                 "AssigneeRequired",
                 400,
                 ProjectTrackerErrorCodes.AssigneeRequired);
-        var candidates = await _repository.ProjectsWithIssuesOfAsync(people, ct);
+        // Only the projects that hold these people's issues, or a match for the text, are checked
+        var candidates = searchAll
+            ? await _repository.ProjectsMatchingAsync(filter.SearchTerm!, ct)
+            : await _repository.ProjectsWithIssuesOfAsync(people!, ct);
         if (!candidates.Success || candidates.Data is null)
             return candidates.AsFailure<PaginatedData<IssueDto>>();
-        // Only the projects that hold these people's issues are checked, so the cost follows them, not the organization
+        // The cost follows those projects, not the organization
         var allowed = new List<Guid>();
         foreach (var projectId in candidates.Data)
         {
@@ -108,6 +115,11 @@ public sealed class IssueService : BaseService
             });
         return await _repository.ListAcrossAsync(allowed, filter, ct);
     }
+
+    /// <summary>Whether <c>assigneeId</c> is named at all in <c>filters</c> or <c>multiValueFilters</c> (an empty value, Unassigned, counts).</summary>
+    private static bool HasAssigneeValue(FilterParams filter)
+        => filter.Filters.Keys.Any(k => string.Equals(k, "assigneeId", StringComparison.OrdinalIgnoreCase))
+           || filter.MultiValueFilters.Any(f => string.Equals(f.Key, "assigneeId", StringComparison.OrdinalIgnoreCase) && f.Value.Count > 0);
 
     /// <summary>
     /// The people named under <c>assigneeId</c> in <c>filters</c> and <c>multiValueFilters</c> (the key in any

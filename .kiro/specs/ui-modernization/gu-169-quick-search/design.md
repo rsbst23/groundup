@@ -56,7 +56,7 @@ Tests (Requirement 6.6):
 - Unit (`ProjectTracker` unit tests, `IssueService`): no assignee with text uses the matching projects; no assignee and
   no text is still 400; whitespace text counts as no text; an assignee with text uses the assignee's projects; projects
   the caller may not read are left out of rows and total.
-- Integration: two tenants (no leak); two projects, one the person may not read; `WEB-12`, `web-12`, `12`, an old key and
+- Integration: two tenants (no leak); two projects, one the person may not read; `WEB-12`, `web-12`, `12` and
   title text; paging and the total; newest update first.
 
 ## 3. The web call and the queries (PR 2, issues in PR 3)

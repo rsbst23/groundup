@@ -233,11 +233,91 @@ public sealed class IssueAcrossApiTests : OrganizationApiTestBase
 
     // ── refusals ─────────────────────────────────────────────────────────────
 
+    // GU-169: no assignee, a search text (quick search)
+
+    [Theory]
+    [InlineData("BET-2", new[] { "BET-2" })]
+    [InlineData("bet-2", new[] { "BET-2" })]
+    [InlineData("2", new[] { "ALP-2", "BET-2" })]
+    [InlineData("two", new[] { "ALP-2", "BET-2" })]
+    [InlineData("ALPHA", new[] { "ALP-1", "ALP-2" })]
+    [InlineData("nothing like this", new string[0])]
+    public async Task AcrossAll_NoAssignee_SearchesEveryProjectByKeyNumberOrTitle(string term, string[] expected)
+    {
+        var org = await SeedTwoProjectsAsync();
+
+        var (data, _) = await AcrossAsync(org.AdminToken, $"sortBy=key&searchTerm={Uri.EscapeDataString(term)}");
+
+        Keys(data).Should().BeEquivalentTo(expected, "unassigned issues are found too");
+        data.GetProperty("totalRecords").GetInt32().Should().Be(expected.Length);
+    }
+
+    [Fact]
+    public async Task AcrossAll_NoAssignee_NewestUpdateFirst_AndPaged()
+    {
+        var org = await SeedTwoProjectsAsync();
+
+        var (first, response) = await AcrossAsync(org.AdminToken, "searchTerm=one&pageNumber=1&pageSize=1");
+        await PutAsync(org, "ALP-1", new { title = "Alpha one, changed", assigneeId = org.AdminId });
+        var (updated, _) = await AcrossAsync(org.AdminToken, "searchTerm=one");
+
+        Keys(first).Should().Equal(new[] { "BET-1" }, "never updated, the newest created comes first");
+        response.Headers.GetValues("X-Total-Count").Single().Should().Be("2");
+        Keys(updated).Should().Equal("ALP-1", "BET-1");
+    }
+
+    [Fact]
+    public async Task AcrossAll_NoAssignee_AProjectTheCallerMayNotRead_IsLeftOut_OfTheRowsAndTheTotal()
+    {
+        var org = await SeedTwoProjectsAsync();
+        var alpha = await ProjectIdAsync(org, "ALP-1");
+        await GiveMemberRoleAsync(org, alpha, ProjectTrackerBuiltInRoles.ViewerName);
+
+        var (data, response) = await AcrossAsync(org.MemberToken, "sortBy=key&searchTerm=one");
+        var (byKey, _) = await AcrossAsync(org.MemberToken, "searchTerm=BET-1");
+
+        Keys(data).Should().Equal("ALP-1");
+        data.GetProperty("totalRecords").GetInt32().Should().Be(1);
+        response.Headers.GetValues("X-Total-Count").Single().Should().Be("1");
+        Keys(byKey).Should().BeEmpty("the member may not read BET");
+    }
+
+    [Fact]
+    public async Task AcrossAll_NoAssignee_AnotherOrganizationsIssues_NeverShow()
+    {
+        var org = await SeedTwoProjectsAsync();
+        var other = await SeedOrganizationAsync();
+        await CreateIssueAsync(other, await CreateProjectAsync(other, "Other", "OTH"), "Alpha elsewhere");
+
+        var (data, _) = await AcrossAsync(other.AdminToken, "searchTerm=alpha");
+        var (mine, _) = await AcrossAsync(org.AdminToken, "searchTerm=elsewhere");
+
+        Keys(data).Should().Equal("OTH-1");
+        Keys(mine).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AcrossAll_WithAnAssigneeAndText_StaysWithThePersonsIssues()
+    {
+        var org = await SeedTwoProjectsAsync();
+
+        var (data, _) = await AcrossAsync(org.AdminToken, $"sortBy=key&searchTerm=one&{Admin(org)}");
+        var (none, _) = await AcrossAsync(org.AdminToken, $"searchTerm=two&{Admin(org)}");
+
+        Keys(data).Should().Equal("ALP-1", "BET-1");
+        Keys(none).Should().BeEmpty("ALP-2 and BET-2 are unassigned");
+    }
+
+    // refusals: no valid assignee and no text to search with
+
     public static TheoryData<string> RefusedQueries => new()
     {
         "",
         "multiValueFilters[assigneeId]=",
         "filters[assigneeId]=me",
+        "searchTerm=%20%20",
+        "searchTerm=checkout&multiValueFilters[assigneeId]=",
+        "searchTerm=checkout&filters[assigneeId]=me",
         string.Join("&", Enumerable.Range(0, 21).Select(_ => $"multiValueFilters[assigneeId]={Guid.NewGuid()}"))
     };
 

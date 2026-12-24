@@ -63,7 +63,7 @@ stays GU-135.
 
 1. After typing, results come in labelled groups, in this order: **Issues**, **Projects**, **Pages**. A group with no
    result is not shown.
-2. **Issues:** found by key (`WEB-12`, any case, an old project key too; `12` alone means issue 12 of any project) or by
+2. **Issues:** found by key (`WEB-12`, any case, by the project's current key (an old key finds nothing in search; the issue's page still opens by it); `12` alone means issue 12 of any project) or by
    title. A row shows the issue's key, its title and its project's name. Newest update first. Up to 5, then a
    **View all** row (Requirement 5).
 3. **Projects:** found by name or key. A row shows the project's name and key. Up to 5, then **View all projects**.

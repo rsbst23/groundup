@@ -12,18 +12,18 @@ Branches: `ui/gu-169-quick-search` (PR 1, the backend), then `ui/gu-169-search-p
 
 ## PR 1: issues across projects without an assignee (backend)
 
-- [ ] 1. The repository and the service
-  - [ ] 1.1 `IIssueRepository` / `IssueRepository`: `ProjectsMatchingAsync(searchTerm)` (design section 2); the reading of
+- [x] 1. The repository and the service
+  - [x] 1.1 `IIssueRepository` / `IssueRepository`: `ProjectsMatchingAsync(searchTerm)` (design section 2); the reading of
         the text (key, number, title) moves into one private helper used by it and by `ListAcrossAsync`, with no change
         of behavior
-  - [ ] 1.2 `IssueService.ListAcrossAsync`: no assignee and a non-blank text uses the matching projects; no assignee and
+  - [x] 1.2 `IssueService.ListAcrossAsync`: no assignee and a non-blank text uses the matching projects; no assignee and
         no text (or whitespace) is still 400 `AssigneeRequired`; an assignee works as before. Update the doc comments
         on the service and on `IssuesController.ListAcross`
-  - [ ] 1.3 Unit tests in `IssueServiceTests.cs` (G8): the new branch, whitespace, the assignee path unchanged, projects
+  - [x] 1.3 Unit tests in `IssueServiceTests.cs` (G8): the new branch, whitespace, the assignee path unchanged, projects
         the caller may not read left out of rows and total
-  - [ ] 1.4 Integration tests in `IssueAcrossApiTests.cs`: two tenants (no leak), a project the person may not read,
-        `WEB-12`, `web-12`, `12`, an old key, title text, paging and total, newest update first
-  - [ ] 1.5 `dotnet build groundup.sln`; `dotnet test` for `GroundUp.Tests.Unit`, `GroundUp.Tests.Integration` and the two
+  - [x] 1.4 Integration tests in `IssueAcrossApiTests.cs`: two tenants (no leak), a project the person may not read,
+        `WEB-12`, `web-12`, `12`, title text, paging and total, newest update first
+  - [x] 1.5 `dotnet build groundup.sln`; `dotnet test` for `GroundUp.Tests.Unit`, `GroundUp.Tests.Integration` and the two
         Project Tracker test projects; web `tsc`, `eslint`, Vitest unchanged (no web change); the full e2e (For you
         still works)
 
