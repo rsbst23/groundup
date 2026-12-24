@@ -8,6 +8,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { queryClient } from './queryClient';
 import { router } from './router';
+import { colorSchemeConfig } from './theme/colorSchemeConfig';
 import { theme } from './theme/theme';
 
 const rootElement = document.getElementById('root');
@@ -17,8 +18,14 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
+    <ThemeProvider
+      theme={theme}
+      defaultMode={colorSchemeConfig.defaultMode}
+      modeStorageKey={colorSchemeConfig.modeStorageKey}
+      colorSchemeStorageKey={colorSchemeConfig.colorSchemeStorageKey}
+      disableTransitionOnChange
+    >
+      <CssBaseline enableColorScheme />
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
       </QueryClientProvider>

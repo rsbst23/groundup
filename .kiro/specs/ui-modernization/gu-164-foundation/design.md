@@ -128,7 +128,8 @@ drift apart.
 **No flash (Requirement 3.3):** in a single-page app React renders after the HTML has painted, so MUI's
 `InitColorSchemeScript` component would run too late. A Vite plugin (`colorSchemeScript()` in `vite.config.ts`)
 renders that component once with `react-dom/server`'s `renderToStaticMarkup`, with the options from
-`colorSchemeConfig.ts`, and inserts the resulting inline `<script>` at the top of `<head>` (`transformIndexHtml`), in
+`colorSchemeConfig.ts`, and inserts the resulting inline `<script>` right after `<meta charset>` (`transformIndexHtml`; the
+charset must stay in the page's first 1024 bytes, and the build fails if it is missing), in
 dev and in the build. It reads the stored mode before anything paints and sets the attribute. `index.html` also gets
 `<meta name="color-scheme" content="light dark">`, so the blank page before the app loads is already dark in dark
 mode.

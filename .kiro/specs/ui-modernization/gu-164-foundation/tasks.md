@@ -31,19 +31,19 @@ Rob's review. Branch: `ui/gu-163-mockups` (it already holds this spec and the mo
   - [x] 1.5 `src/theme/contrast.ts` and `src/theme/theme.test.ts`: every pair of design §2 in both schemes
   - [x] 1.6 `tsc`, `eslint`, Vitest green; the app looked at in light (the dark scheme is reachable in task 2)
   - **Stop: Rob reviews task 1.**
-- [ ] 2. Light, dark and system
-  - [ ] 2.1 `src/theme/colorSchemeConfig.ts` (attribute, storage keys, default mode) used by the theme provider and
+- [x] 2. Light, dark and system
+  - [x] 2.1 `src/theme/colorSchemeConfig.ts` (attribute, storage keys, default mode) used by the theme provider and
         the script
-  - [ ] 2.2 `src/theme/colorSchemeScript.ts` and the `colorSchemeScript()` Vite plugin (the script first in
-        `<head>`, dev and build); `<meta name="color-scheme" content="light dark">` in `index.html`
-  - [ ] 2.3 `main.tsx`: `ThemeProvider` with `defaultMode` and `disableTransitionOnChange`; `CssBaseline
+  - [x] 2.2 `src/theme/colorSchemeScript.ts` and the `colorSchemeScript()` Vite plugin (the script right after
+        `<meta charset>`, dev and build); `<meta name="color-scheme" content="light dark">` in `index.html`
+  - [x] 2.3 `main.tsx`: `ThemeProvider` with `defaultMode` and `disableTransitionOnChange`; `CssBaseline
         enableColorScheme`
-  - [ ] 2.4 `ProfileMenu`: the Theme section (Light, Dark, System as `menuitemradio`, a check on the current one,
+  - [x] 2.4 `ProfileMenu`: the Theme section (Light, Dark, System as `menuitemradio`, a check on the current one,
         System while the mode is unknown)
-  - [ ] 2.5 Vitest: the script's attribute and storage key match `colorSchemeConfig.ts`
-  - [ ] 2.6 `e2e/theme.spec.ts`: Dark and a reload (the attribute already set at `domcontentloaded`); System
+  - [x] 2.5 Vitest: the script's attribute and storage key match `colorSchemeConfig.ts`
+  - [x] 2.6 `e2e/theme.spec.ts`: Dark and a reload (the attribute already set at `domcontentloaded`); System
         following the emulated scheme; Light kept after a reload
-  - [ ] 2.7 All suites green (GroundUp unit and integration, Project Tracker unit and integration, Vitest, e2e,
+  - [x] 2.7 All suites green (GroundUp unit and integration, Project Tracker unit and integration, Vitest, e2e,
         `tsc`, `eslint`)
   - **Stop: Rob reviews task 2. Open PR 1** (the spec folder, the mockups, tasks 1 and 2).
 

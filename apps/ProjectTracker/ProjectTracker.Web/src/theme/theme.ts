@@ -1,4 +1,5 @@
 import { createTheme, type Shadows } from '@mui/material/styles';
+import { colorSchemeConfig } from './colorSchemeConfig';
 import { components } from './components';
 import { darkPalette, fontFamily, fontFamilyMono, lightPalette, radius, shadow, typeScale } from './tokens';
 
@@ -50,7 +51,7 @@ const shadows = Array.from({ length: 25 }, (_, level) =>
  * `<html>` (`data-light` or `data-dark`) and written as CSS variables, so one style serves both schemes.
  */
 export const theme = createTheme({
-  cssVariables: { colorSchemeSelector: 'data' },
+  cssVariables: { colorSchemeSelector: colorSchemeConfig.attribute },
   colorSchemes: {
     light: { palette: lightPalette },
     dark: { palette: darkPalette },

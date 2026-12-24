@@ -1,8 +1,31 @@
 /// <reference types="vitest/config" />
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { proxiedPrefixes } from './src/proxiedPrefixes.ts';
+import { colorSchemeScriptHtml } from './src/theme/colorSchemeScript.ts';
+
+/**
+ * Puts MUI's color-scheme start-up script first in index.html's <head> (GU-164), in dev and in the build, so the
+ * stored light or dark choice applies before the first paint.
+ */
+function colorSchemeScript(): Plugin {
+  const script = colorSchemeScriptHtml();
+  // Right after the charset, which browsers want in the page's first 1024 bytes
+  const charset = '<meta charset="UTF-8" />';
+  return {
+    name: 'color-scheme-script',
+    transformIndexHtml: {
+      order: 'pre',
+      handler: (html) => {
+        if (!html.includes(charset)) {
+          throw new Error(`index.html has no ${charset}: the color-scheme script goes right after it.`);
+        }
+        return html.replace(charset, `${charset}\n    ${script}`);
+      },
+    },
+  };
+}
 
 // The browser only talks to this dev server. API paths are proxied to the sample API with the
 // browser's Host kept (changeOrigin: false), so the API builds the Keycloak redirect_uri and the
@@ -16,6 +39,7 @@ export default defineConfig(({ mode }) => {
       // Test files can sit next to routes; they are not routes.
       tanstackRouter({ target: 'react', autoCodeSplitting: true, routeFileIgnorePattern: '\\.test\\.ts$' }),
       react(),
+      colorSchemeScript(),
     ],
     server: {
       port: 5173,
