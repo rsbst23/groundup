@@ -125,7 +125,10 @@ Unchanged but for the Developer section, which is removed (its three links move 
 - **Collapsed:** the same items as icons, with the label in a `Tooltip` (placement right) and as the `aria-label`; the
   section row shows only +; projects show their avatars.
 - `useCanInProject` loads each listed project's session once (at most five, cached by React Query, as the Create dialog
-  does). While it loads, the row has no •••.
+  does). While it loads, the row has no •••. A recent project is asked about only once it is known to exist (its own
+  load succeeded), so a just-deleted one is never asked about (found by `projects.spec` 13.7).
+- The e2e helpers that used the Find a project box (`searchAndEnterScope`, `implicit-access`'s `expectFound`) use the
+  Projects page's search.
 
 ## 9. The project header
 
@@ -136,6 +139,10 @@ Unchanged but for the Developer section, which is removed (its three links move 
 - `Tabs` (`aria-label` `Project views`): **Issues**, a link tab to the project's `issues` page, selected there. The
   header has a bottom divider.
 - No star (D4).
+- Selected states (the Issues tab, the sidebar's current link) compare route paths. On an organization's own host the
+  current route has the host placeholder (`/-/projects/WEB/issues`) while a link's route has the slug
+  (`/acme/projects/WEB/issues`), so the current one goes through `canonicalPathname` first. The sidebar's current link
+  also has `aria-current="page"`.
 - It still records the project as recently opened, as today.
 
 ## 10. Where am I: the e2e helper
@@ -154,7 +161,8 @@ branch opens `Project actions` instead of `Project settings`, and `scoped-access
   `theme.test.ts`): `#4f46e5`, `#1d4ed8`, `#0369a1`, `#0f766e`, `#15803d`, `#b45309`, `#be123c`, `#7c3aed`, and
   `#52525b` for System.
 - A scope's color is chosen by its id (a stable hash), so it stays the same across renames and on every page; the
-  letter is the first letter of its name. Squares (radius 6) for organizations and projects; circles for people.
+  letter is the first letter of its name, drawn by CSS (`::before`) so it is no part of the surrounding text (a link
+  reads "Website", not "WWebsite"). Squares (radius 6) for organizations and projects; circles for people.
 - The same colors in both schemes (white text on them passes in both).
 
 ## 12. Tests

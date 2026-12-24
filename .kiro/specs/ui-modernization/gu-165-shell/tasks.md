@@ -39,21 +39,23 @@ change it, as Jira). One numbered task at a time, then stop for Rob's review. Br
 
 ## PR 2: the sidebar and the project header
 
-- [ ] 3. The sidebar
-  - [ ] 3.1 `useSidebarState` (wide, narrow, phone; `pt-sidebar`; a bad value) and Ctrl [ / Cmd [ outside fields
-  - [ ] 3.2 `Sidebar`: For you, Recent, Starred with icons; expanded and collapsed (tooltips); the phone drawer; the top
+- [x] 3. The sidebar
+  - [x] 3.1 `useSidebarState` (wide, narrow, phone; `pt-sidebar`; a bad value) and Ctrl [ / Cmd [ outside fields
+  - [x] 3.2 `Sidebar`: For you, Recent, Starred with icons; expanded and collapsed (tooltips); the phone drawer; the top
         bar's toggle
-  - [ ] 3.3 `SidebarProjects`: +, ••• with View all projects, the recent projects with their ••• and Project settings
+  - [x] 3.3 `SidebarProjects`: +, ••• with View all projects, the recent projects with their ••• and Project settings
         (D11), View all projects with its count; no Find a project box
-  - [ ] 3.4 Vitest: the sidebar rule and the shortcut's field check; the helper `createProject` for the +
-  - [ ] 3.5 e2e (`shell.spec.ts`): collapse with the toggle and Ctrl [, kept after a reload; the phone drawer; Project
+  - [x] 3.4 Vitest: the sidebar rule and the shortcut's field check; the helper `createProject` for the +
+  - [x] 3.5 e2e (`shell.spec.ts`): collapse with the toggle and Ctrl [, kept after a reload; the phone drawer; Project
         settings for an admin, no ••• for a member
-  - [ ] 3.6 All suites green
+  - [x] 3.6 All suites green
   - **Stop: Rob reviews task 3.**
-- [ ] 4. The project header and where am I
-  - [ ] 4.1 `ProjectHeader`: breadcrumb, avatar, name, key, ••• Project actions, the Issues tab (design §9)
-  - [ ] 4.2 The top bar's location text removed; `expectWhere` replaces `scopePath` at its 31 call sites; `openArea`'s
+- [x] 4. The project header and where am I
+  - [x] 4.1 `ProjectHeader`: breadcrumb, avatar, name, key, ••• Project actions, the Issues tab (design §9)
+  - [x] 4.2 The top bar's location text removed; `expectWhere` replaces `scopePath` at its 31 call sites; `openArea`'s
         project branch and `scoped-access.spec.ts` for `Project actions`
-  - [ ] 4.3 e2e (`shell.spec.ts`): the breadcrumb and the Issues tab
-  - [ ] 4.4 All suites green; screenshots in both schemes, wide, collapsed and phone
+  - [x] 4.3 e2e (`shell.spec.ts`): the breadcrumb and the Issues tab; on an organization's own host (`addresses.spec.ts`
+        11.5) the Issues tab and the project's sidebar link are the current ones (route paths compared with
+        `canonicalPathname`; the sidebar's current link has `aria-current="page"`)
+  - [x] 4.4 All suites green; screenshots in both schemes, wide, collapsed and phone
   - **Stop: Rob reviews task 4. Open PR 2.**

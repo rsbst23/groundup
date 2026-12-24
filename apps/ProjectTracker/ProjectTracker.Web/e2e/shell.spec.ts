@@ -1,6 +1,8 @@
-import { expect, test } from '@playwright/test';
-import { openBrowser, signUpWithOrganization } from './support/app';
+import { expect, test, type Page } from '@playwright/test';
+import { createProject, createRole, expectWhere, goHome, inviteAndAccept, openArea, openBrowser, pickOption, signUpWithOrganization } from './support/app';
 import { newUser, runId } from './support/users';
+
+const sidebarOf = (page: Page) => page.getByRole('navigation', { name: 'Work' });
 
 /**
  * The app shell (GU-165, `.kiro/specs/ui-modernization/gu-165-shell/`): the organization switcher, the account menu
@@ -53,6 +55,105 @@ test.describe('Shell: the top bar', () => {
     await panel.getByRole('tab', { name: 'Mailbox' }).click();
     await expect(page).toHaveURL(/\/mailbox$/);
     await expect(panel).toBeHidden();
+    await person.context.close();
+  });
+});
+
+test.describe('Shell: the sidebar', () => {
+  test('It collapses with the toggle and with Ctrl [, and stays collapsed after a reload', async ({ browser }) => {
+    const person = await openBrowser(browser, newUser('ShellSide'));
+    const { page } = person;
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await signUpWithOrganization(person, `Shell Side ${runId}`);
+    const forYou = sidebarOf(page).getByRole('link', { name: 'For you' });
+    await expect(forYou).toContainText('For you');
+    await page.getByRole('banner').getByRole('button', { name: 'Collapse sidebar' }).click();
+    // Collapsed: icons only, the label is the link's name and its tooltip
+    await expect(forYou).not.toContainText('For you');
+    await expect(page.getByRole('banner').getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false');
+    await page.reload();
+    await expect(sidebarOf(page).getByRole('link', { name: 'For you' })).not.toContainText('For you');
+    // Ctrl [ outside a field (after a reload, nothing has the focus) expands it again
+    await page.keyboard.press('Control+BracketLeft');
+    await expect(sidebarOf(page).getByRole('link', { name: 'For you' })).toContainText('For you');
+    await person.context.close();
+  });
+
+  test('On a phone it is a drawer that the toggle opens', async ({ browser }) => {
+    const person = await openBrowser(browser, newUser('ShellPhone'));
+    const { page } = person;
+    await signUpWithOrganization(person, `Shell Phone ${runId}`);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(sidebarOf(page)).toBeHidden();
+    await page.getByRole('banner').getByRole('button', { name: 'Open sidebar' }).click();
+    await expect(sidebarOf(page)).toBeVisible();
+    // Following a link closes it
+    await sidebarOf(page).getByRole('link', { name: 'Recent' }).click();
+    await expect(page).toHaveURL(/\/recent$/);
+    await expect(sidebarOf(page)).toBeHidden();
+    await person.context.close();
+  });
+
+  test("A project's ••• has Project settings for who may change it, and is absent for a viewer", async ({ browser }) => {
+    const dana = await openBrowser(browser, newUser('ShellDana'));
+    const ben = await openBrowser(browser, newUser('ShellBen'));
+    const organization = `Shell Projects ${runId}`;
+    const project = `Shell Limited ${runId}`;
+    await signUpWithOrganization(dana, organization);
+    // A Limited project: every member sees it, as a Project Viewer
+    await sidebarOf(dana.page).getByRole('button', { name: 'Create project' }).click();
+    const dialog = dana.page.getByRole('dialog', { name: 'Create project' });
+    await dialog.getByLabel('Project name').fill(project);
+    await expect(dialog.getByLabel('Key', { exact: true })).not.toHaveValue('');
+    await pickOption(dana.page, dialog, 'Access', 'Limited');
+    await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(dana.page).toHaveURL(/\/projects\/[A-Z0-9]+\/issues$/);
+
+    // Dana created it, so she is its Project Admin
+    const danaRow = sidebarOf(dana.page).getByRole('link', { name: project });
+    await danaRow.hover();
+    await sidebarOf(dana.page).getByRole('button', { name: `Actions for ${project}` }).click();
+    await dana.page.getByRole('menu', { name: `Actions for ${project}` }).getByRole('menuitem', { name: 'Project settings' }).click();
+    await expect(dana.page).toHaveURL(/\/projects\/[A-Z0-9]+\/admin\/project$/);
+
+    // A role with no permissions: Ben's only access to the project is the Limited project's Project Viewer
+    await goHome(dana.page);
+    await openArea(dana.page, 'Roles');
+    await createRole(dana.page, 'Member', `People in ${organization}`);
+    await inviteAndAccept(dana, ben, 'Member');
+    await ben.page.goto('/');
+    const benRow = sidebarOf(ben.page).getByRole('link', { name: project });
+    await expect(benRow).toBeVisible();
+    await benRow.hover();
+    await expect(sidebarOf(ben.page).getByRole('button', { name: `Actions for ${project}` })).toHaveCount(0);
+    await dana.context.close();
+    await ben.context.close();
+  });
+});
+test.describe('Shell: the project header', () => {
+  test('A project page has the breadcrumb, its actions and the Issues tab', async ({ browser }) => {
+    const person = await openBrowser(browser, newUser('ShellHead'));
+    const { page } = person;
+    const organization = `Shell Head ${runId}`;
+    const project = `Shell Header ${runId}`;
+    await signUpWithOrganization(person, organization);
+    await createProject(page, organization, project);
+    await expectWhere(page, { organization, project });
+    const main = page.getByRole('main');
+    await expect(main.getByRole('heading', { level: 1, name: project })).toBeVisible();
+    await expect(main.getByRole('tablist', { name: 'Project views' }).getByRole('tab', { name: 'Issues', selected: true })).toBeVisible();
+    // Project actions has the project's settings pages
+    await main.getByRole('button', { name: 'Project actions' }).click();
+    await page.getByRole('menu', { name: 'Project actions' }).getByRole('menuitem', { name: 'Details', exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/project$/);
+    // A settings page is no view: no tab is selected; the Issues tab goes back
+    await expect(main.getByRole('tab', { name: 'Issues', selected: true })).toHaveCount(0);
+    await main.getByRole('tab', { name: 'Issues' }).click();
+    await expect(page).toHaveURL(/\/issues$/);
+    // The breadcrumb's Projects is the organization's Projects page
+    await main.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Projects' }).click();
+    await expect(page.getByRole('heading', { name: `Projects in ${organization}` })).toBeVisible();
+    await expectWhere(page, { organization, project: null });
     await person.context.close();
   });
 });

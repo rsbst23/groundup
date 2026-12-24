@@ -131,16 +131,16 @@ function accessNote(page: Page): Locator {
 }
 
 /**
- * Checks whether the sidebar's project search finds a project (GU-117): it waits for the search's
- * answer (the search runs after a short pause), then for the link or its absence.
+ * Checks whether the Projects page's search finds a project (GU-117; the sidebar has no search since GU-165): it
+ * waits for the search's answer (the search runs after a short pause), then for the link or its absence.
  */
 async function expectFound(page: Page, orgPath: string, name: string, found: boolean): Promise<void> {
-  await page.goto(`${orgPath}/for-you`);
-  const sidebar = page.getByRole('navigation', { name: 'Work' });
+  await page.goto(`${orgPath}/projects`);
+  const main = page.getByRole('main');
   const answered = page.waitForResponse((r) => r.url().includes('/api/projects') && r.url().includes('searchTerm='));
-  await sidebar.getByLabel('Find a project').fill(name);
+  await main.getByLabel('Search').fill(name);
   await answered;
-  const link = sidebar.getByRole('link', { name: new RegExp(`^${escape(name)}`) });
+  const link = main.getByRole('list', { name: 'Projects' }).getByRole('link', { name: new RegExp(`^${escape(name)}`) });
   if (found) {
     await expect(link).toBeVisible();
   } else {

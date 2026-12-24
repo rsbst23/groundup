@@ -29,7 +29,7 @@ export async function signUpWithOrganization(person: Person, organization: strin
   await signInOnKeycloak(page, person.user);
   await landed(page);
   await goHome(page);
-  await expect(scopePath(page)).toContainText(organization);
+  await expectWhere(page, { organization });
 }
 
 /** Signs in from the Session page with the password asked for (an existing account). */
@@ -57,16 +57,28 @@ export async function goHome(page: Page): Promise<void> {
   await expect(page).not.toHaveURL(/\/$/);
 }
 
-/** The top bar's "where am I": the organization, and the project inside it (GU-117). */
-export function scopePath(page: Page): Locator {
-  return page.getByLabel('Current scope');
+/**
+ * Where the tab is (GU-117; GU-165): the organization is the top bar's switcher (`Organization: Acme`, or
+ * `Organization: System`); the project is the project header's breadcrumb. Leave a part out to not check it; give
+ * `project: null` to check that the tab is in no project.
+ */
+export async function expectWhere(page: Page, where: { organization?: string; project?: string | null }): Promise<void> {
+  if (where.organization !== undefined) {
+    await expect(page.getByRole('banner').getByRole('button', { name: new RegExp(`^Organization: ${escape(where.organization)}`) })).toBeVisible();
+  }
+  const breadcrumb = page.getByRole('main').getByRole('navigation', { name: 'Breadcrumb' });
+  if (where.project === null) {
+    await expect(breadcrumb).toHaveCount(0);
+  } else if (where.project !== undefined) {
+    await expect(breadcrumb.locator('[aria-current="page"]')).toContainText(where.project);
+  }
 }
 
 /** The pages of a project's Project settings menu; the others are only in the gear. */
 const projectPages = new Set(['Details', 'Areas', 'Members', 'Access', 'Roles', 'Policies', 'Settings']);
 
 /**
- * Opens an administration page (GU-117): in a project, from its Project settings menu; otherwise from
+ * Opens an administration page (GU-117): in a project, from its Project actions menu (GU-165); otherwise from
  * the gear's Organization section. `System members` and `Settings admin` are the gear's System pages.
  */
 export async function openArea(page: Page, label: string): Promise<void> {
@@ -83,10 +95,10 @@ export async function openArea(page: Page, label: string): Promise<void> {
     await page.getByRole('menu', { name: 'Administration' }).locator(`a[href="${system[label]}"]`).click();
     return;
   }
-  const projectSettings = page.getByRole('button', { name: 'Project settings' });
-  if (projectPages.has(label) && (await projectSettings.count()) > 0) {
-    await projectSettings.click();
-    await page.getByRole('menu', { name: 'Project settings' }).getByRole('menuitem', { name: label, exact: true }).click();
+  const projectActions = page.getByRole('main').getByRole('button', { name: 'Project actions' });
+  if (projectPages.has(label) && (await projectActions.count()) > 0) {
+    await projectActions.click();
+    await page.getByRole('menu', { name: 'Project actions' }).getByRole('menuitem', { name: label, exact: true }).click();
     return;
   }
   await page.getByRole('button', { name: 'Administration' }).click();
@@ -112,15 +124,16 @@ export async function enterScope(page: Page, name: string): Promise<void> {
     await page.getByRole('banner').getByRole('button', { name: /^Organization: / }).click();
     await page.getByRole('menu', { name: 'Organizations' }).getByRole('menuitemradio', { name: new RegExp(`^${escape(name)}`) }).click();
   }
-  await expect(scopePath(page)).toContainText(name);
+  await expectWhere(page, isProject ? { project: name } : { organization: name });
 }
 
-/** Finds a project with the sidebar's search and opens it. */
+/** Finds a project with the Projects page's search and opens it. */
 export async function searchAndEnterScope(page: Page, name: string): Promise<void> {
-  const sidebar = page.getByRole('navigation', { name: 'Work' });
-  await sidebar.getByLabel('Find a project').fill(name);
-  await sidebar.getByRole('link', { name: new RegExp(`^${escape(name)}`) }).click();
-  await expect(scopePath(page)).toContainText(name);
+  // The sidebar has no search (GU-165): the Projects page's does it, as Jira's
+  await page.getByRole('navigation', { name: 'Work' }).getByRole('link', { name: /^View all/ }).click();
+  await page.getByRole('main').getByLabel('Search').fill(name);
+  await page.getByRole('main').getByRole('list', { name: 'Projects' }).getByRole('link', { name: new RegExp(`^${escape(name)}`) }).click();
+  await expectWhere(page, { project: name });
 }
 
 /**
@@ -137,7 +150,7 @@ export async function createProject(page: Page, organization: string, name: stri
   await expect(dialog.getByLabel('Key', { exact: true })).not.toHaveValue('');
   await dialog.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page).toHaveURL(/\/projects\/[A-Z][A-Z0-9]{1,9}\/issues$/);
-  await expect(scopePath(page)).toContainText(name);
+  await expectWhere(page, { project: name });
   return new URL(page.url()).pathname.replace(/\/issues$/, '');
 }
 

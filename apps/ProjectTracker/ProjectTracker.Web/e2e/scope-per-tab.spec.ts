@@ -6,7 +6,7 @@ import {
   openArea,
   openBrowser,
   organizationPath,
-  scopePath,
+  expectWhere,
   signIn,
   signUpWithOrganization,
   type Person,
@@ -49,7 +49,7 @@ test.describe.serial('Part 8: each tab in its own scope', () => {
     await openArea(page, 'Roles');
     await createRole(page, 'Member', `People in ${organization}`);
     await inviteAndAccept(alice, bob, 'Member');
-    await expect(scopePath(bob.page)).toContainText(organization);
+    await expectWhere(bob.page, { organization });
 
     await page.goto(`${orgPath}/for-you`);
     caseAPath = await createProject(page, organization, caseA);
@@ -75,12 +75,12 @@ test.describe.serial('Part 8: each tab in its own scope', () => {
 
     // Tab B is still in Case B, before and after a reload, and Bob is not a member there
     await tabB.reload();
-    await expect(scopePath(tabB)).toContainText(caseB);
+    await expectWhere(tabB, { project: caseB });
     await expect(tabB.getByRole('heading', { name: `Members of ${caseB}` })).toBeVisible();
     await expect(tabB.getByRole('row', { name: /Alice E2E/ })).toBeVisible();
     await expect(tabB.getByRole('row', { name: /Bob E2E/ })).toHaveCount(0);
     await tabA.reload();
-    await expect(scopePath(tabA)).toContainText(caseA);
+    await expectWhere(tabA, { project: caseA });
     await expect(tabA.getByRole('row', { name: /Bob E2E/ })).toBeVisible();
   });
 
@@ -97,11 +97,11 @@ test.describe.serial('Part 8: each tab in its own scope', () => {
     const fresh = await alice.context.newPage();
     await fresh.goto('/');
     await expect(fresh).toHaveURL(new RegExp(`${caseBPath}/issues$`));
-    await expect(scopePath(fresh)).toContainText(caseB);
+    await expectWhere(fresh, { project: caseB });
     await fresh.close();
 
     await alice.page.reload();
-    await expect(scopePath(alice.page)).toContainText(caseA);
+    await expectWhere(alice.page, { project: caseA });
   });
 
   test("8.4 Bob opens a link to a project he is not in: he can't open it", async () => {
@@ -109,11 +109,11 @@ test.describe.serial('Part 8: each tab in its own scope', () => {
     await page.goto(`${caseBPath}/admin/members`);
     await expect(page.getByText('This page does not exist, or you cannot open it')).toBeVisible();
     await page.getByRole('link', { name: 'Go to For you' }).click();
-    await expect(scopePath(page)).toContainText(organization);
+    await expectWhere(page, { organization });
 
     // The project he is in opens
     await page.goto(`${caseAPath}/admin/members`);
-    await expect(scopePath(page)).toContainText(caseA);
+    await expectWhere(page, { project: caseA });
   });
 
   test('8.5 Sam, System Admin, in two organizations in two tabs', async ({ browser }) => {
@@ -141,8 +141,8 @@ test.describe.serial('Part 8: each tab in its own scope', () => {
 
       // Each tab keeps its organization after the other moved
       await tab1.reload();
-      await expect(scopePath(tab1)).toContainText(organization);
-      await expect(scopePath(tab1)).not.toContainText(bobsOrganization);
+      // The switcher names this organization, so not Bob's
+      await expectWhere(tab1, { organization });
     } finally {
       await samPerson.context.close();
     }

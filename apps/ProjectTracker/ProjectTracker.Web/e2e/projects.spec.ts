@@ -1,4 +1,4 @@
-﻿import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import {
   createRole,
   inviteAndAccept,
@@ -6,7 +6,7 @@ import {
   openBrowser,
   organizationPath,
   pickOption,
-  scopePath,
+  expectWhere,
   signUpWithOrganization,
   type Person,
 } from './support/app';
@@ -63,7 +63,7 @@ test.describe.serial('Part 13: projects', () => {
     await dialog.getByRole('button', { name: 'Create', exact: true }).click();
 
     await expect(page).toHaveURL(/\/projects\/[A-Z][A-Z0-9]{1,9}\/issues$/);
-    await expect(scopePath(page)).toContainText(first);
+    await expectWhere(page, { project: first });
     await page.goto(`${orgPath}/for-you`);
     await expect(page.getByRole('heading', { name: 'Create your first project' })).toHaveCount(0);
   });
@@ -76,7 +76,7 @@ test.describe.serial('Part 13: projects', () => {
     await expect(dialog.getByLabel('Key', { exact: true })).not.toHaveValue('');
     await dialog.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page).toHaveURL(/\/projects\/[A-Z][A-Z0-9]{1,9}\/issues$/);
-    await expect(scopePath(page)).toContainText(second);
+    await expectWhere(page, { project: second });
 
     // The sidebar shows the projects opened last, newest first
     await expect.poll(() => sidebarProjects(dana)).toEqual([second, first]);
@@ -117,7 +117,8 @@ test.describe.serial('Part 13: projects', () => {
     // Projects are private: Erin has no role in either of them
     await expect(erin.page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
     await expect(erin.page.getByRole('main').getByRole('button', { name: /Create (your first )?project/ })).toHaveCount(0);
-    await expect(sidebar(erin).getByRole('button', { name: 'Create project' })).toBeDisabled();
+    // The sidebar's + is only for those who may create projects (GU-165, as Jira's)
+    await expect(sidebar(erin).getByRole('button', { name: 'Create project' })).toHaveCount(0);
     await erin.page.goto(`${orgPath}/projects`);
     await expect(erin.page.getByRole('main').getByRole('button', { name: 'Create project' })).toBeDisabled();
     await expect(erin.page.getByRole('main').getByText('No projects yet.')).toBeVisible();
@@ -145,7 +146,7 @@ test.describe.serial('Part 13: projects', () => {
     await expect(link).toContainText('Limited');
     await expect(projects.getByRole('link', { name: new RegExp(`^${first}`) })).toHaveCount(0);
     await link.click();
-    await expect(scopePath(erin.page)).toContainText(limited);
+    await expectWhere(erin.page, { project: limited });
 
     // She may not change anything there
     await erin.page.goto(`${projectPath}/admin/roles`);
@@ -166,13 +167,13 @@ test.describe.serial('Part 13: projects', () => {
 
     // This tab goes to the address with the new key, and the header shows the new name
     await expect(page).toHaveURL(new RegExp(`/projects/${newKey}/admin/project$`));
-    await expect(scopePath(page)).toContainText(renamed);
+    await expectWhere(page, { project: renamed });
     limitedPath = new URL(page.url()).pathname.replace(/\/admin\/project$/, '');
 
     // A link with the old key opens the project, under the new key
     await page.goto(`${oldPath}/issues`);
     await expect(page).toHaveURL(new RegExp(`/projects/${newKey}/issues$`));
-    await expect(scopePath(page)).toContainText(renamed);
+    await expectWhere(page, { project: renamed });
   });
 
   test('13.6 Dana makes it Private, and Erin cannot open it; Open, and she can', async () => {
@@ -190,7 +191,7 @@ test.describe.serial('Part 13: projects', () => {
     await access.getByRole('button', { name: 'Save access' }).click();
     await expect(access.getByRole('button', { name: 'Save access' })).toBeDisabled();
     await erin.page.goto(`${limitedPath}/issues`);
-    await expect(scopePath(erin.page)).toContainText(renamed);
+    await expectWhere(erin.page, { project: renamed });
     // She opened it under its old key before: the sidebar still has one entry for it, with its name now
     const erinSidebar = sidebar(erin);
     await expect(erinSidebar.getByRole('link', { name: new RegExp(`^${renamed}`) })).toHaveCount(1);
@@ -204,6 +205,13 @@ test.describe.serial('Part 13: projects', () => {
 
   test('13.7 Dana deletes the project by typing its key', async () => {
     const { page } = dana;
+    const scopeHeaders: string[] = [];
+    page.on('request', (request) => {
+      const scope = request.headers()['x-groundup-scope'];
+      if (scope) {
+        scopeHeaders.push(scope);
+      }
+    });
     await page.goto(`${limitedPath}/admin/project`);
     await page.getByRole('button', { name: 'Delete project…' }).click();
     const dialog = page.getByRole('dialog', { name: 'Delete project' });
@@ -212,7 +220,10 @@ test.describe.serial('Part 13: projects', () => {
     await dialog.getByLabel('Project key').fill('NOPE');
     await expect(confirm).toBeDisabled();
     await dialog.getByLabel('Project key').fill(newKey.toLowerCase());
+    // The delete names the project's id: nothing may ask in its scope afterwards
+    const deleting = page.waitForRequest((request) => request.method() === 'DELETE' && /\/api\/projects\/[^/]+$/.test(new URL(request.url()).pathname));
     await confirm.click();
+    const deletedScope = `project:${new URL((await deleting).url()).pathname.split('/').pop()}`;
 
     await expect(page).toHaveURL(/\/projects$/);
     await expect(page.getByRole('list', { name: 'Projects' }).getByRole('link', { name: new RegExp(`^${renamed}`) })).toHaveCount(0);
@@ -220,13 +231,6 @@ test.describe.serial('Part 13: projects', () => {
     await expect(erin.page.getByText(/does not exist, or you cannot open it/)).toBeVisible();
 
     // Its key is free again, and the new project is not taken for the deleted one (no reload in between)
-    const scopeHeaders: string[] = [];
-    page.on('request', (request) => {
-      const scope = request.headers()['x-groundup-scope'];
-      if (scope) {
-        scopeHeaders.push(scope);
-      }
-    });
     await page.getByRole('main').getByRole('button', { name: 'Create project' }).click();
     const create = page.getByRole('dialog', { name: 'Create project' });
     await create.getByLabel('Project name').fill(`Again ${runId}`);
@@ -236,14 +240,15 @@ test.describe.serial('Part 13: projects', () => {
     const newId = ((await (await created).json()) as { data: { id: string } }).data.id;
     const afterCreate = scopeHeaders.length;
     await expect(page).toHaveURL(new RegExp(`/projects/${newKey}/issues$`));
-    await expect(scopePath(page)).toContainText(`Again ${runId}`);
+    await expectWhere(page, { project: `Again ${runId}` });
     await expect(sidebar(dana).getByRole('link', { name: new RegExp(`^Again ${runId}`) })).toHaveCount(1);
     await expect(sidebar(dana).getByRole('link', { name: new RegExp(`^${renamed}`) })).toHaveCount(0);
     await page.waitForLoadState('networkidle');
-    // Everything this tab asks for after that is in the new project, never in the deleted one
+    // Nothing this tab asks for after that is in the deleted project; the new one's pages are in the new one. (The
+    // sidebar also asks about the other projects it lists, for their ••• (GU-165), so those may appear too.)
     const projectScopes = scopeHeaders.slice(afterCreate - 1).filter((scope) => scope.startsWith('project:'));
-    expect(projectScopes.length).toBeGreaterThan(0);
-    expect(projectScopes.every((scope) => scope === `project:${newId}`)).toBe(true);
+    expect(projectScopes).toContain(`project:${newId}`);
+    expect(projectScopes).not.toContain(deletedScope);
   });});
 
 /** The key shown under a project's name in the Projects page: `WEB · Private`. */

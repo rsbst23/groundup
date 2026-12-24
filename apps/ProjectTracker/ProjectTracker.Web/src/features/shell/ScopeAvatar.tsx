@@ -14,13 +14,15 @@ interface ScopeAvatarProps {
 
 /**
  * An organization's or project's initial in a colored square, or a person's initials in a circle (GU-165). Decorative:
- * the name next to it, or the button holding it, says what it is.
+ * the name next to it, or the button holding it, says what it is. The letters are drawn by CSS (`::before`), so they are
+ * no part of the text around them: a link reads "Website", not "WWebsite", for tests and screen readers alike.
  */
 export function ScopeAvatar({ id, letters, shape = 'square', size = 24 }: ScopeAvatarProps) {
   return (
     <Box
       component="span"
       aria-hidden="true"
+      data-letters={letters}
       sx={{
         display: 'inline-grid',
         placeItems: 'center',
@@ -35,9 +37,8 @@ export function ScopeAvatar({ id, letters, shape = 'square', size = 24 }: ScopeA
         fontWeight: 700,
         lineHeight: 1,
         userSelect: 'none',
+        '&::before': { content: 'attr(data-letters)' },
       }}
-    >
-      {letters}
-    </Box>
+    />
   );
 }
