@@ -6,19 +6,25 @@ import { useState, type ReactNode } from 'react';
 import { TenantPickerDialog } from '../../components/TenantPickerDialog';
 import { CreateIssueDialog } from '../issues/CreateIssueDialog';
 import { ProjectHeader } from './ProjectHeader';
+import { SettingsMenu } from './SettingsMenu';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
 import { SIDEBAR_WIDTH, useSidebarState } from './useSidebarState';
+import { useSettingsArea } from './useSettingsArea';
 import { useShellScopes } from './useShellScopes';
 
 /**
- * The app shell (GU-117, D6; GU-165), as Jira's: the top bar (TopBar), a sidebar for work in an organization, and a
- * project's header on its pages. Administration is only in the gear and Project settings. The sidebar is permanent
- * (expanded, or collapsed to icons) on wide and narrow screens, and a drawer over the page on a phone (design §2).
+ * The app shell (GU-117, D6; GU-165), as Jira's: the top bar (TopBar), a column on the left, and a project's header on
+ * its pages. The column is the sidebar for work in an organization, or on a settings page its area's menu (GU-166,
+ * design §5), which takes the sidebar's place as Jira's settings pages do. It is permanent (expanded, or collapsed to
+ * icons) on wide and narrow screens, and a drawer over the page on a phone; both share the same collapsed state.
  */
 export function ShellLayout({ children }: { children: ReactNode }) {
   const [creating, setCreating] = useState(false);
   const { organization, project } = useShellScopes();
+  const area = useSettingsArea();
+  // System administration and Personal settings get their menus in PR 2; until then System has no column
+  const settings = organization && (area === 'organization' || (area === 'project' && project)) ? area : null;
   const hasSidebar = organization !== null;
   const sidebar = useSidebarState(hasSidebar);
   const width = sidebar.collapsed ? SIDEBAR_WIDTH.collapsed : SIDEBAR_WIDTH.expanded;
@@ -29,6 +35,12 @@ export function ShellLayout({ children }: { children: ReactNode }) {
     borderColor: 'divider',
     overflowX: 'hidden',
   } as const;
+  const column = (collapsed: boolean, onNavigate?: () => void) =>
+    settings && organization ? (
+      <SettingsMenu kind={settings} organization={organization} project={project} collapsed={collapsed} onNavigate={onNavigate} />
+    ) : organization ? (
+      <Sidebar organization={organization} collapsed={collapsed} onNavigate={onNavigate} />
+    ) : null;
 
   return (
     <Box sx={{ display: 'flex' }}>
@@ -47,7 +59,7 @@ export function ShellLayout({ children }: { children: ReactNode }) {
             slotProps={{ paper: { sx: { ...paper, width: SIDEBAR_WIDTH.expanded } } }}
           >
             <Toolbar />
-            <Sidebar organization={organization} collapsed={false} onNavigate={sidebar.closeDrawer} />
+            {column(false, sidebar.closeDrawer)}
           </Drawer>
         ) : (
           <Drawer
@@ -60,12 +72,12 @@ export function ShellLayout({ children }: { children: ReactNode }) {
             })}
           >
             <Toolbar />
-            <Sidebar organization={organization} collapsed={sidebar.collapsed} />
+            {column(sidebar.collapsed)}
           </Drawer>
         ))}
       <Box component="main" sx={{ flexGrow: 1, p: 3, minWidth: 0 }}>
         <Toolbar />
-        {project && organization && <ProjectHeader project={project} organization={organization} />}
+        {project && organization && settings !== 'project' && <ProjectHeader project={project} organization={organization} />}
         {children}
       </Box>
       <TenantPickerDialog />

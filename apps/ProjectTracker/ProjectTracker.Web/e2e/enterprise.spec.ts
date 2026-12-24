@@ -348,11 +348,19 @@ test.describe.serial('Part 16B: a company on corp-idp', () => {
 
   test('16B.3 The first admin connects the company sign-in, sets a default role and opens a project', async () => {
     await connectCorpIdp(realmName());
-    // From the gear, as the walkthrough does: an enterprise organization has Sign-in there
+    // From the gear, as the walkthrough does: an enterprise organization's settings open on Sign-in (GU-166)
     await admin.goto(`${host}/`);
     await admin.getByRole('banner').getByRole('button', { name: 'Administration' }).click();
-    await admin.getByRole('menuitem', { name: 'Sign-in' }).click();
+    await admin.getByRole('menuitem', { name: 'Organization settings' }).click();
     await expect(admin).toHaveURL(`${host}/admin/sign-in`);
+    const settingsMenu = admin.getByRole('navigation', { name: 'Organization settings' });
+    await expect(settingsMenu.getByRole('link', { name: 'Sign-in' })).toHaveAttribute('aria-current', 'page');
+    // GU-162: an enterprise organization has no join links; by its address, the page says so and how people join
+    await expect(settingsMenu.getByRole('link', { name: 'Invitations' })).toBeVisible();
+    await expect(settingsMenu.getByRole('link', { name: 'Join links' })).toHaveCount(0);
+    await admin.goto(`${host}/admin/join-links`);
+    await expect(admin.getByText('Join links are not available in an enterprise organization.', { exact: false })).toBeVisible();
+    await admin.goto(`${host}/admin/sign-in`);
     await admin.getByRole('textbox', { name: 'Company sign-in' }).fill(CORP_ALIAS);
     await admin.getByRole('button', { name: 'Save' }).click();
     await expect(admin.getByText(/^Saved\./)).toBeVisible();

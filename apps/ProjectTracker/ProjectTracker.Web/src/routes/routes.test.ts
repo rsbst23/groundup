@@ -2,6 +2,7 @@ import { readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { areaForRoute } from '../features/shell/settingsAreas';
 import { proxiedPrefixes } from '../proxiedPrefixes';
 
 // Reads the route files rather than the generated tree, so the test needs no browser and no build.
@@ -37,5 +38,10 @@ describe('routes', () => {
       // so an organization slug such as healthcare is still a page.
       expect(path.startsWith(prefix), `${path} starts with ${prefix}`).toBe(false);
     }
+  });
+
+  // GU-166: every administration page has a settings area, so none falls outside the menus
+  it.each(paths.filter((path) => path.includes('/admin/') || path === '/session'))('%s is in a settings area', (path) => {
+    expect(areaForRoute(path)).not.toBeNull();
   });
 });

@@ -144,9 +144,11 @@ test.describe.serial('Part 7: scoped access', () => {
     const { page } = bob;
     await goHome(page);
     await enterScope(page, project);
-    // Project settings shows Members disabled: he may not read the members here
+    // Project actions has no Project settings: he may not change the project (GU-165 D11, GU-166)
     await page.getByRole('main').getByRole('button', { name: 'Project actions' }).click();
-    await expect(page.getByRole('menu', { name: 'Project actions' }).getByRole('menuitem', { name: 'Members', exact: true })).toHaveAttribute('aria-disabled', 'true');
+    const actions = page.getByRole('menu', { name: 'Project actions' });
+    await expect(actions.getByRole('menuitem', { name: /^Delete project/ })).toBeVisible();
+    await expect(actions.getByRole('menuitem', { name: 'Project settings' })).toHaveCount(0);
     await page.keyboard.press('Escape');
     // Its address says why
     await page.goto(new URL(page.url()).pathname.replace(/\/issues$/, '/admin/members'));

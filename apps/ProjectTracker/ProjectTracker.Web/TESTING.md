@@ -14,7 +14,7 @@ An agent that drives this browser can run the guide. These rules are for it.
 
 - **⏸ Ask the person** marks a step the agent cannot do from the browser: a terminal command, a script, starting, stopping or restarting the app, a file on disk, the API's console window. At a ⏸, stop, tell the person exactly what to do (quote the step), and wait until they say it is done; then go on. Ask the same way for anything else you cannot do (resizing the window, for example).
 - **Before a part,** check its **Prerequisites**. Build what is missing with the recipes S1 to S5, in the browser. For S0, open http://localhost:5000/health and http://localhost:5173; if either does not answer, ⏸ and ask the person to start the stack (Before You Start).
-- **One person at a time.** You work in one browser window with one set of cookies, so you cannot open a private window. Where a step goes on "as Carol" (or "in a private window") after steps as Alice: profile menu › **Sign out** (it ends the Keycloak session too), then **Session** › **Sign in and ask for my password** as Carol. Sign out again to switch back. No step needs two people signed in at the same moment.
+- **One person at a time.** You work in one browser window with one set of cookies, so you cannot open a private window. Where a step goes on "as Carol" (or "in a private window") after steps as Alice: account menu › **Sign out** (it ends the Keycloak session too), then **Session** › **Sign in and ask for my password** as Carol. Sign out again to switch back. No step needs two people signed in at the same moment.
 - **Passwords.** These are test accounts on this machine's dev stack, with the passwords in the table below; the Keycloak console (http://localhost:8080) is `admin` / `admin`. If you will not type a password, ⏸ and ask the person to sign in for you, then go on.
 - **New accounts.** Register them at Keycloak as the step says: password `Test123!` unless it gives one, first name the person's name in the step (Dana, Erin) and last name `User` (Dana User); for an account the step does not name, the organization's first word (Log User for Log Org). If an email or an organization name is taken from an earlier run, add the date and time to it (`robertsbeck1979+dana-0319-1530@gmail.com`, `Acme 0319 1530`) and use that name for the rest of the part.
 - **Copy and paste.** "Copy" means read the value on the page and keep it; type it where the step pastes it.
@@ -42,7 +42,7 @@ Parts 1 and 2 need a user who already exists (any user from the API guide); Part
 
 | Part | What it tests | You end as |
 |---|---|---|
-| 1 | The scaffold: layout, the shell, errors, the Requests panel, CSRF | signed in, as you started |
+| 1 | The scaffold: layout, the shell, errors, the developer tools' **Requests**, CSRF | signed in, as you started |
 | 2 | Returning to the app after sign-in (`returnUrl`) | signed in |
 | 3 | Sign-in, session and organizations (the API guide's Parts 2 to 10 and 14.1 to 14.3) | Alice, in My Test Org |
 | 5 | Members, invitations and join links (the API guide's Parts 15 and 16) | Bob, in My Test Org |
@@ -69,24 +69,26 @@ Every part starts with a **Prerequisites** block: the least state it needs and t
 | Recipe | What you get | Steps |
 |---|---|---|
 | **S0** The stack | Postgres, Keycloak and Mailpit running, the setup wizard done (Sam, `robertsbeck1979+admin@gmail.com` / `Admin123!Admin`, a System Admin), the API on http://localhost:5000 and the web app on http://localhost:5173 | Before You Start, steps 1 to 3 (a reset only if you want an empty database). **Check:** http://localhost:5000/health answers HTTP 200 and http://localhost:5173 opens. |
-| **S1** A founder with an organization `{Org}` | A person who is Tenant Admin of a new organization, in it | Signed out, open **Session** (http://localhost:5173/session), type `{Org}` in **Organization name**, **Sign up and create it**, and register a new account at Keycloak (first name the person's name, last name `User`). **Check:** the top bar shows `{Org}`. |
-| **S2** A plain member of `{Org}` | A second person in `{Org}` with the role `Member` and no other rights | As the founder: gear › **Roles** › **New role** `Member`, **People in {Org}**, **Create** (skip if it exists). Gear › **Join links** › **Create link**, role **Member**, **Copy**, **Done**. Profile menu › **Sign out**, open the link, **Join**, and register a new account (first name the person's name, last name `User`). **Check:** "You joined {Org}". Sign out and back in as the founder when the part goes on as them. (A join link needs no Mailbox; Parts 5 and 13 use invitations because they test them.) |
+| **S1** A founder with an organization `{Org}` | A person who is Tenant Admin of a new organization, in it | Signed out, open **Session** (http://localhost:5173/session), type `{Org}` in **Organization name**, **Sign up and create it**, and register a new account at Keycloak (first name the person's name, last name `User`). **Check:** the switcher shows `{Org}`. |
+| **S2** A plain member of `{Org}` | A second person in `{Org}` with the role `Member` and no other rights | As the founder: gear › **Roles** › **New role** `Member`, **People in {Org}**, **Create** (skip if it exists). Gear › **Join links** › **Create link**, role **Member**, **Copy**, **Done**. Account menu › **Sign out**, open the link, **Join**, and register a new account (first name the person's name, last name `User`). **Check:** "You joined {Org}". Sign out and back in as the founder when the part goes on as them. (A join link needs no Mailbox; Parts 5 and 13 use invitations because they test them.) |
 | **S3** A project `{Name}` with key `{KEY}` | A Private project in `{Org}` whose Project Admin is the founder | As the founder: sidebar › **Create project**, **Project name** `{Name}`, **Key** `{KEY}` (or the suggestion when the part does not name one), **Create**. **Check:** the address ends `/projects/{KEY}/issues`. |
 | **S4** A member in a project | The S2 member listed on the project's **Members** page with a role there | As the founder, in the project: **Project settings** › **Members** › **Add members**, tick the member, pick the role the part names (or any), **Add 1 person**. |
-| **S5** A second organization `{Org2}` | Another organization the founder belongs to | As the founder: profile menu › **Session** › **Create an organization** `{Org2}`. |
+| **S5** A second organization `{Org2}` | Another organization the founder belongs to | As the founder: account menu › **Profile and sessions** › **Create an organization** `{Org2}`. |
 
 ### Words used
 
-- **Top bar:** **Project Tracker** (to the organization's **For you** page), **Create** (a new issue, GU-92; disabled outside an organization), where the tab is (`My Test Org › Web Store`, or `System`), the gear, the profile menu, and **Requests**.
-- **Gear** (**Administration**): the current organization's pages (**Members**, **Invitations**, **Join links**, **Roles**, **Policies**, **Settings**, **Projects**; **Access** in a child organization), the **System** pages for System Admins (**Members**, **Roles**, **Policies**, **Settings**, **Settings definitions**, **Organizations**, **Sign-in keys**), and **Developer** in development (**Setup**, **Diagnostics**, **Mailbox**). An item you lack the permission for is disabled; hover it to see which permission.
-- **Profile menu** (the person icon): who is signed in, **Switch organization**, **Session**, **Sign out** (this app and Keycloak). Signed out, the top bar shows **Sign in** instead.
-- **Sidebar:** work in the organization: **For you**, **Recent** and **Starred** (placeholders), and **Projects**: the five projects you opened last (the first five you can open until you have opened one), **Find a project** (name or key), **View all projects**, and **Create project**.
-- **Project settings:** the button on every page of a project, next to its name and key: **Details** (name, key, description, who can open it, delete), **Members**, **Access** (the framework's page: a role of your choice for the organization's members), **Roles**, **Policies**, **Settings** of that project, and **Delete project…**.
+- **Top bar:** the sidebar toggle (also Ctrl [), **Project Tracker** (to the organization's **For you** page), the **organization switcher** (`Organization: My Test Org`, or `System`: your organizations, **Create an organization**, and **System** for System Admins), **Create** (a new issue, GU-92; disabled outside an organization), then the **developer tools** button (development only), the gear and the **account menu**.
+- **Gear** (**Administration**): **Organization settings** (for people who may open one of its pages that needs a permission, GU-166), and the **System** pages for System Admins (**Members**, **Roles**, **Policies**, **Settings**, **Settings definitions**, **Organizations**, **Sign-in keys**).
+- **Organization settings:** a settings area, as Jira's. Its menu takes the sidebar's place, with **Back to {organization}** at the top and the pages in groups: **Organization** (**Sign-in** in an enterprise organization, **Projects**), **People** (**Members**, **Invitations**, **Join links** in a standard organization, **Access** in a child organization), **Access control** (**Roles**, **Policies**), **Configuration** (**Settings**), **Activity** (**Audit log**, **Events**). Only the pages you may open are listed; a page opened by its address that you may not open says which permission it needs.
+- **Account menu** (your initials): who is signed in, **Profile and sessions** (the Session page), **Theme** (Light, Dark, System), **Sign out** (this app and Keycloak). Signed out, the top bar shows **Sign in** instead.
+- **Sidebar:** work in the organization: **For you**, **Recent** and **Starred** (placeholders), and **Projects**: the projects you opened last, **+** (create a project), **•••** (**View all projects**), and a **•••** on each project with **Project settings** for those who may change it.
+- **A project's header:** on its pages, the breadcrumb **Projects › {project}**, its name and key, **Project actions** (**•••**: **Project settings** for those who may change the project, and **Delete project…**), and the **Issues** tab.
+- **Project settings:** the project's settings area, in the sidebar's place, with **Back to {project}**: **Details** (name, key, description, who can open it, delete), **Areas**, **Members**, **Access** (the framework's page: a role of your choice for the organization's members), **Roles**, **Policies**, **Settings** of that project.
 - **Addresses:** an organization's pages are `/{slug}/…` (`/my-test-org/admin/members`), a project's `/{slug}/projects/{KEY}/…` (`/my-test-org/projects/WS/issues`), System's `/system/…`. The address is the tab's scope: two tabs can be in two projects. On an organization's own host (`my-test-org.localhost:5173`) the slug is left out.
-- **Requests panel:** the drawer opened with the **Requests** button in the top bar. It lists the app's recent API calls with headers and bodies.
+- **Developer tools** (development only): the top bar's button with the request count opens a panel: **Requests** (the app's recent API calls with headers and bodies), **Setup**, **Diagnostics** and **Mailbox**.
 - **Projects** are a scope level below the organization (level key `project`). The built-in role is **Project Admin**.
 
-"Open **Members**" means the gear's **Members** in an organization, and **Project settings** › **Members** on a project's page.
+"Gear › **Roles**" (or any organization page) means the gear's **Organization settings**, then **Roles** in its menu. "**Project settings** › **Members**" means a project's **Project actions** › **Project settings**, then **Members** in its menu. "Open **Members**" means the organization's in an organization, and the project's on a project's page.
 
 ---
 
@@ -130,34 +132,34 @@ docker compose -p groundup down -v
 ### 1.1 Layout and navigation
 1. Signed in, open http://localhost:5173/. **Expected:** your organization's **For you** page (`/{slug}/for-you`), the sidebar, and the organization's name in the top bar.
 2. Click **Recent** and **Starred** in the sidebar. **Expected:** each placeholder names the story that builds it (with a Jira link), and the sidebar highlights the current page. Reload: the same page comes back.
-3. Open the gear. **Expected:** **Organization: {name}** with its pages, and **Developer** (Setup, Diagnostics, Mailbox). Open **Members** and add `?sort=email` to the address. **Expected:** sorted by email. Then `?page=abc`. **Expected:** the first page.
+3. Open the gear. **Expected:** **Organization: {name}** › **Organization settings**, and no Developer section (Setup, Diagnostics and Mailbox are in the developer tools). Open **Members** and add `?sort=email` to the address. **Expected:** sorted by email. Then `?page=abc`. **Expected:** the first page.
 4. Open http://localhost:5173/nope/admin/nothing. **Expected:** "Page not found" with a link to For you.
 
 ### 1.2 Signed out
-1. Profile menu › **Sign out** (if signed in). Keycloak signs you out and returns you to the app.
+1. Account menu › **Sign out** (if signed in). Keycloak signs you out and returns you to the app.
 2. **Expected:** "Not signed in" on the page, and the top bar shows **Sign in**.
 
 ### 1.3 Sign in
 1. Click **Sign in** in the top bar and sign in at Keycloak. Its address has only `client_id` and `request_uri`: the app sent the rest of the sign-in to Keycloak first (PAR, Part 17.2), including the address to come back to, the web app's host (`http://localhost:5173/auth/callback`).
 2. **Expected:** you are back in the app. If you belong to several organizations, the **Choose an organization** dialog is open; pick one.
 3. Without the app (Swagger on port 5173, `POST /auth/login` with no `returnUrl`, open `redirectUrl`), the sign-in ends on the callback's JSON instead, as for API clients.
-4. Profile menu › **Session**. **Expected:** your email, the current organization (or none if you have several and have not chosen one), your roles, and "Token expires in m:ss" counting down.
+4. Account menu › **Profile and sessions**. **Expected:** your email, the current organization (or none if you have several and have not chosen one), your roles, and "Token expires in m:ss" counting down.
 
-### 1.4 The Requests panel
-1. Click **Requests**. **Expected:** `GET /auth/me` and `GET /auth/me/tenants` with status 200 and durations. Select one to see its headers and bodies.
+### 1.4 The developer tools' Requests
+1. Open the developer tools (the top bar's button with the request count), **Requests**. **Expected:** `GET /auth/me` and `GET /auth/me/tenants` with status 200 and durations. Select one to see its headers and bodies.
 2. Rows marked **cancelled** are calls the app cancelled itself (in development React renders pages twice). They are not errors.
 3. **Clear** empties the list; **Copy as JSON** copies it.
 
 ### 1.5 An error, with its code and correlation ID
-1. Gear › **Diagnostics** (the checks that were on Home), click **Call a tenant endpoint (GET /api/members)**.
+1. Developer tools › **Diagnostics** (the checks that were on Home), click **Call a tenant endpoint (GET /api/members)**.
 2. **Expected**, depending on the session:
    - with a current tenant and the TenantAdmin role: "GET /api/members succeeded"
    - with no current tenant: an error panel with **HTTP 403**, the code **PERMISSION_REQUIRED** ("You need the permission auth.members.read."), and a correlation ID with a copy button. Without an organization the session holds no permissions, so the permission check refuses first.
-3. For the error case: copy the correlation ID and find the same ID on the call in the Requests panel and in the sample API's log: the dashboard (http://localhost:18888, **Structured logs**, Part 15).
+3. For the error case: copy the correlation ID and find the same ID on the call in the developer tools' **Requests** and in the sample API's log: the dashboard (http://localhost:18888, **Structured logs**, Part 15).
 
 ### 1.6 A cookie POST without manual CSRF
 1. On **Diagnostics**, click **Send a cookie POST (POST /auth/refresh)**. **Expected:** "POST /auth/refresh succeeded (the CSRF token was sent)".
-2. In the Requests panel:
+2. In the developer tools' **Requests**:
    - `GET /auth/csrf` came first; its response body shows `{ "token": "***" }`
    - `POST /auth/refresh` has `"x-csrf-token": "***"` in its request headers
    The real value never appears in the panel.
@@ -183,7 +185,7 @@ A sign-in comes back to the page it started from. Behind the scenes the app send
 **You end:** signed in.
 
 ### 2.1 Back on the page you started from
-1. Profile menu › **Sign out** (it signs out everywhere, so Keycloak asks for the password).
+1. Account menu › **Sign out** (it signs out everywhere, so Keycloak asks for the password).
 2. Open your organization's Members with a sort in the address: `/my-test-org/admin/members?sort=email` (your organization's slug instead of `my-test-org`). **Expected:** "Sign in to open this page".
 3. Click **Sign in** and sign in.
 4. **Expected:** you land on `/my-test-org/admin/members?sort=email`, sorted by email, signed in. In the browser history there is no extra entry for the Session page (Back goes to the page before Members).
@@ -214,8 +216,8 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 
 **Where things are:**
 - **Session page:** sign-in and sign-up when signed out; session details, **Refresh token**, your organizations (**Switch**, **Leave**), **Create an organization**, and the two sign-out buttons when signed in.
-- **Top bar:** **Sign in** when signed out; the profile menu's **Sign out** (everywhere: the app and Keycloak) and **Session** when signed in.
-- **Session details** (on the Session page): who you are, the current organization, roles, the token countdown. The top bar shows the organization the tab is in; the profile menu's **Switch organization** lists the others.
+- **Top bar:** **Sign in** when signed out; the account menu's **Sign out** (everywhere: the app and Keycloak) and **Session** when signed in.
+- **Session details** (on the Session page): who you are, the current organization, roles, the token countdown. The top bar shows the organization the tab is in; the organization switcher lists the others.
 - **Organization picker:** a dialog that opens on its own after a sign-in that needs a choice.
 
 | Part | What it tests | You end as |
@@ -237,15 +239,15 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 3. **Expected:** the Session page says "Signed in". Session details: email `robertsbeck1979+alice@gmail.com`, current tenant **My Test Org**, role **TenantAdmin**. **Your organizations** lists My Test Org as current.
 
 ### 3.2 Alice logs in (one membership)
-1. Profile menu › **Sign out**, then open `/my-test-org/admin/members` and click **Sign in**. Sign in as Alice.
+1. Account menu › **Sign out**, then open `/my-test-org/admin/members` and click **Sign in**. Sign in as Alice.
 2. **Expected:** you land back on **Members** of My Test Org (top bar), with no picker.
 
 ### 3.3 Second organization and the picker
 1. On **Session**, **Create an organization**: `Second Org`. **Expected:** "Created Second Org (second-org)" with **Switch to it**; Session details still show **My Test Org** (creating does not move you). Your organizations: two, My Test Org current.
 2. Refusals: an empty name cannot be submitted; a name over 200 characters shows "At most 200 characters".
-3. Profile menu › **Sign out**. Open `/my-test-org/admin/members`, click **Sign in**, sign in as Alice.
+3. Account menu › **Sign out**. Open `/my-test-org/admin/members`, click **Sign in**, sign in as Alice.
 4. **Expected:** you land on **Members** with the **Choose an organization** dialog open, listing both, **neither marked current** (the session has no current organization yet; the dialog marks the token's own organization, not the one the address names). Behind it the members of My Test Org: the address names the organization.
-5. Click **Not now**. **Expected:** the dialog closes. Profile menu › **Session**: no current organization. (**Diagnostics** › **Call a tenant endpoint** gives `403 PERMISSION_REQUIRED` for `auth.members.read` now: without an organization you hold no permissions.)
+5. Click **Not now**. **Expected:** the dialog closes. Account menu › **Profile and sessions**: no current organization. (**Diagnostics** › **Call a tenant endpoint** gives `403 PERMISSION_REQUIRED` for `auth.members.read` now: without an organization you hold no permissions.)
 6. On **Session**, **Switch** to **My Test Org**. **Expected:** the tab goes to My Test Org's **For you** page (switching takes you to the organization). Open **Session** again: Session details show My Test Org and TenantAdmin. **Diagnostics** › **Call a tenant endpoint** succeeds.
 7. On **Session**, **Switch** to Second Org and back (each time the tab lands on that organization's **For you**; open **Session** again). Each time Session details and "current" follow; the sign-in time in Session details does not change.
 
@@ -255,7 +257,7 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 
 ### 3.5 Simple sign-up through the default tenant (Bob)
 1. ⏸ **Ask the person:** set the default tenant to `my-test-org` (the API guide's Recipe 3) and restart the app (Shift+F5, F5).
-2. Profile menu › **Sign out** (Alice's Keycloak session must end, or Keycloak refuses to register someone else).
+2. Account menu › **Sign out** (Alice's Keycloak session must end, or Keycloak refuses to register someone else).
 3. On **Session**, click **Sign up without an organization**. Register `robertsbeck1979+bob@gmail.com` / `Test123!`, first name `Bob`, last name `User`.
 4. **Expected:** "Signed in"; current tenant **My Test Org**; **no roles**; one organization, standard, current.
 
@@ -265,13 +267,13 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 3. Optional, by hand: the API guide's 7.3 (database) and 7.4 (a saved token stops working) still need Swagger, curl and SQL. An agent skips it.
 
 ### 3.7 Rejoining through the default tenant (Bob)
-1. Profile menu › **Sign out**, then **Sign in** as Bob.
+1. Account menu › **Sign out**, then **Sign in** as Bob.
 2. **Expected:** current tenant **My Test Org**, no roles. (The API guide's Part 8 step 5 checks in the database that the same membership row was reused.)
 
 ### 3.8 Nowhere to go (Bob)
 1. On **Session**, **Leave** My Test Org.
 2. ⏸ **Ask the person:** clear the default tenant (Recipe 3 with `''`) and restart the app.
-3. Profile menu › **Sign out**, then **Sign in** as Bob.
+3. Account menu › **Sign out**, then **Sign in** as Bob.
 4. **Expected:** the Session page says "Signed in. You do not belong to any organization yet; create one below." (with no organizations you stay on the Session page, whatever page you started from). No current tenant, no roles, no organizations.
 
 ### 3.9 Creating an organization from a tenantless session (Bob)
@@ -279,7 +281,7 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 2. Click **Switch to it**. **Expected:** current tenant **Tenantless Org**, role **TenantAdmin**; **Diagnostics** › **Call a tenant endpoint** succeeds.
 
 ### 3.10 Forced sign-in and the session times (Alice)
-1. Profile menu › **Sign out**, **Sign in** as Alice with the password, and choose **My Test Org** if asked. On **Session**, note **Signed in at** and **Token expires**.
+1. Account menu › **Sign out**, **Sign in** as Alice with the password, and choose **My Test Org** if asked. On **Session**, note **Signed in at** and **Token expires**.
 2. Wait 2 minutes. On **Session**, click **Sign out of this app** (Keycloak keeps its session), then **Sign in**. **Expected:** no Keycloak form (single sign-on), and **Signed in at** is the **same** time as in step 1; **Token issued** is later.
 3. **Refresh token**. **Expected:** **Token issued** and **Token expires** move forward; **Signed in at** does not.
 4. **Sign out of this app**, then **Sign in and ask for my password**. **Expected:** Keycloak shows the form; afterwards **Signed in at** is now.
@@ -310,7 +312,7 @@ The API guide's Parts 15 and 16, from the browser. The story continues from Part
 - **Members:** the organization's members, their roles (a chip per role, with why it is held when that is more than a manual grant), **Add role**, the chip's delete button, **Remove**.
 - **Invitations:** **Invite**, and **Resend** and **Revoke** for pending and expired invitations.
 - **Join links:** **Create link**, and **Regenerate** and **Revoke** for active links. A link is shown once, with **Copy link**.
-- **Mailbox** (gear › Developer, development only): the invitation emails the API kept instead of sending them, with their links. It needs a signed-in user, so copy a link before signing out.
+- **Mailbox** (developer tools, development only): the invitation emails the API kept instead of sending them, with their links. It needs a signed-in user, so copy a link before signing out.
 - **Accept and join pages** (`/invite/…`, `/join/…`): what a link is for, **Accept** or **Join**, **Sign in as someone else**, and the outcome after the sign-in.
 
 Buttons you do not have the permission for are disabled; hover to see which permission. The API checks every request anyway, and its refusals appear in an error panel above the table.
@@ -346,7 +348,7 @@ Buttons you do not have the permission for are disabled; hover to see which perm
 5. Several at once, and refusals: **Invite**, **Emails** `robertsbeck1979+carol@gmail.com` and `robertsbeck1979+dave@gmail.com` on two lines (commas work too), role **Member**, **Send 2 invitations**. **Expected:** Carol **Already invited**, Dave **Invited** ("1 of 2 invitations sent."). **Done**, then **Revoke** Dave's invitation. A text that is not an email address (`carol`) is named under the field and cannot be submitted; so are more than 50 addresses.
 
 ### 5.4 Carol accepts and registers
-1. Profile menu › **Sign out** (Alice's Keycloak session must end, or Keycloak refuses to register someone else).
+1. Account menu › **Sign out** (Alice's Keycloak session must end, or Keycloak refuses to register someone else).
 2. Paste the link into the address bar. **Expected:** the **Invitation** page: "Join **My Test Org** as **Member**", with **Accept invitation** and **Sign in as someone else**. No sign-in was needed to see it.
 3. Click **Accept invitation**. **Expected:** Keycloak's **registration** form with `robertsbeck1979+carol@gmail.com` filled in (Carol has no account). Register with `Test123!`, first name `Carol`, last name `User`.
 4. **Expected:** back on the Invitation page: "You joined My Test Org", with **Session** and **Members** buttons. **Session** shows Carol in My Test Org with the Member role. The address no longer has `?result=…`.
@@ -355,7 +357,7 @@ Buttons you do not have the permission for are disabled; hover to see which perm
 1. Reload the same link. **Expected:** "This invitation was already used." and no buttons.
 
 ### 5.6 Resend and revoke (Alice)
-1. Profile menu › **Sign out**, **Sign in** as Alice (choose My Test Org if asked).
+1. Account menu › **Sign out**, **Sign in** as Alice (choose My Test Org if asked).
 2. **Invitations** → **Invite** `robertsbeck1979+nobody@gmail.com`, Member. In **Mailbox**, copy its link (link A).
 3. Back on **Invitations**, **Resend** it. **Expected:** "A new invitation was sent… The old link no longer works." **Mailbox** now has a second email (link B).
 4. Open link A. **Expected:** "This link is not valid." Open link B. **Expected:** "Join My Test Org as Member".
@@ -369,12 +371,12 @@ Buttons you do not have the permission for are disabled; hover to see which perm
 
 ### 5.8 A join link for Bob, and its maximum uses
 1. As Alice, **Join links** → **Create link**: role **Member**, maximum uses `1`. **Expected:** the link dialog: `http://localhost:5173/join/…`, "This link is shown only now". **Copy link**, then **Done**. The list shows it **Active**, uses `0 / 1`.
-2. Profile menu › **Sign out**. Open the link. **Expected:** the **Join link** page: "Join **My Test Org** as **Member**".
+2. Account menu › **Sign out**. Open the link. **Expected:** the **Join link** page: "Join **My Test Org** as **Member**".
 3. **Join**, sign in as **Bob**. **Expected:** "You joined My Test Org"; **Session** shows Bob in My Test Org with Member.
 4. Open the same link again. **Expected:** "This link has reached its maximum number of uses."
 
 ### 5.9 Regenerate, revoke, and an existing member (Alice)
-1. Profile menu › **Sign out**, **Sign in** as Alice. **Join links**: the first link shows **Used up**, `1 / 1`, with no actions.
+1. Account menu › **Sign out**, **Sign in** as Alice. **Join links**: the first link shows **Used up**, `1 / 1`, with no actions.
 2. **Create link**: Member, no maximum. Copy it (link C).
 3. Open link C (still Alice) and **Join**. **Expected:** "You are already a member of My Test Org. Nothing changed." **Join links** still shows `0 / unlimited` (a member's visit is not counted).
 4. **Regenerate** link C and confirm. **Expected:** a new link is shown once. Open link C: "This link is not valid."
@@ -382,7 +384,7 @@ Buttons you do not have the permission for are disabled; hover to see which perm
 6. **Members** lists Alice, Carol and Bob; Carol's chip is **Member · Invitation**, Bob's **Member · Join link**.
 
 ### 5.10 What a member without admin permissions sees (Bob)
-1. Profile menu › **Sign out**, **Sign in** as Bob.
+1. Account menu › **Sign out**, **Sign in** as Bob.
 2. Open **Members**. **Expected:** with the optional policy from 5.1, the list loads; **Add role**, **Remove** and the chips' delete buttons are disabled, and hovering names the permission (for example "Needs the permission auth.members.delete"). Without it: "Permission needed. You need the permission auth.members.read to see this page." The Requests panel shows no call to `/api/members` (GU-98).
 3. Open **Invitations** and **Join links**. **Expected:** the same message with `auth.invitations.read` and `auth.joinlinks.read`, and no call to their endpoints.
 
@@ -446,7 +448,7 @@ The roles and policies pages replace the API guide's 15.1 steps 1 and 2. Start a
 Alice and Carol take turns: sign out and sign in as the other each time the step changes person (by hand, two browsers also work). Carol holds Member (6.4).
 1. As Carol, open **Members**. **Expected:** the list (Member basics grants `auth.members.read`).
 2. As Alice, **Policies** › **Member basics**: **Remove** the members read permission, **Save**.
-3. As Carol, reload **Members** (no sign-in). **Expected:** "Permission needed. You need the permission auth.members.read to see this page." (the session reloaded her permissions), and the Requests panel shows no call to `/api/members`.
+3. As Carol, reload **Members** (no sign-in). **Expected:** "Permission needed. You need the permission auth.members.read to see this page." (the session reloaded her permissions), and the developer tools' **Requests** shows no call to `/api/members`.
 4. As Alice, add it again and **Save**. As Carol, reload **Members**. **Expected:** the list again.
 5. As Carol, open **Roles**. **Expected:** "You need the permission auth.roles.read…" (Member basics does not grant it).
 
@@ -481,8 +483,8 @@ Organizations, child organizations and projects, roles defined at one scope and 
 Words: a **scope** is System, an organization (a tenant), a child organization, or a project. The top bar shows where the tab is (`My Test Org › Case A`); the address says the same (Words used, **Addresses**).
 
 ### 7.1 Where you are (Alice)
-1. Sign in as Alice and open http://localhost:5173/. **Expected:** `/my-test-org/for-you`, and the top bar shows `My Test Org`.
-2. Open the gear. **Expected:** **Organization: My Test Org** with its pages, and no **System** section (she is not a System Admin). Close it.
+1. Sign in as Alice and open http://localhost:5173/. **Expected:** `/my-test-org/for-you`, and the switcher shows `My Test Org`.
+2. Open the gear. **Expected:** **Organization: My Test Org** › **Organization settings**, and no **System** section (she is not a System Admin). Close it.
 
 ### 7.2 Roles: Defined in and For (Alice)
 1. Gear › **Roles**. **Expected:** the address `/my-test-org/admin/roles`, "Roles at My Test Org"; no Type column; **Tenant Admin** with **Built-in**, Defined in **System**, For **People here**. The ⓘ next to **Defined in** and **For** explains each.
@@ -495,7 +497,7 @@ Part 5 covers invitations; Bob needs to be a member of My Test Org with any role
 ### 7.4 A project (Alice)
 1. Sidebar › **View all projects**. **Expected:** "Projects in My Test Org" with **Create project**.
 2. **Create project**, **Project name** `Case A`. **Expected:** the dialog shows **Access: Private**; **Key** fills in with a suggestion (for example `CA`); you may change it before creating: 2 to 10 capitals and digits, starting with a letter, unique in the organization. It can be changed later; the old key keeps working in addresses. **Create**.
-3. **Expected:** the project's **Issues** page at `/my-test-org/projects/CA/issues`, the top bar `My Test Org › Case A`, and the project's name, key and **Project settings** above the page.
+3. **Expected:** the project's **Issues** page at `/my-test-org/projects/CA/issues`, the switcher `My Test Org` and the project header `Case A`, and the project's header above the page: **Projects › Case A**, its name and key, **Project actions** and the **Issues** tab.
 4. **Project settings** › **Members**. **Expected:** "Members of Case A", the notice "Project does not inherit roles: roles held in My Test Org do not count here…", and Alice with **Project Admin · Provisioning** (the creator becomes its Admin).
 5. Back on **View all projects**, create another project named `case a` (any case). **Expected:** the **Project name** field says another project of the organization is named case a (409 `PROJECT_NAME_TAKEN`). Change the name, type the key `CA`. **Expected:** the **Key** field says another project has the key CA (409 `KEY_TAKEN`). **Cancel**.
 
@@ -510,7 +512,7 @@ Click Bob's row. **Expected:** a panel on the right: status, **Roles here** with
 
 ### 7.8 Bob in the project (Bob)
 1. As Bob, open http://localhost:5173/. **Expected:** the sidebar lists `Case A` under **Projects**.
-2. Click `Case A`, then **Project settings**. **Expected:** **Members** is disabled; hover it to see the permission.
+2. Click `Case A`, then **Project actions**. **Expected:** only **Delete project…** (disabled): no **Project settings**, since he may not change the project. Its pages, opened by their address, say which permission they need.
 3. Change the address from `…/issues` to `…/admin/members`. **Expected:** "Permission needed" and why: "Project does not inherit roles: roles you hold in My Test Org do not count in Case A…" (Case Reviewer grants nothing yet).
 
 ### 7.9 A child organization (Alice)
@@ -519,14 +521,14 @@ Click Bob's row. **Expected:** a panel on the right: status, **Roles here** with
    .\scripts\dev-add-child-org.ps1 -Parent 'My Test Org' -Name 'My Test Org West'
    ```
    It prints the child's slug with a random suffix (`my-test-org-west-2cf0c6`) on a line `Slug: …`. If PowerShell shows only a psql NOTICE as an error, the child was still added: read the slug from Sam's gear › System › **Organizations**.
-2. As Alice, open `/{the child's slug}/for-you`. **Expected:** the top bar `My Test Org West`. A child organization has its own address; Alice is not a member, so she opens it by its address.
-3. Gear › **Roles**: Member, Defined in **My Test Org** (a child organization inherits roles, so Alice, Tenant Admin above, may manage it). Gear › **Members**: the page opens (nobody is a member yet). The gear also has **Access** here (Part 10).
+2. As Alice, open `/{the child's slug}/for-you`. **Expected:** the switcher `My Test Org West`. A child organization has its own address; Alice is not a member, so she opens it by its address.
+3. Gear › **Roles**: Member, Defined in **My Test Org** (a child organization inherits roles, so Alice, Tenant Admin above, may manage it). Gear › **Members**: the page opens (nobody is a member yet). Organization settings also has **Access** here, under **People** (Part 10).
 
 ### 7.10 Search (Alice)
 In My Test Org, type `Case` in the sidebar's **Find a project**. **Expected:** after a moment only `Case A`; clicking it opens its Issues page. Its key (`CA`) finds it too.
 
 ### 7.11 System members (Sam)
-1. Sign in as Sam and open http://localhost:5173/. **Expected:** `/system/admin/members`, the top bar `System`, and the gear's **System** section.
+1. Sign in as Sam and open http://localhost:5173/. **Expected:** `/system/admin/members`, the switcher `System`, and the gear's **System** section.
 2. **System members** lists Sam with **System Admin**. **Remove** on Sam and confirm. **Expected:** **409 LAST_SUPERADMIN** (the last System Admin stays).
 3. Add `robertsbeck1979+bob@gmail.com` (Bob) by email. **Expected:** Bob listed with no System roles; **+ Role** offers the System roles (from the System scope). **Remove** Bob. **Expected:** gone; his organization memberships stay.
 
@@ -541,17 +543,17 @@ Every page that works in a scope has the scope in its address (Words used, **Add
 **You end:** Sam, at System.
 
 ### 8.1 A second project (Alice)
-1. As Alice, sidebar › **View all**, **New project** `Case B`, **Create**. **Expected:** the top bar `My Test Org › Case B` and the address `/my-test-org/projects/CB/issues` (or the key you chose).
+1. As Alice, sidebar › **View all**, **New project** `Case B`, **Create**. **Expected:** the switcher `My Test Org` and the project header `Case B` and the address `/my-test-org/projects/CB/issues` (or the key you chose).
 2. **Project settings** › **Members**. **Expected:** "Members of Case B" with Alice only.
 
 ### 8.2 Two tabs, two projects (Alice)
 1. In the sidebar, Ctrl-click `Case A` (or middle-click). **Expected:** a new tab opens on Case A; this tab stays on Case B.
 2. In the Case A tab, **Project settings** › **Members**: Bob is listed. In the Case B tab: he is not. Reload both. **Expected:** each tab still shows its own project.
 3. In the Case B tab, **Add members** › Bob, **Add 1 person**. **Expected:** Bob in Case B. The Case A tab is unchanged; reload it: still Case A.
-4. Open the **Requests** panel in either tab. **Expected:** the calls carry `X-GroundUp-Scope` with that tab's scope (not `/auth/me/tenants` and the other `/auth/*` calls, which work on the sign-in itself).
+4. Open the developer tools' **Requests** in either tab. **Expected:** the calls carry `X-GroundUp-Scope` with that tab's scope (not `/auth/me/tenants` and the other `/auth/*` calls, which work on the sign-in itself).
 
 ### 8.3 Make this my default (Alice)
-1. In the Case B tab, profile menu › **Session**. **Expected:** "This tab's scope" `My Test Org › Case B`, "Default scope" `My Test Org`, and **Make this my default**.
+1. In the Case B tab, account menu › **Profile and sessions**. **Expected:** "This tab's scope" `My Test Org › Case B`, "Default scope" `My Test Org`, and **Make this my default**.
 2. Click it. **Expected:** the default reads `My Test Org › Case B` and the button goes away.
 3. Open http://localhost:5173/ in a new tab. **Expected:** it opens Case B's Issues. The Case A tab stays in Case A.
 
@@ -561,7 +563,7 @@ Every page that works in a scope has the scope in its address (Words used, **Add
 3. Change the key in the address to `NOSUCH`. **Expected:** the same answer.
 
 ### 8.5 Two organizations in two tabs (Sam)
-1. As Bob, profile menu › **Session**, create an organization `Bob's Org`.
+1. As Bob, account menu › **Profile and sessions**, create an organization `Bob's Org`.
 2. As Sam, gear › **Organizations**, or open the addresses directly: `/my-test-org/admin/members` in one tab and `/bob-s-org/admin/members` in another. **Expected:** "Members of My Test Org" (Alice, Bob) and "Members of Bob's Org" (Bob), each in its tab; reloading keeps each. A System Admin opens any organization by its address.
 3. An enterprise organization (its own sign-in) cannot be opened from another organization's session: its tab says to sign in again (`401 REAUTH_REQUIRED`).
 
@@ -724,8 +726,8 @@ Every page has an address you can copy, bookmark or open in a new tab, as in Jir
 
 ### 11.1 A link opens the same page in a new tab (Alice)
 1. As Alice, open **Gamma**, **Project settings** › **Roles**. **Expected:** the address `/my-test-org/projects/{key}/admin/roles`.
-2. Copy the address into a new tab. **Expected:** "Roles at Gamma" and the top bar `My Test Org › Gamma`, without going through any menu.
-3. Ctrl-click a project in the sidebar, and an item of the gear. **Expected:** each opens in a new tab on its page.
+2. Copy the address into a new tab. **Expected:** "Roles at Gamma", the switcher `My Test Org` and **Project settings** › `Gamma` in the menu, without going through any menu.
+3. Ctrl-click a project in the sidebar, and a page in Organization settings' menu. **Expected:** each opens in a new tab on its page.
 
 ### 11.2 A key in any case (Alice)
 In the address, write Gamma's key in lower case (`…/projects/ga/admin/members`). **Expected:** the address changes to the stored key (`…/projects/GA/admin/members`) and the page opens. Keys are matched without case and shown in capitals.
@@ -735,21 +737,21 @@ In the address, write Gamma's key in lower case (`…/projects/ga/admin/members`
 2. Change the key to `NOSUCH`. **Expected:** the same answer. The API answers both with the same 404, so an address does not tell an outsider whether a project exists.
 
 ### 11.4 Losing access while the address is cached (Alice and Carol)
-1. As Alice, add Carol to **Alpha** (**Members** › **Add members**). As Carol, open Alpha's **Settings**. **Expected:** the top bar `My Test Org › Alpha`.
+1. As Alice, add Carol to **Alpha** (**Members** › **Add members**). As Carol, open Alpha's **Settings**. **Expected:** the switcher `My Test Org` and `Alpha` in the Project settings menu.
 2. As Alice, remove Carol from Alpha.
 3. As Carol, open another of Alpha's pages, or reload. **Expected:** "This page does not exist, or you cannot open it". The app keeps an address's answer for the whole session (keys never change), but loading the page in the project, and every API call there, are checked again and refused.
 
 ### 11.5 An organization on its own host (Alice)
 1. Open http://my-test-org.localhost:5173/projects/{Gamma's key}/issues. **Expected:** "Sign in to open this page".
    **Why:** the dev default domain is `localhost`, a single label, and browsers do not share a cookie between `localhost` and `my-test-org.localhost`. So each host keeps its own sign-in cookie. With a domain such as `example.com` the cookie is shared by every `{slug}.example.com`.
-2. Click **Sign in**. **Expected:** no Keycloak form (Keycloak still has your session from `localhost`), and you are back on Gamma's Issues on `my-test-org.localhost:5173`, the top bar `My Test Org › Gamma`.
+2. Click **Sign in**. **Expected:** no Keycloak form (Keycloak still has your session from `localhost`), and you are back on Gamma's Issues on `my-test-org.localhost:5173`, the switcher `My Test Org` and the project header `Gamma`.
 3. Hover the sidebar's links. **Expected:** `/for-you`, `/projects/{key}/issues`: no slug. Open `/admin/roles` in a new tab on this host. **Expected:** "Roles at My Test Org".
-4. A child organization on its parent's host: open http://my-test-org.localhost:5173/{the child's slug}/for-you (Part 7.9). **Expected:** the top bar `My Test Org West`.
+4. A child organization on its parent's host: open http://my-test-org.localhost:5173/{the child's slug}/for-you (Part 7.9). **Expected:** the switcher `My Test Org West`.
 5. Another organization on this host: open http://my-test-org.localhost:5173/second-org/for-you (Alice's Second Org, Part 3.3). **Expected:** "This page does not exist, or you cannot open it". On an organization's host, only that organization and the organizations under it open.
 
 ### 11.6 A System Admin on an organization's host (Sam)
-1. Profile menu › **Sign out**, then open http://my-test-org.localhost:5173/system/admin/members. **Expected:** **Sign in as a System Admin**.
-2. Click it and sign in as Sam. **Expected:** back on `my-test-org.localhost:5173/system/admin/members`, "System members", the top bar `System`. The System sign-in goes through the shared realm whatever the host, and its session has no organization.
+1. Account menu › **Sign out**, then open http://my-test-org.localhost:5173/system/admin/members. **Expected:** **Sign in as a System Admin**.
+2. Click it and sign in as Sam. **Expected:** back on `my-test-org.localhost:5173/system/admin/members`, "System members", the switcher `System`. The System sign-in goes through the shared realm whatever the host, and its session has no organization.
 3. As Alice (not a System Admin), the same button signs her in at Keycloak and then refuses: the sign-in did not complete, `SYSTEM_ADMIN_REQUIRED`.
 
 **Record the result** in `.kiro/specs/phase-10p-addresses-shell/tasks.md`, task 9.
@@ -792,7 +794,7 @@ A project is the container of a team's work inside an organization, with its own
 ### 13.1 The first project (Dana)
 1. Dana signs up with a new organization `Tracker Org` and opens **For you**. **Expected:** "Create your first project" with a button of the same name.
 2. Click it. **Expected:** the dialog **Create project** with **Project name**, **Key**, **Description (optional)** and **Access**, **Private** unless you choose another, with a line saying what the level gives. Type the name `Web Store`. **Expected:** **Key** fills in with a suggestion (`WS`).
-3. **Create**. **Expected:** the project's **Issues** page at `/tracker-org/projects/WS/issues`, the top bar `Tracker Org › Web Store`. Back on **For you**, the first-project card is gone.
+3. **Create**. **Expected:** the project's **Issues** page at `/tracker-org/projects/WS/issues`, the switcher `Tracker Org` and the project header `Web Store`. Back on **For you**, the first-project card is gone.
 
 ### 13.2 More projects, the list, and refusals (Dana)
 1. In the sidebar, **Create project**, name `Mobile App`. **Expected:** you land in it, and the sidebar's **Projects** shows `Mobile App` then `Web Store`: the projects you opened last, newest first (at most five).
@@ -806,12 +808,12 @@ A project is the container of a team's work inside an organization, with its own
 
 ### 13.4 Limited and Open (Dana, Erin)
 1. As Dana, **Create project** `Limited Shop`, **Access** `Limited`. **Expected:** the line under **Access** says every member of the organization can open the project and read it. **Create**.
-2. As Erin, sidebar › **View all projects**. **Expected:** `Limited Shop` is listed with **Limited**; the first project (Private) is not. Open it. **Expected:** its Issues page; the top bar `Tracker Org › Limited Shop`.
+2. As Erin, sidebar › **View all projects**. **Expected:** `Limited Shop` is listed with **Limited**; the first project (Private) is not. Open it. **Expected:** its Issues page; the switcher `Tracker Org` and the project header `Limited Shop`.
 3. Erin opens the project's **Roles** page (`…/projects/{key}/admin/roles`). **Expected:** "Permission needed", naming `auth.roles.read`: reading the project is all she has. As Dana, **Members** at the project. **Expected:** Erin is not listed (she holds the role without a row).
 
 ### 13.5 Details and the key (Dana)
 1. As Dana, open `Limited Shop`, **Project settings** › **Details**. **Expected:** "Details of Limited Shop" with the sections **Details**, **Access**, **People** and **Delete project**.
-2. Change **Project name** to `Renamed Shop` and **Key** to `RS`. **Expected:** under **Key**: "Links with the old key keep working and open the project with the new one. The old key cannot be used by another project." **Save details**. **Expected:** the address changes to `…/projects/RS/admin/project` and the top bar shows `Tracker Org › Renamed Shop`.
+2. Change **Project name** to `Renamed Shop` and **Key** to `RS`. **Expected:** under **Key**: "Links with the old key keep working and open the project with the new one. The old key cannot be used by another project." **Save details**. **Expected:** the address changes to `…/projects/RS/admin/project`, and the Project settings menu shows `Renamed Shop`.
 3. Open the old address (`…/projects/{old key}/issues`). **Expected:** it opens the project, and the address becomes `…/projects/RS/issues`.
 4. **Create project** with the old key. **Expected:** "Another project of this organization has the key {old key}" (`KEY_TAKEN`): an old key stays taken. In the details form, give a project the key of another project. **Expected:** the same refusal under **Key**.
 
@@ -924,14 +926,14 @@ The API logs through `ILogger<T>` with Serilog underneath. Each request gives on
 4. ⏸ **Ask the person** to look at the API's console: it shows the line too, with the ID after the level: `[12:34:56 INF] {ID} HTTP …`.
 
 ### 15.2 A sign-in, through Postgres and Keycloak
-1. Profile menu › **Sign out**, then **Sign in** as the founder.
+1. Account menu › **Sign out**, then **Sign in** as the founder.
 2. In the dashboard, **Traces**. **Expected:** a trace `project-tracker-api: GET auth/callback` from a moment ago. Open it. **Expected:** under the request span, database spans (Npgsql, `project_tracker`) and `HTTP POST` and `GET` spans to `localhost:8080` (the code exchanged for tokens at Keycloak).
 3. Select the Keycloak `POST` span. **Expected:** its `url.full` ends at the path: no `?`, so no code or email in it. Select the request span. **Expected:** no `url.query` attribute.
 4. Back in **Structured logs**, the lines of that sign-in have a link to this trace (the **Trace** column).
 
 ### 15.3 Two tabs, two scopes
 1. Open `Alpha`'s Issues page, then Ctrl-click `Beta` in the sidebar so it opens in a new tab. Reload each tab once.
-2. In each tab, open the **Requests** panel and note the `X-GroundUp-Scope` header of the issue list's call (`project:{id}`; the ids differ).
+2. In each tab, open the developer tools' **Requests** and note the `X-GroundUp-Scope` header of the issue list's call (`project:{id}`; the ids differ).
 3. In the dashboard's **Structured logs**, search `issues`. **Expected:** the request lines of the two lists, each with the `ScopeKey` of its own tab's header, and the same `UserId`. Two tabs never mix their context.
 
 **Record the result** in `.kiro/specs/phase-10u-observability/tasks.md`, task 6.
@@ -980,7 +982,7 @@ An enterprise organization is for a company that manages its own accounts in its
 8. On the shared address (http://localhost:5173/session), as Olive, reload. **Expected:** `{Acme}`: "Its first admin, robertsbeck1979+acme-admin@gmail.com, has joined. Its admins invite everyone else." and no **First admin** button: from here the organization's own admins take over. In the Keycloak console (admin tab), `{Acme}` › **Realm settings** › **Login**: **User registration** is off (it closed as Ada joined; within a few minutes if Keycloak was slow).
 
 ### 16.3 Ada connects Corp in the realm's console
-1. Open `{host}` (her **For you** page; the gear lists the organization's pages only on an organization page, not on **Session**), gear › **Sign-in**. **Expected:** **Sign-in for {Acme}**: **Who can join at their first sign-in** (**Anyone the company sign-in lets in…** chosen), an empty **Company sign-in**, and **Open the realm's console**.
+1. Open `{host}` (her **For you** page; the gear has **Organization settings** only on an organization page, not on **Session**), gear › **Organization settings**, which opens on **Sign-in**. **Expected:** no **Join links** under **People** (an enterprise organization has none; `{host}/admin/join-links` says so). **Expected:** **Sign-in for {Acme}**: **Who can join at their first sign-in** (**Anyone the company sign-in lets in…** chosen), an empty **Company sign-in**, and **Open the realm's console**.
 2. **Open the realm's console** (a new tab). **Expected:** the Keycloak console signed in as Ada Admin (no password asked: her realm session), "Welcome to {Acme}", and a short menu: **Realm roles**, **Realm settings**, **Identity providers**, **User federation**. No **Clients**, **Users** or **Authentication**: a Tenant Admin may connect identity providers and only look at the rest.
 3. **Identity providers**. **Expected:** "To get started, select a provider from the list below." › click the **OpenID Connect v1.0** card.
 4. On **Add OpenID Connect provider**: **Alias** `corp` (replace `oidc`), **Display name** `Corp`; **Use discovery endpoint** stays **On**; **Discovery endpoint** `http://localhost:8080/realms/corp-idp/.well-known/openid-configuration` (**Expected:** a green tick in the field); **Client authentication** stays **Client secret sent as post**; **Client ID** `groundup-broker`; **Client Secret** `corp-idp-dev-secret`. **Add**.
@@ -992,31 +994,31 @@ An enterprise organization is for a company that manages its own accounts in its
 3. Sidebar › **Create project**: **Project name** `Office` (key `OFFI`), **Access** `Open`, **Create**. **Expected:** the project's issues page `{host}/projects/OFFI/issues`: everyone in the organization can work in it.
 
 ### 16.5 Ana signs in through Corp, joins, and works
-1. Profile menu › **Sign out**. **Expected:** `{host}`, signed out, with **Sign in** and, under it, **Sign in with a password account**.
+1. Account menu › **Sign out**. **Expected:** `{host}`, signed out, with **Sign in** and, under it, **Sign in with a password account**.
 2. **Sign in**. **Expected:** straight to Corp's page (**Corp (dev identity provider)**, "Sign in to your account"), not the organization's: Ada named Corp as the company sign-in.
 3. Username `ana`, password `Corp123!Corp`, **Sign In**. **Expected:** back on `{host}`, signed in as Ana Employee (`robertsbeck1979+corp-ana@gmail.com`) in `{Acme}`, with the role **Member**: nobody registered or invited her; Keycloak made her account from Corp's, and the app made her a member with the default role.
 4. Open `{host}/projects/OFFI/issues`, **Create issue**, **Title** `Printer on floor 3 jams`, **Create**. **Expected:** the issue in the list.
-5. Profile menu › **Sign out**. **Expected:** signed out; **Sign in** now shows Corp's form empty again (her Corp session ended too). Go back to `{host}/session`.
+5. Account menu › **Sign out**. **Expected:** signed out; **Sign in** now shows Corp's form empty again (her Corp session ended too). Go back to `{host}/session`.
 
 ### 16.6 Invited people only
 1. **Sign in with a password account**. **Expected:** the organization's own sign-in page (title `{Acme}`), not Corp's. Sign in as Ada: `robertsbeck1979+acme-admin@gmail.com` / `Corp123!Corp`. This is the way back for an admin when the company's sign-in is misconfigured or down.
 2. **Project Tracker** (top left), then gear › **Sign-in**: **Invited people only**, **Save**. **Expected:** "Saved…".
 3. Gear › **Invitations** › **Invite**: **Emails** `robertsbeck1979+corp-ben@gmail.com` and, on a second line, `robertsbeck1979+corp-guest@gmail.com`; **Role** `Member (default for new members)`; **Send 2 invitations**. **Expected:** "All 2 invitations were sent.", a note to copy each link now, both rows **Invited**, each with its link. Copy Ben's (**Link for robertsbeck1979+corp-ben@gmail.com** › **Copy link**). **Done**.
-4. Profile menu › **Sign out**.
+4. Account menu › **Sign out**.
 5. Open Ben's link with its address changed to the shared one: replace `{slug}.localhost:5173` with `localhost:5173` (`http://localhost:5173/invite/…`). **Expected:** the page moves by itself to `{host}/invite/…` and shows "Join **{Acme}** as **Member**.": an enterprise organization's invitation is accepted only on its own address.
-6. **Accept invitation**. **Expected:** Corp's sign-in. Username `ben`, **Sign In**. **Expected:** "You joined {Acme}.". Profile menu › **Sign out**, and go to `{host}/session`.
+6. **Accept invitation**. **Expected:** Corp's sign-in. Username `ben`, **Sign In**. **Expected:** "You joined {Acme}.". Account menu › **Sign out**, and go to `{host}/session`.
 7. **Sign in** as `leo` (not invited). **Expected:** "The sign-in did not complete: INVITATION_REQUIRED", "This organization lets in invited people only. Ask one of its administrators to invite you.", and **Sign out**. **Sign out**. **Expected:** Keycloak's **Logging out**, "Do you want to log out?": **Logout**. **Expected:** back on `{host}/session`, signed out.
 
 ### 16.7 A removed member
 1. **Sign in with a password account** as Ada. **Project Tracker** (top left), then gear › **Members**. **Expected:** Ada Admin (you) **Active** Tenant Admin · Invitation; Ana Employee **Active** Member · Default role; Ben Employee **Active** Member · Invitation; `robertsbeck1979+corp-guest@gmail.com` **Pending** Member · Invitation.
 2. Click Ana's row › **Remove from {Acme}** › **Remove member**: **Remove**.
-3. Profile menu › **Sign out**. **Sign in** as `ana`. **Expected:** "The sign-in did not complete: ACCESS_REMOVED", "Your access to this organization was removed…". **Sign out** › **Logout**.
+3. Account menu › **Sign out**. **Sign in** as `ana`. **Expected:** "The sign-in did not complete: ACCESS_REMOVED", "Your access to this organization was removed…". **Sign out** › **Logout**.
 
 ### 16.8 Ada's two accounts become one
 1. **Sign in** (Corp) as `acme-admin` / `Corp123!Corp`. **Expected:** Keycloak's **Account already exists**: "User with email robertsbeck1979+acme-admin@gmail.com already exists. How do you want to continue?" with **Review profile** and **Add to existing account**.
 2. **Add to existing account**. **Expected:** Keycloak tries to confirm by email: "We are sorry… Failed to send email" (real email in dev, see 16.2 step 4) or an email-sent page. Either way: **Try Another Way** › **Select login method**: **Username and password** ("Link your account by logging in.").
 3. Password `Corp123!Corp` (Ada's password account), **Sign In**. **Expected:** back on `{host}`, signed in.
-4. **Session**. **Expected:** the **User id** copied in 16.2 step 6, and Tenant Admin: her Corp account was linked to her password account, so she is the same person, not a second user. Profile menu › **Sign out**.
+4. **Session**. **Expected:** the **User id** copied in 16.2 step 6, and Tenant Admin: her Corp account was linked to her password account, so she is the same person, not a second user. Account menu › **Sign out**.
 
 ### 16.9 Leo leaves the company
 1. In the Keycloak console as the admin (http://localhost:8080/admin/master/console), the realm list › **Corp (dev identity provider)** › **Users** › `leo`: switch **Enabled** off. **Expected:** "Disable user?": **Disable**.
@@ -1047,9 +1049,9 @@ The API proves to Keycloak that it is the API by signing a short message with a 
 3. http://localhost:5000/health. **Expected:** `Healthy`.
 
 ### 17.2 A sign-in goes through PAR
-1. Profile menu › **Sign out**. On **Session**, **Sign in and ask for my password**. When Keycloak's sign-in page opens, look at the address. **Expected:** only `client_id=project-tracker-app` and `request_uri=urn:ietf:params:oauth:request_uri:…`; no `state`, `redirect_uri` or `code_challenge`. Copy the whole address, then sign in as Sam. **Expected:** signed in as usual.
+1. Account menu › **Sign out**. On **Session**, **Sign in and ask for my password**. When Keycloak's sign-in page opens, look at the address. **Expected:** only `client_id=project-tracker-app` and `request_uri=urn:ietf:params:oauth:request_uri:…`; no `state`, `redirect_uri` or `code_challenge`. Copy the whole address, then sign in as Sam. **Expected:** signed in as usual.
 2. Open the copied address in a new tab. **Expected:** Keycloak refuses it with an error page instead of signing you in: a `request_uri` works once. Close the tab.
-3. Profile menu › **Sign out**. On **Session**, type `Key Test Org` in **Organization name**, **Sign up and create it**. **Expected:** Keycloak opens its **registration** form (the one case where the address also says `prompt=create`, because Keycloak ignores it when pushed). Do not register: open http://localhost:5173/session and sign in as Sam again.
+3. Account menu › **Sign out**. On **Session**, type `Key Test Org` in **Organization name**, **Sign up and create it**. **Expected:** Keycloak opens its **registration** form (the one case where the address also says `prompt=create`, because Keycloak ignores it when pushed). Do not register: open http://localhost:5173/session and sign in as Sam again.
 
 ### 17.3 Rotate now
 1. As Sam, gear › System **Sign-in keys**, **Rotate now**. **Expected:** a dialog explaining that the old key stays published for a few minutes. **Rotate now**. **Expected:** "Key {new id} is Active."; the old key **Retiring**, "No longer signs; still published for sign-ins in flight, then removed."
@@ -1101,7 +1103,7 @@ When something changes, the app records an **event** ("Issue updated, WEB-12") i
 2. **Administration** › **Events**. **Expected:** within a second or two a row **Issue created**, the issue's key, Dana, **Delivered**, attempts 0. (There is also a row for each change the organization made before, for example its roles.)
 3. Click the row. **Expected:** beside the list, the listener **IssueAssignedNotice** **Delivered**, and the content: the issue as created, with `"title": "First"`.
 4. Change the issue's priority and open its newest event, **Issue updated**. **Expected:** the content's `changes` lists `priority` with its old and new value.
-5. Open **Mailbox** (the gear's Developer section). **Expected:** under **Notices**: "{KEY}-1 was assigned to you: First".
+5. Open **Mailbox** (developer tools › **Mailbox**). **Expected:** under **Notices**: "{KEY}-1 was assigned to you: First".
 
 ### 18.2 Paused delivery (Dana)
 1. On the Events page, **Dev tools** › **Pause delivery**. **Expected:** "Delivery is paused: new events wait."

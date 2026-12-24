@@ -59,7 +59,8 @@ export async function goHome(page: Page): Promise<void> {
 
 /**
  * Where the tab is (GU-117; GU-165): the organization is the top bar's switcher (`Organization: Acme`, or
- * `Organization: System`); the project is the project header's breadcrumb. Leave a part out to not check it; give
+ * `Organization: System`); the project is the project header's breadcrumb, or on its settings pages the Project settings
+ * menu's title (GU-166), where there is no header. Leave a part out to not check it; give
  * `project: null` to check that the tab is in no project.
  */
 export async function expectWhere(page: Page, where: { organization?: string; project?: string | null }): Promise<void> {
@@ -67,10 +68,13 @@ export async function expectWhere(page: Page, where: { organization?: string; pr
     await expect(page.getByRole('banner').getByRole('button', { name: new RegExp(`^Organization: ${escape(where.organization)}`) })).toBeVisible();
   }
   const breadcrumb = page.getByRole('main').getByRole('navigation', { name: 'Breadcrumb' });
+  const projectSettings = page.getByRole('navigation', { name: 'Project settings' });
   if (where.project === null) {
     await expect(breadcrumb).toHaveCount(0);
+    await expect(projectSettings).toHaveCount(0);
   } else if (where.project !== undefined) {
-    await expect(breadcrumb.locator('[aria-current="page"]')).toContainText(where.project);
+    const named = breadcrumb.locator('[aria-current="page"]', { hasText: where.project }).or(projectSettings.getByText(where.project, { exact: true }));
+    await expect(named.first()).toBeVisible();
   }
 }
 
@@ -78,8 +82,8 @@ export async function expectWhere(page: Page, where: { organization?: string; pr
 const projectPages = new Set(['Details', 'Areas', 'Members', 'Access', 'Roles', 'Policies', 'Settings']);
 
 /**
- * Opens an administration page (GU-117): in a project, from its Project actions menu (GU-165); otherwise from
- * the gear's Organization section. `System members` and `Settings admin` are the gear's System pages.
+ * Opens an administration page (GU-117) through its settings area (GU-166): in a project, Project actions › Project
+ * settings, then the page in its menu; otherwise the gear's Organization settings, then the page in its menu. `System members` and `Settings admin` are the gear's System pages.
  */
 export async function openArea(page: Page, label: string): Promise<void> {
   await expect(page.getByRole('banner')).toBeVisible();
@@ -95,15 +99,28 @@ export async function openArea(page: Page, label: string): Promise<void> {
     await page.getByRole('menu', { name: 'Administration' }).locator(`a[href="${system[label]}"]`).click();
     return;
   }
+  // A project's pages (GU-166): from its Project settings menu, opened from Project actions on its other pages
+  const projectMenu = page.getByRole('navigation', { name: 'Project settings' });
   const projectActions = page.getByRole('main').getByRole('button', { name: 'Project actions' });
-  if (projectPages.has(label) && (await projectActions.count()) > 0) {
+  const organizationMenu = page.getByRole('navigation', { name: 'Organization settings' });
+  // The counts below decide where the page is: wait until its left column is there (a page still loading has none)
+  await expect(page.getByRole('navigation', { name: 'Work' }).or(projectMenu).or(organizationMenu).first()).toBeVisible();
+  if (projectPages.has(label) && (await projectMenu.count()) === 0 && (await projectActions.count()) > 0) {
     await projectActions.click();
-    await page.getByRole('menu', { name: 'Project actions' }).getByRole('menuitem', { name: label, exact: true }).click();
+    await page.getByRole('menu', { name: 'Project actions' }).getByRole('menuitem', { name: 'Project settings', exact: true }).click();
+    await expect(projectMenu).toBeVisible();
+  }
+  if (projectPages.has(label) && (await projectMenu.count()) > 0) {
+    await projectMenu.getByRole('link', { name: label, exact: true }).click();
     return;
   }
-  await page.getByRole('button', { name: 'Administration' }).click();
-  // The Organization section comes first
-  await page.getByRole('menu', { name: 'Administration' }).getByRole('menuitem', { name: label, exact: true }).first().click();
+  // An organization's pages: from Organization settings, opened from the gear
+  if ((await organizationMenu.count()) === 0) {
+    await page.getByRole('button', { name: 'Administration' }).click();
+    await page.getByRole('menu', { name: 'Administration' }).getByRole('menuitem', { name: 'Organization settings', exact: true }).click();
+    await expect(organizationMenu).toBeVisible();
+  }
+  await organizationMenu.getByRole('link', { name: label, exact: true }).click();
 }
 
 /**
@@ -141,7 +158,16 @@ export async function searchAndEnterScope(page: Page, name: string): Promise<voi
  * key; ends on it. Returns its address (`/{slug}/projects/{KEY}`); its pages are below it.
  */
 export async function createProject(page: Page, organization: string, name: string): Promise<string> {
-  await page.getByRole('navigation', { name: 'Work' }).getByRole('link', { name: /^View all/ }).click();
+  const work = page.getByRole('navigation', { name: 'Work' });
+  // On a settings page the area's menu has the sidebar's place (GU-166): back to the work first. Wait for one of
+  // them, so a page still loading does not count as either
+  const back = page.getByRole('link', { name: /^Back to / });
+  await expect(work.or(back).first()).toBeVisible();
+  if ((await work.count()) === 0) {
+    await back.first().click();
+    await expect(work).toBeVisible();
+  }
+  await work.getByRole('link', { name: /^View all/ }).click();
   await expect(page.getByRole('heading', { name: `Projects in ${organization}` })).toBeVisible();
   await page.getByRole('main').getByRole('button', { name: 'Create project' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create project' });
