@@ -31,7 +31,7 @@ export default tseslint.config(
     rules: { 'react-refresh/only-export-components': 'off' },
   },
   {
-    files: ['vite.config.ts', 'src/**/*.test.ts'],
+    files: ['vite.config.ts', 'src/**/*.test.ts', 'demo/**/*.ts'],
     languageOptions: { globals: globals.node },
   },
 );

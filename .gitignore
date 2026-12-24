@@ -50,6 +50,12 @@ dist/
 # Playwright results, traces and the HTML report (apps/ProjectTracker/ProjectTracker.Web/e2e)
 apps/ProjectTracker/ProjectTracker.Web/e2e/.results/
 apps/ProjectTracker/ProjectTracker.Web/e2e/.report/
+
+# Demo-video recordings, narration cache and finished videos (apps/ProjectTracker/ProjectTracker.Web/demo)
+apps/ProjectTracker/ProjectTracker.Web/demo/.results/
+apps/ProjectTracker/ProjectTracker.Web/demo/.recordings/
+apps/ProjectTracker/ProjectTracker.Web/demo/.narration/
+apps/ProjectTracker/ProjectTracker.Web/demo/videos/
 .env
 *.local
 
