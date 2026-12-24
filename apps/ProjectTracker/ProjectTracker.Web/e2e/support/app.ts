@@ -115,11 +115,12 @@ export async function enterScope(page: Page, name: string): Promise<void> {
   await expect(scopePath(page)).toContainText(name);
 }
 
-/** Finds a project with the sidebar's search and opens it. */
+/** Finds a project with the Projects page's search and opens it. */
 export async function searchAndEnterScope(page: Page, name: string): Promise<void> {
-  const sidebar = page.getByRole('navigation', { name: 'Work' });
-  await sidebar.getByLabel('Find a project').fill(name);
-  await sidebar.getByRole('link', { name: new RegExp(`^${escape(name)}`) }).click();
+  // The sidebar has no search (GU-165): the Projects page's does it, as Jira's
+  await page.getByRole('navigation', { name: 'Work' }).getByRole('link', { name: /^View all/ }).click();
+  await page.getByRole('main').getByLabel('Search').fill(name);
+  await page.getByRole('main').getByRole('list', { name: 'Projects' }).getByRole('link', { name: new RegExp(`^${escape(name)}`) }).click();
   await expect(scopePath(page)).toContainText(name);
 }
 

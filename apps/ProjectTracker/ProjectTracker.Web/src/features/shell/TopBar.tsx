@@ -5,7 +5,8 @@ import Toolbar from '@mui/material/Toolbar';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { useRouter } from '@tanstack/react-router';
-import { Plus } from 'lucide-react';
+import IconButton from '@mui/material/IconButton';
+import { PanelLeft, Plus } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import { scopeHref } from '../../routing/addresses';
 import { iconSize } from '../../theme/tokens';
@@ -13,6 +14,7 @@ import { handlePlainClick } from '../scopes/scopeHref';
 import { AccountMenu } from './AccountMenu';
 import { GearMenu } from './GearMenu';
 import { OrganizationSwitcher } from './OrganizationSwitcher';
+import type { SidebarMode } from './useSidebarState';
 import { useShellScopes } from './useShellScopes';
 
 /** The developer tools, only on the dev server: a production build has no code for them (as the router devtools). */
@@ -21,13 +23,15 @@ const DeveloperPanel = import.meta.env.DEV ? lazy(() => import('./DeveloperPanel
 interface TopBarProps {
   /** Opens Create issue (an organization is open). */
   onCreate: () => void;
+  /** The sidebar's state, for its toggle; null where there is no sidebar (System, signed out). */
+  sidebar: { mode: SidebarMode; collapsed: boolean; drawerOpen: boolean; onToggle: () => void } | null;
 }
 
 /**
  * The top bar (GU-165, design §3), as Jira's: the product and the organization switcher, + Create, then the developer
  * tools (dev server only), the settings gear and the account menu. The location text stays until the project header's breadcrumb replaces it (task 4).
  */
-export function TopBar({ onCreate }: TopBarProps) {
+export function TopBar({ onCreate, sidebar }: TopBarProps) {
   const router = useRouter();
   const { organization, project, inSystem } = useShellScopes();
   // Where the tab is (GU-117): the organization, and the project inside it
@@ -37,6 +41,7 @@ export function TopBar({ onCreate }: TopBarProps) {
 
   return (
     <Toolbar sx={{ gap: 1 }}>
+      {sidebar && <SidebarToggle {...sidebar} />}
       <Link
         href={homeHref}
         color="inherit"
@@ -75,5 +80,18 @@ export function TopBar({ onCreate }: TopBarProps) {
       <GearMenu />
       <AccountMenu />
     </Toolbar>
+  );
+}
+
+/** The sidebar's toggle (Ctrl [ does the same): collapse or expand it, or on a phone open or close its drawer. */
+function SidebarToggle({ mode, collapsed, drawerOpen, onToggle }: NonNullable<TopBarProps['sidebar']>) {
+  const label = mode === 'phone' ? (drawerOpen ? 'Close sidebar' : 'Open sidebar') : collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+  const expanded = mode === 'phone' ? drawerOpen : !collapsed;
+  return (
+    <Tooltip title={`${label} (Ctrl [)`}>
+      <IconButton aria-label={label} aria-expanded={expanded} onClick={onToggle} sx={{ ml: -1 }}>
+        <PanelLeft size={iconSize.toolbar} />
+      </IconButton>
+    </Tooltip>
   );
 }

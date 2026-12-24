@@ -1,4 +1,4 @@
-﻿import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import {
   createRole,
   inviteAndAccept,
@@ -117,7 +117,8 @@ test.describe.serial('Part 13: projects', () => {
     // Projects are private: Erin has no role in either of them
     await expect(erin.page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
     await expect(erin.page.getByRole('main').getByRole('button', { name: /Create (your first )?project/ })).toHaveCount(0);
-    await expect(sidebar(erin).getByRole('button', { name: 'Create project' })).toBeDisabled();
+    // The sidebar's + is only for those who may create projects (GU-165, as Jira's)
+    await expect(sidebar(erin).getByRole('button', { name: 'Create project' })).toHaveCount(0);
     await erin.page.goto(`${orgPath}/projects`);
     await expect(erin.page.getByRole('main').getByRole('button', { name: 'Create project' })).toBeDisabled();
     await expect(erin.page.getByRole('main').getByText('No projects yet.')).toBeVisible();
@@ -204,6 +205,13 @@ test.describe.serial('Part 13: projects', () => {
 
   test('13.7 Dana deletes the project by typing its key', async () => {
     const { page } = dana;
+    const scopeHeaders: string[] = [];
+    page.on('request', (request) => {
+      const scope = request.headers()['x-groundup-scope'];
+      if (scope) {
+        scopeHeaders.push(scope);
+      }
+    });
     await page.goto(`${limitedPath}/admin/project`);
     await page.getByRole('button', { name: 'Delete project…' }).click();
     const dialog = page.getByRole('dialog', { name: 'Delete project' });
@@ -212,7 +220,10 @@ test.describe.serial('Part 13: projects', () => {
     await dialog.getByLabel('Project key').fill('NOPE');
     await expect(confirm).toBeDisabled();
     await dialog.getByLabel('Project key').fill(newKey.toLowerCase());
+    // The delete names the project's id: nothing may ask in its scope afterwards
+    const deleting = page.waitForRequest((request) => request.method() === 'DELETE' && /\/api\/projects\/[^/]+$/.test(new URL(request.url()).pathname));
     await confirm.click();
+    const deletedScope = `project:${new URL((await deleting).url()).pathname.split('/').pop()}`;
 
     await expect(page).toHaveURL(/\/projects$/);
     await expect(page.getByRole('list', { name: 'Projects' }).getByRole('link', { name: new RegExp(`^${renamed}`) })).toHaveCount(0);
@@ -220,13 +231,6 @@ test.describe.serial('Part 13: projects', () => {
     await expect(erin.page.getByText(/does not exist, or you cannot open it/)).toBeVisible();
 
     // Its key is free again, and the new project is not taken for the deleted one (no reload in between)
-    const scopeHeaders: string[] = [];
-    page.on('request', (request) => {
-      const scope = request.headers()['x-groundup-scope'];
-      if (scope) {
-        scopeHeaders.push(scope);
-      }
-    });
     await page.getByRole('main').getByRole('button', { name: 'Create project' }).click();
     const create = page.getByRole('dialog', { name: 'Create project' });
     await create.getByLabel('Project name').fill(`Again ${runId}`);
@@ -240,10 +244,11 @@ test.describe.serial('Part 13: projects', () => {
     await expect(sidebar(dana).getByRole('link', { name: new RegExp(`^Again ${runId}`) })).toHaveCount(1);
     await expect(sidebar(dana).getByRole('link', { name: new RegExp(`^${renamed}`) })).toHaveCount(0);
     await page.waitForLoadState('networkidle');
-    // Everything this tab asks for after that is in the new project, never in the deleted one
+    // Nothing this tab asks for after that is in the deleted project; the new one's pages are in the new one. (The
+    // sidebar also asks about the other projects it lists, for their ••• (GU-165), so those may appear too.)
     const projectScopes = scopeHeaders.slice(afterCreate - 1).filter((scope) => scope.startsWith('project:'));
-    expect(projectScopes.length).toBeGreaterThan(0);
-    expect(projectScopes.every((scope) => scope === `project:${newId}`)).toBe(true);
+    expect(projectScopes).toContain(`project:${newId}`);
+    expect(projectScopes).not.toContain(deletedScope);
   });});
 
 /** The key shown under a project's name in the Projects page: `WEB · Private`. */
