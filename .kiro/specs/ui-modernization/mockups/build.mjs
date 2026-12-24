@@ -101,6 +101,7 @@ const options = {
     row: 38,
     radius: 8,
     projectNav: 'sidebar',
+    dark: true,
     t: {
       bg: '#0b0c0f', sidebar: '#0b0c0f', sidebarText: '#d4d6dd', sidebarMuted: '#7c8394', sidebarHover: '#16181d', sidebarActive: '#1b1e25',
       surface: '#111318', subtle: '#14161c', border: '#23262e', text: '#eceef3', muted: '#8a91a3', accent: '#7c5cff', accentText: '#ffffff',
@@ -140,7 +141,7 @@ const options = {
 // ---------------------------------------------------------------- pieces
 function css(o) {
   const t = o.t;
-  const dark = o === options.b;
+  const dark = o.dark;
   return `
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
@@ -241,7 +242,7 @@ const typeIcon = (type, o) => {
 };
 
 function statusPill(s, o) {
-  const dark = o === options.b;
+  const dark = o.dark;
   const map = dark
     ? { todo: ['#1d2029', '#a3aabb', '#7c8394'], progress: ['#1a2440', '#8fb0ff', '#5b8cff'], done: ['#132a1f', '#6fd39b', '#3fbf7f'] }
     : o === options.d
@@ -253,9 +254,9 @@ function statusPill(s, o) {
 }
 
 function priority(p, o) {
-  const color = { highest: '#e5484d', high: '#f76b15', medium: o === options.b ? '#8a91a3' : '#a1a1aa', low: '#3e63dd' }[p];
+  const color = { highest: '#e5484d', high: '#f76b15', medium: o.dark ? '#8a91a3' : '#a1a1aa', low: '#3e63dd' }[p];
   const bars = { highest: 4, high: 3, medium: 2, low: 1 }[p];
-  const svg = `<svg width="14" height="14" viewBox="0 0 14 14">${[0, 1, 2, 3].map((k) => `<rect x="${k * 3.5}" y="${10 - k * 3}" width="2.4" height="${4 + k * 3}" rx="1" fill="${k < bars ? color : o === options.b ? '#2a2e38' : '#e4e4e7'}"/>`).join('')}</svg>`;
+  const svg = `<svg width="14" height="14" viewBox="0 0 14 14">${[0, 1, 2, 3].map((k) => `<rect x="${k * 3.5}" y="${10 - k * 3}" width="2.4" height="${4 + k * 3}" rx="1" fill="${k < bars ? color : o.dark ? '#2a2e38' : '#e4e4e7'}"/>`).join('')}</svg>`;
   return `<span class="pri">${svg}<span class="muted">${priorityLabel[p]}</span></span>`;
 }
 
@@ -383,10 +384,189 @@ function membersPage(o) {
 
 function pageHtml(o, title, body) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${o.name}: ${title}</title><style>${css(o)}</style></head>
-  <body style="${o === options.b ? 'color-scheme: dark' : ''}">${body}<div class="label">${o.name} · ${title}</div></body></html>`;
+  <body style="${o.dark ? 'color-scheme: dark' : ''}">${body}<div class="label">${o.name} · ${title}</div></body></html>`;
+}
+
+// ---------------------------------------------------------------- the chosen design: option A's look, Jira's layout
+/** Option A's dark theme, for the theme switch. */
+const aDark = {
+  ...options.a,
+  name: 'Chosen: Option A, dark',
+  dark: true,
+  t: {
+    bg: '#101012', sidebar: '#141416', sidebarText: '#d6d6db', sidebarMuted: '#8b8b94', sidebarHover: '#1d1d21', sidebarActive: '#232328',
+    surface: '#161618', subtle: '#1a1a1d', border: '#2a2a2f', text: '#ededf0', muted: '#9a9aa3', accent: '#7b84e6', accentText: '#ffffff',
+    accentSoft: '#22243a', topbar: '#141416', shadow: 'none',
+  },
+};
+const aLight = { ...options.a, name: 'Chosen: Option A, light' };
+
+function jiraCss(o) {
+  const t = o.t;
+  return `
+  .japp { display: grid; grid-template-rows: 52px 1fr; height: 100vh; }
+  .jtop { display: grid; grid-template-columns: 240px 1fr auto; align-items: center; background: ${t.topbar}; border-bottom: 1px solid ${t.border}; padding: 0 14px 0 10px; }
+  .jbrand { display: flex; align-items: center; gap: 10px; }
+  .jbrand .toggle { color: ${t.muted}; display: flex; padding: 6px; border-radius: ${o.radius}px; }
+  .jorg { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: ${o.radius}px; font-weight: 600; }
+  .jorg:hover { background: ${t.sidebarHover}; }
+  .jcenter { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .jsearch { display: flex; align-items: center; gap: 8px; width: 560px; height: 34px; padding: 0 10px; border-radius: ${o.radius}px; border: 1px solid ${t.border}; background: ${o.dark ? '#1a1a1d' : '#fafafa'}; color: ${t.muted}; }
+  .jsearch .kbd { margin-left: auto; font-size: 11px; border: 1px solid ${t.border}; border-radius: 4px; padding: 0 5px; }
+  .jright { display: flex; align-items: center; gap: 6px; }
+  .iconbtn { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: ${o.radius}px; color: ${t.muted}; position: relative; }
+  .iconbtn.on { background: ${t.sidebarActive}; color: ${t.text}; }
+  .jbody { display: grid; grid-template-columns: 240px 1fr; min-height: 0; }
+  .jside { background: ${t.sidebar}; border-right: 1px solid ${t.border}; padding: 10px; display: flex; flex-direction: column; gap: 2px; color: ${t.sidebarText}; }
+  .jside .row-actions { margin-left: auto; display: flex; gap: 2px; color: ${t.sidebarMuted}; }
+  .jside .collapse { color: ${t.sidebarMuted}; display: flex; align-items: center; gap: 8px; padding: 8px 9px 2px; font-size: 12px; }
+  .jmain { min-width: 0; overflow: hidden; background: ${t.bg}; }
+  .jproj { padding: 18px 28px 0; border-bottom: 1px solid ${t.border}; background: ${t.bg}; }
+  .jproj .line { display: flex; align-items: center; gap: 10px; }
+  .jproj h1 { font-size: 20px; margin: 0; font-weight: 600; letter-spacing: -.01em; }
+  .jproj .tabs { display: flex; gap: 20px; margin-top: 12px; }
+  .jproj .tab { padding: 9px 2px; color: ${t.muted}; border-bottom: 2px solid transparent; font-weight: 500; }
+  .jproj .tab.on { color: ${t.text}; border-color: ${t.accent}; }
+  .jcontent { padding: 18px 28px; }
+  .menu { position: absolute; top: 46px; right: 0; width: 280px; background: ${t.surface}; border: 1px solid ${t.border}; border-radius: ${o.radius + 2}px; box-shadow: 0 12px 32px rgba(0,0,0,${o.dark ? '.5' : '.14'}); padding: 6px; z-index: 5; color: ${t.text}; text-align: left; }
+  .menu .mh { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: ${t.muted}; padding: 10px 10px 4px; }
+  .menu .mi { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: ${o.radius}px; }
+  .menu .mi.hl { background: ${t.sidebarHover}; }
+  .menu .mi .ic { color: ${t.muted}; display: flex; }
+  .menu .mi small { margin-left: auto; color: ${t.muted}; font-size: 11px; }
+  .menu hr { border: 0; border-top: 1px solid ${t.border}; margin: 6px 0; }
+  .menu .who { padding: 8px 10px 10px; }
+  .seg3 { display: flex; gap: 4px; padding: 4px 10px 8px; }
+  .seg3 span { flex: 1; text-align: center; padding: 6px 0; border-radius: ${o.radius}px; border: 1px solid ${t.border}; color: ${t.muted}; font-size: 12px; }
+  .seg3 span.on { border-color: ${t.accent}; color: ${t.accent}; background: ${t.accentSoft}; font-weight: 600; }
+  .pmenu { position: absolute; left: 196px; top: 0; width: 210px; }
+  `;
+}
+
+function jiraTop(o, menu = '') {
+  return `<header class="jtop">
+    <div class="jbrand"><span class="toggle">${icon('list', 18)}</span><span class="jorg"><span class="ws-logo" style="width:24px;height:24px;font-size:12px">A</span>Acme<span style="color:${o.t.muted};display:flex">${icon('chevronDown', 14)}</span></span></div>
+    <div class="jcenter"><div class="jsearch">${icon('search', 15)}<span>Search issues, projects and pages</span><span class="kbd">/</span></div><span class="btn primary">${icon('plus', 15)}Create</span></div>
+    <div class="jright" style="position:relative"><span class="iconbtn ${menu === 'gear' ? 'on' : ''}">${icon('settings', 18)}</span><span class="iconbtn ${menu === 'account' ? 'on' : ''}" style="width:auto;padding:0 2px">${avatar(people.ada)}</span>${menu === 'gear' ? gearMenu(o) : menu === 'account' ? accountMenu(o) : ''}</div>
+  </header>`;
+}
+
+function jiraSide(o, { active = 'project', projectMenu = false } = {}) {
+  const projects = [
+    ['Website', 'WEB', '#6366f1'],
+    ['Mobile app', 'MOB', '#f59e0b'],
+    ['Billing', 'BIL', '#10b981'],
+    ['Data platform', 'DAT', '#ec4899'],
+  ];
+  return `<aside class="jside">
+    <a class="nav ${active === 'foryou' ? 'on' : ''}"><span class="ic">${icon('inbox')}</span>For you<span class="count">4</span></a>
+    <a class="nav"><span class="ic">${icon('clock')}</span>Recent</a>
+    <a class="nav"><span class="ic">${icon('star')}</span>Starred</a>
+    <div class="sec"><span>Projects</span><span style="display:flex;gap:6px">${icon('plus', 14)}${icon('more', 14)}</span></div>
+    ${projects
+      .map(
+        ([name, key, color], k) => `<div style="position:relative"><a class="nav ${k === 0 && active === 'project' ? 'on' : ''}"><span class="proj-dot" style="background:${color}">${key[0]}</span>${name}${k === 0 ? `<span class="row-actions">${icon('more', 15)}</span>` : `<span class="count">${key}</span>`}</a>${k === 0 && projectMenu ? projectMoreMenu(o) : ''}</div>`,
+      )
+      .join('')}
+    <a class="nav"><span class="ic">${icon('grid')}</span>View all projects</a>
+    <div class="grow" style="flex:1"></div>
+    <div class="collapse">${icon('arrowLeft', 14)}Collapse sidebar<span class="kbd" style="margin-left:auto">Ctrl [</span></div>
+  </aside>`;
+}
+
+function projectMoreMenu(o) {
+  return `<div class="menu pmenu" style="top:30px;left:120px">
+    <div class="mi">${'<span class="ic">' + icon('star') + '</span>'}Star project</div>
+    <div class="mi hl"><span class="ic">${icon('settings')}</span>Project settings</div>
+  </div>`;
+}
+
+function gearMenu(o) {
+  const item = (label, ic, hl = false, small = '') => `<div class="mi ${hl ? 'hl' : ''}"><span class="ic">${icon(ic)}</span>${label}${small ? `<small>${small}</small>` : ''}</div>`;
+  return `<div class="menu" style="width:300px">
+    <div class="mh">Personal settings</div>
+    ${item('Profile and sessions', 'user')}
+    <hr>
+    <div class="mh">Organization settings: Acme</div>
+    ${item('General', 'building')}
+    ${item('Members', 'users', true)}
+    ${item('Invitations', 'mail')}
+    ${item('Sign-in', 'login', false, 'Enterprise')}
+    ${item('Roles and policies', 'shield')}
+    ${item('Settings', 'sliders')}
+    ${item('Audit log and events', 'file')}
+    <hr>
+    <div class="mh" style="opacity:.75">System (System Admins only)</div>
+    ${item('System administration', 'key', false, 'hidden for Ada')}
+  </div>`;
+}
+
+function accountMenu(o) {
+  return `<div class="menu" style="width:290px">
+    <div class="who"><span class="who">${avatar(people.ada, 'lg')}<span><b>Ada Admin</b><br><span class="muted" style="font-size:12px">ada@acme.com</span></span></span></div>
+    <hr>
+    <div class="mi"><span class="ic">${icon('user')}</span>Profile and sessions</div>
+    <div class="mh">Theme</div>
+    <div class="seg3"><span>Light</span><span class="on">Dark</span><span>System</span></div>
+    <hr>
+    <div class="mh">Switch organization</div>
+    <div class="mi"><span class="proj-dot" style="background:#0ea5e9">B</span>Bigco<small>bigco.projecttracker.com</small></div>
+    <div class="mi"><span class="proj-dot" style="background:#64748b">M</span>My Test Org</div>
+    <div class="mi"><span class="ic">${icon('plus')}</span>Create an organization</div>
+    <hr>
+    <div class="mi"><span class="ic">${icon('login')}</span>Sign out</div>
+  </div>`;
+}
+
+function jiraIssues(o, { menu = '', projectMenu = false } = {}) {
+  const toolbar = `<div class="toolbar">
+      <div class="field">${icon('search', 15)}Search title or key</div>
+      <span class="chip set">Status: <b>To Do, In Progress</b></span>
+      <span class="chip">${icon('plus', 13)}Assignee</span>
+      <span class="chip">${icon('plus', 13)}Priority</span>
+      <span class="chip">${icon('plus', 13)}Type</span>
+      <span class="chip">${icon('plus', 13)}Area</span>
+      <span class="spacer"></span>
+      <span class="btn ghost">${icon('sort', 15)}Updated</span>
+      <span class="btn ghost">${icon('sliders', 15)}Columns</span>
+    </div>`;
+  return `<div class="japp">${jiraTop(o, menu)}
+    <div class="jbody">${jiraSide(o, { projectMenu })}
+      <main class="jmain">
+        <div class="jproj">
+          <div class="crumbs" style="font-size:12px;margin-bottom:6px">Projects ${icon('chevronRight', 12)} Website</div>
+          <div class="line"><span class="proj-dot" style="background:#6366f1;width:28px;height:28px;font-size:13px">W</span><h1>Website</h1><span class="muted">WEB</span><span style="color:${o.t.muted};display:flex">${icon('star', 16)}</span><span style="color:${o.t.muted};display:flex">${icon('more', 16)}</span></div>
+          <div class="tabs"><span class="tab on">Issues</span></div>
+        </div>
+        <div class="jcontent">${toolbar}${issuesTable(o)}</div>
+      </main></div></div>`;
+}
+
+function jiraSettings(o) {
+  return `<div class="japp">${jiraTop(o)}
+    <div class="jbody">${settingsNav(o).replace('class="snav"', 'class="snav" style="height:auto"')}
+      <main class="jmain">${membersPage(o).replace(/^<div class="settings">[\s\S]*?<\/aside>/, '').replace(/<\/div>$/, '')}</main>
+    </div></div>`;
+}
+
+function chosenPage(o, title, body) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${o.name}: ${title}</title><style>${css(o)}${jiraCss(o)}</style></head>
+  <body style="${o.dark ? 'color-scheme: dark' : ''}">${body}<div class="label">${o.name} · ${title}</div></body></html>`;
 }
 
 const written = [];
+for (const [file, o, title, body] of [
+  ['chosen-1-issues-light', aLight, 'A project\'s issues', jiraIssues(aLight)],
+  ['chosen-2-issues-dark', aDark, 'The same page, dark', jiraIssues(aDark)],
+  ['chosen-3-settings-menu', aLight, 'The settings gear', jiraIssues(aLight, { menu: 'gear' })],
+  ['chosen-4-account-menu', aDark, 'The account menu: theme and organizations', jiraIssues(aDark, { menu: 'account' })],
+  ['chosen-5-project-menu', aLight, 'A project\'s ••• menu', jiraIssues(aLight, { projectMenu: true })],
+  ['chosen-6-organization-settings', aLight, 'Acme settings › Members', jiraSettings(aLight)],
+]) {
+  const path = join(out, `${file}.html`);
+  writeFileSync(path, chosenPage(o, title, body));
+  written.push(path);
+}
 for (const [id, o] of Object.entries(options)) {
   for (const [screen, title, render] of [
     ['issues', 'Project issues', issuesPage],
