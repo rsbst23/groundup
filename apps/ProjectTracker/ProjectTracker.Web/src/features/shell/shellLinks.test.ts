@@ -1,43 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { MeDto } from '../../api/types';
 import { keyProblem } from './projectKey';
-import { developerItems, organizationLink, systemItems } from './shellLinks';
+import { developerItems, organizationLink } from './shellLinks';
 
-
-function me(overrides: Partial<MeDto> = {}): MeDto {
-  return {
-    userId: 'u',
-    email: 'u@example.com',
-    displayName: 'U',
-    tenantId: 'a',
-    roles: [],
-    allPermissions: false,
-    permissions: [],
-    issuedAt: null,
-    expiresAt: null,
-    authTime: null,
-    ...overrides,
-  };
-}
 
 const labels = (items: { label: string }[]) => items.map((i) => i.label);
-
 describe('the gear (GU-117)', () => {
-  it('System only for System Admins, Developer only in development', () => {
-    expect(systemItems(me())).toEqual([]);
-    expect(labels(systemItems(me({ isSystemAdmin: true, allPermissions: true })))).toEqual([
-      'Members',
-      'Roles',
-      'Policies',
-      'Settings',
-      'Settings definitions',
-      'Organizations',
-      'Sign-in keys',
-      'Events',
-      'Audit log',
-    ]);
-    expect(systemItems(me({ isSystemAdmin: true, allPermissions: true }))[5]?.href).toBe('/system/admin/organizations');
-    expect(systemItems(me({ isSystemAdmin: true, allPermissions: true }))[6]?.href).toBe('/system/admin/sign-in-keys');
+  it('Developer only in development', () => {
     expect(developerItems(false)).toEqual([]);
     expect(labels(developerItems(true))).toEqual(['Setup', 'Diagnostics', 'Mailbox']);
   });

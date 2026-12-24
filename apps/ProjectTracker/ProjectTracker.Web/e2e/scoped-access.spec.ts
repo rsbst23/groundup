@@ -55,11 +55,10 @@ test.describe.serial('Part 7: scoped access', () => {
     orgPath = await organizationPath(page, organization);
     await expect(page).toHaveURL(new RegExp(`${escape(orgPath)}/for-you$`));
     await expectWhere(page, { organization, project: null });
-    // The gear: her organization's administration, and no System section (she is not a System Admin)
-    await page.getByRole('button', { name: 'Administration' }).click();
-    const gear = page.getByRole('menu', { name: 'Administration' });
-    await expect(gear.getByText(`Organization: ${organization}`)).toBeVisible();
-    await expect(gear.getByText('System', { exact: true })).toHaveCount(0);
+    // The gear: Personal settings and her organization's settings, and no System administration (she is not a System Admin)
+    await page.getByRole('banner').getByRole('button', { name: 'Settings', exact: true }).click();
+    const gear = page.getByRole('menu', { name: 'Settings', exact: true });
+    await expect(gear.getByRole('menuitem')).toHaveText(['Personal settings', 'Organization settings']);
     await page.keyboard.press('Escape');
   });
 

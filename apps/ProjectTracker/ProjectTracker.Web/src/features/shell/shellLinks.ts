@@ -1,6 +1,4 @@
-import type { MeDto, MyTenantDto, ScopeItemDto } from '../../api/types';
-import { scopeHref } from '../../routing/addresses';
-import { can, missingPermissionText } from '../access/permissions';
+import type { MyTenantDto } from '../../api/types';
 
 /** One entry of a shell menu (GU-117): where it goes, and why it is disabled when it is. */
 export interface ShellItem {
@@ -10,46 +8,6 @@ export interface ShellItem {
   enabled: boolean;
   /** For a disabled item: the permission it needs. */
   reason?: string;
-}
-
-/** A page of a scope's administration and the permissions that open it (any one of them). */
-interface PageDef {
-  label: string;
-  page: string;
-  anyOf?: readonly string[];
-}
-
-/** The gear's System section, for System Admins (who hold every permission there). */
-const systemPages: readonly PageDef[] = [
-  { label: 'Members', page: 'admin/members' },
-  { label: 'Roles', page: 'admin/roles' },
-  { label: 'Policies', page: 'admin/policies' },
-  { label: 'Settings', page: 'admin/settings' },
-  { label: 'Settings definitions', page: 'admin/settings-definitions' },
-  { label: 'Organizations', page: 'admin/organizations' },
-  { label: 'Sign-in keys', page: 'admin/sign-in-keys' },
-  { label: 'Events', page: 'admin/events' },
-  { label: 'Audit log', page: 'admin/audit' },
-];
-
-function itemsFor(defs: readonly PageDef[], scope: ScopeItemDto, chain: readonly ScopeItemDto[], me: MeDto | null): ShellItem[] {
-  return defs.map((def) => {
-    const allowed = !def.anyOf || def.anyOf.some((key) => can(me, key));
-    return {
-      label: def.label,
-      href: scopeHref(scope, chain, def.page),
-      enabled: allowed,
-      reason: allowed ? undefined : missingPermissionText(def.anyOf![0]!),
-    };
-  });
-}
-
-/** The gear's System items; empty for anyone but a System Admin. */
-export function systemItems(me: MeDto | null): ShellItem[] {
-  if (!me?.isSystemAdmin) {
-    return [];
-  }
-  return itemsFor(systemPages, { levelKey: 'system', scopeId: '', name: 'System' }, [], me);
 }
 
 /** The gear's Developer items: the development tools, only while running the dev server. */

@@ -1,16 +1,20 @@
 import {
   Activity,
   BadgeCheck,
+  Building2,
   FolderKanban,
   History,
   Info,
+  KeyRound,
   LayoutGrid,
   Link,
+  ListTree,
   LogIn,
   MailPlus,
   ScrollText,
   SlidersHorizontal,
   UserCheck,
+  UserRound,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -122,6 +126,30 @@ function build(title: string, groups: readonly AreaGroup[], scope: ScopeItemDto,
       }))
       .filter((group) => group.entries.length > 0),
   };
+}
+
+/** System administration's groups (Requirement 4): System Admins hold every permission there. */
+const systemGroups: readonly AreaGroup[] = [
+  { title: 'Organizations', pages: [{ label: 'Organizations', page: 'admin/organizations', icon: Building2 }] },
+  { title: 'People and access', pages: [members, roles, policies] },
+  {
+    title: 'Configuration',
+    pages: [settings, { label: 'Setting definitions', page: 'admin/settings-definitions', icon: ListTree }, { label: 'Sign-in keys', page: 'admin/sign-in-keys', icon: KeyRound }],
+  },
+  { title: 'Activity', pages: [auditLog, events] },
+];
+
+const SYSTEM_SCOPE: ScopeItemDto = { levelKey: 'system', scopeId: '', name: 'System' };
+
+/** System administration, for System Admins only (no entries for anyone else). */
+export function systemArea(me: MeDto | null): SettingsArea {
+  const area = build('System administration', systemGroups, SYSTEM_SCOPE, [], me);
+  return me?.isSystemAdmin ? { ...area, subtitle: null } : { ...area, subtitle: null, groups: [] };
+}
+
+/** Personal settings (Requirement 5): one page, Profile, at the Session page's address. */
+export function personalArea(): SettingsArea {
+  return { title: 'Personal settings', subtitle: null, groups: [{ title: null, entries: [{ label: 'Profile', href: '/session', icon: UserRound }] }] };
 }
 
 /** Organization settings, from the person's permissions in the organization. */

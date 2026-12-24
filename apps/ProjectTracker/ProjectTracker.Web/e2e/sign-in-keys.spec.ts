@@ -44,9 +44,10 @@ test.describe.serial('Part 17: sign-in keys', () => {
     const { page } = sammy;
     await signIn(sammy);
     await page.goto('/system/admin/members');
-    // Reached from the gear's System section
-    await page.getByRole('button', { name: 'Administration' }).click();
-    await page.getByRole('menu', { name: 'Administration' }).locator(`a[href="${PAGE}"]`).click();
+    // Reached from the gear's System administration, then its menu
+    await page.getByRole('banner').getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByRole('menu', { name: 'Settings', exact: true }).getByRole('menuitem', { name: 'System administration' }).click();
+    await page.getByRole('navigation', { name: 'System administration' }).getByRole('link', { name: 'Sign-in keys' }).click();
     await expect(page).toHaveURL(new RegExp(`${PAGE}$`));
     await expect(page.getByRole('heading', { name: 'Sign-in keys' })).toBeVisible();
     const table = page.getByRole('table', { name: 'Sign-in keys' });

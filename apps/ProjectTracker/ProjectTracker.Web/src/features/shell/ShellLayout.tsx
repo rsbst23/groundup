@@ -2,9 +2,12 @@ import AppBar from '@mui/material/AppBar';
 import Box from '@mui/material/Box';
 import Drawer from '@mui/material/Drawer';
 import Toolbar from '@mui/material/Toolbar';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { TenantPickerDialog } from '../../components/TenantPickerDialog';
 import { CreateIssueDialog } from '../issues/CreateIssueDialog';
+import { scopeHref } from '../../routing/addresses';
+import { rememberOrganization } from './lastOrganization';
+import { useSession } from '../session/sessionQuery';
 import { ProjectHeader } from './ProjectHeader';
 import { SettingsMenu } from './SettingsMenu';
 import { Sidebar } from './Sidebar';
@@ -23,9 +26,23 @@ export function ShellLayout({ children }: { children: ReactNode }) {
   const [creating, setCreating] = useState(false);
   const { organization, project } = useShellScopes();
   const area = useSettingsArea();
-  // System administration and Personal settings get their menus in PR 2; until then System has no column
-  const settings = organization && (area === 'organization' || (area === 'project' && project)) ? area : null;
-  const hasSidebar = organization !== null;
+  const { me } = useSession();
+  // The area's menu where there is one: an organization's or a project's needs its organization, Personal settings a
+  // signed-in person (signed out, the Session page is the sign-in)
+  const settings =
+    area === 'system' || (area === 'personal' && me)
+      ? area
+      : organization && (area === 'organization' || (area === 'project' && project))
+        ? area
+        : null;
+  const hasSidebar = organization !== null || settings !== null;
+  // Back to your work, from System administration (design §8): the organization this tab was last in
+  const forYou = organization ? scopeHref(organization.scope, organization.chain, 'for-you') : null;
+  useEffect(() => {
+    if (forYou) {
+      rememberOrganization(forYou);
+    }
+  }, [forYou]);
   const sidebar = useSidebarState(hasSidebar);
   const width = sidebar.collapsed ? SIDEBAR_WIDTH.collapsed : SIDEBAR_WIDTH.expanded;
   const paper = {
@@ -36,7 +53,7 @@ export function ShellLayout({ children }: { children: ReactNode }) {
     overflowX: 'hidden',
   } as const;
   const column = (collapsed: boolean, onNavigate?: () => void) =>
-    settings && organization ? (
+    settings ? (
       <SettingsMenu kind={settings} organization={organization} project={project} collapsed={collapsed} onNavigate={onNavigate} />
     ) : organization ? (
       <Sidebar organization={organization} collapsed={collapsed} onNavigate={onNavigate} />
@@ -50,7 +67,7 @@ export function ShellLayout({ children }: { children: ReactNode }) {
           sidebar={hasSidebar ? { mode: sidebar.mode, collapsed: sidebar.collapsed, drawerOpen: sidebar.drawerOpen, onToggle: sidebar.toggle } : null}
         />
       </AppBar>
-      {organization &&
+      {hasSidebar &&
         (sidebar.mode === 'phone' ? (
           <Drawer
             variant="temporary"

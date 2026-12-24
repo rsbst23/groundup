@@ -1,23 +1,25 @@
-import { Settings } from 'lucide-react';
-import Divider from '@mui/material/Divider';
 import IconButton from '@mui/material/IconButton';
-import ListSubheader from '@mui/material/ListSubheader';
 import Menu from '@mui/material/Menu';
+import Tooltip from '@mui/material/Tooltip';
 import { useQuery } from '@tanstack/react-query';
+import { Settings } from 'lucide-react';
 import { useState } from 'react';
 import type { MeDto, ResolvedScopeDto } from '../../api/types';
+import { iconSize } from '../../theme/tokens';
 import { scopeKey } from '../scopes/scopeTree';
 import { sessionQueryOptions, useSession } from '../session/sessionQuery';
-import { ShellMenuItem } from './ShellMenuItem';
 import { firstPage, isOrganizationAdmin, organizationArea } from './settingsAreas';
-import { systemItems, type ShellItem } from './shellLinks';
+import { ShellMenuItem } from './ShellMenuItem';
+import type { ShellItem } from './shellLinks';
 import { useShellScopes } from './useShellScopes';
-import { iconSize } from '../../theme/tokens';
+
+/** Where System administration opens: its first page (design §9). */
+const SYSTEM_ADMINISTRATION = '/system/admin/organizations';
 
 /**
- * The gear (GU-117, D6): administration. Organization (Organization settings, GU-166: for those who may open one of
- * its pages that needs a permission, Q9, read in the organization whatever page is open) and System (System Admins); the development pages are in the
- * developer panel (GU-165). Each item shown only when its section applies.
+ * The settings gear (GU-166, design §6), as Jira's ⚙: one entry per settings area, the pages being in the area's own
+ * menu. Personal settings for everyone signed in; Organization settings in an organization for its administrators (Q9,
+ * read in the organization whatever page is open); System administration for System Admins. Signed out, no gear.
  */
 export function GearMenu() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -28,38 +30,34 @@ export function GearMenu() {
     ...sessionQueryOptions(organization ? scopeKey(organization.scope) : null),
     enabled: organization !== null && me !== null,
   });
-
-  const sections: { title: string; items: ShellItem[] }[] = [
-    {
-      title: organization ? `Organization: ${organization.scope.name}` : 'Organization',
-      items: organizationEntry(organization, orgSession.isSuccess ? orgSession.data : undefined),
-    },
-    { title: 'System', items: systemItems(me) },
-  ].filter((s) => s.items.length > 0);
-
-  if (sections.length === 0) {
+  if (!me) {
     return null;
   }
+  const items: ShellItem[] = [
+    { label: 'Personal settings', href: '/session', enabled: true },
+    ...organizationEntry(organization, orgSession.isSuccess ? orgSession.data : undefined),
+    ...(me.isSystemAdmin ? [{ label: 'System administration', href: SYSTEM_ADMINISTRATION, enabled: true }] : []),
+  ];
   const close = () => setAnchor(null);
   return (
     <>
-      <IconButton color="inherit" aria-label="Administration" onClick={(event) => setAnchor(event.currentTarget)}>
-        <Settings size={iconSize.toolbar} />
-      </IconButton>
-      <Menu anchorEl={anchor} open={anchor !== null} onClose={close} slotProps={{ list: { 'aria-label': 'Administration', dense: true } }}>
-        {sections.flatMap((section, index) => [
-          index > 0 ? <Divider key={`${section.title}-divider`} /> : null,
-          <ListSubheader key={section.title}>{section.title}</ListSubheader>,
-          ...section.items.map((item) => <ShellMenuItem key={`${section.title}-${item.label}`} item={item} onClose={close} />),
-        ])}
+      <Tooltip title="Settings">
+        <IconButton color="inherit" aria-label="Settings" onClick={(event) => setAnchor(event.currentTarget)}>
+          <Settings size={iconSize.toolbar} />
+        </IconButton>
+      </Tooltip>
+      <Menu anchorEl={anchor} open={anchor !== null} onClose={close} slotProps={{ list: { 'aria-label': 'Settings', dense: true } }}>
+        {items.map((item) => (
+          <ShellMenuItem key={item.label} item={item} onClose={close} />
+        ))}
       </Menu>
     </>
   );
 }
 
 /**
- * The gear's Organization settings entry (GU-166, design §6): the area's first page, by Q9. Nothing until the
- * organization's permissions are known (undefined), so the entry never appears and then goes (G4).
+ * The gear's Organization settings entry: the area's first page, by Q9. Nothing until the organization's permissions
+ * are known (`undefined`), so the entry never appears and then goes (G4).
  */
 function organizationEntry(organization: ResolvedScopeDto | null, me: MeDto | null | undefined): ShellItem[] {
   if (!organization || me === undefined || !isOrganizationAdmin(organization.scope, organization.chain, me)) {
