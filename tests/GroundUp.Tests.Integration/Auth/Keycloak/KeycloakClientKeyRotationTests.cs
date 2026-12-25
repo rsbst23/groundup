@@ -145,7 +145,8 @@ public sealed class KeycloakClientKeyRotationTests : IClassFixture<AuthPostgresF
 
         // Two enterprise realms, created by the provisioning client as GU-69 does, their app clients with the keys
         var provisioner = new KeycloakIdentityProviderProvisioner(
-            factory, monitor, _provisioningToken, _adminToken, NullLogger<KeycloakIdentityProviderProvisioner>.Instance);
+            factory, monitor, _provisioningToken, _adminToken, NullLogger<KeycloakIdentityProviderProvisioner>.Instance,
+            Options.Create(new AuthOptions()));
         var keys = PublishedClientKeys.ToJwks(await PublishedAsync(ClientKeyPurpose.KeycloakClients));
         foreach (var realm in _enterpriseRealms)
         {

@@ -23,10 +23,10 @@ Project Tracker and `scripts/`, except design 2.3 (one optional GroundUp setting
   - [x] 1.4 Recreate Keycloak, run the setup step; screenshots of Keycloak's sign-in, register, forgot password and an
         error page in both schemes and on a phone; the full e2e (sign-in still works)
 
-- [ ] 2. Enterprise realms (GroundUp) and the end of part 1
-  - [ ] 2.1 `KeycloakOptions.LoginTheme`; `BuildRealm` adds `loginTheme` when set (design 2.3); unit tests
-  - [ ] 2.2 Project Tracker's `appsettings.json` sets it
-  - [ ] 2.3 `dotnet build`; `dotnet test` for `GroundUp.Tests.Unit`, `GroundUp.Tests.Integration` and both Project Tracker
+- [x] 2. Enterprise realms (GroundUp) and the end of part 1
+  - [x] 2.1 `KeycloakOptions.LoginTheme`; `BuildRealm` adds `loginTheme` when set (design 2.3); unit tests
+  - [x] 2.2 Project Tracker's `appsettings.json` sets it
+  - [x] 2.3 `dotnet build`; `dotnet test` for `GroundUp.Tests.Unit`, `GroundUp.Tests.Integration` and both Project Tracker
         test projects; web checks; the full e2e (an enterprise organization's company sign-in in our look: screenshot)
 
 ## Part 2: straight to Keycloak and `/sign-in`

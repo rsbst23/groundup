@@ -28,6 +28,8 @@ name: **Project Tracker** for the shared realm, an enterprise organization's nam
 - **An existing Keycloak** needs the volume: `docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d
   keycloak` recreates the container with it (the realm data stays). Then `.\scripts\dev-setup.ps1` selects the theme on
   every realm (a new volume gets it from `realm.json`).
+- **Enterprise realms** the app creates get it from `GroundUp:Auth:EnterpriseLoginTheme` in
+  `ProjectTracker.Api/appsettings.json` (GroundUp sets it on each new realm; empty means Keycloak's own look).
 
 ## A fresh environment
 

@@ -55,16 +55,16 @@ keycloak/themes/project-tracker/login/
 
 ### 2.3 Enterprise realms (GroundUp, Q1)
 
-- `KeycloakOptions` gets `public string? LoginTheme { get; set; }` (bound from `GroundUp:Auth:Keycloak:LoginTheme`, the
-  section the options already read).
+- `AuthOptions` gets `EnterpriseLoginTheme` (bound from `GroundUp:Auth:EnterpriseLoginTheme`; `KeycloakOptions` comes
+  from the settings database, not configuration, gap G13).
 - `KeycloakIdentityProviderProvisioner.BuildRealm(spec, smtpServer)` becomes `BuildRealm(spec, smtpServer, loginTheme)`;
   when `loginTheme` is not blank the realm JSON gets `["loginTheme"] = loginTheme`, else nothing changes. The caller
-  passes `_options.CurrentValue.LoginTheme`.
+  passes `AuthOptions.EnterpriseLoginTheme`.
 - Unit tests in `EnterpriseRealmProvisioningTests`: with a theme the realm carries it; without one (null, empty,
   whitespace) it has no `loginTheme`.
 - Project Tracker's `appsettings.json` sets it to `project-tracker`.
-- No integration test against a real Keycloak exists for realm creation in this suite (it is mocked); the e2e for an
-  enterprise organization's own address (Requirement 9.3) shows the themed page.
+- An integration test in `KeycloakProvisionerTests` (a real Keycloak): a realm created with a theme uses it, one
+  without uses Keycloak's own.
 
 ### 2.4 The contrast test
 
@@ -209,3 +209,4 @@ would now go straight to Keycloak again. Without a GroundUp change:
 | G10 | `BUILD_PHASES.md` lists GU-167 with an empty status. | Updated when the story is done. |
 | G11 | PatternFly's dark theme gives the card, the primary button and the fields literal colors, and its login header redefines the text color as light (for Keycloak's picture behind it). | The sheet sets those components' own properties from ours (`.login-pf .pf-v5-c-…`) and the header through `--pt-header-color`; the contrast test checks them. |
 | G12 | Keycloak's pages break on the browser's Back (`Invalid Request`); the theme's `Back to sign in` replaces `Back to Login`, which `signInOnKeycloak` clicked. | The helper accepts both. `corp-idp` (the pretend company) keeps Keycloak's own look: `dev-setup.ps1` skips it. |
+| G13 | `KeycloakOptions` is filled from the settings database (`KeycloakOptionsSetup`), so a configuration key there would need a setting definition and the setup wizard. | The setting is `AuthOptions.EnterpriseLoginTheme` (`GroundUp:Auth`, already bound from configuration). GroundUp's real-Keycloak integration suite has a test: a realm made with the theme uses it, one without uses Keycloak's own. |

@@ -58,7 +58,7 @@ content (GU-168) comes after.
    container (`docker-compose.keycloak.yml`); `realm.json` sets `loginTheme`; `scripts/dev-setup.ps1` sets it on an
    existing `project-tracker` realm (Q11) without touching anything else. `keycloak.md` says how.
 6. **Enterprise realms (GroundUp, Q1):** GroundUp's realm creation takes an optional login theme from configuration
-   (for example `GroundUp:Auth:Keycloak:LoginTheme`); when set, every new enterprise realm uses it; when not set,
+   (`GroundUp:Auth:EnterpriseLoginTheme`); when set, every new enterprise realm uses it; when not set,
    nothing changes. Project Tracker sets it to `project-tracker`. Unit tests (the realm request carries it, or not) and an
    integration test (a created realm has it).
 7. Keycloak's own pages cannot read the app's stored Light/Dark/System choice; they follow the operating system. This is
