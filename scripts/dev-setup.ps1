@@ -123,7 +123,36 @@ function Set-WalkthroughCreator {
     }
 }
 
+# Project Tracker's login theme (GU-167) on every realm Keycloak already has: realm.json selects it only when a new
+# volume imports the realm, and enterprise realms made before GU-167 have none. A partial update: only loginTheme (and
+# the shared realm's displayName when it has none, the name its pages show) is sent; nothing else changes.
+function Set-KeycloakLoginTheme {
+    Write-Host '=== Keycloak login theme (project-tracker) ===' -ForegroundColor Cyan
+    try {
+        $token = (Invoke-RestMethod -Method Post -Uri "$KeycloakUrl/realms/master/protocol/openid-connect/token" -Body @{
+            grant_type = 'password'; client_id = 'admin-cli'; username = $KeycloakAdminUsername; password = $KeycloakAdminPassword
+        }).access_token
+        $kcHeaders = @{ Authorization = "Bearer $token" }
+        $realms = Invoke-RestMethod -Uri "$KeycloakUrl/admin/realms?briefRepresentation=true" -Headers $kcHeaders
+        # Not master, and not corp-idp: it plays a company's own sign-in system, so it keeps a look of its own
+        foreach ($realm in $realms | Where-Object { $_.realm -notin @('master', 'corp-idp') }) {
+            $full = Invoke-RestMethod -Uri "$KeycloakUrl/admin/realms/$($realm.realm)" -Headers $kcHeaders
+            $update = @{}
+            if ($full.loginTheme -ne 'project-tracker') { $update.loginTheme = 'project-tracker' }
+            if ($realm.realm -eq $SharedRealm -and -not $full.displayName) { $update.displayName = 'Project Tracker' }
+            if ($update.Count -eq 0) { Write-Host "$($realm.realm): already set."; continue }
+            Invoke-RestMethod -Method Put -Uri "$KeycloakUrl/admin/realms/$($realm.realm)" -Headers $kcHeaders -ContentType 'application/json' -Body ($update | ConvertTo-Json -Compress) | Out-Null
+            Write-Host "$($realm.realm): set."
+        }
+    }
+    catch {
+        # The app works with Keycloak's own look too, so a failure here only warns.
+        Write-Warning "Could not set the Keycloak login theme: $($_.Exception.Message). Run this script again once Keycloak is up (and recreated with the theme's volume, see apps/ProjectTracker/keycloak/keycloak.md)."
+    }
+}
+
 Set-KeycloakAdminEmail
+Set-KeycloakLoginTheme
 Set-WalkthroughCreator
 
 Write-Host "=== Waiting for the app at $ApiBaseUrl ===" -ForegroundColor Cyan

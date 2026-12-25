@@ -207,3 +207,5 @@ would now go straight to Keycloak again. Without a GroundUp change:
 | G8 | `TESTING.md` mentions the Session page 21 times as the sign-in and create page. | Updated in PR 2 (signing in) and PR 3 (`/welcome`, Profile and sessions). |
 | G9 | `sign-in` and `welcome` must become reserved slugs, in both word lists. | PR 2 adds `sign-in`, PR 3 `welcome`, with the API list (the test that they agree runs in each). |
 | G10 | `BUILD_PHASES.md` lists GU-167 with an empty status. | Updated when the story is done. |
+| G11 | PatternFly's dark theme gives the card, the primary button and the fields literal colors, and its login header redefines the text color as light (for Keycloak's picture behind it). | The sheet sets those components' own properties from ours (`.login-pf .pf-v5-c-…`) and the header through `--pt-header-color`; the contrast test checks them. |
+| G12 | Keycloak's pages break on the browser's Back (`Invalid Request`); the theme's `Back to sign in` replaces `Back to Login`, which `signInOnKeycloak` clicked. | The helper accepts both. `corp-idp` (the pretend company) keeps Keycloak's own look: `dev-setup.ps1` skips it. |

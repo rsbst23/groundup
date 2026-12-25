@@ -11,6 +11,23 @@ Keycloak needs no manual setup in Project Tracker's dev environment. Everything 
 | "Verify email" on or off | `KC_VERIFY_EMAIL` |
 | Mailpit, the local mail catcher (inbox at http://localhost:8025) | `docker-compose.keycloak.yml` |
 | The app's side: the setup wizard (app identity, identity provider, admin client, first admin) | `scripts/dev-setup.ps1` |
+| The login theme `project-tracker` (GU-167): Keycloak's pages in the app's look, light and dark | `keycloak/themes/project-tracker/`, mounted by `docker-compose.keycloak.yml`; selected by `realm.json` and, on existing realms, by `scripts/dev-setup.ps1` |
+
+## The login theme
+
+`keycloak/themes/project-tracker/login/` is a theme on top of Keycloak 26's own `keycloak.v2` (PatternFly 5). It has no
+copied templates: only a stylesheet (`resources/css/project-tracker.css`, PatternFly's custom properties set from the
+app's colors in `ProjectTracker.Web/src/theme/tokens.ts`), Inter's font files (with their license), and the wording
+(`messages/messages_en.properties`: sentence case, **Create an account**). The page's header shows the realm's display
+name: **Project Tracker** for the shared realm, an enterprise organization's name on its realm. Made for Keycloak 26.3.
+
+- **Dark** follows the operating system: Keycloak sets PatternFly's dark class from it. The app's own Light / Dark /
+  System choice cannot reach Keycloak's pages.
+- **A change to the theme** shows on the next page load (`start-dev` does not cache themes). A change of colors in
+  `tokens.ts` must be copied into the stylesheet: `src/theme/keycloakTheme.test.ts` fails until it is.
+- **An existing Keycloak** needs the volume: `docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d
+  keycloak` recreates the container with it (the realm data stays). Then `.\scripts\dev-setup.ps1` selects the theme on
+  every realm (a new volume gets it from `realm.json`).
 
 ## A fresh environment
 

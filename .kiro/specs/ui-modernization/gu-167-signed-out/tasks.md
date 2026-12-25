@@ -13,14 +13,14 @@ Project Tracker and `scripts/`, except design 2.3 (one optional GroundUp setting
 
 ## Part 1: the Keycloak theme
 
-- [ ] 1. The theme in development
-  - [ ] 1.1 `keycloak/themes/project-tracker/login/`: `theme.properties` (G1), `css/project-tracker.css` (light and
+- [x] 1. The theme in development
+  - [x] 1.1 `keycloak/themes/project-tracker/login/`: `theme.properties` (G1), `css/project-tracker.css` (light and
         `.pf-v5-theme-dark`, values from `tokens.ts` with the token named), Inter's latin font files and license,
         `messages_en.properties` (Create an account, Sign in to {realm})
-  - [ ] 1.2 The volume in `docker-compose.keycloak.yml`, `loginTheme` in `realm.json`, `Set-KeycloakLoginTheme` in
+  - [x] 1.2 The volume in `docker-compose.keycloak.yml`, `loginTheme` in `realm.json`, `Set-KeycloakLoginTheme` in
         `scripts/dev-setup.ps1` (every realm but master, G6), `keycloak.md`
-  - [ ] 1.3 `src/theme/keycloakTheme.test.ts` (design 2.4)
-  - [ ] 1.4 Recreate Keycloak, run the setup step; screenshots of Keycloak's sign-in, register, forgot password and an
+  - [x] 1.3 `src/theme/keycloakTheme.test.ts` (design 2.4)
+  - [x] 1.4 Recreate Keycloak, run the setup step; screenshots of Keycloak's sign-in, register, forgot password and an
         error page in both schemes and on a phone; the full e2e (sign-in still works)
 
 - [ ] 2. Enterprise realms (GroundUp) and the end of part 1
