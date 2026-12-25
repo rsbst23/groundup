@@ -19,6 +19,7 @@ import { Route as WizardRouteImport } from './routes/wizard'
 import { Route as OrgIndexRouteImport } from './routes/$org/index'
 import { Route as OrgForYouRouteImport } from './routes/$org/for-you'
 import { Route as OrgRecentRouteImport } from './routes/$org/recent'
+import { Route as OrgSearchRouteImport } from './routes/$org/search'
 import { Route as OrgStarredRouteImport } from './routes/$org/starred'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as JoinTokenRouteImport } from './routes/join.$token'
@@ -115,6 +116,11 @@ const OrgForYouRoute = OrgForYouRouteImport.update({
 const OrgRecentRoute = OrgRecentRouteImport.update({
   id: '/recent',
   path: '/recent',
+  getParentRoute: () => OrgRoute,
+} as any)
+const OrgSearchRoute = OrgSearchRouteImport.update({
+  id: '/search',
+  path: '/search',
   getParentRoute: () => OrgRoute,
 } as any)
 const OrgStarredRoute = OrgStarredRouteImport.update({
@@ -383,6 +389,7 @@ export interface FileRoutesByFullPath {
   '/wizard': typeof WizardRoute
   '/$org/for-you': typeof OrgForYouRoute
   '/$org/recent': typeof OrgRecentRoute
+  '/$org/search': typeof OrgSearchRoute
   '/$org/starred': typeof OrgStarredRoute
   '/invite/$token': typeof InviteTokenRoute
   '/join/$token': typeof JoinTokenRoute
@@ -440,6 +447,7 @@ export interface FileRoutesByTo {
   '/wizard': typeof WizardRoute
   '/$org/for-you': typeof OrgForYouRoute
   '/$org/recent': typeof OrgRecentRoute
+  '/$org/search': typeof OrgSearchRoute
   '/$org/starred': typeof OrgStarredRoute
   '/invite/$token': typeof InviteTokenRoute
   '/join/$token': typeof JoinTokenRoute
@@ -499,6 +507,7 @@ export interface FileRoutesById {
   '/wizard': typeof WizardRoute
   '/$org/for-you': typeof OrgForYouRoute
   '/$org/recent': typeof OrgRecentRoute
+  '/$org/search': typeof OrgSearchRoute
   '/$org/starred': typeof OrgStarredRoute
   '/invite/$token': typeof InviteTokenRoute
   '/join/$token': typeof JoinTokenRoute
@@ -560,6 +569,7 @@ export interface FileRouteTypes {
     | '/wizard'
     | '/$org/for-you'
     | '/$org/recent'
+    | '/$org/search'
     | '/$org/starred'
     | '/invite/$token'
     | '/join/$token'
@@ -617,6 +627,7 @@ export interface FileRouteTypes {
     | '/wizard'
     | '/$org/for-you'
     | '/$org/recent'
+    | '/$org/search'
     | '/$org/starred'
     | '/invite/$token'
     | '/join/$token'
@@ -675,6 +686,7 @@ export interface FileRouteTypes {
     | '/wizard'
     | '/$org/for-you'
     | '/$org/recent'
+    | '/$org/search'
     | '/$org/starred'
     | '/invite/$token'
     | '/join/$token'
@@ -807,6 +819,13 @@ declare module '@tanstack/react-router' {
       path: '/recent'
       fullPath: '/$org/recent'
       preLoaderRoute: typeof OrgRecentRouteImport
+      parentRoute: typeof OrgRoute
+    }
+    '/$org/search': {
+      id: '/$org/search'
+      path: '/search'
+      fullPath: '/$org/search'
+      preLoaderRoute: typeof OrgSearchRouteImport
       parentRoute: typeof OrgRoute
     }
     '/$org/starred': {
@@ -1183,6 +1202,7 @@ const OrgProjectsKeyRouteWithChildren = OrgProjectsKeyRoute._addFileChildren(
 interface OrgRouteChildren {
   OrgForYouRoute: typeof OrgForYouRoute
   OrgRecentRoute: typeof OrgRecentRoute
+  OrgSearchRoute: typeof OrgSearchRoute
   OrgStarredRoute: typeof OrgStarredRoute
   OrgIndexRoute: typeof OrgIndexRoute
   OrgAdminAccessRoute: typeof OrgAdminAccessRoute
@@ -1208,6 +1228,7 @@ interface OrgRouteChildren {
 const OrgRouteChildren: OrgRouteChildren = {
   OrgForYouRoute: OrgForYouRoute,
   OrgRecentRoute: OrgRecentRoute,
+  OrgSearchRoute: OrgSearchRoute,
   OrgStarredRoute: OrgStarredRoute,
   OrgIndexRoute: OrgIndexRoute,
   OrgAdminAccessRoute: OrgAdminAccessRoute,

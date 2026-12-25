@@ -154,7 +154,9 @@ export async function enterScope(page: Page, name: string): Promise<void> {
 export async function searchAndEnterScope(page: Page, name: string): Promise<void> {
   // The sidebar has no search (GU-165): the Projects page's does it, as Jira's
   await page.getByRole('navigation', { name: 'Work' }).getByRole('link', { name: /^View all/ }).click();
-  await page.getByRole('main').getByLabel('Search').fill(name);
+  // Wait for the Projects page: the page before it can still be showing its own search box
+  await expect(page.getByRole('heading', { name: /^Projects in / })).toBeVisible();
+  await page.getByRole('main').getByLabel('Search', { exact: true }).fill(name);
   await page.getByRole('main').getByRole('list', { name: 'Projects' }).getByRole('link', { name: new RegExp(`^${escape(name)}`) }).click();
   await expectWhere(page, { project: name });
 }
@@ -187,6 +189,24 @@ export async function createProject(page: Page, organization: string, name: stri
 }
 
 /** An organization's address prefix (`/{slug}`), from the signed-in person's list of organizations. */
+/** The top bar's Search control (GU-169): the box, or below 1100px an icon, both named Search. */
+export function searchControl(page: Page): Locator {
+  return page.getByRole('banner').getByRole('button', { name: 'Search', exact: true });
+}
+
+/** Quick search's panel (GU-169). */
+export function searchPanel(page: Page): Locator {
+  return page.getByRole('dialog', { name: 'Search' });
+}
+
+/** Opens quick search from the top bar and returns its panel, with the cursor in its input. */
+export async function openSearch(page: Page): Promise<Locator> {
+  await searchControl(page).click();
+  const panel = searchPanel(page);
+  await expect(panel.getByRole('combobox', { name: 'Search' })).toBeFocused();
+  return panel;
+}
+
 export async function organizationPath(page: Page, name: string): Promise<string> {
   const tenants = (await (await page.request.get('/auth/me/tenants')).json()) as { name: string; slug: string }[];
   const tenant = tenants.find((t) => t.name === name);

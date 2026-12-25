@@ -254,6 +254,89 @@ public sealed class IssueServiceTests
             Arg.Is<IReadOnlyCollection<Guid>>(p => p.SequenceEqual(new[] { _assigneeId })), Arg.Any<CancellationToken>());
     }
 
+    // GU-169: no assignee, a search text
+
+    private void GivenMatches(params Guid[] projects)
+        => _repository.ProjectsMatchingAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<IReadOnlyList<Guid>>.Ok(projects));
+
+    private void GivenEmptyAcrossPage()
+        => _repository.ListAcrossAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<FilterParams>(), Arg.Any<CancellationToken>())
+            .Returns(OperationResult<PaginatedData<IssueDto>>.Ok(new PaginatedData<IssueDto> { Items = [], PageNumber = 1, PageSize = 5, TotalRecords = 0 }));
+
+    [Fact]
+    public async Task ListAcrossAsync_NoAssigneeWithText_SearchesTheMatchingProjects_AndListsTheReadableOnes()
+    {
+        var readable = Guid.NewGuid();
+        var hidden = Guid.NewGuid();
+        GivenMatches(readable, hidden);
+        GivenRead(readable);
+        GivenEmptyAcrossPage();
+        var filter = new FilterParams { SearchTerm = "checkout", PageSize = 5 };
+
+        var result = await CreateSut().ListAcrossAsync(filter);
+
+        result.Success.Should().BeTrue();
+        await _repository.Received(1).ProjectsMatchingAsync("checkout", Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().ProjectsWithIssuesOfAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+        await _repository.Received(1).ListAcrossAsync(
+            Arg.Is<IReadOnlyCollection<Guid>>(p => p.SequenceEqual(new[] { readable })), filter, Arg.Any<CancellationToken>());
+        var checkedProjects = _permissions.ReceivedCalls()
+            .Where(c => c.GetMethodInfo().Name == nameof(IPermissionService.HasPermissionAtScopeAsync))
+            .Where(c => (string)c.GetArguments()[1]! == ProjectPermissionKeys.IssuesRead)
+            .Select(c => ((ScopeRef)c.GetArguments()[2]!).ScopeId)
+            .ToList();
+        checkedProjects.Should().BeEquivalentTo(new[] { readable, hidden }, "only the projects with a match are checked");
+    }
+
+    [Fact]
+    public async Task ListAcrossAsync_NoAssigneeWithText_NothingReadable_IsAnEmptyPage_WithoutAListQuery()
+    {
+        GivenMatches(Guid.NewGuid());
+
+        var result = await CreateSut().ListAcrossAsync(new FilterParams { SearchTerm = "WEB-12", PageSize = 5 });
+
+        result.Success.Should().BeTrue();
+        result.Data!.Items.Should().BeEmpty();
+        result.Data.TotalRecords.Should().Be(0);
+        await _repository.DidNotReceive().ListAcrossAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<FilterParams>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ListAcrossAsync_AnAssigneeWithText_StaysWithThePersonsProjects()
+    {
+        GivenCandidates();
+        var filter = AssignedTo(_assigneeId.ToString()) with { SearchTerm = "checkout" };
+
+        var result = await CreateSut().ListAcrossAsync(filter);
+
+        result.Success.Should().BeTrue();
+        await _repository.DidNotReceive().ProjectsMatchingAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _repository.Received(1).ProjectsWithIssuesOfAsync(
+            Arg.Is<IReadOnlyCollection<Guid>>(p => p.SequenceEqual(new[] { _assigneeId })), Arg.Any<CancellationToken>());
+    }
+
+    public static TheoryData<string, FilterParams> RefusedWithText => new()
+    {
+        { "whitespace text", new FilterParams { SearchTerm = "   " } },
+        { "only Unassigned and text", AssignedTo("") with { SearchTerm = "checkout" } },
+        { "an assignee that is not an id, and text", AssignedTo("me") with { SearchTerm = "checkout" } },
+        { "21 values and text", AssignedTo([.. Enumerable.Range(0, 21).Select(_ => Guid.NewGuid().ToString())]) with { SearchTerm = "checkout" } },
+        { "an empty assigneeId in filters, and text", new FilterParams { SearchTerm = "checkout", Filters = new Dictionary<string, string> { ["assigneeId"] = "" } } }
+    };
+
+    [Theory]
+    [MemberData(nameof(RefusedWithText))]
+    public async Task ListAcrossAsync_NoValidAssignee_AndNoUsableTextToSearchAll_Is400_BeforeAnyQuery(string scenario, FilterParams filter)
+    {
+        var result = await CreateSut().ListAcrossAsync(filter);
+
+        result.StatusCode.Should().Be(400, scenario);
+        result.ErrorCode.Should().Be(ProjectTrackerErrorCodes.AssigneeRequired);
+        await _repository.DidNotReceive().ProjectsMatchingAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().ProjectsWithIssuesOfAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+    }
+
     public static TheoryData<string, FilterParams> RefusedAssignees => new()
     {
         { "no assignee", new FilterParams() },
