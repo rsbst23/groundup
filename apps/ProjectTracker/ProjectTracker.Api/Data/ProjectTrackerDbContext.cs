@@ -11,6 +11,7 @@ public class ProjectTrackerDbContext : GroundUpDbContext
     public DbSet<ProjectKey> ProjectKeyHistory => Set<ProjectKey>();
     public DbSet<Issue> Issues => Set<Issue>();
     public DbSet<Area> Areas => Set<Area>();
+    public DbSet<ProjectStar> ProjectStars => Set<ProjectStar>();
 
     public ProjectTrackerDbContext(DbContextOptions<ProjectTrackerDbContext> options) : base(options) { }
 
@@ -112,6 +113,18 @@ public class ProjectTrackerDbContext : GroundUpDbContext
             // A name is used once among an area's children, and once at the top of a project (nulls compared as equal)
             entity.HasIndex(e => new { e.ProjectId, e.ParentId, e.Name }).IsUnique().AreNullsDistinct(false);
             entity.HasIndex(e => e.ParentId);
+        });
+
+        // GU-122: a person's stars on projects; they go with the project (the database cascade, as its issues)
+        modelBuilder.Entity<ProjectStar>(entity =>
+        {
+            entity.ToTable("ProjectTrackerProjectStars");
+            entity.HasKey(e => e.Id);
+            entity.HasOne<Project>().WithMany().HasForeignKey(e => e.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            // One star per person and project; the list reads a person's stars in the order they were made
+            entity.HasIndex(e => new { e.TenantId, e.UserId, e.ProjectId }).IsUnique();
+            entity.HasIndex(e => new { e.TenantId, e.UserId, e.StarredAt });
+            entity.HasIndex(e => e.ProjectId);
         });
 
         modelBuilder.Entity<ProjectKey>(entity =>

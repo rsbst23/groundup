@@ -13,12 +13,12 @@ Three PRs (Q12), not stacked: part 1 on `ui/gu-122-recent-starred` (with this sp
 
 ## Part 1: stars on the server
 
-- [ ] 1. The table and the data layer
-  - [ ] 1.1 `ProjectStar` entity; `ProjectTrackerDbContext` (table, unique and list indexes, cascade from `Project`)
-  - [ ] 1.2 The migration `AddProjectStars` (`dotnet ef migrations add`, Project Tracker's context only); check its SQL
-  - [ ] 1.3 `StarredProjectDto`, `ProjectStarMapper` (G1), `IProjectStarRepository` and `ProjectStarRepository` (list with
+- [x] 1. The table and the data layer
+  - [x] 1.1 `ProjectStar` entity; `ProjectTrackerDbContext` (table, unique and list indexes, cascade from `Project`)
+  - [x] 1.2 The migration `AddProjectStars` (`dotnet ef migrations add`, Project Tracker's context only); check its SQL
+  - [x] 1.3 `StarredProjectDto`, `ProjectStarMapper` (G1), `IProjectStarRepository` and `ProjectStarRepository` (list with
         the projects joined, oldest first; exists; count; add with a duplicate read as starred; remove)
-  - [ ] 1.4 `dotnet build`; the existing Project Tracker tests still pass
+  - [x] 1.4 `dotnet build`; the existing Project Tracker tests still pass
 
 - [ ] 2. The service, the API and the tests
   - [ ] 2.1 `ProjectStarService` (design section 2): list with the read check, star (404, already starred, the limit),
@@ -39,7 +39,7 @@ Three PRs (Q12), not stacked: part 1 on `ui/gu-122-recent-starred` (with this sp
   - [ ] 3.5 `tsc`, `eslint`, Vitest green
 
 - [ ] 4. The buttons in place, the Starred page, e2e
-  - [ ] 4.1 `ProjectHeader`: the star beside the name; `SidebarProjects`: Star project / Remove star first in •••, the
+  - [ ] 4.1 `ProjectHeader`: the star beside the name; `SidebarProjects`: Star project / Remove star first in â€¢â€¢â€¢, the
         small star on a starred row, the new order; `ProjectsPage`: the star on each row (G4); Delete project
         invalidates the stars
   - [ ] 4.2 `StarredPage` and `routes/$org/starred.tsx` (design section 6)

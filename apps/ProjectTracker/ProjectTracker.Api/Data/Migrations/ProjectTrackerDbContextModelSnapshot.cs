@@ -17,7 +17,7 @@ namespace ProjectTracker.Api.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.34")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -926,6 +926,36 @@ namespace ProjectTracker.Api.Data.Migrations
                     b.ToTable("ProjectKeys", (string)null);
                 });
 
+            modelBuilder.Entity("ProjectTracker.Api.Entities.ProjectStar", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("StarredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId");
+
+                    b.HasIndex("TenantId", "UserId", "ProjectId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "UserId", "StarredAt");
+
+                    b.ToTable("ProjectTrackerProjectStars", (string)null);
+                });
+
             modelBuilder.Entity("GroundUp.Core.Entities.Scopes.ScopeLevel", b =>
                 {
                     b.HasOne("GroundUp.Core.Entities.Scopes.ScopeLevel", "ParentLevel")
@@ -1045,6 +1075,15 @@ namespace ProjectTracker.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("ProjectTracker.Api.Entities.ProjectStar", b =>
+                {
+                    b.HasOne("ProjectTracker.Api.Entities.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GroundUp.Core.Entities.Settings.SettingDefinition", b =>
