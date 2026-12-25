@@ -14,6 +14,8 @@ export interface SchemePalette {
   primary: { main: string; contrastText: string; soft: string; onSoft: string };
   /** System administration's band (GU-166): an amber, so it is never taken for an organization's settings. */
   system: { soft: string; onSoft: string };
+  /** A starred project's filled star (GU-122): an amber, as Jira's; an icon, so 3:1 on every surface. */
+  star: { main: string };
   error: { main: string };
   warning: { main: string };
   success: { main: string };
@@ -28,6 +30,7 @@ export const lightPalette: SchemePalette = {
   border: { control: '#8a8a93' },
   primary: { main: '#5a66cf', contrastText: '#ffffff', soft: '#eef0fb', onSoft: '#4b55c4' },
   system: { soft: '#fdf1dc', onSoft: '#8a4a06' },
+  star: { main: '#b7791f' },
   error: { main: '#d92d20' },
   warning: { main: '#b54708' },
   success: { main: '#067647' },
@@ -42,6 +45,7 @@ export const darkPalette: SchemePalette = {
   border: { control: '#6b6b74' },
   primary: { main: '#8b93ec', contrastText: '#0f1024', soft: '#22243a', onSoft: '#8b93ec' },
   system: { soft: '#2e2412', onSoft: '#f4b857' },
+  star: { main: '#f4b857' },
   error: { main: '#f97066' },
   warning: { main: '#fdb022' },
   success: { main: '#47cd89' },

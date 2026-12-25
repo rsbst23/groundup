@@ -16,6 +16,8 @@ function pairs(p: SchemePalette): [string, string, string, number][] {
     ...onEverySurface('text.secondary', p.text.secondary, TEXT),
     ...onEverySurface('primary.main (links, the focus ring)', p.primary.main, TEXT),
     ...onEverySurface('border.control', p.border.control, EDGE),
+    ...onEverySurface('star.main (a filled star, GU-122)', p.star.main, EDGE),
+    ['star.main on primary.soft (a starred project selected in the sidebar)', p.star.main, p.primary.soft, EDGE],
     ['primary.contrastText on primary.main', p.primary.contrastText, p.primary.main, TEXT],
     ['primary.onSoft on primary.soft', p.primary.onSoft, p.primary.soft, TEXT],
     ['system.onSoft on system.soft (the System administration band)', p.system.onSoft, p.system.soft, TEXT],
