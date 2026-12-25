@@ -39,7 +39,7 @@ Three PRs (Q12), not stacked: part 1 on `ui/gu-122-recent-starred` (with this sp
   - [x] 3.5 `tsc`, `eslint`, Vitest green
 
 - [x] 4. The buttons in place, the Starred page, e2e
-  - [x] 4.1 `ProjectHeader`: the star beside the name; `SidebarProjects`: Star project / Remove star first in ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢, the
+  - [x] 4.1 `ProjectHeader`: the star beside the name; `SidebarProjects`: Star project / Remove star first in ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢, the
         small star on a starred row, the new order; `ProjectsPage`: the star on each row (G4); Delete project
         invalidates the stars
   - [x] 4.2 `StarredPage` and `routes/$org/starred.tsx` (design section 6)
@@ -50,12 +50,12 @@ Three PRs (Q12), not stacked: part 1 on `ui/gu-122-recent-starred` (with this sp
 
 ## Part 3: Recent
 
-- [ ] 5. The recent store
-  - [ ] 5.1 `features/recent/recentStore.ts` (design section 7): projects and issues, `viewedAt`, 20 kept, old entries
+- [x] 5. The recent store
+  - [x] 5.1 `features/recent/recentStore.ts` (design section 7): projects and issues, `viewedAt`, 20 kept, old entries
         read, clear; `recentProjects.ts`'s importers and tests move (G6)
-  - [ ] 5.2 `timeAgo.ts` and its Vitest
-  - [ ] 5.3 Recording issues in `IssuePage` and the side panel (G9)
-  - [ ] 5.4 `tsc`, `eslint`, Vitest green; the full e2e (the sidebar and quick search's recent projects unchanged)
+  - [x] 5.2 `timeAgo.ts` and its Vitest
+  - [x] 5.3 Recording issues in `IssuePage` and the side panel (G9)
+  - [x] 5.4 `tsc`, `eslint`, Vitest green; the full e2e (the sidebar and quick search's recent projects unchanged)
 
 - [ ] 6. The Recent page and quick search
   - [ ] 6.1 `RecentPage` and `routes/$org/recent.tsx` (design section 8): two sections, Viewed times, Clear recent with

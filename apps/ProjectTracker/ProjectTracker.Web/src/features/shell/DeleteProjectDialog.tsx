@@ -17,7 +17,7 @@ import { resetResolvedAddresses } from '../scopes/resolveAddress';
 import { useSession } from '../session/sessionQuery';
 import { projectsKey } from './projectsQuery';
 import { starsKey } from '../stars/starsQuery';
-import { forgetRecentProject } from './recentProjects';
+import { forgetRecentProject } from '../recent/recentStore';
 
 interface DeleteProjectDialogProps {
   project: { id: string; name: string; key: string };

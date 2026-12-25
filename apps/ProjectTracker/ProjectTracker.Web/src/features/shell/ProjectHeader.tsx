@@ -21,7 +21,7 @@ import { handlePlainClick } from '../scopes/scopeHref';
 import { useSession } from '../session/sessionQuery';
 import { DeleteProjectDialog } from './DeleteProjectDialog';
 import { scopeInitial } from './identity';
-import { recordRecentProject } from './recentProjects';
+import { recordRecentProject } from '../recent/recentStore';
 import { StarButton } from '../stars/StarButton';
 import { ScopeAvatar } from './ScopeAvatar';
 import { useProjectCan } from './useProjectCan';

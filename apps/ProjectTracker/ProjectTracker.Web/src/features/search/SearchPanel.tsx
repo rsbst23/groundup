@@ -20,7 +20,7 @@ import { implicitRoleParent } from '../scopeAccess/scopeAccessQuery';
 import { handlePlainClick } from '../scopes/scopeHref';
 import { scopeKey } from '../scopes/scopeTree';
 import { sessionQueryOptions, useSession } from '../session/sessionQuery';
-import { useRecentProjects } from '../shell/recentProjects';
+import { useRecentProjects } from '../recent/recentStore';
 import { organizationArea, personalArea, projectArea, systemArea } from '../shell/settingsAreas';
 import { SearchRow } from './SearchRow';
 import {
