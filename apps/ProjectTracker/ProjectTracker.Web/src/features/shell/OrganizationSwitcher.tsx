@@ -114,8 +114,8 @@ export function OrganizationSwitcher() {
         <MenuItem
           dense
           component="a"
-          href="/session"
-          onClick={(event: MouseEvent<HTMLElement>) => go(event, '/session', false)}
+          href="/welcome"
+          onClick={(event: MouseEvent<HTMLElement>) => go(event, '/welcome', false)}
         >
           <ListItemIcon>
             <Plus size={iconSize.inline} />

@@ -21,7 +21,8 @@ export function landingAction(outcome: SessionSearch): LandingAction {
     case 'signed_in':
       return { navigateTo: outcome.next ?? null, openPicker: false };
     case 'tenant_picker':
-      return { navigateTo: outcome.next ?? null, openPicker: true };
+      // With no page to return to, the root opens Create your organization, which lists them (GU-167)
+      return { navigateTo: outcome.next ?? null, openPicker: outcome.next !== undefined };
     default:
       return { navigateTo: null, openPicker: false };
   }

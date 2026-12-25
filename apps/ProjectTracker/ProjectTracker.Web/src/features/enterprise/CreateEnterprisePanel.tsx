@@ -1,3 +1,4 @@
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
 import List from '@mui/material/List';
@@ -21,7 +22,7 @@ import { createdByMeKey, useEnterpriseCreation } from './useEnterpriseCreation';
  * never need our staff. System Admins use System › Organizations instead, so the panel stays hidden for them; it is
  * hidden for everyone else with nothing to create or show.
  */
-export function CreateEnterprisePanel({ isSystemAdmin }: { isSystemAdmin: boolean }) {
+export function CreateEnterprisePanel({ isSystemAdmin, bare = false }: { isSystemAdmin: boolean; bare?: boolean }) {
   const creation = useEnterpriseCreation(!isSystemAdmin);
   const created = useQuery({
     queryKey: createdByMeKey,
@@ -36,9 +37,11 @@ export function CreateEnterprisePanel({ isSystemAdmin }: { isSystemAdmin: boolea
     return null;
   }
 
+  // On /welcome it is a part of the page's card (GU-167), not a card of its own
+  const Frame = bare ? Box : Paper;
   return (
-    <Paper sx={{ p: 3 }}>
-      <Typography variant="h5" gutterBottom>
+    <Frame sx={bare ? {} : { p: 3 }}>
+      <Typography variant={bare ? 'h6' : 'h5'} component="h2" gutterBottom>
         {allowed ? 'Create an enterprise organization' : 'Your enterprise organizations'}
       </Typography>
       {allowed && (
@@ -101,6 +104,6 @@ export function CreateEnterprisePanel({ isSystemAdmin }: { isSystemAdmin: boolea
       {managing && (
         <FirstAdminInvitationDialog tenantId={managing.id} organizationName={managing.name} onClose={() => setManaging(null)} />
       )}
-    </Paper>
+    </Frame>
   );
 }

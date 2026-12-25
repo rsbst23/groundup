@@ -15,6 +15,6 @@ public static class ProjectTrackerAddresses
         // An organization's pages
         "for-you", "recent", "starred", "projects", "admin", "browse", "search",
         // Pages outside any organization
-        "system", "session", "sign-in", "wizard", "invite", "join", "mailbox", "diagnostics"
+        "system", "session", "sign-in", "welcome", "wizard", "invite", "join", "mailbox", "diagnostics"
     ];
 }

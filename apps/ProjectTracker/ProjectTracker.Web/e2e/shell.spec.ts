@@ -21,7 +21,10 @@ test.describe('Shell: the top bar', () => {
     const menu = page.getByRole('menu', { name: 'Organizations' });
     await expect(menu.getByRole('menuitemradio', { name: organization })).toHaveAttribute('aria-checked', 'true');
     await menu.getByRole('menuitem', { name: 'Create an organization' }).click();
-    await expect(page).toHaveURL(/\/session$/);
+    await expect(page).toHaveURL(/\/welcome$/);
+    await expect(page.getByRole('heading', { name: 'Create your organization' })).toBeVisible();
+    // Its organizations come first, each a link to its For you
+    await expect(page.getByRole('list', { name: 'Your organizations' }).getByRole('link', { name: organization })).toBeVisible();
     await person.context.close();
   });
 

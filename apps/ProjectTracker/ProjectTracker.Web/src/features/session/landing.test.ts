@@ -13,7 +13,7 @@ describe('landingAction', () => {
 
   it('organization to choose: continue to the starting page and open the picker there', () => {
     expect(landingAction({ result: 'tenant_picker', next: '/members' })).toEqual({ navigateTo: '/members', openPicker: true });
-    expect(landingAction({ result: 'tenant_picker' })).toEqual({ navigateTo: null, openPicker: true });
+    expect(landingAction({ result: 'tenant_picker' })).toEqual({ navigateTo: null, openPicker: false });
   });
 
   it('no organization: stay on the Session page (the create form is there)', () => {

@@ -202,14 +202,14 @@ async function ensureHostOrganization(host: Person): Promise<void> {
     await signInOnKeycloak(page, host.user);
     await landed(page);
   }
-  await page.goto('/session');
   const tenants = (await (await page.request.get('/auth/me/tenants')).json()) as { slug: string }[];
   if (!tenants.some((t) => t.slug === hostSlug)) {
     if (tenants.length === 0) {
-      // A first sign-in left no organization: found it from the Session page
+      // A first sign-in left no organization: found it on Create your organization (GU-167)
+      await page.goto('/welcome');
       await page.getByLabel('Name', { exact: true }).fill(hostOrganization);
-      await page.getByRole('main').getByRole('button', { name: 'Create', exact: true }).click();
-      await expect(page.getByText(`Created ${hostOrganization}`)).toBeVisible();
+      await page.getByRole('button', { name: 'Create organization', exact: true }).click();
+      await expectWhere(page, { organization: hostOrganization });
     }
   }
   const after = (await (await page.request.get('/auth/me/tenants')).json()) as { slug: string }[];

@@ -49,12 +49,12 @@ Project Tracker and `scripts/`, except design 2.3 (one optional GroundUp setting
 
 ## Part 3: `/welcome` and Profile and sessions
 
-- [ ] 5. `/welcome`
-  - [ ] 5.1 `organizationSlug` and its Vitest; `welcome` in both word lists (G9)
-  - [ ] 5.2 `WelcomePage`, `routes/welcome.tsx` (design 7); the root sends a person with no organization there; the
+- [x] 5. `/welcome`
+  - [x] 5.1 `organizationSlug` and its Vitest; `welcome` in both word lists (G9)
+  - [x] 5.2 `WelcomePage`, `routes/welcome.tsx` (design 7); the root sends a person with no organization there; the
         switcher's Create an organization
-  - [ ] 5.3 `signUpWithOrganization` creates the organization on `/welcome`
-  - [ ] 5.4 All suites green; screenshots
+  - [x] 5.3 `signUpWithOrganization` creates the organization on `/welcome`
+  - [x] 5.4 All suites green (screenshots with task 6.3)
 
 - [ ] 6. Profile and sessions, e2e and docs
   - [ ] 6.1 `/session` as Profile and sessions (design 8); the parts that moved are removed
