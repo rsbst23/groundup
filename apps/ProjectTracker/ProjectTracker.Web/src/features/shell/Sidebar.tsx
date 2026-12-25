@@ -52,10 +52,12 @@ interface SidebarLinkProps {
   actions?: ReactNode;
   /** Selected on the pages under it too (a settings page's detail pages, GU-166). */
   selectPrefix?: boolean;
+  /** Shown after the label, never when collapsed (a starred project's star, GU-122). */
+  after?: ReactNode;
 }
 
 /** A sidebar link: an icon and a label; collapsed, the icon with the label as its tooltip and name. */
-export function SidebarLink({ href, label, icon, collapsed, onNavigate, wholeProject = false, projectKey, actions, selectPrefix = false }: SidebarLinkProps) {
+export function SidebarLink({ href, label, icon, collapsed, onNavigate, wholeProject = false, projectKey, actions, selectPrefix = false, after }: SidebarLinkProps) {
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => canonicalPathname(s.location.pathname) });
   if (href === null) {
@@ -84,6 +86,7 @@ export function SidebarLink({ href, label, icon, collapsed, onNavigate, wholePro
     >
       <ListItemIcon sx={{ minWidth: collapsed ? 0 : 32, color: selected ? 'primary.main' : 'text.secondary' }}>{icon}</ListItemIcon>
       {!collapsed && <ListItemText primary={label} slotProps={{ primary: { noWrap: true } }} />}
+      {!collapsed && after}
     </ListItemButton>
   );
   if (collapsed) {

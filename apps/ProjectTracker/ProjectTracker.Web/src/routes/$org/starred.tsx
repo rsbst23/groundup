@@ -1,7 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { Placeholder } from '../../components/Placeholder';
+import { StarredPage } from '../../features/stars/StarredPage';
 
-/** Starred (GU-117): the projects and issues the person starred; a placeholder until its story. */
+/** Starred (GU-117, GU-122): the projects the person starred, oldest first, as Jira's. */
 export const Route = createFileRoute('/$org/starred')({
-  component: () => <Placeholder title="Starred" story="GU-92" description="The projects and issues you starred, with the issues themselves." />,
+  component: function Starred() {
+    const { organization } = Route.useRouteContext();
+    return <StarredPage organization={organization} />;
+  },
 });
