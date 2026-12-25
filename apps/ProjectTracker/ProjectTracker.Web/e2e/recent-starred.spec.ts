@@ -1,12 +1,25 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createProject, createRole, escape, goHome, inviteAndAccept, openArea, openBrowser, organizationPath, pickOption, signUpWithOrganization, type Person } from './support/app';
+import {
+  createProject,
+  createRole,
+  escape,
+  goHome,
+  inviteAndAccept,
+  openArea,
+  openBrowser,
+  openSearch,
+  organizationPath,
+  pickOption,
+  signUpWithOrganization,
+  type Person,
+} from './support/app';
 import { newUser, runId } from './support/users';
 
 /**
  * Starred (GU-122, `.kiro/specs/ui-modernization/gu-122-recent-starred/`), as Jira's: star a project from its header, the
  * sidebar's ••• or the Projects page; starred projects come first in the sidebar; the Starred page lists them oldest
- * first and removes them; a project the person can no longer open, or that was deleted, leaves the list. Recent is PR 3's
- * part of this file.
+ * first and removes them; a project the person can no longer open, or that was deleted, leaves the list. Recent is the
+ * second part of this file.
  */
 const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Work' });
 const sidebarProjects = (page: Page) => sidebar(page).getByRole('link').filter({ hasNotText: /^(For you|Recent|Starred|View all projects.*)$/ });
@@ -136,6 +149,94 @@ test.describe.serial('Starred', () => {
     await page.goto(`${orgPath}/starred`);
     await expect(starredList(page).getByRole('link')).toHaveText([new RegExp(alpha)]);
     await expect(sidebar(page).getByRole('link', { name: beta })).toHaveCount(0);
+  });
+});
+
+/**
+ * Recent (GU-122), as Jira's, in this browser: opening issues fills the Recent page newest first, with when; quick search
+ * shows them before typing; Clear recent empties the page, the sidebar's recent projects and quick search's group.
+ */
+test.describe.serial('Recent', () => {
+  const organization = `Recent ${runId}`;
+  const alpha = `Alpha ${runId}`;
+  const zeta = `Zeta ${runId}`;
+  let person: Person;
+  let orgPath = '';
+  let zetaKey = '';
+
+  test.beforeAll(async ({ browser }) => {
+    person = await openBrowser(browser, newUser('RecentUser'));
+    await signUpWithOrganization(person, organization);
+    orgPath = await organizationPath(person.page, organization);
+    await createProject(person.page, organization, alpha);
+    // Zeta is opened last, so the recent order (Zeta, Alpha) is not the order of the names
+    zetaKey = (await createProject(person.page, organization, zeta)).split('/').pop()!;
+    for (const title of ['Login fails on Safari', 'Checkout page is slow']) {
+      await person.page.getByRole('main').getByRole('button', { name: 'Create issue' }).click();
+      const dialog = person.page.getByRole('dialog', { name: 'Create issue' });
+      await dialog.getByLabel('Title').fill(title);
+      await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+      await expect(dialog).toBeHidden();
+    }
+  });
+
+  test.afterAll(async () => {
+    await person?.context.close();
+  });
+
+  /** Opens an issue's page and waits for it to show. */
+  async function openIssue(page: Page, key: string, title: string): Promise<void> {
+    await page.goto(`${orgPath}/browse/${key}`);
+    await expect(page.getByRole('main').getByLabel('Title', { exact: true })).toHaveValue(title);
+  }
+
+  const recentRegion = (page: Page, name: 'Projects' | 'Issues') => page.getByRole('main').getByRole('region', { name });
+
+  test('Opening issues fills the Recent page, newest first, with when they were viewed', async () => {
+    const { page } = person;
+    await openIssue(page, `${zetaKey}-1`, 'Login fails on Safari');
+    await openIssue(page, `${zetaKey}-2`, 'Checkout page is slow');
+    await sidebar(page).getByRole('link', { name: 'Recent', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`${escape(orgPath)}/recent$`));
+    await expect(page.getByRole('heading', { name: 'Recent', exact: true })).toBeVisible();
+    const issues = recentRegion(page, 'Issues').getByRole('link');
+    await expect(issues).toHaveText([new RegExp(`${zetaKey}-2.*Checkout page is slow.*Viewed just now`), new RegExp(`${zetaKey}-1.*Login fails on Safari`)]);
+    await expect(recentRegion(page, 'Projects').getByRole('link').first()).toHaveText(new RegExp(zeta));
+
+    // A row opens the issue
+    await issues.first().click();
+    await expect(page).toHaveURL(new RegExp(`${escape(orgPath)}/browse/${zetaKey}-2$`));
+  });
+
+  test('Quick search shows the recent issues and projects before typing', async () => {
+    const { page } = person;
+    const panel = await openSearch(page);
+    const recent = panel.getByRole('group', { name: 'Recent' }).getByRole('option');
+    await expect(recent.first()).toHaveText(new RegExp(`${zetaKey}-2`));
+    await expect(panel.getByRole('group', { name: 'Recent' }).getByRole('option', { name: new RegExp(`${zetaKey}-1`) })).toBeVisible();
+    await expect(panel.getByRole('group', { name: 'Recent' }).getByRole('option', { name: new RegExp(alpha) })).toBeVisible();
+    await page.keyboard.press('Escape');
+  });
+
+  test('Clear recent empties the page, the sidebar and quick search', async () => {
+    const { page } = person;
+    await page.goto(`${orgPath}/recent`);
+    // Before: the sidebar's projects are the recent ones, Zeta first
+    await expect(sidebarProjects(page)).toHaveText([new RegExp(zeta), new RegExp(alpha)]);
+
+    await page.getByRole('button', { name: 'Clear recent' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Clear recent' });
+    await expect(dialog).toContainText('Clear your recent projects and issues in this browser?');
+    await dialog.getByRole('button', { name: 'Clear', exact: true }).click();
+
+    await expect(page.getByText('Projects and issues you open show here.')).toBeVisible();
+    await expect(recentRegion(page, 'Issues')).toHaveCount(0);
+    // The sidebar falls back to the organization's first projects, by name
+    await expect(sidebarProjects(page)).toHaveText([new RegExp(alpha), new RegExp(zeta)]);
+    const panel = await openSearch(page);
+    await expect(panel.getByRole('group', { name: 'Recent' })).toHaveCount(0);
+    await expect(panel.getByRole('group', { name: 'Pages' })).toBeVisible();
+    await page.keyboard.press('Escape');
   });
 });
 

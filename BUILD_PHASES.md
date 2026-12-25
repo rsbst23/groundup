@@ -1102,7 +1102,7 @@ Give Project Tracker a modern look and Jira's organization of things, and make t
 | GU-167 | Signed out and first run: Keycloak's sign-in in our theme, a small `/sign-in`, Create your organization, Profile and sessions | |
 | GU-168 | Pages: lists, the issue page, For you, Recent, Starred, dialogs and forms | |
 | GU-169 | Quick search: issues, projects and pages from the top bar (`/` and Ctrl K) | Done in three PRs: issues across projects without an assignee (API), the search panel with `/` and Ctrl K, issues and the Search results page |
-| GU-122 | Recent and Starred: the sidebar's pages and the star buttons | |
+| GU-122 | Recent and Starred: the sidebar's pages and the star buttons | Done in three PRs: project stars on the server (table, API), star buttons and the Starred page, Recent (projects and issues in the browser) and the Recent page |
 
 Order: GU-164, GU-165, GU-166, GU-169, GU-122, GU-167, GU-168.
 ### Success Criteria

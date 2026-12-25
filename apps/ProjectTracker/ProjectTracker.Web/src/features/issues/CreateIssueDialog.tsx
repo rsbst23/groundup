@@ -17,7 +17,7 @@ import { ErrorPanel } from '../../components/ErrorPanel';
 import { missingPermissionText, ProjectPermissionKeys } from '../access/permissions';
 import { useSession } from '../session/sessionQuery';
 import { projectsPageQueryOptions } from '../shell/projectsQuery';
-import { useRecentProjects } from '../shell/recentProjects';
+import { useRecentProjects } from '../recent/recentStore';
 import { useCanInProject } from '../shell/useProjectCan';
 import { AreaPicker } from '../areas/AreaPicker';
 import { AssigneePicker } from './AssigneePicker';

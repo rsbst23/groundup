@@ -1,7 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { Placeholder } from '../../components/Placeholder';
+import { RecentPage } from '../../features/recent/RecentPage';
 
-/** Recent (GU-117): the projects and issues the person opened lately; a placeholder until its story. */
+/** Recent (GU-117, GU-122): the projects and issues the person opened lately in this browser, as Jira's. */
 export const Route = createFileRoute('/$org/recent')({
-  component: () => <Placeholder title="Recent" story="GU-92" description="The projects and issues you opened lately, with the issues themselves." />,
+  component: function Recent() {
+    const { organization } = Route.useRouteContext();
+    return <RecentPage organization={organization} />;
+  },
 });

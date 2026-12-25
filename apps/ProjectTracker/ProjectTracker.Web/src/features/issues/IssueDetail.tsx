@@ -10,7 +10,7 @@ import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ApiError, fieldErrorsFor } from '../../api/errors';
 import { deleteIssue, updateIssue, type IssueDto } from '../../api/issues';
 import type { ResolvedScopeDto } from '../../api/types';
@@ -25,6 +25,8 @@ import { AssigneePicker } from './AssigneePicker';
 import { changesOf, DESCRIPTION_MAX, formOf, isChanged, ISSUE_FIELDS, TITLE_MAX, type IssueForm } from './issueForm';
 import { issuePriorityOptions, issueStatusOptions, issueTypeOptions, type IssueOption } from './issueLabels';
 import { issueQueryOptions, issuesKey } from './issuesQuery';
+import { forgetRecentIssue, recordRecentIssue } from '../recent/recentStore';
+import { useSession } from '../session/sessionQuery';
 import { iconSize } from '../../theme/tokens';
 
 interface IssueDetailProps {
@@ -39,12 +41,34 @@ interface IssueDetailProps {
 }
 
 /**
+ * Records the shown issue as recent (GU-122, Requirement 5.1), from the data the page already has: its id, key, title and
+ * project; one that answers 404 (deleted, or no longer open to the person) is forgotten.
+ */
+function useRecordRecentIssue(issueKey: string, issue: IssueDto | undefined, error: unknown, organizationId: string) {
+  const { me } = useSession();
+  const userId = me?.userId;
+  const gone = error instanceof ApiError && error.status === 404;
+  useEffect(() => {
+    if (userId && issue) {
+      recordRecentIssue(userId, organizationId, { id: issue.id, key: issue.key, title: issue.title, projectName: issue.projectName ?? '' });
+    }
+    // A new issue, or a change of its key or title, records it again
+  }, [userId, organizationId, issue?.id, issue?.key, issue?.title, issue?.projectName]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (userId && gone) {
+      forgetRecentIssue(userId, organizationId, { key: issueKey });
+    }
+  }, [userId, organizationId, gone, issueKey]);
+}
+
+/**
  * One issue (GU-92, R6.3): its key and title, the fields as one form with Save and Cancel (D12), who reported it and
  * when it changed (G1), and Delete. Used by the section beside the list and by the full page. Without
  * projects.issues.update the fields are disabled and say why; the API decides.
  */
 export function IssueDetail({ issueKey, project, organization, actions, onDeleted }: IssueDetailProps) {
   const issue = useQuery(issueQueryOptions(issueKey));
+  useRecordRecentIssue(issueKey, issue.data, issue.error, organization.scope.scopeId);
   if (issue.isError) {
     const gone = issue.error instanceof ApiError && issue.error.status === 404;
     return (

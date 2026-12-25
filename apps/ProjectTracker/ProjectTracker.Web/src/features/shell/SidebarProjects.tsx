@@ -18,12 +18,12 @@ import { iconSize } from '../../theme/tokens';
 import { ProjectPermissionKeys } from '../access/permissions';
 import { handlePlainClick } from '../scopes/scopeHref';
 import { useSession } from '../session/sessionQuery';
-import { sidebarProjects } from '../stars/sidebarProjects';
+import { SIDEBAR_PROJECTS, sidebarProjects } from '../stars/sidebarProjects';
 import { starErrorText, starredProjectsQueryOptions, useIsStarred, useToggleStar } from '../stars/starsQuery';
 import { CreateProjectDialog } from './CreateProjectDialog';
 import { scopeInitial } from './identity';
 import { projectQueryOptions, projectsPageQueryOptions } from './projectsQuery';
-import { forgetRecentProject, MAX_RECENT_PROJECTS, useRecentProjects } from './recentProjects';
+import { forgetRecentProject, useRecentProjects } from '../recent/recentStore';
 import { ScopeAvatar } from './ScopeAvatar';
 import { SidebarLink } from './Sidebar';
 import { useCanCreateProject } from './useCanCreateProject';
@@ -55,7 +55,7 @@ export function SidebarProjects({ organization, collapsed, onNavigate }: Sidebar
     (stars.data ?? []).map((s) => ({ id: s.projectId, key: s.key, name: s.name })),
     recent,
   );
-  const firstPage = useQuery(projectsPageQueryOptions(organization.scope.scopeId, 1, MAX_RECENT_PROJECTS, ''));
+  const firstPage = useQuery(projectsPageQueryOptions(organization.scope.scopeId, 1, SIDEBAR_PROJECTS, ''));
   const chain = [organization.scope, ...organization.chain];
   const allProjects = scopeHref(organization.scope, organization.chain, 'projects');
   const total = firstPage.data?.totalRecords ?? 0;
