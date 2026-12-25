@@ -30,22 +30,22 @@ Three PRs (Q12), not stacked: part 1 on `ui/gu-122-recent-starred` (with this sp
 
 ## Part 2: star buttons, the sidebar and the Starred page
 
-- [ ] 3. The web side of stars
-  - [ ] 3.1 `api/stars.ts`; `starsQuery.ts` (query by organization, the optimistic toggle, `useIsStarred`); Vitest for the
+- [x] 3. The web side of stars
+  - [x] 3.1 `api/stars.ts`; `starsQuery.ts` (query by organization, the optimistic toggle, `useIsStarred`); Vitest for the
         keys and the optimistic list (add at the end, remove, undo)
-  - [ ] 3.2 The `star` color (G5): `tokens.ts` both schemes, `theme.ts` types, `theme.test.ts` pairs
-  - [ ] 3.3 `StarButton` with its names, `aria-pressed`, tooltip and the error `Snackbar` (G3)
-  - [ ] 3.4 `sidebarProjects()` (design section 5) and its Vitest
-  - [ ] 3.5 `tsc`, `eslint`, Vitest green
+  - [x] 3.2 The `star` color (G5): `tokens.ts` both schemes, `theme.ts` types, `theme.test.ts` pairs
+  - [x] 3.3 `StarButton` with its names, `aria-pressed`, tooltip and the error `Snackbar` (G3)
+  - [x] 3.4 `sidebarProjects()` (design section 5) and its Vitest
+  - [x] 3.5 `tsc`, `eslint`, Vitest green
 
-- [ ] 4. The buttons in place, the Starred page, e2e
-  - [ ] 4.1 `ProjectHeader`: the star beside the name; `SidebarProjects`: Star project / Remove star first in Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢, the
+- [x] 4. The buttons in place, the Starred page, e2e
+  - [x] 4.1 `ProjectHeader`: the star beside the name; `SidebarProjects`: Star project / Remove star first in ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢, the
         small star on a starred row, the new order; `ProjectsPage`: the star on each row (G4); Delete project
         invalidates the stars
-  - [ ] 4.2 `StarredPage` and `routes/$org/starred.tsx` (design section 6)
-  - [ ] 4.3 `e2e/recent-starred.spec.ts` (PR 2 part, design section 10) and its helpers
-  - [ ] 4.4 `TESTING.md` (G7), `e2e/README.md`
-  - [ ] 4.5 All suites green; screenshots of the header star, the sidebar, the Projects page and the Starred page in both
+  - [x] 4.2 `StarredPage` and `routes/$org/starred.tsx` (design section 6)
+  - [x] 4.3 `e2e/recent-starred.spec.ts` (PR 2 part, design section 10) and its helpers
+  - [x] 4.4 `TESTING.md` (G7), `e2e/README.md`
+  - [x] 4.5 All suites green; screenshots of the header star, the sidebar, the Projects page and the Starred page in both
         schemes and on a phone
 
 ## Part 3: Recent

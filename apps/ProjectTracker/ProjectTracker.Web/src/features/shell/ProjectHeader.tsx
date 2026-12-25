@@ -22,6 +22,7 @@ import { useSession } from '../session/sessionQuery';
 import { DeleteProjectDialog } from './DeleteProjectDialog';
 import { scopeInitial } from './identity';
 import { recordRecentProject } from './recentProjects';
+import { StarButton } from '../stars/StarButton';
 import { ScopeAvatar } from './ScopeAvatar';
 import { useProjectCan } from './useProjectCan';
 
@@ -33,7 +34,7 @@ interface ProjectHeaderProps {
 /**
  * The top of every project page (GU-117, D6; GU-165 design §9), as Jira's: a breadcrumb (Projects › the project), the
  * project's avatar, name and key, its ••• (Project actions: Project settings for those who may change the project, as
- * the sidebar's ••• (D11), and Delete project; GU-166 design §7), and tabs for its views (Issues). No star until GU-122.
+ * the sidebar's ••• (D11), and Delete project; GU-166 design §7), and tabs for its views (Issues). The star beside the name (GU-122).
  */
 export function ProjectHeader({ project, organization }: ProjectHeaderProps) {
   const router = useRouter();
@@ -83,6 +84,11 @@ export function ProjectHeader({ project, organization }: ProjectHeaderProps) {
         <Typography variant="body2" color="text.secondary" aria-label="Project key">
           {project.scope.key}
         </Typography>
+        {/* GU-122: the star beside the name, as Jira's */}
+        <StarButton
+          organizationId={organization.scope.scopeId}
+          project={{ projectId: project.scope.scopeId, key: project.scope.key ?? '', name: project.scope.name }}
+        />
         <Tooltip title="Project actions">
           <IconButton size="small" aria-label="Project actions" onClick={(event) => setAnchor(event.currentTarget)}>
             <Ellipsis size={iconSize.inline} />

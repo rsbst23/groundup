@@ -1,5 +1,6 @@
 ﻿import Button from '@mui/material/Button';
 import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
 import Paper from '@mui/material/Paper';
@@ -15,6 +16,7 @@ import { ErrorPanel } from '../../components/ErrorPanel';
 import { PROJECT_LEVEL, scopeHref } from '../../routing/addresses';
 import { SEARCH_DEBOUNCE_MS, useDebouncedCallback } from '../list/debounce';
 import { handlePlainClick } from '../scopes/scopeHref';
+import { StarButton } from '../stars/StarButton';
 import { CreateProjectButton } from './CreateProjectButton';
 import { projectAccessLabel } from './projectAccessText';
 import { projectsKey } from './projectsQuery';
@@ -70,18 +72,31 @@ export function ProjectsPage({ organization, initialSearch = '' }: { organizatio
           {rows.map((project) => {
             const href = scopeHref({ levelKey: PROJECT_LEVEL, key: project.key }, chain, 'issues');
             return (
-              <ListItemButton
+              // GU-122: each row's star sits beside its link, so the link stays one link
+              <ListItem
                 key={project.id}
-                component="a"
-                disabled={href === null}
-                href={href ? router.buildLocation({ to: href }).publicHref : undefined}
-                onClick={(event: React.MouseEvent<HTMLElement>) => href && handlePlainClick(event, () => void router.navigate({ href }))}
+                disablePadding
+                secondaryAction={
+                  <StarButton
+                    organizationId={organization.scope.scopeId}
+                    project={{ projectId: project.id, key: project.key ?? '', name: project.name }}
+                    naming="named"
+                    size="inline"
+                  />
+                }
               >
-                <ListItemText
-                  primary={project.name}
-                  secondary={`${project.key ?? ''} · ${projectAccessLabel(project.accessLevel)}${project.description ? ` · ${project.description}` : ''}`}
-                />
-              </ListItemButton>
+                <ListItemButton
+                  component="a"
+                  disabled={href === null}
+                  href={href ? router.buildLocation({ to: href }).publicHref : undefined}
+                  onClick={(event: React.MouseEvent<HTMLElement>) => href && handlePlainClick(event, () => void router.navigate({ href }))}
+                >
+                  <ListItemText
+                    primary={project.name}
+                    secondary={`${project.key ?? ''} · ${projectAccessLabel(project.accessLevel)}${project.description ? ` · ${project.description}` : ''}`}
+                  />
+                </ListItemButton>
+              </ListItem>
             );
           })}
         </List>

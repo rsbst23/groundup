@@ -16,6 +16,7 @@ import { scopeHref } from '../../routing/addresses';
 import { resetResolvedAddresses } from '../scopes/resolveAddress';
 import { useSession } from '../session/sessionQuery';
 import { projectsKey } from './projectsQuery';
+import { starsKey } from '../stars/starsQuery';
 import { forgetRecentProject } from './recentProjects';
 
 interface DeleteProjectDialogProps {
@@ -50,6 +51,8 @@ export function DeleteProjectDialog({ project, organization, onClose }: DeletePr
       }
       await queryClient.invalidateQueries({ queryKey: projectsKey });
       await queryClient.invalidateQueries({ queryKey: ['scopes'] });
+      // GU-122: its stars went with it
+      await queryClient.invalidateQueries({ queryKey: starsKey });
       onClose();
     },
   });

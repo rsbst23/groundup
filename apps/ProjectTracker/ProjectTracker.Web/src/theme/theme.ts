@@ -23,10 +23,12 @@ declare module '@mui/material/styles' {
   interface Palette {
     border: { control: string };
     system: { soft: string; onSoft: string };
+    star: { main: string };
   }
   interface PaletteOptions {
     border?: { control: string };
     system?: { soft: string; onSoft: string };
+    star?: { main: string };
   }
   interface TypographyVariants {
     fontFamilyMono: string;

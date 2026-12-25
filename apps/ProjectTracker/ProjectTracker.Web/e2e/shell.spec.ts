@@ -125,7 +125,10 @@ test.describe('Shell: the sidebar', () => {
     const benRow = sidebarOf(ben.page).getByRole('link', { name: project });
     await expect(benRow).toBeVisible();
     await benRow.hover();
-    await expect(sidebarOf(ben.page).getByRole('button', { name: `Actions for ${project}` })).toHaveCount(0);
+    // GU-122: everyone's ••• has Star project, as Jira's; Project settings only for those who may change the project
+    await sidebarOf(ben.page).getByRole('button', { name: `Actions for ${project}` }).click();
+    await expect(ben.page.getByRole('menu', { name: `Actions for ${project}` }).getByRole('menuitem')).toHaveText(['Star project']);
+    await ben.page.keyboard.press('Escape');
     await dana.context.close();
     await ben.context.close();
   });
