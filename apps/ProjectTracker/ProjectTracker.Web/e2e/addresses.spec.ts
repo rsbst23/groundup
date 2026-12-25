@@ -9,6 +9,7 @@ import {
   createProject,
   escape,
   goHome,
+  landed,
   openArea,
   openBrowser,
   organizationPath,
@@ -114,11 +115,9 @@ test.describe.serial('Part 11: addresses and the shell', () => {
       await ensureHostOrganization(host);
       const hostProject = await createHostProject(page);
 
-      // The same project on the organization's own host: a new cookie, so a sign-in (silent at Keycloak)
+      // The same project on the organization's own host: a new cookie, so straight to the sign-in (GU-167), silent at
+      // Keycloak: it still has the session from the shared host, so back on the page without a form
       await page.goto(`${hostOrigin}${hostProject.replace(`/${hostSlug}`, '')}/issues`);
-      await expect(page.getByRole('heading', { name: 'Sign in to open this page' })).toBeVisible();
-      await page.getByRole('main').getByRole('button', { name: 'Sign in', exact: true }).click();
-      // Keycloak still has the session from the shared host: back on the page without a form
       await expectWhere(page, { organization: hostOrganization });
       await expect(page).toHaveURL(new RegExp(`^${escape(hostOrigin)}/projects/[A-Z][A-Z0-9]+/issues$`));
       // Where am I works there too: the Issues tab and the project's sidebar link are the current ones
@@ -158,8 +157,8 @@ test.describe.serial('Part 11: addresses and the shell', () => {
     const admin = await openBrowser(browser, sam);
     try {
       const { page } = admin;
+      // Signed out, straight to a System Admin's sign-in (GU-167)
       await page.goto(`${hostOrigin}/system/admin/members`);
-      await page.getByRole('button', { name: 'Sign in as a System Admin' }).click();
       await signInOnKeycloak(page, sam);
       await expect(page).toHaveURL(new RegExp(`^${escape(hostOrigin)}/system/admin/members`));
       await expect(page.getByRole('heading', { name: 'System members' })).toBeVisible();
@@ -196,13 +195,14 @@ test.describe.serial('Part 11: addresses and the shell', () => {
 async function ensureHostOrganization(host: Person): Promise<void> {
   await ensureKeycloakUser(host.user);
   const { page } = host;
-  await page.goto('/session');
+  await page.goto('/sign-in');
   const signedIn = await page.request.get('/auth/me').then((r) => r.ok());
   if (!signedIn) {
     await page.getByRole('button', { name: 'Sign in and ask for my password' }).click();
     await signInOnKeycloak(page, host.user);
-    await expect(page).toHaveURL(/\/session$/);
+    await landed(page);
   }
+  await page.goto('/session');
   const tenants = (await (await page.request.get('/auth/me/tenants')).json()) as { slug: string }[];
   if (!tenants.some((t) => t.slug === hostSlug)) {
     if (tenants.length === 0) {

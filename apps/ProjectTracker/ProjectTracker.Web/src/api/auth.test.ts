@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createOrganization, leaveTenant, login, logout, refreshSession, setTenant, signup } from './auth';
+import { createOrganization, leaveTenant, login, logout, refreshSession, setTenant } from './auth';
 import { clearCsrfToken } from './csrf';
 import { clearInspector } from './inspector';
 import { emptyResponse, jsonResponse, mockFetch } from './testing';
@@ -33,23 +33,6 @@ describe('auth endpoints', () => {
     clearCsrfToken();
     await expect(login({ returnUrl: '/session', forceLogin: true })).resolves.toEqual({ redirectUrl: 'https://kc/auth?b=2' });
     expect(call(mock, '/auth/login?forceLogin=true&returnUrl=%2Fsession').method).toBe('POST');
-  });
-
-  it('signup sends the organization name, or an empty body for a simple sign-up', async () => {
-    const mock = mockFetch({
-      // Signed out, no token is kept, so each unsafe call asks again
-      '/auth/csrf': [signedOutCsrf, signedOutCsrf],
-      '/auth/signup?returnUrl=%2Fsession': [
-        () => jsonResponse(200, { redirectUrl: 'https://kc/one' }),
-        () => jsonResponse(200, { redirectUrl: 'https://kc/two' }),
-      ],
-    });
-
-    await signup({ returnUrl: '/session', organizationName: 'Acme' });
-    await signup({ returnUrl: '/session' });
-
-    const bodies = mock.mock.calls.filter((c) => String(c[0]).startsWith('/auth/signup')).map((c) => (c[1] as RequestInit).body);
-    expect(bodies).toEqual(['{"organizationName":"Acme"}', '{}']);
   });
 
   it('setTenant posts the tenant id', async () => {

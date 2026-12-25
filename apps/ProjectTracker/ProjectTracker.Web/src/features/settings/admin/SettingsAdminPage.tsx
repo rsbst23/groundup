@@ -12,7 +12,7 @@ import type { DefinitionsListView } from '../../../api/settingsAdmin';
 import { AdminLink } from '../../../routing/adminLinks';
 import { useAdminNavigate, usePageSearch } from '../../../routing/adminPaths';
 import { useScopeLevels } from '../../scopes/useScopeLevels';
-import { SignedOutPanel } from '../../session/components/SignedOutPanel';
+import { SignInPrompt } from '../../signIn/SignInPrompt';
 import { useSession } from '../../session/sessionQuery';
 import { DefinitionsTab } from './DefinitionsTab';
 import { GroupsTab } from './GroupsTab';
@@ -30,7 +30,7 @@ export function SettingsAdminPage() {
     return null;
   }
   if (!me) {
-    return <SignedOutPanel />;
+    return <SignInPrompt />;
   }
   if (!me.isSystemAdmin) {
     return (

@@ -16,27 +16,40 @@ export async function openBrowser(browser: Browser, user: TestUser): Promise<Per
 }
 
 /**
- * Signs up on the Session page, founding `organization`; ends signed in, on the organization's For
- * you page. The Keycloak account is created first (verified), and the person signs in on Keycloak's
- * login form.
+ * A new person founding `organization`; ends signed in, on the organization's For you page. The Keycloak account is
+ * created first (verified), the person signs in on Keycloak's form, and with no organization yet the root opens the
+ * Session page, where the organization is created (GU-167 part 3 moves this to /welcome).
  */
 export async function signUpWithOrganization(person: Person, organization: string): Promise<void> {
   const { page } = person;
   await ensureKeycloakUser(person.user);
-  await page.goto('/session');
-  await page.getByLabel('Organization name').fill(organization);
-  await page.getByRole('button', { name: 'Sign up and create it' }).click();
+  await page.goto('/sign-in');
+  await page.getByRole('button', { name: 'Sign in and ask for my password' }).click();
   await signInOnKeycloak(page, person.user);
   await landed(page);
+  // Someone in other organizations already is asked to choose one: the new organization is chosen below instead
+  const picker = page.getByRole('dialog', { name: 'Choose an organization' });
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Account', exact: true }).or(picker).first()).toBeVisible();
+  if (await picker.isVisible()) {
+    await picker.getByRole('button', { name: 'Not now' }).click();
+    await expect(picker).toBeHidden();
+  }
+  await page.goto('/session');
+  await page.getByLabel('Name', { exact: true }).fill(organization);
+  await page.getByRole('main').getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page.getByText(`Created ${organization}`)).toBeVisible();
+  // It becomes the session's organization, as the sign-up's did
+  await page.getByRole('button', { name: 'Switch to it' }).click();
+  await expectWhere(page, { organization });
   await goHome(page);
   await expectWhere(page, { organization });
 }
 
-/** Signs in from the Session page with the password asked for (an existing account). */
+/** Signs in from the sign-in page with the password asked for (an existing account). */
 export async function signIn(person: Person): Promise<void> {
   const { page } = person;
   await ensureKeycloakUser(person.user);
-  await page.goto('/session');
+  await page.goto('/sign-in');
   await page.getByRole('button', { name: 'Sign in and ask for my password' }).click();
   await signInOnKeycloak(page, person.user);
   await landed(page);
@@ -44,13 +57,15 @@ export async function signIn(person: Person): Promise<void> {
 }
 
 /**
- * Waits for the Session page to finish the sign-in's outcome (it clears the address with its own
- * navigation), so a click right after is not undone by it.
+ * Waits for the sign-in page to finish the sign-in's outcome and go on (GU-167): the tab is back in the app, past the
+ * sign-in page and the root, so a click right after is not undone by their navigation.
  */
-async function landed(page: Page): Promise<void> {
-  await expect(page).toHaveURL(/\/session$/);
+export async function landed(page: Page): Promise<void> {
+  await page.waitForURL((url) => {
+    const path = url.pathname;
+    return !path.startsWith('/realms/') && !path.startsWith('/auth/') && path !== '/sign-in' && path !== '/';
+  });
 }
-
 /** The root, which opens the session's organization (its For you page, GU-117). */
 export async function goHome(page: Page): Promise<void> {
   await page.goto('/');

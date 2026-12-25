@@ -16,7 +16,7 @@ import { devNoticesQueryOptions } from '../events/eventsQuery';
 import { ApiError } from '../../api/errors';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { formatDateTime } from '../common/dates';
-import { SignedOutPanel } from '../session/components/SignedOutPanel';
+import { SignInPrompt } from '../signIn/SignInPrompt';
 import { useSession } from '../session/sessionQuery';
 import { iconSize } from '../../theme/tokens';
 
@@ -38,7 +38,7 @@ export function MailboxPage() {
     return null;
   }
   if (!me) {
-    return <SignedOutPanel />;
+    return <SignInPrompt />;
   }
 
   const notDevelopment = emails.error instanceof ApiError && emails.error.status === 404;

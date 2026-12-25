@@ -69,7 +69,7 @@ Every part starts with a **Prerequisites** block: the least state it needs and t
 | Recipe | What you get | Steps |
 |---|---|---|
 | **S0** The stack | Postgres, Keycloak and Mailpit running, the setup wizard done (Sam, `robertsbeck1979+admin@gmail.com` / `Admin123!Admin`, a System Admin), the API on http://localhost:5000 and the web app on http://localhost:5173 | Before You Start, steps 1 to 3 (a reset only if you want an empty database). **Check:** http://localhost:5000/health answers HTTP 200 and http://localhost:5173 opens. |
-| **S1** A founder with an organization `{Org}` | A person who is Tenant Admin of a new organization, in it | Signed out, open **Session** (http://localhost:5173/session), type `{Org}` in **Organization name**, **Sign up and create it**, and register a new account at Keycloak (first name the person's name, last name `User`). **Check:** the switcher shows `{Org}`. |
+| **S1** A founder with an organization `{Org}` | A person who is Tenant Admin of a new organization, in it | Signed out, open http://localhost:5173: Keycloak's sign-in opens. **Create an account** and register (first name the person's name, last name `User`). On the Session page, **Create an organization** `{Org}`, then **Switch to it**. **Check:** the switcher shows `{Org}`. |
 | **S2** A plain member of `{Org}` | A second person in `{Org}` with the role `Member` and no other rights | As the founder: gear › **Roles** › **New role** `Member`, **People in {Org}**, **Create** (skip if it exists). Gear › **Join links** › **Create link**, role **Member**, **Copy**, **Done**. Account menu › **Sign out**, open the link, **Join**, and register a new account (first name the person's name, last name `User`). **Check:** "You joined {Org}". Sign out and back in as the founder when the part goes on as them. (A join link needs no Mailbox; Parts 5 and 13 use invitations because they test them.) |
 | **S3** A project `{Name}` with key `{KEY}` | A Private project in `{Org}` whose Project Admin is the founder | As the founder: sidebar › **Create project**, **Project name** `{Name}`, **Key** `{KEY}` (or the suggestion when the part does not name one), **Create**. **Check:** the address ends `/projects/{KEY}/issues`. |
 | **S4** A member in a project | The S2 member listed on the project's **Members** page with a role there | As the founder, in the project: **Project settings** › **Members** › **Add members**, tick the member, pick the role the part names (or any), **Add 1 person**. |
@@ -83,7 +83,7 @@ Every part starts with a **Prerequisites** block: the least state it needs and t
 - **Personal settings:** one page, **Profile** (the Session page, `/session`): your name and email, this tab's scope and your **Default scope** with **Make this my default**; below it your organizations, **Create an organization** and the sign-out buttons.
 - **Organization settings:** a settings area, as Jira's. Its menu takes the sidebar's place, with **Back to {organization}** at the top and the pages in groups: **Organization** (**Sign-in** in an enterprise organization, **Projects**), **People** (**Members**, **Invitations**, **Join links** in a standard organization, **Access** in a child organization), **Access control** (**Roles**, **Policies**), **Configuration** (**Settings**), **Activity** (**Audit log**, **Events**). Only the pages you may open are listed; a page opened by its address that you may not open says which permission it needs.
 - **Search** (GU-169, as Jira's): the box in the top bar (an icon below about 1100px), or `/` (outside a field) or Ctrl K (Cmd K on a Mac, from anywhere). Before you type it shows your **Recent** projects and **Pages** (For you, Projects). Typing finds **Issues** in every project you may open (by key in any case, `WEB-12`, by a number alone, `12`, or by title; the project's current key only), **Projects** (by name or key) and **Pages** you may open (for example `members`, `audit`; a page you may not open is not found). Each group shows 5, then **View all issues** or **View all projects**. Up and Down, Home and End move through the rows (they wrap), **Enter** opens the highlighted row, **Escape** closes. Enter with nothing found, and View all issues, open the project's issues with your text inside a project, else the **Search results** page (`/{org}/search?q=`): the matching issues in a list you can sort and page. Not on System pages. The Projects page also takes `?q=` (the text starts in its search).
-- **Account menu** (your initials): who is signed in, **Profile and sessions** (the Session page), **Theme** (Light, Dark, System), **Sign out** (this app and Keycloak). Signed out, the top bar shows **Sign in** instead.
+- **Account menu** (your initials): who is signed in, **Profile and sessions** (the Session page), **Theme** (Light, Dark, System), **Sign out** (this app and Keycloak; then "You are signed out.").
 - **Sidebar:** work in the organization: **For you**, **Recent** and **Starred**, and **Projects**: your starred projects first (a small star), then the ones you opened last, 5 in all, **+** (create a project), **•••** (**View all projects**), and a **•••** on each project with **Star project** / **Remove star**, and **Project settings** for those who may change it.
 - **Stars** (GU-122, as Jira's): a star button beside a project's name in its header (**Star project** / **Remove star**), on each row of the Projects page (**Star {project}**), and in the sidebar's **•••**. Stars are kept on the server, per person and organization, up to 100. The **Starred** page lists them oldest first, each with **Remove star from {project}**. A project you can no longer open, or that was deleted, leaves the list.
 - **Recent** (GU-122, as Jira's): the projects and issues you opened lately, kept in this browser (per person and organization), newest first, 20 of each, with **Viewed {time ago}**. Opening an issue's page or its side panel puts it first. **Clear recent** (after a confirmation) empties it, the sidebar's recent projects and quick search's **Recent** group. Something you can no longer open leaves the list.
@@ -181,7 +181,7 @@ docker compose -p groundup down -v
 
 ## Part 2: Returning to the App After Sign-In (GU-87)
 
-A sign-in comes back to the page it started from. Behind the scenes the app sends `returnUrl=/session?next=<page>`, the callback redirects to the Session page with the outcome, and the Session page continues to `next`.
+A sign-in comes back to the page it started from. Behind the scenes the app sends `returnUrl=/sign-in?next=<page>`, the callback redirects to the sign-in page with the outcome, and the sign-in page continues to `next` (GU-167). Signed out, a page that needs a session goes straight to Keycloak's sign-in, as Jira does; the app's own sign-in page shows only after a sign-out or a sign-in that did not complete.
 
 **Prerequisites**
 - **Setup:** S0, and S1 (a person with exactly **one** organization; the steps use the slug `my-test-org`, so name it `My Test Org` or use your slug).
@@ -191,22 +191,22 @@ A sign-in comes back to the page it started from. Behind the scenes the app send
 
 ### 2.1 Back on the page you started from
 1. Account menu › **Sign out** (it signs out everywhere, so Keycloak asks for the password).
-2. Open your organization's Members with a sort in the address: `/my-test-org/admin/members?sort=email` (your organization's slug instead of `my-test-org`). **Expected:** "Sign in to open this page".
-3. Click **Sign in** and sign in.
-4. **Expected:** you land on `/my-test-org/admin/members?sort=email`, sorted by email, signed in. In the browser history there is no extra entry for the Session page (Back goes to the page before Members).
+2. **Expected:** "You are signed out." on a small page of its own (no top bar), with **Sign in**, **Sign in with a different account** and **Sign in and ask for my password**. Wait a few seconds: it stays there (a sign-out never signs straight back in).
+3. Open your organization's Members with a sort in the address: `/my-test-org/admin/members?sort=email` (your organization's slug instead of `my-test-org`). **Expected:** Keycloak's sign-in at once, in Project Tracker's look. Sign in.
+4. **Expected:** you land on `/my-test-org/admin/members?sort=email`, sorted by email, signed in. In the browser history there is no extra entry for the sign-in page (Back goes to the page before Members).
 
 ### 2.2 A return URL that is not a path on this site
 The app never builds one, so check the API directly: in Swagger on port 5173, run `POST /auth/login` with **returnUrl** `https://example.com`.
 **Expected:** `400` with `"errorCode": "INVALID_RETURN_URL"`. `//example.com` and `/auth/callback` are refused the same way.
 
 ### 2.3 An error comes back to the app too
-1. In Swagger on port 5173, run `POST /auth/login` with **returnUrl** `/session` and copy `redirectUrl`.
+1. In Swagger on port 5173, run `POST /auth/login` with **returnUrl** `/sign-in` and copy `redirectUrl`.
 2. Run `POST /auth/login` again the same way. That starts a second sign-in, and the browser now holds the second one's state cookie instead of the first's.
-3. Open the **first** `redirectUrl` in a new tab and sign in. **Expected:** the Session page with "The sign-in did not complete: CSRF_STATE_MISMATCH", an explanation and **Sign in again**: the browser that finishes a sign-in must be the one that started it. Close the tab.
+3. Open the **first** `redirectUrl` in a new tab and sign in. **Expected:** the sign-in page with "The sign-in did not complete: CSRF_STATE_MISMATCH", an explanation, **Sign in** and **Try a different account**, and it does not go to Keycloak by itself: the browser that finishes a sign-in must be the one that started it. Close the tab.
 
 ### 2.4 Crafted values are ignored
-1. Open http://localhost:5173/session?result=hacked&error=%3Cb%3Ehi%3C%2Fb%3E&next=https%3A%2F%2Fexample.com.
-2. **Expected:** no message, and you are not sent anywhere. Values that do not match the known forms are dropped.
+1. Signed out, open http://localhost:5173/sign-in?result=hacked&error=%3Cb%3Ehi%3C%2Fb%3E&next=https%3A%2F%2Fexample.com.
+2. **Expected:** "You are signed out." and no other message, and you are not sent anywhere. Values that do not match the known forms are dropped.
 
 ---
 
@@ -220,8 +220,9 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 - **Starting mid-part:** 3.1 to 3.9 build on each other; run them in order. 3.10 alone needs only S1 (any founder, signed in with a password).
 
 **Where things are:**
-- **Session page:** sign-in and sign-up when signed out; **Profile**, your organizations (**Switch**, **Leave**), **Create an organization**, and the two sign-out buttons when signed in.
-- **Top bar:** **Sign in** when signed out; the account menu's **Sign out** (everywhere: the app and Keycloak) and **Session** when signed in.
+- **Signing in (GU-167):** signed out, http://localhost:5173 goes straight to Keycloak's sign-in, in Project Tracker's look; a new account is made there with **Create an account** (Keycloak's Register page). The app's sign-in page (`/sign-in`) shows "You are signed out." after a sign-out, with **Sign in**, **Sign in with a different account** and **Sign in and ask for my password**.
+- **Session page:** **Profile**, your organizations (**Switch**, **Leave**), **Create an organization**, and the two sign-out buttons. A signed-in person with no organization lands here.
+- **Top bar:** the account menu's **Sign out** (everywhere: the app and Keycloak) and **Profile and sessions**.
 - **Session details** (developer tools › **Session**, GU-166): your user id, the current organization, roles, the token's times and countdown, and **Refresh token**. The top bar shows the organization the tab is in; the organization switcher lists the others.
 - **Organization picker:** a dialog that opens on its own after a sign-in that needs a choice.
 
@@ -239,18 +240,19 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 | 3.10 | Forced sign-in and the session times | Alice, in My Test Org |
 
 ### 3.1 Alice signs up and creates an organization
-1. Signed out, open **Session**. Type `My Test Org` in **Organization name** and click **Sign up and create it**.
-2. Keycloak opens its **registration** form. Register `robertsbeck1979+alice@gmail.com` / `Test123!`, first name `Alice`, last name `User`.
-3. **Expected:** the Session page says "Signed in". Session details: email `robertsbeck1979+alice@gmail.com`, current tenant **My Test Org**, role **TenantAdmin**. **Your organizations** lists My Test Org as current.
+1. Signed out, open http://localhost:5173. **Expected:** Keycloak's **Sign in** page. Click **Create an account**.
+2. Register `robertsbeck1979+alice@gmail.com` / `Test123!`, first name `Alice`, last name `User` (verify the email if Keycloak asks).
+3. **Expected:** the Session page (no organization yet). **Create an organization**: `My Test Org`, then **Switch to it**.
+4. **Expected:** My Test Org's **For you**. Session details: email `robertsbeck1979+alice@gmail.com`, current tenant **My Test Org**, role **TenantAdmin**. On **Session**, **Your organizations** lists My Test Org as current.
 
 ### 3.2 Alice logs in (one membership)
-1. Account menu › **Sign out**, then open `/my-test-org/admin/members` and click **Sign in**. Sign in as Alice.
+1. Account menu › **Sign out**, then open `/my-test-org/admin/members`. Keycloak asks at once: sign in as Alice.
 2. **Expected:** you land back on **Members** of My Test Org (top bar), with no picker.
 
 ### 3.3 Second organization and the picker
 1. On **Session**, **Create an organization**: `Second Org`. **Expected:** "Created Second Org (second-org)" with **Switch to it**; Session details still show **My Test Org** (creating does not move you). Your organizations: two, My Test Org current.
 2. Refusals: an empty name cannot be submitted; a name over 200 characters shows "At most 200 characters".
-3. Account menu › **Sign out**. Open `/my-test-org/admin/members`, click **Sign in**, sign in as Alice.
+3. Account menu › **Sign out**. Open `/my-test-org/admin/members` and sign in as Alice at Keycloak.
 4. **Expected:** you land on **Members** with the **Choose an organization** dialog open, listing both, **neither marked current** (the session has no current organization yet; the dialog marks the token's own organization, not the one the address names). Behind it the members of My Test Org: the address names the organization.
 5. Click **Not now**. **Expected:** the dialog closes. Account menu › **Profile and sessions**: no current organization. (**Diagnostics** › **Call a tenant endpoint** gives `403 PERMISSION_REQUIRED` for `auth.members.read` now: without an organization you hold no permissions.)
 6. On **Session**, **Switch** to **My Test Org**. **Expected:** the tab goes to My Test Org's **For you** page (switching takes you to the organization). Open **Session** again: Session details show My Test Org and TenantAdmin. **Diagnostics** › **Call a tenant endpoint** succeeds.
@@ -263,8 +265,8 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 ### 3.5 Simple sign-up through the default tenant (Bob)
 1. ⏸ **Ask the person:** set the default tenant to `my-test-org` (the API guide's Recipe 3) and restart the app (Shift+F5, F5).
 2. Account menu › **Sign out** (Alice's Keycloak session must end, or Keycloak refuses to register someone else).
-3. On **Session**, click **Sign up without an organization**. Register `robertsbeck1979+bob@gmail.com` / `Test123!`, first name `Bob`, last name `User`.
-4. **Expected:** "Signed in"; current tenant **My Test Org**; **no roles**; one organization, standard, current.
+3. On "You are signed out.", **Sign in**, then Keycloak's **Create an account**. Register `robertsbeck1979+bob@gmail.com` / `Test123!`, first name `Bob`, last name `User`.
+4. **Expected:** signed in; current tenant **My Test Org**; **no roles**; one organization, standard, current.
 
 ### 3.6 A member leaves (Bob)
 1. On **Session**, **Leave** on **My Test Org**, and confirm.
@@ -279,7 +281,7 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 1. On **Session**, **Leave** My Test Org.
 2. ⏸ **Ask the person:** clear the default tenant (Recipe 3 with `''`) and restart the app.
 3. Account menu › **Sign out**, then **Sign in** as Bob.
-4. **Expected:** the Session page says "Signed in. You do not belong to any organization yet; create one below." (with no organizations you stay on the Session page, whatever page you started from). No current tenant, no roles, no organizations.
+4. **Expected:** the Session page (with no organizations you land there, whatever page you started from). No current tenant, no roles, no organizations.
 
 ### 3.9 Creating an organization from a tenantless session (Bob)
 1. **Create an organization**: `Tenantless Org`. **Expected:** "Created Tenantless Org"; Session details still show no current tenant.
@@ -962,7 +964,7 @@ An enterprise organization is for a company that manages its own accounts in its
 **Prerequisites**
 - **Setup:** S0, and:
   - **`corp-idp`:** http://localhost:8080/realms/corp-idp answers with a small JSON document. If it says "Realm does not exist": ⏸ ask the person to run, from `apps/ProjectTracker`, `docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d keycloak`, wait a minute, and check again.
-  - **Olive:** on http://localhost:5173/session, **Sign in and ask for my password** as Olive. If Keycloak says "Invalid username or password": ⏸ ask the person to run `.\scripts\dev-setup.ps1` (it creates Olive with a verified email), then try again. Stay signed in as Olive.
+  - **Olive:** on http://localhost:5173/sign-in, **Sign in and ask for my password** as Olive. If Keycloak says "Invalid username or password": ⏸ ask the person to run `.\scripts\dev-setup.ps1` (it creates Olive with a verified email), then try again. Stay signed in as Olive.
   - **Self-service:** signed in as Olive, the Session page has a panel **Create an enterprise organization**. If it does not, the deployment lets only System Admins create them: sign in as Sam, gear › **System administration** › **Settings**, search `enterprise`, set **Who May Create Enterprise Organizations** at System to `verified-users`, sign out, and sign in as Olive again.
 - **Data:** none. **A new name each run:** the organization is `Acme ` followed by the current local date and time as `MMddHHmm` (on December 20 at 15:30, `Acme 12201530`); its suggested slug is `acme-12201530` and its address `http://acme-12201530.localhost:5173`. Below, `{Acme}`, `{slug}` and `{host}` stand for these. If **Create** says "An organization already uses this slug.", wait a minute and use the new time.
 - **Starting mid-part:** the steps are one story; each needs the ones before it. When a run stops halfway, start again at 16.1 with a new name: the half-finished organization stays (see What it leaves behind).
@@ -1003,7 +1005,7 @@ An enterprise organization is for a company that manages its own accounts in its
 2. **Sign in**. **Expected:** straight to Corp's page (**Corp (dev identity provider)**, "Sign in to your account"), not the organization's: Ada named Corp as the company sign-in.
 3. Username `ana`, password `Corp123!Corp`, **Sign In**. **Expected:** back on `{host}`, signed in as Ana Employee (`robertsbeck1979+corp-ana@gmail.com`) in `{Acme}`, with the role **Member**: nobody registered or invited her; Keycloak made her account from Corp's, and the app made her a member with the default role.
 4. Open `{host}/projects/OFFI/issues`, **Create issue**, **Title** `Printer on floor 3 jams`, **Create**. **Expected:** the issue in the list.
-5. Account menu › **Sign out**. **Expected:** signed out; **Sign in** now shows Corp's form empty again (her Corp session ended too). Go back to `{host}/session`.
+5. Account menu › **Sign out**. **Expected:** "You are signed out."; **Sign in** now shows Corp's form empty again (her Corp session ended too). Go back to `{host}/sign-in`.
 
 ### 16.6 Invited people only
 1. **Sign in with a password account**. **Expected:** the organization's own sign-in page (title `{Acme}`), not Corp's. Sign in as Ada: `robertsbeck1979+acme-admin@gmail.com` / `Corp123!Corp`. This is the way back for an admin when the company's sign-in is misconfigured or down.
@@ -1011,8 +1013,8 @@ An enterprise organization is for a company that manages its own accounts in its
 3. Gear › **Invitations** › **Invite**: **Emails** `robertsbeck1979+corp-ben@gmail.com` and, on a second line, `robertsbeck1979+corp-guest@gmail.com`; **Role** `Member (default for new members)`; **Send 2 invitations**. **Expected:** "All 2 invitations were sent.", a note to copy each link now, both rows **Invited**, each with its link. Copy Ben's (**Link for robertsbeck1979+corp-ben@gmail.com** › **Copy link**). **Done**.
 4. Account menu › **Sign out**.
 5. Open Ben's link with its address changed to the shared one: replace `{slug}.localhost:5173` with `localhost:5173` (`http://localhost:5173/invite/…`). **Expected:** the page moves by itself to `{host}/invite/…` and shows "Join **{Acme}** as **Member**.": an enterprise organization's invitation is accepted only on its own address.
-6. **Accept invitation**. **Expected:** Corp's sign-in. Username `ben`, **Sign In**. **Expected:** "You joined {Acme}.". Account menu › **Sign out**, and go to `{host}/session`.
-7. **Sign in** as `leo` (not invited). **Expected:** "The sign-in did not complete: INVITATION_REQUIRED", "This organization lets in invited people only. Ask one of its administrators to invite you.", and **Sign out**. **Sign out**. **Expected:** Keycloak's **Logging out**, "Do you want to log out?": **Logout**. **Expected:** back on `{host}/session`, signed out.
+6. **Accept invitation**. **Expected:** Corp's sign-in. Username `ben`, **Sign In**. **Expected:** "You joined {Acme}.". Account menu › **Sign out** ("You are signed out.").
+7. **Sign in** as `leo` (not invited). **Expected:** "The sign-in did not complete: INVITATION_REQUIRED", "This organization lets in invited people only. Ask one of its administrators to invite you.", and **Sign out**. **Sign out**. **Expected:** Keycloak's **Logging out**, "Do you want to log out?": **Logout**. **Expected:** back on `{host}`: "You are signed out."
 
 ### 16.7 A removed member
 1. **Sign in with a password account** as Ada. **Project Tracker** (top left), then gear › **Members**. **Expected:** Ada Admin (you) **Active** Tenant Admin · Invitation; Ana Employee **Active** Member · Default role; Ben Employee **Active** Member · Invitation; `robertsbeck1979+corp-guest@gmail.com` **Pending** Member · Invitation.
@@ -1027,7 +1029,7 @@ An enterprise organization is for a company that manages its own accounts in its
 
 ### 16.9 Leo leaves the company
 1. In the Keycloak console as the admin (http://localhost:8080/admin/master/console), the realm list › **Corp (dev identity provider)** › **Users** › `leo`: switch **Enabled** off. **Expected:** "Disable user?": **Disable**.
-2. On `{host}/session`, **Sign in** as `leo`. **Expected:** Corp's page says "Account is disabled, contact your administrator." and stays on Corp: someone the company removes cannot sign in. (Someone already signed in keeps the app's session until `auth.session.absolute-lifetime-minutes` runs out; removing their membership, as in 16.7, ends it at once.)
+2. Signed out, open `{host}`: Corp's sign-in opens at once (an enterprise organization's own address goes to its company sign-in, GU-167). Sign in as `leo`. **Expected:** Corp's page says "Account is disabled, contact your administrator." and stays on Corp: someone the company removes cannot sign in. (Someone already signed in keeps the app's session until `auth.session.absolute-lifetime-minutes` runs out; removing their membership, as in 16.7, ends it at once.)
 3. Put Leo back for the next run: in the console, `leo` › switch **Enabled** on.
 
 ### 16.10 Sam's way, and refusals
@@ -1054,9 +1056,9 @@ The API proves to Keycloak that it is the API by signing a short message with a 
 3. http://localhost:5000/health. **Expected:** `Healthy`.
 
 ### 17.2 A sign-in goes through PAR
-1. Account menu › **Sign out**. On **Session**, **Sign in and ask for my password**. When Keycloak's sign-in page opens, look at the address. **Expected:** only `client_id=project-tracker-app` and `request_uri=urn:ietf:params:oauth:request_uri:…`; no `state`, `redirect_uri` or `code_challenge`. Copy the whole address, then sign in as Sam. **Expected:** signed in as usual.
+1. Account menu › **Sign out**. On "You are signed out.", **Sign in and ask for my password**. When Keycloak's sign-in page opens, look at the address. **Expected:** only `client_id=project-tracker-app` and `request_uri=urn:ietf:params:oauth:request_uri:…`; no `state`, `redirect_uri` or `code_challenge`. Copy the whole address, then sign in as Sam. **Expected:** signed in as usual.
 2. Open the copied address in a new tab. **Expected:** Keycloak refuses it with an error page instead of signing you in: a `request_uri` works once. Close the tab.
-3. Account menu › **Sign out**. On **Session**, type `Key Test Org` in **Organization name**, **Sign up and create it**. **Expected:** Keycloak opens its **registration** form (the one case where the address also says `prompt=create`, because Keycloak ignores it when pushed). Do not register: open http://localhost:5173/session and sign in as Sam again.
+3. Account menu › **Sign out**. **Sign in**, then Keycloak's **Create an account**. **Expected:** Keycloak's **Create an account** form, still through PAR (GU-167: the app has no sign-up of its own; Keycloak's Register page is reached from its sign-in page). Do not register: **« Back to sign in** and sign in as Sam again.
 
 ### 17.3 Rotate now
 1. As Sam, gear › **System administration** › **Sign-in keys**, **Rotate now**. **Expected:** a dialog explaining that the old key stays published for a few minutes. **Rotate now**. **Expected:** "Key {new id} is Active."; the old key **Retiring**, "No longer signs; still published for sign-ins in flight, then removed."
@@ -1216,7 +1218,7 @@ The integration tests cover the rest of the story (Dana, Sam, Carl and Ann over 
 | Problem | Solution |
 |---|---|
 | Keycloak's verification email bounces ("Address not found") for an address like `name+alice@yahoo.com` | Yahoo does not accept plus addresses. Use Gmail plus addresses (`name+alice@gmail.com`), or turn off **Verify email** in the realm (the API guide's 13.7) and use the test users; invitations go to the Mailbox either way. Delete the half-registered user in Keycloak before retrying |
-| After **Sign up and create it** and verifying the email, you are signed in but the organization you typed was not created (no organization, or the picker), or the app says "The sign-in took too long (over 30 minutes)" | The email's link was opened in another browser or device (Keycloak verified the email but had no registration there to finish), or more than 30 minutes went by. The account exists and is verified: sign in, then on **Session** use **Create an organization** with the same name (ARCHITECTURE.md, Email Verification) |
+| After Keycloak's **Create an account** and verifying the email, you are not signed in, or the app says "The sign-in took too long (over 30 minutes)" | The email's link was opened in another browser or device (Keycloak verified the email but had no registration there to finish), or more than 30 minutes went by. The account exists and is verified: sign in, then on **Session** use **Create an organization** (ARCHITECTURE.md, Email Verification) |
 | Keycloak says "Invalid parameter: redirect_uri" | The realm accepts `localhost:5173` and the hosts `my-test-org`, `second-org` and `e2e-host` `.localhost:5173` (`apps/ProjectTracker/keycloak/realm.json`). Another organization's host needs its own entry there, then a reset (or add it in the Keycloak console) |
 | On `{slug}.localhost:5173`, every page asks to sign in again after signing in | The cookie's Domain is `.localhost`, which browsers refuse on subdomains. The API writes host-only cookies for a single-label default domain (GU-117), so this means an API from before that change: rebuild and restart it |
 | `dotnet ef database update` fails with "relation ... already exists" on a database from before GU-115 | The migrations were squashed. Reset once (Before You Start, "After GU-115, reset once") |

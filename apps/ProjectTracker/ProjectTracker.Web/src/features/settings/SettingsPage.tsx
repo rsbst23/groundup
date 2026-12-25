@@ -11,7 +11,7 @@ import { AdminLink } from '../../routing/adminLinks';
 import { useAdminNavigate, usePageSearch } from '../../routing/adminPaths';
 import { ListTable, type ListColumn } from '../list/ListTable';
 import { usePageBack } from '../list/useListView';
-import { SignedOutPanel } from '../session/components/SignedOutPanel';
+import { SignInPrompt } from '../signIn/SignInPrompt';
 import { useSession } from '../session/sessionQuery';
 import { SettingValue } from './SettingValue';
 import { sourceText } from './settingDisplay';
@@ -29,7 +29,7 @@ export function SettingsPage() {
   if (isLoading) {
     return null;
   }
-  return me ? <SettingsTable scopeName={me.scope?.name ?? 'this scope'} /> : <SignedOutPanel />;
+  return me ? <SettingsTable scopeName={me.scope?.name ?? 'this scope'} /> : <SignInPrompt />;
 }
 
 function SettingsTable({ scopeName }: { scopeName: string }) {

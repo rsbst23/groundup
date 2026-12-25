@@ -189,7 +189,7 @@ test.describe.serial('Part 16: enterprise organizations', () => {
     const context = await browser.newContext();
     try {
       const page = await context.newPage();
-      await page.goto(`http://${slug}.localhost:5173/session`);
+      await page.goto(`http://${slug}.localhost:5173/sign-in`);
       await expect(page.getByText('Sign up')).toBeHidden();
       await page.getByRole('main').getByRole('button', { name: 'Sign in', exact: true }).click();
       await signInOnKeycloak(page, outsider);
@@ -389,7 +389,7 @@ test.describe.serial('Part 16B: a company on corp-idp', () => {
     const context = await browser.newContext();
     try {
       const page = await context.newPage();
-      await page.goto(`${host}/session`);
+      await page.goto(`${host}/sign-in`);
       await page.getByRole('main').getByRole('button', { name: 'Sign in', exact: true }).click();
       // Straight to the company's sign-in (the hint), not the realm's own page
       await page.waitForURL(new RegExp(`/realms/${CORP_IDP}/`));
@@ -413,8 +413,8 @@ test.describe.serial('Part 16B: a company on corp-idp', () => {
     await admin.getByRole('banner').getByRole('button', { name: 'Account', exact: true }).click();
     await admin.getByRole('menuitem', { name: 'Sign out' }).click();
     // Sign out ends with its own redirects (Keycloak's logout and back): wait for them, or the next page load races them
-    await expect(admin.getByRole('banner').getByRole('button', { name: 'Sign in' })).toBeVisible();
-    await admin.goto(`${host}/session`);
+    await expect(admin.getByText('You are signed out.')).toBeVisible();
+    await admin.goto(`${host}/sign-in`);
     await admin.getByRole('main').getByRole('button', { name: 'Sign in', exact: true }).click();
     await admin.waitForURL(new RegExp(`/realms/${CORP_IDP}/`));
     await signInThroughCorpLinkingAccounts(admin, firstAdmin);
@@ -427,7 +427,7 @@ test.describe.serial('Part 16B: a company on corp-idp', () => {
     const context = await browser.newContext();
     try {
       const page = await context.newPage();
-      await page.goto(`${host}/session`);
+      await page.goto(`${host}/sign-in`);
       await page.getByRole('button', { name: 'Sign in with a password account' }).click();
       await page.waitForURL(new RegExp(`/realms/${realmName()}/`));
       await expect(page.locator('#password')).toBeVisible();
@@ -442,8 +442,8 @@ test.describe.serial('Part 16B: a company on corp-idp', () => {
     const context = await browser.newContext();
     try {
       const page = await context.newPage();
-      await page.goto(`${host}/session`);
-      await page.getByRole('main').getByRole('button', { name: 'Sign in', exact: true }).click();
+      // Signed out, the organization's own address goes straight to the company's sign-in (GU-167, Q7)
+      await page.goto(`${host}/`);
       await page.waitForURL(new RegExp(`/realms/${CORP_IDP}/`));
       await page.locator('#username').fill(leaver.email);
       await page.locator('#password').fill(leaver.password);

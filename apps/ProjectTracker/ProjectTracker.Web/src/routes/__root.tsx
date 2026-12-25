@@ -2,11 +2,12 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
-import { createRootRouteWithContext, Link, Outlet, type ErrorComponentProps } from '@tanstack/react-router';
+import { createRootRouteWithContext, Link, Outlet, useLocation, type ErrorComponentProps } from '@tanstack/react-router';
 import { lazy, Suspense } from 'react';
 import { isScopeRefusal } from '../api/errors';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { ShellLayout } from '../features/shell/ShellLayout';
+import { SIGN_IN_PATH } from '../features/session/returnTo';
 import { sessionQueryOptions } from '../features/session/sessionQuery';
 import type { RouterContext } from '../router';
 
@@ -65,12 +66,25 @@ function ApiUnavailable({ error }: ErrorComponentProps) {
 }
 
 function RootLayout() {
+  const { pathname } = useLocation();
+  const devtools = (
+    <Suspense fallback={null}>
+      <Devtools />
+    </Suspense>
+  );
+  // The sign-in page is a small centered page of its own (GU-167): no top bar, no sidebar
+  if (pathname === SIGN_IN_PATH) {
+    return (
+      <>
+        <Outlet />
+        {devtools}
+      </>
+    );
+  }
   return (
     <ShellLayout>
       <Outlet />
-      <Suspense fallback={null}>
-        <Devtools />
-      </Suspense>
+      {devtools}
     </ShellLayout>
   );
 }

@@ -28,7 +28,7 @@ export function ShellLayout({ children }: { children: ReactNode }) {
   const area = useSettingsArea();
   const { me } = useSession();
   // The area's menu where there is one: an organization's or a project's needs its organization, Personal settings a
-  // signed-in person (signed out, the Session page is the sign-in)
+  // signed-in person
   const settings =
     area === 'system' || (area === 'personal' && me)
       ? area
