@@ -120,6 +120,9 @@ builder.Services.Replace(ServiceDescriptor.Scoped<IRecordAccessResolver>(sp =>
     ActivatorUtilities.CreateInstance<ProjectRecordAccessResolver>(sp, sp.GetRequiredService<RecordAccessResolver>())));
 builder.Services.AddScoped<IAreaRepository, AreaRepository>();
 builder.Services.AddScoped<AreaService>();
+// GU-122: a person's stars on projects
+builder.Services.AddScoped<IProjectStarRepository, ProjectStarRepository>();
+builder.Services.AddScoped<ProjectStarService>();
 
 // ASP.NET Core services
 builder.Services.AddControllers();

@@ -18,4 +18,7 @@ public static class ProjectTrackerErrorCodes
     /// <summary>The area still holds issues or areas, so it cannot be deleted (409, GU-40).</summary>
     public const string AreaNotEmpty = "AREA_NOT_EMPTY";
 
+    /// <summary>The person already has the most stars allowed in the organization (400, GU-122).</summary>
+    public const string StarLimitReached = "STAR_LIMIT_REACHED";
+
 }
