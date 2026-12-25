@@ -1,11 +1,28 @@
-import { expect, test } from '@playwright/test';
-import { createProject, createRole, escape, goHome, inviteAndAccept, openArea, openBrowser, openSearch, organizationPath, searchControl, searchPanel, signIn, signUpWithOrganization, type Person } from './support/app';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  createProject,
+  createRole,
+  escape,
+  goHome,
+  inviteAndAccept,
+  openArea,
+  openBrowser,
+  openSearch,
+  organizationPath,
+  pickOption,
+  searchControl,
+  searchPanel,
+  signIn,
+  signUpWithOrganization,
+  type Person,
+} from './support/app';
 import { newUser, runId, sam } from './support/users';
 
 /**
  * Quick search (GU-169, `.kiro/specs/ui-modernization/gu-169-quick-search/`): the top bar's search, opened by a click,
  * `/` or Ctrl K, with recent projects before typing, projects and pages after, the keyboard, and only what the person
- * may open. Issues and the Search results page are PR 3's part of this file.
+ * may open; issues by key, number and title, only from projects the person may open, View all and the Search results
+ * page.
  */
 test.describe.serial('Quick search', () => {
   const organization = `Search ${runId}`;
@@ -230,5 +247,122 @@ test.describe.serial('Quick search', () => {
     } finally {
       await sammy.context.close().catch(() => undefined);
     }
+  });
+
+  // ── issues (PR 3) ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+  /** Creates an issue from the project's Issues page. */
+  async function createIssue(page: Page, title: string): Promise<void> {
+    await page.goto(`${projectPath}/issues`);
+    await page.getByRole('main').getByRole('button', { name: 'Create issue' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Create issue' });
+    await dialog.getByLabel('Title').fill(title);
+    await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(dialog).toBeHidden();
+  }
+
+  /** Types `text` into an open panel and waits until it is searched (the progress bar is gone). */
+  async function searchFor(panel: Locator, text: string): Promise<void> {
+    await panel.getByRole('combobox', { name: 'Search' }).fill(text);
+    await expect(panel.getByRole('progressbar')).toHaveCount(0);
+  }
+
+  const issues = (panel: Locator) => panel.getByRole('group', { name: 'Issues' });
+
+  test('Finds an issue by its key in any case, by a number alone and by title; Enter opens it', async () => {
+    const { page } = admin;
+    const key = projectPath.split('/').pop()!;
+    await createIssue(page, 'Payment fails on retry');
+    await createIssue(page, 'Refund page is slow');
+
+    // From the project's page: the tab is in the project's scope
+    let panel = await openSearch(page);
+    await searchFor(panel, `${key.toLowerCase()}-1`);
+    await expect(issues(panel).getByRole('option')).toHaveText([new RegExp(`${key}-1.*Payment fails on retry.*${project}`)]);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`${escape(orgPath)}/browse/${key}-1$`));
+
+    await page.goto(`${orgPath}/for-you`);
+    panel = await openSearch(page);
+    await searchFor(panel, '2');
+    await expect(issues(panel).getByRole('option', { name: new RegExp(`${key}-2`) })).toBeVisible();
+    await searchFor(panel, 'refund');
+    await expect(issues(panel).getByRole('option')).toHaveText([/Refund page is slow/]);
+    await issues(panel).getByRole('option', { name: /Refund page is slow/ }).click();
+    await expect(page).toHaveURL(new RegExp(`${escape(orgPath)}/browse/${key}-2$`));
+  });
+
+  test("A member does not find the issues of a project they may not open, until it is opened to the organization", async () => {
+    const { page } = member;
+    await page.goto(`${orgPath}/for-you`);
+    let panel = await openSearch(page);
+    await searchFor(panel, 'refund');
+    await expect(issues(panel)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    await admin.page.goto(`${projectPath}/admin/project`);
+    const access = admin.page.getByRole('region', { name: 'Access' });
+    await pickOption(admin.page, access, 'Who can open the project', 'Limited');
+    await access.getByRole('button', { name: 'Save access' }).click();
+    await expect(access.getByRole('button', { name: 'Save access' })).toBeDisabled();
+
+    // Another text: the answer to the first one is kept for a short while in this tab
+    panel = await openSearch(page);
+    await searchFor(panel, 'refund page');
+    await expect(issues(panel).getByRole('option', { name: /Refund page is slow/ })).toBeVisible();
+    await page.keyboard.press('Escape');
+  });
+
+  test("Another organization's people never find these issues", async ({ browser }) => {
+    const other = await openBrowser(browser, newUser('SearchOther'));
+    try {
+      await signUpWithOrganization(other, `Search other ${runId}`);
+      const panel = await openSearch(other.page);
+      await searchFor(panel, 'refund');
+      await expect(issues(panel)).toHaveCount(0);
+      await searchFor(panel, `${projectPath.split('/').pop()!}-1`);
+      await expect(issues(panel)).toHaveCount(0);
+    } finally {
+      await other.context.close().catch(() => undefined);
+    }
+  });
+
+  test('More than 5 issues: View all opens the Search results page, or inside a project its issues', async () => {
+    const { page } = admin;
+    for (let n = 1; n <= 6; n++) {
+      await createIssue(page, `Bulk task ${n}`);
+    }
+    await page.goto(`${orgPath}/for-you`);
+    let panel = await openSearch(page);
+    await searchFor(panel, 'bulk');
+    await expect(issues(panel).getByRole('option')).toHaveCount(6);
+    await expect(issues(panel).getByRole('option').last()).toHaveText('View all issues');
+    await issues(panel).getByRole('option', { name: 'View all issues' }).click();
+    await expect(page).toHaveURL(new RegExp(`${escape(orgPath)}/search\\?q=bulk$`));
+    await expect(page.getByRole('heading', { name: 'Search results' })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('row', { name: /Bulk task/ })).toHaveCount(6);
+    // A row opens the issue
+    await page.getByRole('main').getByRole('row', { name: /Bulk task 1/ }).click();
+    await expect(page).toHaveURL(new RegExp(`${escape(orgPath)}/browse/[A-Z0-9]+-\\d+$`));
+
+    await page.goto(`${projectPath}/issues`);
+    panel = await openSearch(page);
+    await searchFor(panel, 'bulk');
+    await issues(panel).getByRole('option', { name: 'View all issues' }).click();
+    await expect(page).toHaveURL(new RegExp(`${escape(projectPath)}/issues\\?q=bulk$`));
+  });
+
+  test('A new issue is found the next time search opens', async () => {
+    const { page } = admin;
+    await page.goto(`${projectPath}/issues`);
+    let panel = await openSearch(page);
+    await searchFor(panel, 'freshly made');
+    await expect(issues(panel)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    await createIssue(page, 'Freshly made issue');
+    panel = await openSearch(page);
+    await searchFor(panel, 'freshly made');
+    await expect(issues(panel).getByRole('option', { name: /Freshly made issue/ })).toBeVisible();
   });
 });

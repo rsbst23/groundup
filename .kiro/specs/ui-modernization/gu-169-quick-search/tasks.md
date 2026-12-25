@@ -80,10 +80,10 @@ Branches: `ui/gu-169-quick-search` (PR 1, the backend), then `ui/gu-169-search-p
   - [x] 6.2 Vitest for the page (no `q`, results, error); the route test (`routes.test.ts`) still passes
   - [x] 6.3 All suites green; screenshots of the page in both schemes
 
-- [ ] 7. e2e, docs and the end of the story
-  - [ ] 7.1 `e2e/quick-search.spec.ts` (PR 3 part): an issue by key (any case) and by title; `12` alone; a member does not
+- [x] 7. e2e, docs and the end of the story
+  - [x] 7.1 `e2e/quick-search.spec.ts` (PR 3 part): an issue by key (any case) and by title; `12` alone; a member does not
         see an issue of a project they may not read; Enter with no pick inside a project (its issues with `q`) and
         outside (the Search results page); View all; a search with a project open (project scope) and in another
         organization's tab; a create refreshes an open panel
-  - [ ] 7.2 `TESTING.md` and `e2e/README.md` for the issues part; `BUILD_PHASES.md` line for GU-169
-  - [ ] 7.3 Full checks; screenshots; Jira: GU-169 comment with the three PRs
+  - [x] 7.2 `TESTING.md` and `e2e/README.md` for the issues part; `BUILD_PHASES.md` line for GU-169
+  - [x] 7.3 Full checks; screenshots; Jira: GU-169 comment with the three PRs
