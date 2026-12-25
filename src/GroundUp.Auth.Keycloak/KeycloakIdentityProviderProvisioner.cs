@@ -33,6 +33,7 @@ internal sealed partial class KeycloakIdentityProviderProvisioner : IIdentityPro
     private readonly ProvisioningTokenCache _provisioningToken;
     private readonly AdminTokenCache _sharedAdminToken;
     private readonly ILogger<KeycloakIdentityProviderProvisioner> _logger;
+    private readonly IOptions<AuthOptions> _authOptions;
 
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
@@ -41,13 +42,15 @@ internal sealed partial class KeycloakIdentityProviderProvisioner : IIdentityPro
         IOptionsMonitor<KeycloakOptions> options,
         ProvisioningTokenCache provisioningToken,
         AdminTokenCache sharedAdminToken,
-        ILogger<KeycloakIdentityProviderProvisioner> logger)
+        ILogger<KeycloakIdentityProviderProvisioner> logger,
+        IOptions<AuthOptions> authOptions)
     {
         _httpClientFactory = httpClientFactory;
         _options = options;
         _provisioningToken = provisioningToken;
         _sharedAdminToken = sharedAdminToken;
         _logger = logger;
+        _authOptions = authOptions;
     }
 
     /// <inheritdoc />
@@ -69,7 +72,7 @@ internal sealed partial class KeycloakIdentityProviderProvisioner : IIdentityPro
             return refused;
         }
 
-        var realm = BuildRealm(spec, await ReadSharedSmtpAsync(cancellationToken));
+        var realm = BuildRealm(spec, await ReadSharedSmtpAsync(cancellationToken), _authOptions.Value.EnterpriseLoginTheme);
         var response = await SendAsync(HttpMethod.Post, "admin/realms", realm, cancellationToken);
         if (response.Failure is { } failure)
         {
@@ -264,8 +267,11 @@ internal sealed partial class KeycloakIdentityProviderProvisioner : IIdentityPro
         return Error("delete the realm", realmName, response.Status);
     }
 
-    /// <summary>The realm representation: GroundUp's secure defaults (design §5) and the spec.</summary>
-    internal static JsonObject BuildRealm(EnterpriseRealmSpec spec, JsonObject? smtpServer)
+    /// <summary>
+    /// The realm representation: GroundUp's secure defaults (design §5) and the spec, with <paramref name="loginTheme"/>
+    /// as its login theme when one is given (GU-167; none: Keycloak's own).
+    /// </summary>
+    internal static JsonObject BuildRealm(EnterpriseRealmSpec spec, JsonObject? smtpServer, string? loginTheme = null)
     {
         var realm = new JsonObject
         {
@@ -309,6 +315,11 @@ internal sealed partial class KeycloakIdentityProviderProvisioner : IIdentityPro
             }
 
             realm["smtpServer"] = smtpServer;
+        }
+
+        if (!string.IsNullOrWhiteSpace(loginTheme))
+        {
+            realm["loginTheme"] = loginTheme.Trim();
         }
 
         return realm;

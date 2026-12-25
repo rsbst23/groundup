@@ -201,4 +201,11 @@ public sealed class AuthOptions
     /// key not yet on every client, or a replaced key past its grace period still on one. Default: 60.
     /// </summary>
     public int ClientKeyRotationStuckMinutes { get; set; } = 60;
+
+    /// <summary>
+    /// The identity provider's login theme for every new enterprise organization's realm (GU-167), so its sign-in pages
+    /// look like the application's. Empty (the default): the identity provider's own theme. The theme must be installed
+    /// on the identity provider; GroundUp does not ship one.
+    /// </summary>
+    public string EnterpriseLoginTheme { get; set; } = string.Empty;
 }

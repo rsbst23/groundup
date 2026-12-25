@@ -13,7 +13,8 @@ const KEYCLOAK = /localhost:8080/;
 export async function signInOnKeycloak(page: Page, user: TestUser): Promise<void> {
   await page.waitForURL(KEYCLOAK);
   if (await page.locator('#password-confirm').isVisible()) {
-    await page.getByRole('link', { name: /back to login/i }).click();
+    // "Back to sign in" in Project Tracker's login theme (GU-167), "Back to Login" in Keycloak's own
+    await page.getByRole('link', { name: /back to (login|sign in)/i }).click();
   }
   await page.locator('#username').fill(user.email);
   await page.locator('#password').fill(user.password);

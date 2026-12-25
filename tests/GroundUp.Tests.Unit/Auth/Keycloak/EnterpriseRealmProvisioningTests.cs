@@ -53,6 +53,27 @@ public sealed class EnterpriseRealmProvisioningTests
             .Should().Be("length(8) and notUsername and notEmail and passwordHistory(5)");
 
     [Fact]
+    public void BuildRealm_LoginThemeGiven_IsTheRealmsLoginTheme()
+    {
+        var realm = KeycloakIdentityProviderProvisioner.BuildRealm(
+            new EnterpriseRealmSpec(EnterpriseRealmNames.For(Guid.NewGuid()), "Acme", Settings), null, " project-tracker ");
+
+        realm["loginTheme"]!.GetValue<string>().Should().Be("project-tracker");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void BuildRealm_NoLoginTheme_LeavesKeycloaksOwn(string? loginTheme)
+    {
+        var realm = KeycloakIdentityProviderProvisioner.BuildRealm(
+            new EnterpriseRealmSpec(EnterpriseRealmNames.For(Guid.NewGuid()), "Acme", Settings), null, loginTheme);
+
+        realm.ContainsKey("loginTheme").Should().BeFalse();
+    }
+
+    [Fact]
     public void BuildRealm_SmtpPasswordGiven_IsSet()
     {
         var realm = KeycloakIdentityProviderProvisioner.BuildRealm(

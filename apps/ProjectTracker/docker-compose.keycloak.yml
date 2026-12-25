@@ -37,6 +37,9 @@ services:
       # Development only: corp-idp plays a company's sign-in system for enterprise organizations (GU-69); imported
       # on any start where it does not exist yet, so `up -d keycloak` adds it to an existing volume. See keycloak/keycloak.md.
       - ./keycloak/corp-idp.json:/opt/keycloak/data/import/corp-idp.json
+      # GU-167: Project Tracker's login theme (realm.json and scripts/dev-setup.ps1 select it); start-dev does not cache
+      # themes, so a change shows on the next page load. See keycloak/keycloak.md.
+      - ./keycloak/themes/project-tracker:/opt/keycloak/themes/project-tracker:ro
       - kcdata:/opt/keycloak/data
     depends_on:
       postgres:

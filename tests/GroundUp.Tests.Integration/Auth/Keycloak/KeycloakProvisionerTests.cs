@@ -36,6 +36,7 @@ public sealed class KeycloakProvisionerTests : IAsyncLifetime
     private readonly string _sharedRealm = $"shared-{Guid.NewGuid():N}"[..20];
     private readonly List<string> _created = [];
     private KeycloakIdentityProviderProvisioner _sut = null!;
+    private KeycloakIdentityProviderProvisioner _themedSut = null!;
     private ProvisioningTokenCache _provisioningCache = null!;
     private AdminTokenCache _sharedCache = null!;
 
@@ -89,7 +90,12 @@ public sealed class KeycloakProvisionerTests : IAsyncLifetime
         _provisioningCache = new ProvisioningTokenCache(monitor, authentication, NullLogger<AdminTokenCache>.Instance);
         _sharedCache = new AdminTokenCache(monitor, authentication, NullLogger<AdminTokenCache>.Instance);
         _sut = new KeycloakIdentityProviderProvisioner(
-            factory, monitor, _provisioningCache, _sharedCache, NullLogger<KeycloakIdentityProviderProvisioner>.Instance);
+            factory, monitor, _provisioningCache, _sharedCache, NullLogger<KeycloakIdentityProviderProvisioner>.Instance,
+            Options.Create(new AuthOptions()));
+        // GU-167: the same, with a login theme set (Keycloak's built-in "keycloak" theme, which every Keycloak has)
+        _themedSut = new KeycloakIdentityProviderProvisioner(
+            factory, monitor, _provisioningCache, _sharedCache, NullLogger<KeycloakIdentityProviderProvisioner>.Instance,
+            Options.Create(new AuthOptions { EnterpriseLoginTheme = "keycloak" }));
     }
 
     public async Task DisposeAsync()
@@ -102,6 +108,22 @@ public sealed class KeycloakProvisionerTests : IAsyncLifetime
 
         _provisioningCache.Dispose();
         _sharedCache.Dispose();
+    }
+
+    [Fact]
+    public async Task CreateRealmAsync_WithALoginTheme_TheRealmUsesIt_AndWithoutOne_KeycloaksOwn()
+    {
+        var themed = NewRealm();
+        var plain = NewRealm();
+
+        var themedResult = await _themedSut.CreateRealmAsync(new EnterpriseRealmSpec(themed, "Acme", Settings, SmtpPassword: "smtp-secret"));
+        var plainResult = await _sut.CreateRealmAsync(new EnterpriseRealmSpec(plain, "Beta", Settings, SmtpPassword: "smtp-secret"));
+
+        themedResult.Success.Should().BeTrue(themedResult.Message);
+        plainResult.Success.Should().BeTrue(plainResult.Message);
+        (await ReadAsync($"admin/realms/{themed}")).GetProperty("loginTheme").GetString().Should().Be("keycloak");
+        var plainRealm = await ReadAsync($"admin/realms/{plain}");
+        (plainRealm.TryGetProperty("loginTheme", out var theme) ? theme.GetString() : null).Should().BeNullOrEmpty();
     }
 
     [Fact]

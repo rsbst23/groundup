@@ -1,5 +1,7 @@
 {
   "realm": "project-tracker",
+  "displayName": "Project Tracker",
+  "loginTheme": "project-tracker",
   "enabled": true,
   "registrationAllowed": true,
   "resetPasswordAllowed": true,
