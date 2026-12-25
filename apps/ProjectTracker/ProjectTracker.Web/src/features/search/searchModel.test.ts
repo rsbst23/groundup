@@ -12,6 +12,7 @@ import {
   type BuildInput,
   type IssueRowInput,
   type ProjectRowInput,
+  type RecentRowInput,
 } from './searchModel';
 import type { SearchPage } from './searchPages';
 
@@ -24,27 +25,40 @@ const page = (label: string, area = 'Organization settings'): SearchPage => ({ h
 const proj = (key: string): ProjectRowInput => ({ id: `id-${key}`, key, name: `Project ${key}`, href: `/acme/projects/${key}/issues` });
 const issue = (n: number): IssueRowInput => ({ key: `WEB-${n}`, title: `Issue ${n}`, projectName: 'Website', href: `/acme/browse/WEB-${n}` });
 const range = <T,>(count: number, make: (n: number) => T): T[] => Array.from({ length: count }, (_, i) => make(i + 1));
+const recentProj = (key: string, viewedAt: number): RecentRowInput => ({ kind: 'project', ...proj(key), viewedAt });
+const recentIssue = (n: number, viewedAt: number): RecentRowInput => ({ kind: 'issue', ...issue(n), viewedAt });
 
 const empty: BuildInput = { text: '', recent: [], pages: [], projects: null, issues: null, allIssuesHref: '/acme/search?q=x', allProjectsHref: '/acme/projects?q=x' };
 const titles = (input: BuildInput) => buildGroups(input).map((g) => g.title);
 
 describe('groups before typing (Requirement 2)', () => {
   it('are Recent (projects) and Pages', () => {
-    const groups = buildGroups({ ...empty, recent: [proj('A'), proj('B')], pages: [page('For you', 'Your work')] });
+    const groups = buildGroups({ ...empty, recent: [recentProj('A', 2), recentProj('B', 1)], pages: [page('For you', 'Your work')] });
     expect(groups.map((g) => [g.title, g.rows.map((r) => r.kind)])).toEqual([
       ['Recent', ['project', 'project']],
       ['Pages', ['page']],
     ]);
   });
 
-  it('are only Pages with no recent project', () => {
+  it('are only Pages with nothing recent', () => {
     expect(titles({ ...empty, pages: [page('For you')] })).toEqual(['Pages']);
   });
 
-  it('show up to 5 recent projects, and never a View all row', () => {
-    const groups = buildGroups({ ...empty, recent: range(7, (n) => proj(`P${n}`)) });
+  it('show up to 5 recent ones, and never a View all row', () => {
+    const groups = buildGroups({ ...empty, recent: range(7, (n) => recentProj(`P${n}`, n)) });
     expect(groups[0]!.rows).toHaveLength(5);
     expect(flatRows(groups).some((r) => r.kind.startsWith('all-'))).toBe(false);
+  });
+
+  it('mix recent projects and issues, newest first (GU-122)', () => {
+    const groups = buildGroups({ ...empty, recent: [recentProj('A', 10), recentIssue(1, 30), recentProj('B', 20), recentIssue(2, 5)] });
+    expect(groups[0]!.rows.map((r) => (r.kind === 'issue' ? r.key : r.kind === 'project' ? r.key : r.kind))).toEqual(['WEB-1', 'B', 'A', 'WEB-2']);
+    expect(groups[0]!.rows[0]).toMatchObject({ kind: 'issue', title: 'Issue 1', projectName: 'Website', href: '/acme/browse/WEB-1' });
+  });
+
+  it('keep the newest 5 of both kinds', () => {
+    const recent = [...range(4, (n) => recentProj(`P${n}`, n)), ...range(4, (n) => recentIssue(n, n + 10))];
+    expect(buildGroups({ ...empty, recent })[0]!.rows.map((r) => r.kind)).toEqual(['issue', 'issue', 'issue', 'issue', 'project']);
   });
 
   it('are empty with nothing to show', () => {

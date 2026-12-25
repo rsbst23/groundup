@@ -40,10 +40,14 @@ export interface ResultsInput<T> {
   total: number;
 }
 
+/** A recent project or issue (GU-122), with when it was opened (ms since 1970). */
+export type RecentRowInput = ({ kind: 'project' } & ProjectRowInput & { viewedAt: number }) | ({ kind: 'issue' } & IssueRowInput & { viewedAt: number });
+
 export interface BuildInput {
   /** The text, trimmed. Empty: the panel shows Recent and Pages (Requirement 2). */
   text: string;
-  recent: readonly ProjectRowInput[];
+  /** The recent projects and issues (GU-122), in any order: the group shows the newest 5 of both. */
+  recent: readonly RecentRowInput[];
   /** The pages to show (before typing the common ones, after typing the ones the text finds). */
   pages: readonly SearchPage[];
   /** The projects the text finds; null while not asked or not answered (the group is left out). */
@@ -57,6 +61,18 @@ export interface BuildInput {
 
 function projectRow(project: ProjectRowInput): SearchRow {
   return { kind: 'project', id: `project:${project.id}`, href: project.href, key: project.key, name: project.name };
+}
+
+function issueRow(issue: IssueRowInput): SearchRow {
+  return { kind: 'issue', id: `issue:${issue.key}`, href: issue.href, key: issue.key, title: issue.title, projectName: issue.projectName };
+}
+
+/** The Recent group's rows: both kinds, newest first, 5 in all. */
+function recentRows(recent: readonly RecentRowInput[]): SearchRow[] {
+  return [...recent]
+    .sort((a, b) => b.viewedAt - a.viewedAt)
+    .slice(0, SEARCH_LIMIT)
+    .map((entry) => (entry.kind === 'issue' ? issueRow(entry) : projectRow(entry)));
 }
 
 function pageRows(pages: readonly SearchPage[]): SearchRow[] {
@@ -76,14 +92,14 @@ export function buildGroups(input: BuildInput): SearchGroup[] {
     }
   };
   if (input.text === '') {
-    add('Recent', input.recent.slice(0, SEARCH_LIMIT).map(projectRow));
+    add('Recent', recentRows(input.recent));
     add('Pages', pageRows(input.pages));
     return groups;
   }
   if (input.issues) {
     const rows: SearchRow[] = input.issues.items
       .slice(0, SEARCH_LIMIT)
-      .map((i) => ({ kind: 'issue', id: `issue:${i.key}`, href: i.href, key: i.key, title: i.title, projectName: i.projectName }));
+      .map(issueRow);
     if (rows.length > 0 && input.issues.total > SEARCH_LIMIT && input.allIssuesHref) {
       rows.push({ kind: 'all-issues', id: 'all-issues', href: input.allIssuesHref });
     }

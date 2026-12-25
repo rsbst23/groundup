@@ -20,7 +20,7 @@ import { implicitRoleParent } from '../scopeAccess/scopeAccessQuery';
 import { handlePlainClick } from '../scopes/scopeHref';
 import { scopeKey } from '../scopes/scopeTree';
 import { sessionQueryOptions, useSession } from '../session/sessionQuery';
-import { useRecentProjects } from '../recent/recentStore';
+import { useRecentIssues, useRecentProjects, type RecentIssue } from '../recent/recentStore';
 import { organizationArea, personalArea, projectArea, systemArea } from '../shell/settingsAreas';
 import { SearchRow } from './SearchRow';
 import {
@@ -32,6 +32,7 @@ import {
   projectIssuesHref,
   type HighlightKey,
   type IssueRowInput,
+  type RecentRowInput,
   type ProjectRowInput,
   type SearchRow as Row,
 } from './searchModel';
@@ -69,6 +70,12 @@ function projectInput(organization: ResolvedScopeDto, project: { id: string; key
 }
 
 /** An issue of the results as a row needs it; one with no address is left out. */
+/** A recent issue as a Recent row needs it (GU-122): its page, its key and title as when it was opened. */
+function recentIssueInput(organization: ResolvedScopeDto, issue: RecentIssue): RecentRowInput[] {
+  const href = issuePageHref([organization.scope, ...organization.chain], issue.key);
+  return href ? [{ kind: 'issue', key: issue.key, title: issue.title, projectName: issue.projectName, href, viewedAt: issue.viewedAt }] : [];
+}
+
 function issueInput(organization: ResolvedScopeDto, issue: IssueDto): IssueRowInput[] {
   const href = issuePageHref([organization.scope, ...organization.chain], issue.key);
   return href ? [{ key: issue.key, title: issue.title, projectName: issue.projectName ?? '', href }] : [];
@@ -105,6 +112,7 @@ export function SearchPanel({ organization, project, onClose }: SearchPanelProps
   }, [organization, project, me, orgSession.isSuccess, orgSession.data]);
 
   const recentProjects = useRecentProjects(me?.userId, organizationId);
+  const recentIssues = useRecentIssues(me?.userId, organizationId);
   const projects = useQuery(projectSearchQueryOptions(organizationId, settled));
   const issues = useQuery(issueSearchQueryOptions(organizationId, settled));
   const searching = trimmed !== '' && (trimmed !== settled || projects.isFetching || issues.isFetching);
@@ -116,7 +124,10 @@ export function SearchPanel({ organization, project, onClose }: SearchPanelProps
     () =>
       buildGroups({
         text: trimmed,
-        recent: recentProjects.flatMap((p) => projectInput(organization, p)),
+        recent: [
+          ...recentProjects.flatMap((p) => projectInput(organization, p).map((row) => ({ ...row, kind: 'project' as const, viewedAt: p.viewedAt }))),
+          ...recentIssues.flatMap((i) => recentIssueInput(organization, i)),
+        ],
         pages: trimmed === '' ? commonPages(pages) : filterPages(pages, trimmed),
         projects:
           trimmed !== '' && projects.data
@@ -129,7 +140,7 @@ export function SearchPanel({ organization, project, onClose }: SearchPanelProps
         allIssuesHref: fallback,
         allProjectsHref: allProjectsHref(trimmed, organization),
       }),
-    [trimmed, recentProjects, pages, projects.data, issues.data, organization, fallback],
+    [trimmed, recentProjects, recentIssues, pages, projects.data, issues.data, organization, fallback],
   );
   const rows = flatRows(groups);
   const found = rows.findIndex((row) => row.id === active);

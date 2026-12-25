@@ -39,7 +39,7 @@ Three PRs (Q12), not stacked: part 1 on `ui/gu-122-recent-starred` (with this sp
   - [x] 3.5 `tsc`, `eslint`, Vitest green
 
 - [x] 4. The buttons in place, the Starred page, e2e
-  - [x] 4.1 `ProjectHeader`: the star beside the name; `SidebarProjects`: Star project / Remove star first in ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢, the
+  - [x] 4.1 `ProjectHeader`: the star beside the name; `SidebarProjects`: Star project / Remove star first in ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢, the
         small star on a starred row, the new order; `ProjectsPage`: the star on each row (G4); Delete project
         invalidates the stars
   - [x] 4.2 `StarredPage` and `routes/$org/starred.tsx` (design section 6)
@@ -57,11 +57,11 @@ Three PRs (Q12), not stacked: part 1 on `ui/gu-122-recent-starred` (with this sp
   - [x] 5.3 Recording issues in `IssuePage` and the side panel (G9)
   - [x] 5.4 `tsc`, `eslint`, Vitest green; the full e2e (the sidebar and quick search's recent projects unchanged)
 
-- [ ] 6. The Recent page and quick search
-  - [ ] 6.1 `RecentPage` and `routes/$org/recent.tsx` (design section 8): two sections, Viewed times, Clear recent with
+- [x] 6. The Recent page and quick search
+  - [x] 6.1 `RecentPage` and `routes/$org/recent.tsx` (design section 8): two sections, Viewed times, Clear recent with
         its dialog, forgetting a 404 issue
-  - [ ] 6.2 Quick search's Recent group with issues (design section 9) and its Vitest
-  - [ ] 6.3 All suites green; screenshots of the Recent page and quick search's Recent group in both schemes
+  - [x] 6.2 Quick search's Recent group with issues (design section 9) and its Vitest
+  - [x] 6.3 All suites green; screenshots of the Recent page and quick search's Recent group in both schemes
 
 - [ ] 7. e2e, docs and the end of the story
   - [ ] 7.1 `e2e/recent-starred.spec.ts` (PR 3 part): opening issues fills Recent newest first; quick search shows them;
