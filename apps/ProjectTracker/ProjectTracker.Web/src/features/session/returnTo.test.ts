@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildReturnUrl, isAppPath, MAX_NEXT_LENGTH, pageToReturnTo } from './returnTo';
+import { buildReturnUrl, isAppPath, MAX_NEXT_LENGTH, pageToReturnTo, signInHref } from './returnTo';
 
 describe('isAppPath', () => {
   it.each(['/', '/members', '/data?page=2', '/invite/abc?org=acme'])('accepts %s', (value) => {
@@ -40,30 +40,55 @@ describe('pageToReturnTo', () => {
     );
   });
 
-  it('is null on the Session page', () => {
-    expect(pageToReturnTo({ pathname: '/session', search: '?result=signed_in' })).toBeNull();
+  it('keeps the Session page like any other page', () => {
+    expect(pageToReturnTo({ pathname: '/session', search: '?result=signed_in' })).toBe('/session');
+  });
+
+  it("is the sign-in page's next on the sign-in page", () => {
+    expect(pageToReturnTo({ pathname: '/sign-in', search: '?next=%2Facme%2Fprojects&go=true' })).toBe('/acme/projects');
+  });
+
+  it('is null on the sign-in page without a good next', () => {
+    expect(pageToReturnTo({ pathname: '/sign-in', search: '?signedOut=true' })).toBeNull();
+    expect(pageToReturnTo({ pathname: '/sign-in', search: '?next=%2F%2Fevil.example.com' })).toBeNull();
+    expect(pageToReturnTo({ pathname: '/sign-in', search: '?next=%2Fsign-in%3Fgo%3Dtrue' })).toBeNull();
   });
 });
 
 describe('buildReturnUrl', () => {
-  it('is the Session page when starting there', () => {
-    expect(buildReturnUrl({ pathname: '/session', search: '' })).toBe('/session');
+  it('is the sign-in page when starting there with nowhere to go', () => {
+    expect(buildReturnUrl({ pathname: '/sign-in', search: '' })).toBe('/sign-in');
+  });
+
+  it("keeps the sign-in page's next", () => {
+    expect(buildReturnUrl({ pathname: '/sign-in', search: '?next=%2Facme&go=true' })).toBe('/sign-in?next=%2Facme');
   });
 
   it('carries the starting page as next', () => {
-    expect(buildReturnUrl({ pathname: '/data', search: '?page=2' })).toBe('/session?next=%2Fdata%3Fpage%3D2');
-    expect(buildReturnUrl({ pathname: '/', search: '' })).toBe('/session?next=%2F');
+    expect(buildReturnUrl({ pathname: '/data', search: '?page=2' })).toBe('/sign-in?next=%2Fdata%3Fpage%3D2');
+    expect(buildReturnUrl({ pathname: '/', search: '' })).toBe('/sign-in?next=%2F');
   });
 
   it('drops next when the return URL would be too long for the API', () => {
     // 900 characters that each encode to three
     const page = '/' + '%'.repeat(900);
-    expect(buildReturnUrl({ pathname: page, search: '' })).toBe('/session');
+    expect(buildReturnUrl({ pathname: page, search: '' })).toBe('/sign-in');
   });
 
   it('gives a value the API accepts as a return URL (a single leading slash, no backslash or fragment)', () => {
     const value = buildReturnUrl({ pathname: '/invite/abc', search: '?org=acme#x' });
-    expect(value.startsWith('/session')).toBe(true);
+    expect(value.startsWith('/sign-in?next=')).toBe(true);
     expect(value).not.toMatch(/[\\#]/);
+  });
+});
+
+describe('signInHref', () => {
+  it('starts the sign-in at once and comes back to the page', () => {
+    expect(signInHref('/acme/projects?tab=2')).toBe('/sign-in?next=%2Facme%2Fprojects%3Ftab%3D2&go=true');
+  });
+
+  it('leaves out a next that is not an app page', () => {
+    expect(signInHref('//evil.example.com')).toBe('/sign-in?go=true');
+    expect(signInHref('/sign-in?go=true')).toBe('/sign-in?go=true');
   });
 });

@@ -9,7 +9,8 @@ export const MAX_NEXT_LENGTH = 1000;
 /** The API refuses a longer returnUrl (ReturnUrlRules.MaxLength). */
 const MAX_RETURN_URL_LENGTH = 2048;
 
-const SESSION_PATH = '/session';
+/** The page every sign-in returns to (GU-167): it handles the outcome, then goes on to `next`. */
+export const SIGN_IN_PATH = '/sign-in';
 
 interface LocationLike {
   pathname: string;
@@ -32,13 +33,15 @@ export function isAppPath(value: string): boolean {
 
 /**
  * The page to come back to after a sign-in: the path and query of `location` without the callback's
- * values. Null on the Session page itself, or when the result is not an app path.
+ * values. On the sign-in page itself it is that page's `next` (the page the person asked for); null
+ * when there is none, or when the result is not an app path.
  */
 export function pageToReturnTo(location: LocationLike): string | null {
-  if (location.pathname === SESSION_PATH) {
-    return null;
-  }
   const params = new URLSearchParams(location.search);
+  if (location.pathname === SIGN_IN_PATH) {
+    const next = params.get('next');
+    return next !== null && isAppPath(next) && !isSignInPage(next) ? next : null;
+  }
   for (const key of OUTCOME_KEYS) {
     params.delete(key);
   }
@@ -48,14 +51,32 @@ export function pageToReturnTo(location: LocationLike): string | null {
 }
 
 /**
- * The returnUrl sent when starting a sign-in: every sign-in lands on the Session page, which handles
+ * The returnUrl sent when starting a sign-in: every sign-in lands on the sign-in page, which handles
  * the outcome and then continues to `next` (the page the user started from).
  */
 export function buildReturnUrl(location: LocationLike): string {
   const page = pageToReturnTo(location);
   if (page === null) {
-    return SESSION_PATH;
+    return SIGN_IN_PATH;
   }
-  const returnUrl = `${SESSION_PATH}?next=${encodeURIComponent(page)}`;
-  return returnUrl.length <= MAX_RETURN_URL_LENGTH ? returnUrl : SESSION_PATH;
+  const returnUrl = `${SIGN_IN_PATH}?next=${encodeURIComponent(page)}`;
+  return returnUrl.length <= MAX_RETURN_URL_LENGTH ? returnUrl : SIGN_IN_PATH;
+}
+
+/**
+ * The address that starts a sign-in at once and comes back to `next` (GU-167): what a page that needs
+ * a session sends a signed-out person to. A `next` that is not an app path is left out.
+ */
+export function signInHref(next: string): string {
+  const params = new URLSearchParams();
+  if (isAppPath(next) && !isSignInPage(next)) {
+    params.set('next', next);
+  }
+  params.set('go', 'true');
+  return `${SIGN_IN_PATH}?${params.toString()}`;
+}
+
+/** True for the sign-in page with any query, so it is never its own `next`. */
+function isSignInPage(page: string): boolean {
+  return page === SIGN_IN_PATH || page.startsWith(`${SIGN_IN_PATH}?`);
 }
