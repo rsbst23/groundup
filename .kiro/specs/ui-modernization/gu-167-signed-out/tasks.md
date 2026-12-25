@@ -24,28 +24,28 @@ Project Tracker and `scripts/`, except design 2.3 (one optional GroundUp setting
         error page in both schemes and on a phone; the full e2e (sign-in still works)
 
 - [x] 2. Enterprise realms (GroundUp) and the end of part 1
-  - [x] 2.1 `KeycloakOptions.LoginTheme`; `BuildRealm` adds `loginTheme` when set (design 2.3); unit tests
+  - [x] 2.1 `AuthOptions.EnterpriseLoginTheme` (G13); `BuildRealm` adds `loginTheme` when set (design 2.3); unit tests
   - [x] 2.2 Project Tracker's `appsettings.json` sets it
   - [x] 2.3 `dotnet build`; `dotnet test` for `GroundUp.Tests.Unit`, `GroundUp.Tests.Integration` and both Project Tracker
         test projects; web checks; the full e2e (an enterprise organization's company sign-in in our look: screenshot)
 
 ## Part 2: straight to Keycloak and `/sign-in`
 
-- [ ] 3. The pure parts
-  - [ ] 3.1 `requireSession` (design 3), the signed-out note (design 5), `signInState(search, signedIn)` (design 4),
+- [x] 3. The pure parts
+  - [x] 3.1 `requireSession` (design 3), the signed-out note (design 5), `signInState(search, signedIn)` (design 4),
         `buildReturnUrl` and `pageToReturnTo` with `/sign-in`; Vitest for each
-  - [ ] 3.2 `sign-in` in both reserved word lists (G9)
-  - [ ] 3.3 `tsc`, `eslint`, Vitest green
+  - [x] 3.2 `sign-in` in both reserved word lists (G9)
+  - [x] 3.3 `tsc`, `eslint`, Vitest green
 
-- [ ] 4. `/sign-in`, the routes and the helpers
-  - [ ] 4.1 `CenteredPage`, `SignInPage`, `routes/sign-in.tsx`; the landing moves from `/session`
-  - [ ] 4.2 `requireSession` in `/$org`, `/system` (G5), `/session`; the root (signed-out note, own host G7, no
+- [x] 4. `/sign-in`, the routes and the helpers
+  - [x] 4.1 `CenteredPage`, `SignInPage`, `routes/sign-in.tsx`; the landing moves from `/session`
+  - [x] 4.2 `requireSession` in `/$org`, `/system` (G5), `/session`; the root (signed-out note, own host G7, no
         organization still `/session` until part 3)
-  - [ ] 4.3 `SignInPrompt` for `RequireTenant` and the Mailbox page (G3); the app's sign-up form goes (design 6)
-  - [ ] 4.4 e2e helpers (`signIn`, `signUpWithOrganization` still through the old create form until part 3, `landed`,
+  - [x] 4.3 `SignInPrompt` for `RequireTenant` and the Mailbox page (G3); the app's sign-up form goes (design 6)
+  - [x] 4.4 e2e helpers (`signIn`, `signUpWithOrganization` still through the old create form until part 3, `landed`,
         G4), `addresses.spec.ts`, `enterprise.spec.ts`
-  - [ ] 4.5 `e2e/sign-in.spec.ts` (design 10, PR 2 part); `TESTING.md` (G8), `e2e/README.md`
-  - [ ] 4.6 All suites green; screenshots of `/sign-in` (signed out, an error) in both schemes and on a phone
+  - [x] 4.5 `e2e/sign-in.spec.ts` (design 10, PR 2 part); `TESTING.md` (G8), `e2e/README.md`
+  - [x] 4.6 All suites green; screenshots of `/sign-in` (signed out, an error) in both schemes and on a phone
 
 ## Part 3: `/welcome` and Profile and sessions
 

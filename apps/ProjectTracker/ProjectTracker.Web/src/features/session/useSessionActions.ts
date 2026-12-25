@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { createOrganization, leaveTenant, logout, refreshSession, setScope, setTenant } from '../../api/auth';
 import { setRequestScope } from '../../api/requestScope';
 import { myTenantsQueryOptions, onSessionChanged, onSessionRefreshed, sessionQueryOptions } from './sessionQuery';
+import { noteSignedOut, SIGNED_OUT_PAGE } from './signedOutNote';
 
 /**
  * The signed-in actions. Each one that can change the user or the tenant calls onSessionChanged
@@ -48,18 +49,26 @@ export function useSessionActions() {
         await changed();
       },
     }),
-    /** Clears the app's cookies. Keycloak's session stays, so the next sign-in may not ask for a password. */
+    /**
+     * Clears the app's cookies. Keycloak's session stays, so the next sign-in may not ask for a password. The tab
+     * shows the sign-in page's "You are signed out." (GU-167).
+     */
     signOut: useMutation({
       mutationFn: logout,
       onSuccess: async () => {
         setRequestScope(null);
         await changed();
+        await navigate({ href: SIGNED_OUT_PAGE, replace: true });
       },
     }),
-    /** Clears the app's cookies, then ends the Keycloak session too; Keycloak returns to the home page. */
+    /**
+     * Clears the app's cookies, then ends the Keycloak session too; Keycloak returns to the root, which finds the
+     * signed-out note and shows "You are signed out." instead of a new sign-in (GU-167, design 5).
+     */
     signOutEverywhere: useMutation({
       mutationFn: async () => {
         const { logoutUrl } = await logout();
+        noteSignedOut();
         window.location.assign(logoutUrl);
         await new Promise<never>(() => undefined);
       },

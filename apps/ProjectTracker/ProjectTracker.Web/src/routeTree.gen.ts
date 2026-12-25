@@ -14,6 +14,7 @@ import { Route as OrgRouteImport } from './routes/$org'
 import { Route as DiagnosticsRouteImport } from './routes/diagnostics'
 import { Route as MailboxRouteImport } from './routes/mailbox'
 import { Route as SessionRouteImport } from './routes/session'
+import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SystemRouteImport } from './routes/system'
 import { Route as WizardRouteImport } from './routes/wizard'
 import { Route as OrgIndexRouteImport } from './routes/$org/index'
@@ -91,6 +92,11 @@ const MailboxRoute = MailboxRouteImport.update({
 const SessionRoute = SessionRouteImport.update({
   id: '/session',
   path: '/session',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SystemRoute = SystemRouteImport.update({
@@ -385,6 +391,7 @@ export interface FileRoutesByFullPath {
   '/diagnostics': typeof DiagnosticsRoute
   '/mailbox': typeof MailboxRoute
   '/session': typeof SessionRoute
+  '/sign-in': typeof SignInRoute
   '/system': typeof SystemRouteWithChildren
   '/wizard': typeof WizardRoute
   '/$org/for-you': typeof OrgForYouRoute
@@ -444,6 +451,7 @@ export interface FileRoutesByTo {
   '/diagnostics': typeof DiagnosticsRoute
   '/mailbox': typeof MailboxRoute
   '/session': typeof SessionRoute
+  '/sign-in': typeof SignInRoute
   '/wizard': typeof WizardRoute
   '/$org/for-you': typeof OrgForYouRoute
   '/$org/recent': typeof OrgRecentRoute
@@ -503,6 +511,7 @@ export interface FileRoutesById {
   '/diagnostics': typeof DiagnosticsRoute
   '/mailbox': typeof MailboxRoute
   '/session': typeof SessionRoute
+  '/sign-in': typeof SignInRoute
   '/system': typeof SystemRouteWithChildren
   '/wizard': typeof WizardRoute
   '/$org/for-you': typeof OrgForYouRoute
@@ -565,6 +574,7 @@ export interface FileRouteTypes {
     | '/diagnostics'
     | '/mailbox'
     | '/session'
+    | '/sign-in'
     | '/system'
     | '/wizard'
     | '/$org/for-you'
@@ -624,6 +634,7 @@ export interface FileRouteTypes {
     | '/diagnostics'
     | '/mailbox'
     | '/session'
+    | '/sign-in'
     | '/wizard'
     | '/$org/for-you'
     | '/$org/recent'
@@ -682,6 +693,7 @@ export interface FileRouteTypes {
     | '/diagnostics'
     | '/mailbox'
     | '/session'
+    | '/sign-in'
     | '/system'
     | '/wizard'
     | '/$org/for-you'
@@ -743,6 +755,7 @@ export interface RootRouteChildren {
   DiagnosticsRoute: typeof DiagnosticsRoute
   MailboxRoute: typeof MailboxRoute
   SessionRoute: typeof SessionRoute
+  SignInRoute: typeof SignInRoute
   SystemRoute: typeof SystemRouteWithChildren
   WizardRoute: typeof WizardRoute
   InviteTokenRoute: typeof InviteTokenRoute
@@ -784,6 +797,13 @@ declare module '@tanstack/react-router' {
       path: '/session'
       fullPath: '/session'
       preLoaderRoute: typeof SessionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/system': {
@@ -1294,6 +1314,7 @@ const rootRouteChildren: RootRouteChildren = {
   DiagnosticsRoute: DiagnosticsRoute,
   MailboxRoute: MailboxRoute,
   SessionRoute: SessionRoute,
+  SignInRoute: SignInRoute,
   SystemRoute: SystemRouteWithChildren,
   WizardRoute: WizardRoute,
   InviteTokenRoute: InviteTokenRoute,

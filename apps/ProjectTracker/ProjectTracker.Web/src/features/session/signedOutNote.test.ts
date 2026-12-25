@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { noteSignedOut, SIGNED_OUT_KEY, takeSignedOutNote } from './signedOutNote';
+import { noteSignedOut, SIGNED_OUT_KEY, signedOutLanding, takeSignedOutNote } from './signedOutNote';
 
 function memoryStorage(): Storage {
   const values = new Map<string, string>();
@@ -55,5 +55,15 @@ describe('the signed-out note', () => {
 
     expect(() => noteSignedOut()).not.toThrow();
     expect(takeSignedOutNote()).toBe(false);
+  });
+});
+
+describe('signedOutLanding', () => {
+  it('shows You are signed out. right after a sign-out', () => {
+    expect(signedOutLanding(true)).toBe('/sign-in?signedOut=true');
+  });
+
+  it('goes straight to the sign-in otherwise, back to the root', () => {
+    expect(signedOutLanding(false)).toBe('/sign-in?next=%2F&go=true');
   });
 });

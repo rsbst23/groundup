@@ -19,7 +19,7 @@ import { scopeHref } from '../../routing/addresses';
 import { SEARCH_DEBOUNCE_MS, useDebouncedCallback } from '../list/debounce';
 import { childLevels } from '../scopes/scopeTree';
 import { useScopeLevels } from '../scopes/useScopeLevels';
-import { SignedOutPanel } from '../session/components/SignedOutPanel';
+import { SignInPrompt } from '../signIn/SignInPrompt';
 import { useSession } from '../session/sessionQuery';
 import { SettingValue } from './SettingValue';
 import { typeText } from './settingDisplay';
@@ -47,7 +47,7 @@ export function SettingPage({ settingKey }: { settingKey: string }) {
     return null;
   }
   if (!me) {
-    return <SignedOutPanel />;
+    return <SignInPrompt />;
   }
   const back = (
     <AdminLink page="settings">

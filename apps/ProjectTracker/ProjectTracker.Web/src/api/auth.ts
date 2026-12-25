@@ -63,16 +63,6 @@ export async function login(options: {
   return (await apiFetch<SignInStartDto>(path, { method: 'POST' })).data;
 }
 
-/**
- * POST /auth/signup. With an organization name the user founds that organization; without one it
- * is a simple sign-up into the configured default tenant.
- */
-export async function signup(options: { returnUrl: string; organizationName?: string }): Promise<SignInStartDto> {
-  const path = withQuery('/auth/signup', { returnUrl: options.returnUrl });
-  const body = options.organizationName ? { organizationName: options.organizationName } : {};
-  return (await apiFetch<SignInStartDto>(path, { method: 'POST', body })).data;
-}
-
 /** POST /auth/set-tenant: makes the organization the session's current tenant (the cookie is replaced). */
 export async function setTenant(tenantId: string): Promise<void> {
   await apiFetch<unknown>('/auth/set-tenant', { method: 'POST', body: { tenantId } });

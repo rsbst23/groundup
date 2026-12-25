@@ -2,7 +2,7 @@ import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import type { ReactNode } from 'react';
-import { SignedOutPanel } from '../session/components/SignedOutPanel';
+import { SignInPrompt } from '../signIn/SignInPrompt';
 import { requestTenantPicker } from '../session/pickerRequest';
 import { useSession } from '../session/sessionQuery';
 
@@ -22,7 +22,7 @@ export function RequireTenant({ purpose, children }: RequireTenantProps) {
     return null;
   }
   if (!me) {
-    return <SignedOutPanel />;
+    return <SignInPrompt />;
   }
   if (!me.tenantId) {
     return (

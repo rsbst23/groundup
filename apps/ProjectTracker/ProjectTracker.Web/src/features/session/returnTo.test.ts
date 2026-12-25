@@ -87,6 +87,10 @@ describe('signInHref', () => {
     expect(signInHref('/acme/projects?tab=2')).toBe('/sign-in?next=%2Facme%2Fprojects%3Ftab%3D2&go=true');
   });
 
+  it("asks for a System Admin's sign-in for System's pages", () => {
+    expect(signInHref('/system/admin/members', true)).toBe('/sign-in?next=%2Fsystem%2Fadmin%2Fmembers&go=true&system=true');
+  });
+
   it('leaves out a next that is not an app page', () => {
     expect(signInHref('//evil.example.com')).toBe('/sign-in?go=true');
     expect(signInHref('/sign-in?go=true')).toBe('/sign-in?go=true');

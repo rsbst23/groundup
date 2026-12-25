@@ -5,7 +5,7 @@ const parse = (search: Record<string, unknown>) => signInSearchSchema.parse(sear
 
 describe('signInSearchSchema', () => {
   it('reads go and signedOut as booleans or strings', () => {
-    expect(parse({ go: true, signedOut: 'true' })).toMatchObject({ go: true, signedOut: true });
+    expect(parse({ go: true, system: 'true', signedOut: 'true' })).toMatchObject({ go: true, system: true, signedOut: true });
   });
 
   it('drops anything else', () => {

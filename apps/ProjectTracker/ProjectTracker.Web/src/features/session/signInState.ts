@@ -8,9 +8,10 @@ const flag = z
 
 /**
  * The sign-in page's query (GU-167, design 4): the outcome the sign-in callback adds, plus `go` (start the
- * sign-in at once, sent by a page that needs a session) and `signedOut` (sent by the root after a sign-out).
+ * sign-in at once, sent by a page that needs a session; with `system`, a System Admin's) and `signedOut` (sent by the
+ * root after a sign-out).
  */
-export const signInSearchSchema = sessionSearchSchema.extend({ go: flag, signedOut: flag });
+export const signInSearchSchema = sessionSearchSchema.extend({ go: flag, system: flag, signedOut: flag });
 
 export type SignInSearch = z.infer<typeof signInSearchSchema>;
 

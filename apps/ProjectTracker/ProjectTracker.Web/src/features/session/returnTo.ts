@@ -65,14 +65,18 @@ export function buildReturnUrl(location: LocationLike): string {
 
 /**
  * The address that starts a sign-in at once and comes back to `next` (GU-167): what a page that needs
- * a session sends a signed-out person to. A `next` that is not an app path is left out.
+ * a session sends a signed-out person to. A `next` that is not an app path is left out. `system`: a System Admin's
+ * sign-in, through the shared realm (System's pages, GU-117).
  */
-export function signInHref(next: string): string {
+export function signInHref(next: string, system = false): string {
   const params = new URLSearchParams();
   if (isAppPath(next) && !isSignInPage(next)) {
     params.set('next', next);
   }
   params.set('go', 'true');
+  if (system) {
+    params.set('system', 'true');
+  }
   return `${SIGN_IN_PATH}?${params.toString()}`;
 }
 
