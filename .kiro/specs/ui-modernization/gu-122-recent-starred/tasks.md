@@ -20,12 +20,12 @@ Three PRs (Q12), not stacked: part 1 on `ui/gu-122-recent-starred` (with this sp
         the projects joined, oldest first; exists; count; add with a duplicate read as starred; remove)
   - [x] 1.4 `dotnet build`; the existing Project Tracker tests still pass
 
-- [ ] 2. The service, the API and the tests
-  - [ ] 2.1 `ProjectStarService` (design section 2): list with the read check, star (404, already starred, the limit),
+- [x] 2. The service, the API and the tests
+  - [x] 2.1 `ProjectStarService` (design section 2): list with the read check, star (404, already starred, the limit),
         unstar; `STAR_LIMIT_REACHED` in `ProjectTrackerErrorCodes`
-  - [ ] 2.2 `StarsController` (`GET projects`, `PUT` and `DELETE projects/{projectId}`); `Program.cs` registrations
-  - [ ] 2.3 Unit tests `ProjectStarServiceTests`; integration tests `StarApiTests` (design section 2)
-  - [ ] 2.4 `dotnet build groundup.sln`; `dotnet test` for `GroundUp.Tests.Unit`, `GroundUp.Tests.Integration` and both
+  - [x] 2.2 `StarsController` (`GET projects`, `PUT` and `DELETE projects/{projectId}`); `Program.cs` registrations
+  - [x] 2.3 Unit tests `ProjectStarServiceTests`; integration tests `StarApiTests` (design section 2)
+  - [x] 2.4 `dotnet build groundup.sln`; `dotnet test` for `GroundUp.Tests.Unit`, `GroundUp.Tests.Integration` and both
         Project Tracker test projects; web checks unchanged; the full e2e (the migration at startup)
 
 ## Part 2: star buttons, the sidebar and the Starred page
@@ -39,7 +39,7 @@ Three PRs (Q12), not stacked: part 1 on `ui/gu-122-recent-starred` (with this sp
   - [ ] 3.5 `tsc`, `eslint`, Vitest green
 
 - [ ] 4. The buttons in place, the Starred page, e2e
-  - [ ] 4.1 `ProjectHeader`: the star beside the name; `SidebarProjects`: Star project / Remove star first in â€¢â€¢â€¢, the
+  - [ ] 4.1 `ProjectHeader`: the star beside the name; `SidebarProjects`: Star project / Remove star first in Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢, the
         small star on a starred row, the new order; `ProjectsPage`: the star on each row (G4); Delete project
         invalidates the stars
   - [ ] 4.2 `StarredPage` and `routes/$org/starred.tsx` (design section 6)

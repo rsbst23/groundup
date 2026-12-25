@@ -52,7 +52,7 @@ after.
 3. `PUT api/stars/projects/{projectId}`: stars the project. 404 when the project does not exist in the organization or
    the person may not read it (as `GET api/projects/{id}`). Starring one already starred answers 200 with nothing
    changed.
-4. `DELETE api/stars/projects/{projectId}`: removes the star. Removing one that is not there answers 204 as well (the
+4. `DELETE api/stars/projects/{projectId}`: removes the star. Removing one that is not there answers 200 as well, as the app's other deletes (the
    button's goal is reached either way).
 5. At most **100** stars per person and organization: the 101st answers 400 with a field error ("You can star up to 100
    projects. Remove a star first.") and the error code `STAR_LIMIT_REACHED`.

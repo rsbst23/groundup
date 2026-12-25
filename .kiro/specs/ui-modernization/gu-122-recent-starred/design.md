@@ -62,7 +62,7 @@ the tenant (the base class's `HasTenant` / `TenantContext.TenantId`, as `AreaRep
 - `StarAsync(projectId)`: the project must exist in the organization and be readable (`ProjectsRead`), else 404 as
   `ProjectService.GetByIdAsync`; already starred → 200 with the row; at 100 → 400 `STAR_LIMIT_REACHED` with the field
   error on `projectId`; else add, 200.
-- `UnstarAsync(projectId)`: removes the person's star, 204 whether it was there or not. No read check: a person may
+- `UnstarAsync(projectId)`: removes the person's star, 200 (as the app's other deletes) whether it was there or not. No read check: a person may
   always remove their own mark.
 - No events and no audit entries: a star is a personal preference, not organization data (Jira does not audit stars
   either).
@@ -82,7 +82,7 @@ The request scope header works as everywhere: the tenant comes from the tab's or
   (a star in one is not listed in the other, and starring another organization's project is 404); a member who loses
   access no longer sees the star, and sees it again when access returns; deleting the project removes the star (the
   row is gone); the order is oldest first and the list carries the current key and name after a rename and key change;
-  the HTTP codes (200, 204, 400 with `STAR_LIMIT_REACHED`, 404).
+  the HTTP codes (200, 400 with `STAR_LIMIT_REACHED`, 404).
 
 ## 3. The web calls and queries (PR 2)
 
