@@ -2,12 +2,11 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
-import { createRootRouteWithContext, Link, Outlet, useLocation, type ErrorComponentProps } from '@tanstack/react-router';
+import { createRootRouteWithContext, Link, Outlet, useMatches, type ErrorComponentProps } from '@tanstack/react-router';
 import { lazy, Suspense } from 'react';
 import { isScopeRefusal } from '../api/errors';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { ShellLayout } from '../features/shell/ShellLayout';
-import { SIGN_IN_PATH } from '../features/session/returnTo';
 import { sessionQueryOptions } from '../features/session/sessionQuery';
 import type { RouterContext } from '../router';
 
@@ -65,15 +64,20 @@ function ApiUnavailable({ error }: ErrorComponentProps) {
   );
 }
 
+/** The small centered pages (GU-167): no top bar, no sidebar. */
+const CENTERED_ROUTES = new Set<string>(['/sign-in', '/welcome']);
+
 function RootLayout() {
-  const { pathname } = useLocation();
+  // The rendered route, not the address: during a navigation the address changes before the page does, and the two
+  // layouts must not swap under a page that is still showing
+  const centered = useMatches({ select: (matches) => matches.some((match) => CENTERED_ROUTES.has(match.routeId)) });
   const devtools = (
     <Suspense fallback={null}>
       <Devtools />
     </Suspense>
   );
-  // The sign-in page is a small centered page of its own (GU-167): no top bar, no sidebar
-  if (pathname === SIGN_IN_PATH) {
+  // The sign-in page and Create your organization are small centered pages of their own (GU-167): no top bar, no sidebar
+  if (centered) {
     return (
       <>
         <Outlet />

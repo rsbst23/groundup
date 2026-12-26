@@ -16,6 +16,7 @@ import { Route as MailboxRouteImport } from './routes/mailbox'
 import { Route as SessionRouteImport } from './routes/session'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SystemRouteImport } from './routes/system'
+import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as WizardRouteImport } from './routes/wizard'
 import { Route as OrgIndexRouteImport } from './routes/$org/index'
 import { Route as OrgForYouRouteImport } from './routes/$org/for-you'
@@ -102,6 +103,11 @@ const SignInRoute = SignInRouteImport.update({
 const SystemRoute = SystemRouteImport.update({
   id: '/system',
   path: '/system',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WelcomeRoute = WelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WizardRoute = WizardRouteImport.update({
@@ -393,6 +399,7 @@ export interface FileRoutesByFullPath {
   '/session': typeof SessionRoute
   '/sign-in': typeof SignInRoute
   '/system': typeof SystemRouteWithChildren
+  '/welcome': typeof WelcomeRoute
   '/wizard': typeof WizardRoute
   '/$org/for-you': typeof OrgForYouRoute
   '/$org/recent': typeof OrgRecentRoute
@@ -452,6 +459,7 @@ export interface FileRoutesByTo {
   '/mailbox': typeof MailboxRoute
   '/session': typeof SessionRoute
   '/sign-in': typeof SignInRoute
+  '/welcome': typeof WelcomeRoute
   '/wizard': typeof WizardRoute
   '/$org/for-you': typeof OrgForYouRoute
   '/$org/recent': typeof OrgRecentRoute
@@ -513,6 +521,7 @@ export interface FileRoutesById {
   '/session': typeof SessionRoute
   '/sign-in': typeof SignInRoute
   '/system': typeof SystemRouteWithChildren
+  '/welcome': typeof WelcomeRoute
   '/wizard': typeof WizardRoute
   '/$org/for-you': typeof OrgForYouRoute
   '/$org/recent': typeof OrgRecentRoute
@@ -576,6 +585,7 @@ export interface FileRouteTypes {
     | '/session'
     | '/sign-in'
     | '/system'
+    | '/welcome'
     | '/wizard'
     | '/$org/for-you'
     | '/$org/recent'
@@ -635,6 +645,7 @@ export interface FileRouteTypes {
     | '/mailbox'
     | '/session'
     | '/sign-in'
+    | '/welcome'
     | '/wizard'
     | '/$org/for-you'
     | '/$org/recent'
@@ -695,6 +706,7 @@ export interface FileRouteTypes {
     | '/session'
     | '/sign-in'
     | '/system'
+    | '/welcome'
     | '/wizard'
     | '/$org/for-you'
     | '/$org/recent'
@@ -757,6 +769,7 @@ export interface RootRouteChildren {
   SessionRoute: typeof SessionRoute
   SignInRoute: typeof SignInRoute
   SystemRoute: typeof SystemRouteWithChildren
+  WelcomeRoute: typeof WelcomeRoute
   WizardRoute: typeof WizardRoute
   InviteTokenRoute: typeof InviteTokenRoute
   JoinTokenRoute: typeof JoinTokenRoute
@@ -811,6 +824,13 @@ declare module '@tanstack/react-router' {
       path: '/system'
       fullPath: '/system'
       preLoaderRoute: typeof SystemRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/welcome': {
+      id: '/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof WelcomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/wizard': {
@@ -1316,6 +1336,7 @@ const rootRouteChildren: RootRouteChildren = {
   SessionRoute: SessionRoute,
   SignInRoute: SignInRoute,
   SystemRoute: SystemRouteWithChildren,
+  WelcomeRoute: WelcomeRoute,
   WizardRoute: WizardRoute,
   InviteTokenRoute: InviteTokenRoute,
   JoinTokenRoute: JoinTokenRoute,

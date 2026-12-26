@@ -3,7 +3,6 @@ import Link from '@mui/material/Link';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
 import ListItemText from '@mui/material/ListItemText';
-import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -15,7 +14,7 @@ import { FirstAdminInvitationDialog } from './FirstAdminInvitationDialog';
 import { createdByMeKey, useEnterpriseCreation } from './useEnterpriseCreation';
 
 /**
- * The Session page's way in to creating an enterprise organization (GU-69), for someone the deployment lets create
+ * Create your organization's (/welcome, GU-167) way in to creating an enterprise organization (GU-69), for someone the deployment lets create
  * one (auth.enterprise.creation = verified-users), and the organizations they created (part 3): each with its first
  * admin's status and, until a first admin joins, the First admin panel to resend or replace the invitation, so they
  * never need our staff. System Admins use System › Organizations instead, so the panel stays hidden for them; it is
@@ -36,9 +35,10 @@ export function CreateEnterprisePanel({ isSystemAdmin }: { isSystemAdmin: boolea
     return null;
   }
 
+  // A part of /welcome's card (GU-167), not a card of its own
   return (
-    <Paper sx={{ p: 3 }}>
-      <Typography variant="h5" gutterBottom>
+    <div>
+      <Typography variant="h6" component="h2" gutterBottom>
         {allowed ? 'Create an enterprise organization' : 'Your enterprise organizations'}
       </Typography>
       {allowed && (
@@ -101,6 +101,6 @@ export function CreateEnterprisePanel({ isSystemAdmin }: { isSystemAdmin: boolea
       {managing && (
         <FirstAdminInvitationDialog tenantId={managing.id} organizationName={managing.name} onClose={() => setManaging(null)} />
       )}
-    </Paper>
+    </div>
   );
 }
