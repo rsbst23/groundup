@@ -56,10 +56,10 @@ Project Tracker and `scripts/`, except design 2.3 (one optional GroundUp setting
   - [x] 5.3 `signUpWithOrganization` creates the organization on `/welcome`
   - [x] 5.4 All suites green (screenshots with task 6.3)
 
-- [ ] 6. Profile and sessions, e2e and docs
-  - [ ] 6.1 `/session` as Profile and sessions (design 8); the parts that moved are removed
-  - [ ] 6.2 `e2e/welcome.spec.ts` (design 10, PR 3 part); `TESTING.md`, `e2e/README.md`
-  - [ ] 6.3 All suites green; screenshots of `/welcome` and Profile and sessions in both schemes and on a phone
+- [x] 6. Profile and sessions, e2e and docs
+  - [x] 6.1 `/session` as Profile and sessions (design 8); the parts that moved are removed
+  - [x] 6.2 `e2e/welcome.spec.ts` (design 10, PR 3 part); `TESTING.md`, `e2e/README.md`
+  - [x] 6.3 All suites green; screenshots of `/welcome` and Profile and sessions in both schemes and on a phone
 
 ## Part 4: the invitation and join pages
 

@@ -83,7 +83,7 @@ export function WelcomePage() {
           {switchTenant.isError && <ErrorPanel error={switchTenant.error} title="Could not open the organization" />}
         </Stack>
 
-        <CreateEnterprisePanel isSystemAdmin={me.isSystemAdmin ?? false} bare />
+        <CreateEnterprisePanel isSystemAdmin={me.isSystemAdmin ?? false} />
 
         <Divider />
         <Stack spacing={0.5}>

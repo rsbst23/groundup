@@ -35,7 +35,7 @@ export function SignOutPanel() {
             Sign out everywhere
           </Button>
           <Typography variant="body2" color="text.secondary">
-            Also ends the Keycloak session; Keycloak returns you to the home page.
+            Also ends the Keycloak session, then says "You are signed out."
           </Typography>
         </Stack>
         {signOut.isError && <ErrorPanel error={signOut.error} title="Sign-out failed" />}

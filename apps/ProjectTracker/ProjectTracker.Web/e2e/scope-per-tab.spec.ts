@@ -118,10 +118,11 @@ test.describe.serial('Part 8: each tab in its own scope', () => {
 
   test('8.5 Sam, System Admin, in two organizations in two tabs', async ({ browser }) => {
     // Bob founds his own organization, so there are two
-    await openArea(bob.page, 'Session');
+    // From Create your organization (GU-167): it opens the new organization
+    await bob.page.goto('/welcome');
     await bob.page.getByLabel('Name', { exact: true }).fill(bobsOrganization);
-    await bob.page.getByRole('main').getByRole('button', { name: 'Create', exact: true }).click();
-    await expect(bob.page.getByText(`Created ${bobsOrganization}`)).toBeVisible();
+    await bob.page.getByRole('button', { name: 'Create organization', exact: true }).click();
+    await expectWhere(bob.page, { organization: bobsOrganization });
     const bobsPath = await organizationPath(bob.page, bobsOrganization);
 
     const samPerson = await openBrowser(browser, sam);

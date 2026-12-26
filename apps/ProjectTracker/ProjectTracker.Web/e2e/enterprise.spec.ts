@@ -260,7 +260,7 @@ test.describe.serial('Part 16: enterprise organizations', () => {
 /**
  * TESTING.md Part 16 (GU-69 part 3): a company on `corp-idp` (the dev-only pretend company sign-in system), from
  * self-service to a leaver, with none of our staff involved. An ordinary person creates the organization from the
- * Session page and copies its first admin's link; the first admin accepts and registers; `corp-idp` is connected to
+ * Create your organization page and copies its first admin's link; the first admin accepts and registers; `corp-idp` is connected to
  * the organization's realm (through Keycloak's admin API, as the guide tells an admin to in the console) and named on
  * Organization › Sign-in; an employee signs in through it, joins with the default role and works; the first admin's
  * password account and company account become one; the password sign-in stays reachable; a leaver cannot sign in.
@@ -302,9 +302,10 @@ test.describe.serial('Part 16B: a company on corp-idp', () => {
     }
   });
 
-  test('16B.1 An ordinary person creates the organization from the Session page and copies its first admin\'s link', async () => {
+  test('16B.1 An ordinary person creates the organization from Create your organization and copies its first admin\'s link', async () => {
     const { page } = owner;
     await signIn(owner);
+    await page.goto('/welcome');
     const panel = page.getByRole('main');
     await panel.getByRole('button', { name: 'Create an enterprise organization' }).click();
     const dialog = page.getByRole('dialog', { name: 'New enterprise organization' });

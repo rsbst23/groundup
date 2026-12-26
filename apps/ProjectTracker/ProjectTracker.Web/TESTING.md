@@ -69,18 +69,18 @@ Every part starts with a **Prerequisites** block: the least state it needs and t
 | Recipe | What you get | Steps |
 |---|---|---|
 | **S0** The stack | Postgres, Keycloak and Mailpit running, the setup wizard done (Sam, `robertsbeck1979+admin@gmail.com` / `Admin123!Admin`, a System Admin), the API on http://localhost:5000 and the web app on http://localhost:5173 | Before You Start, steps 1 to 3 (a reset only if you want an empty database). **Check:** http://localhost:5000/health answers HTTP 200 and http://localhost:5173 opens. |
-| **S1** A founder with an organization `{Org}` | A person who is Tenant Admin of a new organization, in it | Signed out, open http://localhost:5173: Keycloak's sign-in opens. **Create an account** and register (first name the person's name, last name `User`). On the Session page, **Create an organization** `{Org}`, then **Switch to it**. **Check:** the switcher shows `{Org}`. |
+| **S1** A founder with an organization `{Org}` | A person who is Tenant Admin of a new organization, in it | Signed out, open http://localhost:5173: Keycloak's sign-in opens. **Create an account** and register (first name the person's name, last name `User`). On **Create your organization**, **Name** `{Org}`, **Create organization**. **Check:** the switcher shows `{Org}`. |
 | **S2** A plain member of `{Org}` | A second person in `{Org}` with the role `Member` and no other rights | As the founder: gear › **Roles** › **New role** `Member`, **People in {Org}**, **Create** (skip if it exists). Gear › **Join links** › **Create link**, role **Member**, **Copy**, **Done**. Account menu › **Sign out**, open the link, **Join**, and register a new account (first name the person's name, last name `User`). **Check:** "You joined {Org}". Sign out and back in as the founder when the part goes on as them. (A join link needs no Mailbox; Parts 5 and 13 use invitations because they test them.) |
 | **S3** A project `{Name}` with key `{KEY}` | A Private project in `{Org}` whose Project Admin is the founder | As the founder: sidebar › **Create project**, **Project name** `{Name}`, **Key** `{KEY}` (or the suggestion when the part does not name one), **Create**. **Check:** the address ends `/projects/{KEY}/issues`. |
 | **S4** A member in a project | The S2 member listed on the project's **Members** page with a role there | As the founder, in the project: **Project settings** › **Members** › **Add members**, tick the member, pick the role the part names (or any), **Add 1 person**. |
-| **S5** A second organization `{Org2}` | Another organization the founder belongs to | As the founder: account menu › **Profile and sessions** › **Create an organization** `{Org2}`. |
+| **S5** A second organization `{Org2}` | Another organization the founder belongs to | As the founder: the organization switcher › **Create an organization**, **Name** `{Org2}`, **Create organization** (the tab opens it; switch back with the switcher). |
 
 ### Words used
 
 - **Top bar:** the sidebar toggle (also Ctrl [), **Project Tracker** (to the organization's **For you** page), the **organization switcher** (`Organization: My Test Org`, or `System`: your organizations, **Create an organization**, and **System** for System Admins), **Create** (a new issue, GU-92; disabled outside an organization), then the **developer tools** button (development only), the gear and the **account menu**.
 - **Gear** (**Settings**, as Jira's): **Personal settings** (everyone signed in), **Organization settings** (in an organization, for people who may open one of its pages that needs a permission, GU-166), and **System administration** (System Admins).
 - **System administration:** System's settings area, marked by an amber band, with **Back to your work** (the organization this tab was last in, when there is one): **Organizations**; **People and access** (**Members**, **Roles**, **Policies**); **Configuration** (**Settings**, **Setting definitions**, **Sign-in keys**); **Activity** (**Audit log**, **Events**).
-- **Personal settings:** one page, **Profile** (the Session page, `/session`): your name and email, this tab's scope and your **Default scope** with **Make this my default**; below it your organizations, **Create an organization** and the sign-out buttons.
+- **Personal settings:** one page, **Profile** (**Profile and sessions**, `/session`): your name and email, this tab's scope and your **Default scope** with **Make this my default**; below it your organizations (**Switch**, **Leave**) and the sign-out buttons.
 - **Organization settings:** a settings area, as Jira's. Its menu takes the sidebar's place, with **Back to {organization}** at the top and the pages in groups: **Organization** (**Sign-in** in an enterprise organization, **Projects**), **People** (**Members**, **Invitations**, **Join links** in a standard organization, **Access** in a child organization), **Access control** (**Roles**, **Policies**), **Configuration** (**Settings**), **Activity** (**Audit log**, **Events**). Only the pages you may open are listed; a page opened by its address that you may not open says which permission it needs.
 - **Search** (GU-169, as Jira's): the box in the top bar (an icon below about 1100px), or `/` (outside a field) or Ctrl K (Cmd K on a Mac, from anywhere). Before you type it shows your **Recent** projects and **Pages** (For you, Projects). Typing finds **Issues** in every project you may open (by key in any case, `WEB-12`, by a number alone, `12`, or by title; the project's current key only), **Projects** (by name or key) and **Pages** you may open (for example `members`, `audit`; a page you may not open is not found). Each group shows 5, then **View all issues** or **View all projects**. Up and Down, Home and End move through the rows (they wrap), **Enter** opens the highlighted row, **Escape** closes. Enter with nothing found, and View all issues, open the project's issues with your text inside a project, else the **Search results** page (`/{org}/search?q=`): the matching issues in a list you can sort and page. Not on System pages. The Projects page also takes `?q=` (the text starts in its search).
 - **Account menu** (your initials): who is signed in, **Profile and sessions** (the Session page), **Theme** (Light, Dark, System), **Sign out** (this app and Keycloak; then "You are signed out.").
@@ -221,7 +221,8 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 
 **Where things are:**
 - **Signing in (GU-167):** signed out, http://localhost:5173 goes straight to Keycloak's sign-in, in Project Tracker's look; a new account is made there with **Create an account** (Keycloak's Register page). The app's sign-in page (`/sign-in`) shows "You are signed out." after a sign-out, with **Sign in**, **Sign in with a different account** and **Sign in and ask for my password**.
-- **Session page:** **Profile**, your organizations (**Switch**, **Leave**), **Create an organization**, and the two sign-out buttons. A signed-in person with no organization lands here.
+- **Create your organization** (`/welcome`, GU-167): where a signed-in person with no organization lands, and the switcher's **Create an organization**: your organizations (links), **Name** with its address, **Create organization** (it opens the new organization), and **Create an enterprise organization** when allowed.
+- **Profile and sessions** (`/session`): **Profile**, your organizations (**Switch**, **Leave**), and the two sign-out buttons.
 - **Top bar:** the account menu's **Sign out** (everywhere: the app and Keycloak) and **Profile and sessions**.
 - **Session details** (developer tools › **Session**, GU-166): your user id, the current organization, roles, the token's times and countdown, and **Refresh token**. The top bar shows the organization the tab is in; the organization switcher lists the others.
 - **Organization picker:** a dialog that opens on its own after a sign-in that needs a choice.
@@ -242,7 +243,7 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 ### 3.1 Alice signs up and creates an organization
 1. Signed out, open http://localhost:5173. **Expected:** Keycloak's **Sign in** page. Click **Create an account**.
 2. Register `robertsbeck1979+alice@gmail.com` / `Test123!`, first name `Alice`, last name `User` (verify the email if Keycloak asks).
-3. **Expected:** the Session page (no organization yet). **Create an organization**: `My Test Org`, then **Switch to it**.
+3. **Expected:** **Create your organization** (no organization yet). **Name** `My Test Org`, **Create organization**.
 4. **Expected:** My Test Org's **For you**. Session details: email `robertsbeck1979+alice@gmail.com`, current tenant **My Test Org**, role **TenantAdmin**. On **Session**, **Your organizations** lists My Test Org as current.
 
 ### 3.2 Alice logs in (one membership)
@@ -250,7 +251,7 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 2. **Expected:** you land back on **Members** of My Test Org (top bar), with no picker.
 
 ### 3.3 Second organization and the picker
-1. On **Session**, **Create an organization**: `Second Org`. **Expected:** "Created Second Org (second-org)" with **Switch to it**; Session details still show **My Test Org** (creating does not move you). Your organizations: two, My Test Org current.
+1. Switcher › **Create an organization**: `Second Org`, **Create organization**. **Expected:** Second Org's **For you** (creating opens it). Switch back to **My Test Org** with the switcher. On **Session**, Your organizations: two, My Test Org current.
 2. Refusals: an empty name cannot be submitted; a name over 200 characters shows "At most 200 characters".
 3. Account menu › **Sign out**. Open `/my-test-org/admin/members` and sign in as Alice at Keycloak.
 4. **Expected:** you land on **Members** with the **Choose an organization** dialog open, listing both, **neither marked current** (the session has no current organization yet; the dialog marks the token's own organization, not the one the address names). Behind it the members of My Test Org: the address names the organization.
@@ -281,11 +282,11 @@ The API guide's Parts 2 to 10 and 14.1 to 14.3, from the browser. Same people, s
 1. On **Session**, **Leave** My Test Org.
 2. ⏸ **Ask the person:** clear the default tenant (Recipe 3 with `''`) and restart the app.
 3. Account menu › **Sign out**, then **Sign in** as Bob.
-4. **Expected:** the Session page (with no organizations you land there, whatever page you started from). No current tenant, no roles, no organizations.
+4. **Expected:** **Create your organization** (with no organizations you land there, whatever page you started from). No current tenant, no roles, no organizations.
 
 ### 3.9 Creating an organization from a tenantless session (Bob)
-1. **Create an organization**: `Tenantless Org`. **Expected:** "Created Tenantless Org"; Session details still show no current tenant.
-2. Click **Switch to it**. **Expected:** current tenant **Tenantless Org**, role **TenantAdmin**; **Diagnostics** › **Call a tenant endpoint** succeeds.
+1. On **Create your organization**, **Name** `Tenantless Org`, **Create organization**. **Expected:** Tenantless Org's **For you**.
+2. **Expected:** current tenant **Tenantless Org**, role **TenantAdmin**; **Diagnostics** › **Call a tenant endpoint** succeeds.
 
 ### 3.10 Forced sign-in and the session times (Alice)
 1. Account menu › **Sign out**, **Sign in** as Alice with the password, and choose **My Test Org** if asked. In Session details, note **Signed in at** and **Token expires**.
@@ -570,7 +571,7 @@ Every page that works in a scope has the scope in its address (Words used, **Add
 3. Change the key in the address to `NOSUCH`. **Expected:** the same answer.
 
 ### 8.5 Two organizations in two tabs (Sam)
-1. As Bob, account menu › **Profile and sessions**, create an organization `Bob's Org`.
+1. As Bob, switcher › **Create an organization**: `Bob's Org`, **Create organization**.
 2. As Sam, gear › **Organizations**, or open the addresses directly: `/my-test-org/admin/members` in one tab and `/bob-s-org/admin/members` in another. **Expected:** "Members of My Test Org" (Alice, Bob) and "Members of Bob's Org" (Bob), each in its tab; reloading keeps each. A System Admin opens any organization by its address.
 3. An enterprise organization (its own sign-in) cannot be opened from another organization's session: its tab says to sign in again (`401 REAUTH_REQUIRED`).
 
@@ -965,14 +966,14 @@ An enterprise organization is for a company that manages its own accounts in its
 - **Setup:** S0, and:
   - **`corp-idp`:** http://localhost:8080/realms/corp-idp answers with a small JSON document. If it says "Realm does not exist": ⏸ ask the person to run, from `apps/ProjectTracker`, `docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up -d keycloak`, wait a minute, and check again.
   - **Olive:** on http://localhost:5173/sign-in, **Sign in and ask for my password** as Olive. If Keycloak says "Invalid username or password": ⏸ ask the person to run `.\scripts\dev-setup.ps1` (it creates Olive with a verified email), then try again. Stay signed in as Olive.
-  - **Self-service:** signed in as Olive, the Session page has a panel **Create an enterprise organization**. If it does not, the deployment lets only System Admins create them: sign in as Sam, gear › **System administration** › **Settings**, search `enterprise`, set **Who May Create Enterprise Organizations** at System to `verified-users`, sign out, and sign in as Olive again.
+  - **Self-service:** signed in as Olive, **Create your organization** (http://localhost:5173/welcome) has **Create an enterprise organization**. If it does not, the deployment lets only System Admins create them: sign in as Sam, gear › **System administration** › **Settings**, search `enterprise`, set **Who May Create Enterprise Organizations** at System to `verified-users`, sign out, and sign in as Olive again.
 - **Data:** none. **A new name each run:** the organization is `Acme ` followed by the current local date and time as `MMddHHmm` (on December 20 at 15:30, `Acme 12201530`); its suggested slug is `acme-12201530` and its address `http://acme-12201530.localhost:5173`. Below, `{Acme}`, `{slug}` and `{host}` stand for these. If **Create** says "An organization already uses this slug.", wait a minute and use the new time.
 - **Starting mid-part:** the steps are one story; each needs the ones before it. When a run stops halfway, start again at 16.1 with a new name: the half-finished organization stays (see What it leaves behind).
 
 **You end:** Olive, on the shared address; on `{host}`, signed out.
 
 ### 16.1 Olive creates the organization (self-service)
-1. As Olive, on http://localhost:5173/session, the panel **Create an enterprise organization** › its button **Create an enterprise organization**. **Expected:** the dialog **New enterprise organization**: "It gets its own sign-in (an identity provider realm)… its first admin gets an invitation link, which you can also send them yourself."
+1. As Olive, on http://localhost:5173/welcome, **Create an enterprise organization** › its button **Create an enterprise organization**. **Expected:** the dialog **New enterprise organization**: "It gets its own sign-in (an identity provider realm)… its first admin gets an invitation link, which you can also send them yourself."
 2. **Organization name** `{Acme}`. **Expected:** **Slug** fills in as `{slug}`, with "Its address: {host}" under it.
 3. **First admin's email** `robertsbeck1979+acme-admin@gmail.com`, **Create**. **Expected:** "Enterprise organization {Acme} created. An invitation was sent to its first admin, robertsbeck1979+acme-admin@gmail.com.", "Its address: {host}", "Send this link to the first admin. It is not shown again…", and the field **First admin's link** with a value starting `{host}/invite/`. **Copy link** (the field says "Copied.", or selects the link: copy it yourself) and keep the link. **Done**.
 4. **Expected:** under **Your enterprise organizations**, `{Acme}` with `{host} · First admin robertsbeck1979+acme-admin@gmail.com: Pending.` and a **First admin** button. Olive is not a member: `{Acme}` is not under **Your organizations**.
@@ -986,7 +987,7 @@ An enterprise organization is for a company that manages its own accounts in its
 5. Back in the first tab, reload the Keycloak page. **Expected:** the app on `{host}`: "You joined {Acme}." with **Session** and **Members**.
 6. **Session** and the developer tools' **Session** tab. **Expected:** Ada (Ada Admin, `robertsbeck1979+acme-admin@gmail.com`), **Current tenant** `{Acme}`, **Roles** Tenant Admin, and **Signed in at** a moment ago. Copy her **User id** (for 16.8).
 7. Reopen the copied link. **Expected:** "This invitation was already used."
-8. On the shared address (http://localhost:5173/session), as Olive, reload. **Expected:** `{Acme}`: "Its first admin, robertsbeck1979+acme-admin@gmail.com, has joined. Its admins invite everyone else." and no **First admin** button: from here the organization's own admins take over. In the Keycloak console (admin tab), `{Acme}` › **Realm settings** › **Login**: **User registration** is off (it closed as Ada joined; within a few minutes if Keycloak was slow).
+8. On the shared address (http://localhost:5173/welcome), as Olive, reload. **Expected:** `{Acme}`: "Its first admin, robertsbeck1979+acme-admin@gmail.com, has joined. Its admins invite everyone else." and no **First admin** button: from here the organization's own admins take over. In the Keycloak console (admin tab), `{Acme}` › **Realm settings** › **Login**: **User registration** is off (it closed as Ada joined; within a few minutes if Keycloak was slow).
 
 ### 16.3 Ada connects Corp in the realm's console
 1. Open `{host}` (her **For you** page; the gear has **Organization settings** only on an organization page, not on **Session**), gear › **Organization settings**, which opens on **Sign-in**. **Expected:** no **Join links** under **People** (an enterprise organization has none; `{host}/admin/join-links` says so). **Expected:** **Sign-in for {Acme}**: **Who can join at their first sign-in** (**Anyone the company sign-in lets in…** chosen), an empty **Company sign-in**, and **Open the realm's console**.
